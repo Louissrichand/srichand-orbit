@@ -2976,6 +2976,13 @@
     'ไทม์ชีตของฉัน': 'My timesheet', 'สัปดาห์นี้': 'This week', 'รวมทั้งหมด': 'Total', 'รายคน': 'By person', 'งานที่ใช้เวลามากสุด': 'Tasks with the most time',
     'ยังไม่มีใครบันทึกเวลากับงานในโปรเจกต์นี้ — เปิดงานแล้วกดจับเวลาหรือเพิ่มเวลาได้เลย': 'Nobody has logged time on this project yet — open a task and start the timer or add time',
     // Autos+Import
+    'กฎของทีม': 'Team rules', 'เทมเพลตมาตรฐาน': 'Built-in templates', 'ใช้กฎนี้': 'Use this rule',
+    'จากโปรเจกต์ “{p}”': 'From project “{p}”', 'ลบออกจากคลัง': 'Remove from library',
+    'บันทึกเป็นกฎของทีม': 'Save as team rule', 'บันทึกเป็นกฎของทีมแล้ว': 'Saved as a team rule',
+    'จับคู่ตามชื่อไม่ได้ เลือกเองในกฎ: {n}': 'Could not match by name — pick these in the rule: {n}',
+    'ลบกฎนี้ออกจากคลังของทีม?': 'Remove this rule from the team library?',
+    'กฎที่ถูกนำไปใช้ในโปรเจกต์แล้วไม่ได้รับผลกระทบ': 'Rules already used in projects are not affected',
+    'ลบออกจากคลังแล้ว': 'Removed from the library',
     'ดูตัวอย่าง': 'Preview',
     'ตัวอย่างกับงาน “{t}” (ไม่ได้บันทึกอะไร)': 'Preview on “{t}” (nothing is saved)',
     'ยังไม่มีงานที่เปิดอยู่ในโปรเจกต์นี้ให้ลอง': 'No open task in this project to try it on',

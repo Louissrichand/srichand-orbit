@@ -9355,6 +9355,69 @@
     return c;
   }
 
+  /* ---------- Autos+Import — คลังกฎของทีม (db.settings.ruleLibrary, ไม่ bump SCHEMA) ----------
+   * เก็บกฎแบบพกพา: id เซกชัน/ฟิลด์ของโปรเจกต์ → โทเค็น @sec:ชื่อ / @fld:ชื่อ ตอนใช้ในโปรเจกต์อื่นจับคู่ตามชื่อ
+   * ที่จับคู่ไม่ได้ปล่อยว่างแล้วคืนรายชื่อให้ตัวสร้างกฎถามผู้ใช้ */
+  var RULELIB_MAX = 50;
+  function ruleLibrary() { return ((db.settings && db.settings.ruleLibrary) || []).slice(); }
+
+  function saveRuleToLibrary(pid, autoId, title) {
+    var p = project(pid), a = pid !== '@me' && automation(pid, autoId);
+    if (!p || !a || !canEditAutos(pid)) return null;
+    var lib = ruleLibrary();
+    if (lib.length >= RULELIB_MAX) return null;
+    var s = JSON.stringify(a);
+    function swap(id, tok) {
+      if (!id) return;
+      s = s.replace(new RegExp('"' + String(id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"', 'g'), JSON.stringify(tok));
+    }
+    (p.sections || []).forEach(function (x) { swap(x.id, '@sec:' + x.name); });
+    (p.fields || []).forEach(function (x) { swap(x.id, '@fld:' + x.name); });
+    var r = JSON.parse(s);
+    ['id', 'by', 'at', 'errN', 'autoOff'].forEach(function (k) { delete r[k]; });
+    (r.paths || []).forEach(function (pt) { (pt.acts || []).forEach(function (x) {
+      delete x.ptr;
+      if (x.type === 'addproj') x.pid = '';
+      if (x.type === 'followup') x.tpl = '';
+    }); });
+    snapshot('บันทึกกฎเป็นกฎของทีม');
+    db.settings = db.settings || {};
+    var rec = { id: uid('rl'), name: String(title || a.name || 'กฎ').slice(0, 120), by: db.currentUserId,
+      at: new Date().toISOString(), from: p.name, rule: r };
+    db.settings.ruleLibrary = lib.concat([rec]);
+    commit();
+    return rec;
+  }
+
+  /** ลบจากคลัง — ผู้ดูแลระบบเท่านั้น */
+  function deleteLibraryRule(id) {
+    if (!isAdmin()) return false;
+    var lib = ruleLibrary(), n = lib.filter(function (x) { return x.id !== id; });
+    if (n.length === lib.length) return false;
+    snapshot('ลบกฎของทีม');
+    db.settings.ruleLibrary = n;
+    commit();
+    return true;
+  }
+
+  /** แปลงกฎในคลังเป็นกฎของโปรเจกต์นี้ (ยังไม่บันทึก) → { rule, unmapped: [ชื่อที่จับคู่ไม่ได้] } */
+  function libraryRuleFor(pid, id) {
+    var p = project(pid), rec = ruleLibrary().filter(function (x) { return x.id === id; })[0];
+    if (!p || !rec) return null;
+    var unmapped = [];
+    var s = JSON.stringify(rec.rule).replace(/"@(sec|fld):((?:[^"\\]|\\.)*)"/g, function (all, kind, nm) {
+      var name = JSON.parse('"' + nm + '"'), low = name.toLowerCase();
+      var list = kind === 'sec' ? (p.sections || []) : (p.fields || []);
+      var hit = list.filter(function (x) { return String(x.name).toLowerCase() === low; })[0];
+      if (hit) return JSON.stringify(hit.id);
+      if (unmapped.indexOf(name) < 0) unmapped.push(name);
+      return '""';
+    });
+    var r = JSON.parse(s);
+    r.on = true; r.chain = !!r.chain;
+    return { rule: r, unmapped: unmapped, name: rec.name };
+  }
+
   /** '@me' = อัตโนมัติของงานของฉัน */
   function autoList(pid) {
     if (pid === '@me') return personalOf().auto;
@@ -13692,6 +13755,7 @@
     AUTO_MANUAL_MAX: AUTO_MANUAL_MAX, AUTO_MAX_DEPTH: AUTO_MAX_DEPTH,
     automations: automations, automation: automation, canEditAutos: canEditAutos,
     saveAutomation: saveAutomation, setAutomationOn: setAutomationOn,
+    ruleLibrary: ruleLibrary, saveRuleToLibrary: saveRuleToLibrary, deleteLibraryRule: deleteLibraryRule, libraryRuleFor: libraryRuleFor,
     duplicateAutomation: duplicateAutomation, deleteAutomation: deleteAutomation,
     manualAutomationsFor: manualAutomationsFor, runAutomation: runAutomation,
     autoRuns: autoRuns, autoForSection: autoForSection, autoTick: autoTick, autoDryRun: autoDryRun, autoIssue: autoIssue,

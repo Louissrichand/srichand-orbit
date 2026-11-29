@@ -340,6 +340,18 @@
 
   function galleryHtml(pid, canEdit) {
     var h = '<p class="opt-note">' + L('เลือกเทมเพลตแล้วระบบจะเติมเซกชัน/ฟิลด์ที่ใกล้เคียงของโปรเจกต์นี้ให้ ตรวจและแก้ได้ก่อนกดบันทึก') + '</p><div class="au2-gal">';
+    var lib = S.ruleLibrary();
+    if (lib.length) {
+      h = h.replace('<div class="au2-gal">', '');
+      h += '<div class="au2-sh">' + L('กฎของทีม') + '</div><div class="au2-gal">';
+      lib.forEach(function (x) {
+        var by = S.user(x.by);
+        h += '<div class="au2-card"><b>' + esc(x.name) + '</b><div class="sub">' + esc(L('จากโปรเจกต์ “{p}”', { p: x.from || '' }) + (by ? ' · ' + by.name : '')) + '</div>' +
+          '<div class="au2-card-btns">' + (canEdit ? '<button class="btn btn-sm btn-primary" data-act="auto-lib-use" data-v="' + esc(x.id) + '">' + L('ใช้กฎนี้') + '</button>' : '') +
+          (S.isAdmin() ? '<button class="btn btn-sm btn-ghost btn-danger" data-act="auto-lib-del" data-v="' + esc(x.id) + '">' + L('ลบออกจากคลัง') + '</button>' : '') + '</div></div>';
+      });
+      h += '</div><div class="au2-sh">' + L('เทมเพลตมาตรฐาน') + '</div><div class="au2-gal">';
+    }
     TEMPLATES.forEach(function (x, i) {
       h += '<div class="au2-card"><b>' + esc(L(x.t)) + '</b><div class="sub">' + esc(L(x.d)) + '</div>' +
         '<div class="au2-card-btns"><button class="btn btn-sm btn-ghost" data-act="auto-tpl-prev" data-v="' + i + '">' + L('ดูตัวอย่าง') + '</button>' +

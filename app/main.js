@@ -4633,6 +4633,7 @@
           '<div class="grow"><b>' + esc(autoTitle(pid, a)) + '</b><div class="sub">' + esc(meta.join(' · ')) + '</div>' + (a.autoOff && !a.on ? '<div class="au-off-badge">' + esc(L(a.autoOff)) + '</div>' : '') + (autoBad(pid, a) ? '<div class="au-warn">' + I('alert', 12) + ' ' + esc(L('ต้องแก้: {m}', { m: L(autoBad(pid, a)) })) + '</div>' : '') + '</div>' +
           '<span class="au-row-acts">' +
           (canEdit ? '<button class="btn btn-sm btn-ghost" data-act="auto-edit" data-auto="' + esc(a.id) + '" title="' + esc(L('แก้ไข')) + '">' + I('pencil', 13) + '</button>' +
+            '<button class="btn btn-sm btn-ghost" data-act="auto-lib-save" data-auto="' + esc(a.id) + '" title="' + esc(L('บันทึกเป็นกฎของทีม')) + '">' + I('star', 13) + '</button>' +
             '<button class="btn btn-sm btn-ghost" data-act="auto-dup" data-auto="' + esc(a.id) + '" title="' + esc(L('ทำสำเนา')) + '">' + I('copy', 13) + '</button>' +
             '<button class="btn btn-sm btn-ghost btn-danger" data-act="auto-del" data-auto="' + esc(a.id) + '" title="' + esc(L('ลบ')) + '">' + I('trash', 13) + '</button>'
             : '') + '</span></div>';
@@ -9053,7 +9054,7 @@
       'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field', 'proj-use-prio',
       'drop-field', 'add-field-picker', 'pick-ftype', 'add-option', 'remove-option',
       'opt-color', 'set-opt-color',
-      'auto-new', 'auto-tpl', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
+      'auto-new', 'auto-tpl', 'auto-tpl-prev', 'auto-lib-use', 'auto-lib-save', 'auto-lib-del', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
       'pick-status', 'clear-status', 'toggle-view',
       'new-portfolio', 'pf-rename', 'pf-desc', 'pf-look', 'save-pf-look', 'pf-delete',
       'pf-add', 'pf-pick', 'pf-pick-multi', 'pf-remove', 'pfb-remove', 'pf-pick-status', 'pf-clear-status',
@@ -9267,7 +9268,7 @@
   /* Pre-pilot B — คำสั่งแก้โครงสร้างโปรเจกต์ ทำได้เฉพาะเจ้าของ/ผู้ดูแลโปรเจกต์/ผู้ดูแลระบบ (สมาชิกทั่วไปยังเพิ่ม/เปลี่ยนชื่อเซกชันได้) */
   var PSTRUCT = {};
   ['toggle-archive', 'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field', 'proj-use-prio', 'drop-field',
-    'add-field-picker', 'pick-ftype', 'auto-new', 'auto-tpl', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
+    'add-field-picker', 'pick-ftype', 'auto-new', 'auto-tpl', 'auto-tpl-prev', 'auto-lib-use', 'auto-lib-save', 'auto-lib-del', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
     'save-project-details', 'set-depmode', 'set-depscope', 'set-workdays', 'import-csv', 'field-format', 'do-field-format',
     'required-fields', 'save-required-fields', 'stale-days', 'project-settings', 'auto-open', 'types-open'
   ].forEach(function (a) { PSTRUCT[a] = true; });
@@ -12443,6 +12444,26 @@
       }
       case 'auto-sec-clear': state.auto.sec = null; refreshAuto(); break;
       case 'auto-tab': state.auto.tab = el.dataset.v === 'runs' ? 'runs' : el.dataset.v === 'gallery' ? 'gallery' : 'list'; refreshAuto(); break;
+      case 'auto-lib-save': {   // Autos+Import — บันทึกกฎเป็นกฎของทีม (เจ้าของ/ผู้ดูแลโปรเจกต์)
+        var lsA = S.automation(state.auto.pid, el.dataset.auto);
+        if (lsA && S.saveRuleToLibrary(state.auto.pid, lsA.id, autoTitle(state.auto.pid, lsA))) toast(L('บันทึกเป็นกฎของทีมแล้ว'), L('ย้อนกลับ'), 'undo');
+        else denyToast();
+        break;
+      }
+      case 'auto-lib-use': {
+        var luR = S.libraryRuleFor(state.auto.pid, el.dataset.v);
+        if (!luR) break;
+        autoEditStart(state.auto.pid, luR.rule, true);
+        if (luR.unmapped.length) toast(L('จับคู่ตามชื่อไม่ได้ เลือกเองในกฎ: {n}', { n: luR.unmapped.join(', ') }));
+        break;
+      }
+      case 'auto-lib-del': {
+        var ldId = el.dataset.v;
+        askConfirm(L('ลบกฎนี้ออกจากคลังของทีม?'), L('กฎที่ถูกนำไปใช้ในโปรเจกต์แล้วไม่ได้รับผลกระทบ'), function () {
+          if (S.deleteLibraryRule(ldId)) { refreshAuto(); toast(L('ลบออกจากคลังแล้ว'), L('ย้อนกลับ'), 'undo'); } else denyToast();
+        }, { ok: L('ลบ') });
+        break;
+      }
       case 'auto-tpl-prev':   // Autos+Import — ตัวอย่างก่อน→หลังของเทมเพลต ไม่บันทึกอะไร
         if (global.Auto2.previewTpl(state.auto.pid, el.dataset.v)) refreshAuto();
         break;
