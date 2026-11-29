@@ -78,6 +78,16 @@
     return s;
   }
 
+  /** ช่วงวันเริ่ม–กำหนดส่งแบบ Asana: "3 – 7 ส.ค." (เดือนเดียวกัน) · "27 ก.ค. – 7 ส.ค." · มีวันเดียวก็แสดงวันเดียว */
+  function fmtSpan(t) {
+    var a = t && t.startOn, b = t && t.dueOn;
+    if (!a || !b || a === b) return fmtDate(b || a);
+    var fb = fmtDate(b), fa = fmtDate(a);
+    var sameMonth = a.slice(0, 7) === b.slice(0, 7);
+    if (sameMonth && /^\d/.test(fa) && /^\d/.test(fb)) return parseInt(a.slice(8, 10), 10) + ' – ' + fb;
+    return fa + ' – ' + fb;
+  }
+
   /* Sprint 1C — ปีต่อท้ายวันที่ใช้รูปเดียวทั้งแอป
    * ไทย: พ.ศ. สองหลัก "4 ธ.ค. 69" ตามที่คนไทยเขียนกันจริง (แบบเต็ม "4 ธันวาคม 2569" อยู่ใน fmtExact)
    * อังกฤษ: ปีเต็ม "30 Jun 2027" เพราะ "30 Jun 27" อ่านเป็นวันที่ 27 ได้
@@ -916,7 +926,7 @@
     }
     if (t.dueOn) {
       /* chip-due — จอแคบดึงกำหนดส่งขึ้นหน้าแถวที่สอง (Sprint 2A) เพราะเป็นป้ายที่คนมองหาก่อน */
-      h += '<span class="chip chip-due' + dueClass(t.dueOn, t.completed) + '">' + fmtDate(t.dueOn) +
+      h += '<span class="chip chip-due' + dueClass(t.dueOn, t.completed) + '">' + fmtSpan(t) +
         (t.dueTime ? ' ' + esc(t.dueTime) : '') + '</span>';
       /* Sprint 3 — เลื่อนมาแล้ว N ครั้ง (≥3 ไฮไลต์) */
       if (t.slips) h += '<span class="chip chip-slip' + (t.slips >= 3 ? ' hot' : '') + '">' + esc(L('เลื่อนมาแล้ว {n} ครั้ง', { n: t.slips })) + '</span>';
@@ -989,7 +999,7 @@
     }
     if (show('due') && t.dueOn) {
       foot += '<span class="chip card-edit' + dueClass(t.dueOn, t.completed) + '" data-act="edit-cell" data-cell="due" data-id="' +
-        id + '" title="' + L('เปลี่ยนกำหนดส่ง') + '">' + I('calendar', 11) + ' ' + fmtDate(t.dueOn) + '</span>';
+        id + '" title="' + L('เปลี่ยนกำหนดส่ง') + '">' + I('calendar', 11) + ' ' + fmtSpan(t) + '</span>';
     }
     if (show('subtasks') && size !== 's') {
       var subs = S.subtasks(t.id);
@@ -1052,7 +1062,7 @@
     /* งานของฉันไม่มีคอลัมน์ให้บอกว่าครบเมื่อไรหรืออยู่โปรเจกต์ไหน จึงเติมสองอย่างนี้บนการ์ด */
     if (opts.mine) {
       if (t.dueOn) {
-        foot += '<span class="chip' + dueClass(t.dueOn, t.completed) + '">' + fmtDate(t.dueOn) + '</span>';
+        foot += '<span class="chip' + dueClass(t.dueOn, t.completed) + '">' + fmtSpan(t) + '</span>';
       }
       var hp = S.projectsOfTask(t.id)[0];
       if (hp) {
@@ -1149,7 +1159,7 @@
     if (c.id === 'due') {
       return '<div class="td td-edit' + dueClass(t.dueOn, t.completed) +
         '" data-act="edit-cell" data-cell="due" data-id="' + id + '">' +
-        (t.dueOn ? '<span class="cell-txt">' + fmtDate(t.dueOn) + '</span>' : '<span class="cell-empty cell-date-empty" data-hint="+ ' + esc(L('เพิ่มวันที่')) + '"></span>') + '</div>';
+        (t.dueOn ? '<span class="cell-txt">' + fmtSpan(t) + '</span>' : '<span class="cell-empty cell-date-empty" data-hint="+ ' + esc(L('เพิ่มวันที่')) + '"></span>') + '</div>';
     }
     if (c.id === 'start') {
       return '<div class="td td-edit" data-act="edit-cell" data-cell="start" data-id="' + id + '">' +
