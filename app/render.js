@@ -2513,7 +2513,7 @@
           }
         });
         fields.forEach(function (fd) {
-          var edit = cs && fd.type !== 'rollup';
+          var edit = cs && S.pfCan() && fd.type !== 'rollup';   // เก็บตก 2 — ล็อกแอดมินครอบคลุมค่าฟิลด์
           h += '<span class="pfx-cell' + (edit ? ' ed' : '') + '"' + (edit ? ' data-act="pff-cell" data-pf="' + esc(f.id) +
             '" data-item="' + esc(it.id) + '" data-f="' + esc(fd.id) + '"' : '') + '>' + pfCellValue(f, fd, it) + '</span>';
         });

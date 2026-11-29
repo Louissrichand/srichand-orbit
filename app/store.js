@@ -12738,7 +12738,7 @@
   }
   function setPfValue(pfId, itemId, fid, v) {
     var f = portfolio(pfId), fd = f ? pfField(f, fid) : null;
-    if (!fd || fd.type === 'rollup' || !can('structure')) return false;
+    if (!fd || fd.type === 'rollup' || !pfCan()) return false;
     if (fd.type === 'number') v = (v === '' || v === null || v === undefined || isNaN(+v)) ? null : +v;
     if (v === '' || v === undefined) v = null;
     snapshot('แก้ค่าในพอร์ตโฟลิโอ');
@@ -13779,7 +13779,7 @@
    * f.archived { at, by } | null · f.templateIds[] · settings.pfAdminOnly
    * ====================================================================== */
   function pfAdminOnly() { return !!(db.settings && db.settings.pfAdminOnly); }
-  /** แก้ฟิลด์/คอลัมน์/แชร์/สมาชิก/เก็บพอร์ต — ปกติ = can('structure'); เปิดล็อกแล้วต้องเป็นแอดมิน */
+  /** แก้ฟิลด์/ค่าฟิลด์/คอลัมน์/แชร์/สมาชิก/เก็บพอร์ต — ปกติ = can('structure'); เปิดล็อกแล้วต้องเป็นแอดมิน */
   function pfCan() { return can('structure') && (!pfAdminOnly() || isAdmin()); }
   function setPfAdminOnly(v) {
     if (!isAdmin()) return false;
