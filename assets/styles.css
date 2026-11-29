@@ -6271,3 +6271,24 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
 .au2-card-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .as-guide { margin: 8px 0 10px 18px; padding: 0; line-height: 1.7; }
 .as-file-btn { cursor: pointer; }
+
+/* ===== UX review fixes (Nov 2026) ===== */
+/* UX#1 — บรรทัดตัวอย่างพิมพ์เร็ว + คำเตือนไม่พบชื่อ */
+.ask-quick-line { display: block; font-size: 12.5px; color: var(--fg); margin-top: 4px; }
+.ask-quick-warn { display: block; font-size: 12px; color: #B45309; margin-top: 3px; }
+:root[data-theme="dark"] .ask-quick-warn { color: #F5B454; }
+/* UX#14 — สร้างงานบนมือถือ = แผ่นล่าง ปุ่มสูง 44px */
+@media (max-width: 767px) {
+  .modal-backdrop:has(.m2a-sheet) { place-items: end stretch; padding: 0; }
+  .modal.m2a-sheet { max-width: none; border-radius: 16px 16px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+  .modal.m2a-sheet .m2a-chip { height: 44px; border-radius: 22px; padding: 0 16px; }
+}
+/* UX#2 — ช่องเลือกโผล่เมื่อชี้/มีงานที่เลือกอยู่ วงกลมทำเสร็จ 20px พื้นที่กด 32px การ์ดบอร์ดมีแค่วงกลม */
+.row .selbox, .tr .selbox { visibility: hidden; }
+.row:hover .selbox, .tr:hover .selbox, .row.sel .selbox, .tr.sel .selbox,
+#view:has(.selbox.on) .selbox, .selbox:focus-visible, body.m2a-sel .selbox { visibility: visible; }
+.card .selbox { display: none; }
+#view:has(.selbox.on) .card .selbox, body.m2a-sel .card .selbox { display: grid; }
+.check { width: 20px; height: 20px; flex-basis: 20px; position: relative; }
+.check::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
+.check.milestone::before { border-radius: 4px; }

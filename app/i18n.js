@@ -9,6 +9,10 @@
   'use strict';
 
   var EN = {
+    // UX review (Nov 2026)
+    'ไม่พบ “{n}” งานนี้จะเป็นของคุณ': 'No one named “{n}” — this task will be yours',
+    'พิมพ์ @ชื่อ หรือวันที่ (พรุ่งนี้ ศุกร์ 5 ธ.ค.) ต่อท้ายชื่องานได้': 'Add @name or a date (tomorrow, Fri, 5 Dec) after the task name',
+    'เลิกทำ': 'Undo', 'จันทร์': 'Mon',
     // Leftovers 2
     'รองานอื่นอยู่': 'Waiting on another task', 'งานที่รออยู่ปลดล็อกแล้ว: {t}': 'Unblocked — the task you were waiting on: {t}',
     'เพิ่มงานที่ต้องรอ': 'Add a blocking task', 'เรียงตามความสำคัญ': 'Sort by priority', 'เปลี่ยนความสำคัญ': 'Change priority',

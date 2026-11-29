@@ -2024,7 +2024,7 @@
     Object.keys(extra || {}).forEach(function (k) { attrs[k] = extra[k]; });
     attrs.name = q.name;
     if (q.dueOn) attrs.dueOn = q.dueOn;
-    if (projectId) { if (q.assigneeId) attrs.assigneeId = q.assigneeId; }
+    if (q.assigneeId) attrs.assigneeId = q.assigneeId;     // UX#1 — งานส่วนตัวก็ "@ชื่อ" มอบให้คนอื่นได้ (แบบ Asana)
     return { attrs: attrs, sectionId: projectId ? q.sectionId : null };
   }
   function quickHint(projectId) {
@@ -2035,18 +2035,23 @@
     box.className = "ask-quick";
     box.innerHTML = "<div class=\"ask-quick-tip\">" + R.esc(projectId
       ? L("พิมพ์ @ชื่อ #เซกชัน หรือวันที่ (พรุ่งนี้ ศุกร์ 5 ธ.ค.) ต่อท้ายชื่องานได้")
-      : L("พิมพ์วันที่ (พรุ่งนี้ ศุกร์ 5 ธ.ค.) ต่อท้ายชื่องานได้")) + "</div><div class=\"ask-quick-chips\"></div>";
+      : L("พิมพ์ @ชื่อ หรือวันที่ (พรุ่งนี้ ศุกร์ 5 ธ.ค.) ต่อท้ายชื่องานได้")) + "</div><div class=\"ask-quick-chips\"></div>";
     inp.parentNode.insertAdjacentElement("afterend", box);
     var chips = box.lastChild;
     inp.addEventListener("input", function () {
-      var v = inp.value.trim(), bits = [];
+      var v = inp.value.trim(), bits = [], q = { name: v }, warn = "";
       if (v) {
-        var q = S.quickAdd(v, projectId || null, !projectId);
-        if (projectId && q.assigneeId) { var qu = S.user(q.assigneeId); if (qu) bits.push(L("มอบให้ {who}", { who: qu.name })); }
+        q = S.quickAdd(v, projectId || null, !projectId);
+        if (q.assigneeId) { var qu = S.user(q.assigneeId); if (qu) bits.push(L("มอบให้ {who}", { who: qu.name })); }
         if (q.dueOn) bits.push(L("ส่ง {d}", { d: R.fmtDate(q.dueOn) }));
         if (projectId && q.sectionId) { var qs = S.section(projectId, q.sectionId); if (qs) bits.push(L("ใน {s}", { s: qs.name })); }
+        /* UX#1 — @ชื่อ ที่ไม่ตรงใคร: คง "@ชื่อ" ไว้ในชื่องาน และบอกตรง ๆ ว่างานจะเป็นของเรา */
+        var am = (" " + v).match(/\s@(\S+)/);
+        if (am && !q.assigneeId) warn = L("ไม่พบ “{n}” งานนี้จะเป็นของคุณ", { n: am[1] });
       }
-      chips.innerHTML = bits.map(function (b) { return "<span class=\"ask-quick-chip\">" + R.esc(b) + "</span>"; }).join("");
+      chips.innerHTML = (bits.length ? "<span class=\"ask-quick-line\">→ " + R.esc(q.name) + " · " + bits.map(R.esc).join(" · ") + "</span>" : "") +
+        (warn ? "<span class=\"ask-quick-warn\">" + R.esc(warn) + "</span>" : "");
+      inp.dispatchEvent(new CustomEvent("orbit:quickparse", { detail: { dueOn: v ? q.dueOn || null : null } }));
     });
   }
 
@@ -5555,7 +5560,7 @@
     S.updateTask(id, { completed: !was });
     var now = S.task(id);
     if (now && now.completed !== was) {
-      toast(now.completed ? L('ทำเสร็จแล้ว') : L('เปิดงานใหม่แล้ว'), L('ย้อนกลับ'), 'undo');
+      toast(now.completed ? L('ทำเสร็จแล้ว') : L('เปิดงานใหม่แล้ว'), L('เลิกทำ'), 'undo'); if (now.completed) armToast(5000);   // UX#2 — แบบ Asana 5 วิ
     }
   }
 

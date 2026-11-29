@@ -206,8 +206,10 @@
         qa = null;
         if (!v || !ctx) return;
         var qz = api.quickParse(v, ctx.pid, { dueOn: ctx.due.dueOn || null });   // Pre-pilot A — @ชื่อ #เซกชัน วันที่ ในชื่องาน
-        var made = ctx.pid
-          ? S.createTask(qz.attrs, ctx.pid, qz.sectionId || ctx.sec)
+        /* UX#1 — "@สมชาย" ในงานส่วนตัว = มอบให้สมชาย (ตัวอ่านเดียวกับเดสก์ท็อป) ไม่ใช่ตัดชื่อทิ้งแล้วเป็นงานของเรา */
+        var other = !ctx.pid && qz.attrs.assigneeId && qz.attrs.assigneeId !== me();
+        var made = ctx.pid || other
+          ? S.createTask(qz.attrs, ctx.pid, ctx.pid ? (qz.sectionId || ctx.sec) : null)
           : S.mtCreateTasks([qz.attrs.name], S.MT_RECENT, qz.attrs.dueOn ? { dueOn: qz.attrs.dueOn } : null)[0];
         if (!made) return;              // ด่านสร้างงานปฏิเสธ (ขึ้นข้อความแล้ว)
         lastNew = made.id;
@@ -218,6 +220,21 @@
       api.quickHint(p ? p.id : null);
       var field = document.querySelector('#modal .field');
       if (field) field.insertAdjacentHTML('afterend', dueChipsHtml(''));
+      /* UX#1 — วันที่ที่พิมพ์ในชื่อ ตรงกับปุ่มไหน ปุ่มนั้นติดสี */
+      var ai = document.getElementById('askInput');
+      if (ai) ai.addEventListener('orbit:quickparse', function (e) {
+        var d = e.detail && e.detail.dueOn, cur = '';
+        if (!d && qa && qa.due.dueOn) return;          // ไม่ได้พิมพ์วัน = คงปุ่มที่กดเลือกไว้
+        if (d) DUE_CHOICES.forEach(function (c) { if (c[0] && !cur && dueOf(c[0]) === d) cur = c[0]; });
+        Array.prototype.forEach.call(document.querySelectorAll('.m2a-qa-due button'), function (b) {
+          var on = d ? !!cur && b.dataset.v === cur : b.dataset.v === '';
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+      });
+      /* UX#14 — บนมือถือหน้าต่างสร้างงานเป็นแผ่นเลื่อนขึ้นจากล่าง (ปิดหน้าต่างเปิดใหม่ = คลาสหายเอง) */
+      var md = document.getElementById('modal');
+      if (md) md.classList.add('m2a-sheet');
     }
     function dueChipsHtml(cur) {
       return '<div class="m2a-qa-due" role="group" aria-label="' + esc(L('กำหนดส่ง')) + '">' +
@@ -225,7 +242,7 @@
           var d = dueOf(c[0]);
           return '<button type="button" class="m2a-chip' + (c[0] === cur ? ' on' : '') + '" data-act="m2a-qa-due" data-v="' +
             c[0] + '" aria-pressed="' + (c[0] === cur) + '">' + esc(L(c[1])) +
-            (d && c[0] === 'nextweek' ? '<em>' + esc(api.R.fmtDate(d)) + '</em>' : '') + '</button>';
+            (d && c[0] === 'nextweek' ? '<em>' + esc(d === dueOf('tomorrow') ? L('จันทร์') : api.R.fmtDate(d)) + '</em>' : '') + '</button>';
         }).join('') + '</div>';
     }
     /* แตะปุ่มวันแล้วช่องชื่อไม่เสียโฟกัส — แป้นพิมพ์มือถือไม่หุบลงแล้วเด้งขึ้นใหม่ */
