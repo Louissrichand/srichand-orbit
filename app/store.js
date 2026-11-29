@@ -12672,6 +12672,7 @@
     s.msPercent = s.msTotal ? Math.round(s.msDone * 100 / s.msTotal) : 0;
     s.status = it.o.status ? it.o.status.state : null;
     s.owner = it.o.owner || null;
+    s.priority = it.o.priority || null;
     return s;
   }
 
@@ -12932,6 +12933,94 @@
     return true;
   }
   /** อัปเดตสถานะพอร์ตโฟลิโอพร้อมข้อความ (แท็บความคืบหน้า) */
+  /** Asana-style roll-up ของพอร์ตโฟลิโอ: สถานะล่าสุดของแต่ละโปรเจกต์ + ที่เปลี่ยนตั้งแต่รอบก่อน + สถานะที่แนะนำ (แย่สุดของลูก) */
+  function pfRollup(pfId) {
+    var f = portfolio(pfId);
+    if (!f) return null;
+    var since = (f.status && f.status.at) || '';
+    var rank = { on_track: 0, on_hold: 0, complete: 0, at_risk: 1, off_track: 2 };
+    var worst = null, rows = [];
+    allProjectsUnder(pfId).forEach(function (p) {
+      var st = projectStats(p.id), log = p.statusLog || [], state = p.status ? p.status.state : null;
+      var chg = null;
+      for (var i = log.length - 1; i >= 0; i--) {
+        if (since && log[i].at && log[i].at > since) { chg = { from: i > 0 ? log[i - 1].state : null, to: log[i].state }; }
+        else break;
+      }
+      if (chg && chg.from === chg.to) chg = null;
+      if (state && rank[state] !== undefined && (worst === null || rank[state] > rank[worst])) worst = state;
+      rows.push({ p: p, state: state, percent: st.percent, overdue: st.overdue, done: st.done, total: st.total, chg: chg });
+    });
+    var lbl = function (id) { var x = PROJECT_STATES.filter(function (y) { return y.id === id; })[0]; return x ? x.label : id; };
+    var tot = rows.reduce(function (a, r) { a.t += r.total; a.d += r.done; a.o += r.overdue; return a; }, { t: 0, d: 0, o: 0 });
+    var lines = ['ภาพรวม: ' + rows.length + ' โปรเจกต์ · เสร็จ ' + (tot.t ? Math.round(tot.d * 100 / tot.t) : 0) + '% · เลยกำหนด ' + tot.o + ' งาน'];
+    rows.forEach(function (r) {
+      lines.push('- ' + r.p.name + ': ' + (r.state ? lbl(r.state) : 'ยังไม่รายงาน') + ' (' + r.percent + '%' + (r.overdue ? ', เลยกำหนด ' + r.overdue : '') + ')' +
+        (r.chg ? ' [เปลี่ยนจาก ' + (r.chg.from ? lbl(r.chg.from) : 'ไม่มี') + ' เป็น ' + lbl(r.chg.to) + ']' : ''));
+    });
+    return { suggested: worst, rows: rows, text: lines.join('\n'), since: since };
+  }
+
+  /** Portfolio timeline: ลากแถบเพื่อเปลี่ยนวันเริ่ม/กำหนดส่งของโปรเจกต์ (startOn/dueOn) */
+  function pfSetDates(pid, from, to) {
+    var p = project(pid);
+    if (!p || !can('structure') || !canInProject(pid, 'edit')) return false;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return false;
+    if (to < from) { var x = from; from = to; to = x; }
+    snapshot('เลื่อนวันโปรเจกต์จากไทม์ไลน์พอร์ตโฟลิโอ');
+    p.startOn = from; p.dueOn = to;
+    commit();
+    return true;
+  }
+  /** ทำพร้อมกันหลายรายการในรายการพอร์ตโฟลิโอ: status / owner / priority / remove (ids = id ของโปรเจกต์หรือพอร์ตย่อย) */
+  function pfBulk(pfId, ids, op, val) {
+    var f = portfolio(pfId);
+    if (!f || !can('structure') || !ids || !ids.length) return 0;
+    snapshot('แก้หลายรายการในพอร์ตโฟลิโอ');
+    var n = 0;
+    ids.forEach(function (id) {
+      var isPf = /^pf_/.test(id), o = isPf ? portfolio(id) : project(id);
+      if (!o) return;
+      if (op === 'remove') {
+        if (isPf) { if (f.portfolioIds) f.portfolioIds = f.portfolioIds.filter(function (x) { return x !== id; }); }
+        else f.projectIds = f.projectIds.filter(function (x) { return x !== id; });
+      } else if (op === 'owner') o.owner = val || null;
+      else if (op === 'priority') o.priority = PRIORITIES.some(function (x) { return x.id === val; }) && val !== 'none' ? val : null;
+      else if (op === 'status') {
+        if (!PROJECT_STATES.some(function (x) { return x.id === val; })) return;
+        if (isPf) { o.status = { state: val, text: (o.status && o.status.text) || '', by: db.currentUserId, at: new Date().toISOString() }; }
+        else {
+          if (!canInProject(id, 'edit')) return;
+          o.status = { state: val, text: (o.status && o.status.text) || '', by: db.currentUserId, at: new Date().toISOString() };
+          o.statusLog = (o.statusLog || []).concat([{ id: uid('ps'), state: val, text: '', by: db.currentUserId, at: o.status.at, replies: [] }]).slice(-30);
+        }
+      } else return;
+      n++;
+    });
+    commit();
+    return n;
+  }
+  /** งานทั้งหมดในพอร์ต (รวมพอร์ตย่อย) เฉพาะที่มองเห็น พร้อมตัวกรอง { assignee, due: overdue|week|none|any, done: open|done|all, project } */
+  function pfAllTasks(pfId, flt) {
+    flt = flt || {};
+    var td = today(), wk = addDays(td, 7), seen = {}, out = [];
+    allProjectsUnder(pfId).forEach(function (p) {
+      if (flt.project && flt.project !== p.id) return;
+      tasksInProject(p.id).forEach(function (x) {
+        var t = x.task;
+        if (seen[t.id] || !canSeeTask(t.id)) return;
+        seen[t.id] = true;
+        if (flt.done === 'done' ? !t.completed : flt.done !== 'all' && t.completed) return;
+        if (flt.assignee === '__none') { if (t.assigneeId) return; }
+        else if (flt.assignee && t.assigneeId !== flt.assignee) return;
+        if (flt.due === 'overdue' ? !(t.dueOn && t.dueOn < td && !t.completed) : flt.due === 'week' ? !(t.dueOn && t.dueOn >= td && t.dueOn <= wk) : flt.due === 'none' ? !!t.dueOn : false) return;
+        out.push({ task: t, project: p });
+      });
+    });
+    out.sort(function (a, b) { var da = a.task.dueOn || '9999', db2 = b.task.dueOn || '9999'; return da < db2 ? -1 : da > db2 ? 1 : 0; });
+    return out;
+  }
+
   function postPortfolioUpdate(pfId, state, text) {
     if (!portfolio(pfId) || !can('structure') || !PROJECT_STATES.some(function (x) { return x.id === state; })) return false;
     /* Sprint 2B — แจ้งผู้ติดตามอยู่ใน setPortfolioStatus แล้ว (เดิมแจ้งเจ้าของซ้ำที่นี่) */
@@ -13644,7 +13733,7 @@
     pfDefaultView: pfDefaultView, pfFillView: pfFillView, pfFilterFields: pfFilterFields, pfItemValue: pfItemValue,
     pfViewItems: pfViewItems, pfViewGroups: pfViewGroups, pfView: pfView, setPfView: setPfView,
     pfSavedView: pfSavedView, pfSaveView: pfSaveView, pfUpdateView: pfUpdateView, pfDeleteView: pfDeleteView,
-    pfSetDefaultTab: pfSetDefaultTab, postPortfolioUpdate: postPortfolioUpdate
+    pfSetDefaultTab: pfSetDefaultTab, postPortfolioUpdate: postPortfolioUpdate, pfRollup: pfRollup, pfSetDates: pfSetDates, pfBulk: pfBulk, pfAllTasks: pfAllTasks
   };
   Object.keys(X4A).forEach(function (k) { global.Store[k] = X4A[k]; });
   /* 4a ส่วนที่ 2 — เป้าหมาย */
