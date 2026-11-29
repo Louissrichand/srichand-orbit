@@ -12776,7 +12776,7 @@
   }
   function removePortfolioFromPortfolio(parentId, childId) {
     var f = portfolio(parentId);
-    if (!f || f.portfolioIds.indexOf(childId) < 0) return false;
+    if (!f || !pfCan() || f.portfolioIds.indexOf(childId) < 0) return false;
     snapshot('ถอดพอร์ตโฟลิโอย่อย');
     f.portfolioIds = f.portfolioIds.filter(function (x) { return x !== childId; });
     commit();

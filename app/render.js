@@ -636,7 +636,7 @@
         (dndOn ? I('moon', 15) : I('more')) + '</button>';
     } else if (route.type === 'portfolio') {
       h += followBtn('portfolio', route.id);          // Sprint 2B
-      h += '<button class="btn btn-primary" data-act="pf-add" data-pf="' + esc(route.id) + '">' +
+      if (S.pfCan()) h += '<button class="btn btn-primary" data-act="pf-add" data-pf="' + esc(route.id) + '">' +
            L('+ เพิ่มเข้าพอร์ต') + '</button>';
       h += '<button class="btn btn-ghost" data-act="pf-menu" data-id="' + esc(route.id) +
            '" title="' + L('เมนูพอร์ตโฟลิโอ') + '">' + I('more') + '</button>';
@@ -1923,7 +1923,7 @@
       /* 3c — ช่องเขียนแบบมีรูปแบบ @อ้างถึงคนได้ และแนบไฟล์ (≤ 2 MB ต่อไฟล์) */
       h += '<div class="msg-new">' +
         '<input id="msgTitle" class="inp" placeholder="' + L('หัวเรื่อง (ไม่ใส่ก็ได้)') + '">' +
-        msgComposer('mn:' + projectId, projectId, '', L('เขียนประกาศถึงทุกคนในโปรเจกต์นี้… พิมพ์ @ เพื่ออ้างถึง')) +
+        msgComposer('mn:' + projectId, projectId, '', L(/^pf_/.test(projectId) ? 'เขียนประกาศถึงทุกคนในพอร์ตโฟลิโอนี้… พิมพ์ @ เพื่ออ้างถึง' : 'เขียนประกาศถึงทุกคนในโปรเจกต์นี้… พิมพ์ @ เพื่ออ้างถึง')) +
         pendingFiles(ui, 'new') +
         '<div class="msg-actions">' +
         '<button class="btn btn-sm btn-ghost" data-act="msg-file" data-k="new">' + I('paperclip', 13) + ' ' + L('แนบไฟล์') + '</button>' +
@@ -1942,7 +1942,7 @@
 
     if (!feed.length) {
       h += '<div class="ovw-empty" style="padding:24px 2px">' +
-        L('ยังไม่มีประกาศ ใช้ที่นี่สำหรับเรื่องที่เป็นของทั้งโปรเจกต์ ไม่ใช่ของงานชิ้นใดชิ้นหนึ่ง') +
+        L(/^pf_/.test(projectId) ? 'ยังไม่มีประกาศ ใช้ที่นี่สำหรับเรื่องที่เป็นของทั้งพอร์ตโฟลิโอ ไม่ใช่ของโปรเจกต์ใดโปรเจกต์หนึ่ง' : 'ยังไม่มีประกาศ ใช้ที่นี่สำหรับเรื่องที่เป็นของทั้งโปรเจกต์ ไม่ใช่ของงานชิ้นใดชิ้นหนึ่ง') +
         '</div>';
       return h + '</div>';
     }
@@ -2405,7 +2405,7 @@
       pfSel('pfb-status', '', [['', L('ตั้งสถานะ…')]].concat(S.PROJECT_STATES.map(function (x) { return [x.id, L(x.label)]; }))) +
       pfSel('pfb-owner', '', [['', L('ตั้งเจ้าของ…')], ['__clear', L('ล้างเจ้าของ')]].concat(users.map(function (u) { return [u.id, u.name]; }))) +
       pfSel('pfb-priority', '', [['', L('ตั้งความสำคัญ…')]].concat(S.PRIORITIES.map(function (x) { return [x.id, L(x.label)]; }))) +
-      '<button class="btn btn-sm" data-act="pfb-remove" data-pf="' + esc(f.id) + '">' + I('close', 13) + ' ' + L('ถอดออกจากพอร์ต') + '</button>' +
+      (S.pfCan() ? '<button class="btn btn-sm" data-act="pfb-remove" data-pf="' + esc(f.id) + '">' + I('close', 13) + ' ' + L('ถอดออกจากพอร์ต') + '</button>' : '') +
       '<span class="grow"></span><button class="btn btn-sm btn-ghost" data-act="pfb-clear">' + L('ยกเลิกการเลือก') + '</button></div>';
   }
 
@@ -2517,7 +2517,7 @@
           h += '<span class="pfx-cell' + (edit ? ' ed' : '') + '"' + (edit ? ' data-act="pff-cell" data-pf="' + esc(f.id) +
             '" data-item="' + esc(it.id) + '" data-f="' + esc(fd.id) + '"' : '') + '>' + pfCellValue(f, fd, it) + '</span>';
         });
-        h += '<span>' + (cs ? '<button class="icon-btn" data-act="' + (it.kind === 'portfolio' ? 'pf-unnest' : 'pf-remove') +
+        h += '<span>' + (cs && S.pfCan() ? '<button class="icon-btn" data-act="' + (it.kind === 'portfolio' ? 'pf-unnest' : 'pf-remove') +
           '" data-pf="' + esc(f.id) + '" data-id="' + esc(it.id) + '" title="' + L('ถอดออกจากพอร์ตโฟลิโอ') + '">' + I('close', 14) + '</button>' : '') + '</span>';
         h += '</div>';
       });
@@ -2543,8 +2543,8 @@
     h += '</div></div>';
     /* Sprint 2C — ตารางกว้าง ~1,360px อ่านบนแท็บเล็ต/มือถือไม่ได้ จอ ≤ 900px สลับเป็นการ์ดทีละโปรเจกต์ (CSS เลือกแสดง) */
     h += global.Render.pfCards(f, all);
-    h += '<div class="pfx-adds"><button class="pf-add" data-act="pf-add" data-pf="' + esc(f.id) + '">' + I('plus', 15) + ' ' +
-      L('เพิ่มโปรเจกต์หรือพอร์ตโฟลิโอ') + '</button></div>';
+    h += '<div class="pfx-adds">' + (S.pfCan() ? '<button class="pf-add" data-act="pf-add" data-pf="' + esc(f.id) + '">' + I('plus', 15) + ' ' +
+      L('เพิ่มโปรเจกต์หรือพอร์ตโฟลิโอ') + '</button>' : '') + '</div>';
     return h;
   }
 
