@@ -662,7 +662,7 @@
       var tp = S.project(route.id);
       var canStruct = S.canStructureProject(route.id);
       var onViews = S.projectViews(route.id);
-      var defTab = tp && tp.defaultTab && S.savedView(route.id, tp.defaultTab) ? tp.defaultTab
+      var defTab = tp && tp.defaultTab && S.defaultTabTarget(route.id) ? tp.defaultTab
         : ((tp && tp.defaultView) || onViews[0]);
       /* Add tab — แถวแท็บเรียงตาม project.tabOrder (ลากสลับได้) ครบสี่แบบ: ในตัว · ที่บันทึกไว้ · หน้า · สื่อฝัง
        * แท็บที่บันทึกเป็นของทั้งโปรเจกต์ ทุกคนเห็นเหมือนกัน แต่ตัวกรอง "ฉัน" ตีความตามคนที่เปิดดู */
@@ -897,6 +897,12 @@
   }
 
   /** ป้ายสถานะย่อย ๆ ที่ใช้ทั้งในแถวและการ์ด */
+  /** เก็บตก 2 — ป้าย "รองานอื่นอยู่" เมื่อมีงานที่บล็อกอยู่ยังไม่เสร็จ (แบบ Asana) */
+  function blockedChip(t) {
+    if (t.completed || !S.isBlocked(t.id)) return '';
+    return '<span class="chip blocked" title="' + L('รองานอื่นให้เสร็จก่อน') + '">' + I('blocked', 11) + ' ' + L('รองานอื่นอยู่') + '</span>';
+  }
+
   function badges(t, opts) {
     var h = statusPill(t);
     if (t.type === 'milestone') h += '<span class="chip">' + I('diamond', 11) + ' ' + L('หมุดหมาย') + '</span>';
@@ -905,9 +911,7 @@
       h += '<span class="approval-pill" style="background:' + a.color + '22;color:' + a.color +
         '">' + esc(L(a.label)) + '</span>';
     }
-    if (!t.completed && S.isBlocked(t.id)) {
-      h += '<span class="chip blocked" title="' + L('รองานอื่นให้เสร็จก่อน') + '">' + I('blocked', 11) + ' ' + L('ถูกบล็อก') + '</span>';
-    }
+    h += blockedChip(t);
     if (t.recur) h += '<span class="chip recur" title="' + L('ทำซ้ำ') + '">' + I('repeat', 11) + ' ' + esc(recurLabel(t.recur)) + '</span>';
 
     var subs = S.subtasks(t.id);
@@ -1000,7 +1004,7 @@
     h += checkbox(t) + '<span class="nm" data-dbl="rename" data-id="' + id + '" title="' +
       L('ดับเบิลคลิกเพื่อเปลี่ยนชื่อ') + '">' + esc(t.name) + '</span>' + approvalIcon(t) + '</div>';
 
-    var foot = statusPill(t);
+    var foot = statusPill(t) + blockedChip(t);
     if (show('priority') && S.taskShowsPriority(t) && size !== 's') {
       foot += '<span class="chip" style="background:' + pr.color + '22;color:' + pr.color +
         '"><span class="swatch" style="background:' + pr.color + '"></span>' + L(pr.label) + '</span>';
@@ -1052,7 +1056,7 @@
     h += (opts.dots ? newDot(t) : '') + checkbox(t) + '<span class="nm">' + esc(t.name) + '</span>' +
       approvalIcon(t) + '</div>';
 
-    var foot = '';
+    var foot = blockedChip(t);
     if (S.taskShowsPriority(t)) {
       foot += '<span class="chip" style="background:' + pr.color + '22;color:' + pr.color +
         '"><span class="swatch" style="background:' + pr.color + '"></span>' + L(pr.label) + '</span>';
@@ -2165,10 +2169,18 @@
     }
 
     if (layout === 'list') {
+      var psort = S.pref('projectsSort') === 'desc' ? 'desc' : S.pref('projectsSort') === 'asc' ? 'asc' : '';   // เก็บตก 2
+      if (psort) {
+        all = all.map(function (p, i) { return { p: p, i: i }; }).sort(function (a, b) {
+          var d = S.priRank(a.p.priority || 'none') - S.priRank(b.p.priority || 'none');
+          return (psort === 'desc' ? -d : d) || a.i - b.i;
+        }).map(function (x) { return x.p; });
+      }
       h += '<div class="pjx-table" role="table">';
       h += '<div class="pjx-tr pjx-th" role="row">' +
         '<span role="columnheader">' + L('ชื่อ') + '</span>' +
         '<span role="columnheader" title="' + esc(L('สถานะล่าสุดที่เจ้าของโปรเจกต์รายงาน ไม่ใช่ความคืบหน้าอัตโนมัติ')) + '">' + L('สถานะ') + ' <span class="fld-info">ⓘ</span></span>' +
+        '<span role="columnheader" class="c-prio"><button class="pjx-sort" data-act="pjx-sort" title="' + esc(L('เรียงตามความสำคัญ')) + '">' + L('ความสำคัญ') + (psort ? ' ' + I(psort === 'desc' ? 'arrowDown' : 'arrowUp', 11) : '') + '</button></span>' +
         '<span role="columnheader" class="c-prog">' + L('ความคืบหน้า') + '</span>' +
         '<span role="columnheader" class="c-due">' + L('กำหนดส่ง') + '</span>' +
         '<span role="columnheader" class="c-owner">' + L('เจ้าของ') + '</span>' +
@@ -2185,6 +2197,11 @@
             star(p) + '</span>' +
           '<span role="cell" class="c-st">' + statusPill(p) +
             (s.overdue ? '<span class="chip due-over">' + esc(L('{n} งานเลยกำหนด', { n: s.overdue })) + '</span>' : '') + '</span>' +
+          '<span role="cell" class="c-prio">' + (function () {
+            var pr = p.priority ? prio(p.priority) : null, ed = S.can('structure') && S.canInProject(p.id, 'edit');
+            return '<span class="pfx-cell' + (ed ? ' ed' : '') + '"' + (ed ? ' data-act="pf-prio" data-id="' + esc(p.id) + '" title="' + esc(L('เปลี่ยนความสำคัญ')) + '"' : '') + '>' +
+              (pr ? '<span class="chip" style="background:' + pr.color + '22;color:' + pr.color + '">' + esc(L(pr.label)) + '</span>' : '<span class="pf-none">—</span>') + '</span>';
+          })() + '</span>' +
           '<span role="cell" class="c-prog">' + progress(p, s) + '</span>' +
           '<span role="cell" class="c-due' + (late ? ' late' : '') + '">' + (p.dueOn ? esc(fmtDate(p.dueOn)) : '<span class="pf-none">—</span>') + '</span>' +
           '<span role="cell" class="c-owner">' + (owner ? avatar(owner, 'sm') + '<span class="on">' + esc(owner.name) + '</span>' : '<span class="pf-none">—</span>') + '</span>' +
@@ -2496,7 +2513,7 @@
           }
         });
         fields.forEach(function (fd) {
-          var edit = cs && fd.type !== 'rollup';
+          var edit = cs && S.pfCan() && fd.type !== 'rollup';   // เก็บตก 2 — ล็อกแอดมินครอบคลุมค่าฟิลด์
           h += '<span class="pfx-cell' + (edit ? ' ed' : '') + '"' + (edit ? ' data-act="pff-cell" data-pf="' + esc(f.id) +
             '" data-item="' + esc(it.id) + '" data-f="' + esc(fd.id) + '"' : '') + '>' + pfCellValue(f, fd, it) + '</span>';
         });
@@ -3795,7 +3812,7 @@
     var nf = mtFilterCount(v);
     h += '<button class="vtb-btn' + (nf ? ' on' : '') + '" data-act="mt-filter" title="' + L('ตัวกรอง') + '">' +
       I('filter', 14) + '<span>' + L('ตัวกรอง') + (nf ? ': ' + nf : '') + '</span>' +
-      (nf ? '<span class="vtb-n">' + nf + '</span><span class="vtb-x" data-act="mt-filter-clear" title="' +
+      (nf ? '<span class="vtb-x" data-act="mt-filter-clear" title="' +
         L('ล้างตัวกรอง') + '">' + I('close', 11) + '</span>' : '') + '</button>';
     if (v.mode === 'list' || v.mode === 'board') {
       var sortOn = v.sort && v.sort !== 'manual';
