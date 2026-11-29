@@ -988,6 +988,19 @@
     'เลยกำหนด {n}': '{n} overdue',
     'ยังไม่มีโปรเจกต์ไหนที่มีวันที่': 'No project has dates yet',
     'ไม่มีวันที่': 'No dates',
+    // Portfolios 2
+    'ใส่สีตาม': 'Colour by', 'แสดงที่เก็บแล้ว': 'Show archived', 'พอร์ตโฟลิโอนี้ถูกเก็บแล้ว': 'This portfolio is archived',
+    'เก็บพอร์ตโฟลิโอ': 'Archive portfolio', 'คืนค่าพอร์ตโฟลิโอ': 'Restore portfolio',
+    'เก็บพอร์ตโฟลิโอแล้ว': 'Portfolio archived', 'คืนค่าพอร์ตโฟลิโอแล้ว': 'Portfolio restored',
+    'เทมเพลตโปรเจกต์ของพอร์ต…': 'Portfolio project templates…', 'เทมเพลตโปรเจกต์ของพอร์ต': 'Portfolio project templates',
+    'เลือกเทมเพลตที่ใช้สร้างโปรเจกต์ใหม่ในพอร์ตนี้ โปรเจกต์ที่สร้างจะถูกเพิ่มเข้าพอร์ตอัตโนมัติ': 'Choose the templates used to create new projects in this portfolio. New projects are added to it automatically.',
+    'บันทึกเทมเพลตของพอร์ตแล้ว': 'Portfolio templates saved',
+    'ให้เฉพาะแอดมินปรับแต่ง/แชร์พอร์ตโฟลิโอ': 'Only admins can customise/share portfolios',
+    'เมื่อเปิด เฉพาะแอดมินที่เปลี่ยนฟิลด์ คอลัมน์ การแชร์ สมาชิก และเก็บพอร์ตได้ คนอื่นยังดูและโพสต์อัปเดตสถานะได้':
+      'When on, only admins can change fields, columns, sharing, members and archive. Everyone else can still view and post status updates.',
+    'ได้เก็บพอร์ตโฟลิโอ': 'archived a portfolio', 'ได้คืนค่าพอร์ตโฟลิโอ': 'restored a portfolio',
+    'ได้ตั้งเทมเพลตของพอร์ตโฟลิโอ': 'set a portfolio\u2019s templates', 'ได้ตั้งสิทธิ์ปรับแต่งพอร์ตโฟลิโอเป็น': 'set portfolio customisation to',
+    'ได้ตั้งความสำคัญโปรเจกต์': 'set a project\u2019s priority', 'ตั้งสิทธิ์ปรับแต่งพอร์ตโฟลิโอ': 'Set portfolio customisation',
     // Portfolios
     'ทุกสถานะ': 'All statuses', 'ทุกเจ้าของ': 'All owners',
     'ไม่มีโปรเจกต์ที่ตรงกับตัวกรอง': 'No projects match the filters',

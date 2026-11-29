@@ -395,7 +395,7 @@
         go('portfolios', route.type === 'portfolios', 'grid', 'พอร์ตโฟลิโอ') +
         go('reports', route.type === 'reports' || route.type === 'report', 'chart', 'รายงาน'));
       /* พอร์ตโฟลิโอ ซ่อนหัวข้อทั้งก้อนถ้ายังไม่มีและสร้างไม่ได้ ไม่งั้นมีหัวข้อว่าง */
-      var pfs = S.portfolios();
+      var pfs = S.portfolios().filter(function (f) { return !f.archived || global.Render.pfShowArch || (route.type === 'portfolio' && route.id === f.id); });
       if (pfs.length || S.can('structure')) {
         p += '<div class="sb-section"><div class="sb-label">' + L('พอร์ตโฟลิโอ') +
           (S.can('structure') ? '<button data-act="new-portfolio" title="' + L('สร้างพอร์ตโฟลิโอ') + '">+</button>' : '') + '</div>' +
@@ -2314,6 +2314,10 @@
     tab = tab || 'list';
 
     var h = '<div class="pf">';
+    if (f.archived) {
+      h += '<div class="pf-hidden pf-arch-bar">' + I('archive', 14) + '<span class="grow">' + L('พอร์ตโฟลิโอนี้ถูกเก็บแล้ว') + '</span>' +
+        (S.pfCan() ? '<button class="btn btn-sm" data-act="pf-restore" data-id="' + esc(f.id) + '">' + L('คืนค่า') + '</button>' : '') + '</div>';
+    }
 
     /* แถบสรุปมีทุกแท็บ เพราะเป็นคำตอบที่คนเปิดพอร์ตโฟลิโอมาหา */
     h += '<div class="pf-kpis">';
@@ -2392,8 +2396,9 @@
     h += '<button class="vtb-btn' + (grp ? ' on' : '') + '" data-act="pfv-opts" data-page="group">' + I('grid', 14) + ' ' +
       L('จัดกลุ่ม') + '</button>';
     h += '<button class="vtb-btn" data-act="pfv-opts" data-page="cols">' + I('menu', 14) + ' ' + L('เซกชัน') + '</button>';
-    if (cs) h += '<button class="vtb-btn" data-act="pff-manage" data-id="' + esc(f.id) + '">' + I('hash', 14) + ' ' + L('ฟิลด์') + '</button>';
+    if (S.pfCan()) h += '<button class="vtb-btn" data-act="pff-manage" data-id="' + esc(f.id) + '">' + I('hash', 14) + ' ' + L('ฟิลด์') + '</button>';
     h += '<span class="grow"></span>';
+    cs = S.pfCan();
     if (cs && ui.sv && ui.dirty) {
       h += '<button class="btn btn-sm" data-act="pfv-discard">' + L('ทิ้งการเปลี่ยนแปลง') + '</button>' +
         '<button class="btn btn-sm btn-primary" data-act="pfv-update">' + L('บันทึกมุมมอง') + '</button>';
@@ -2467,7 +2472,12 @@
           else if (k === 'msprog') h += '<span class="pf-prog">' + (s.msTotal ? pfProgress(s.msPercent, 'var(--ok)') +
             '<span class="pf-msn">' + s.msDone + '/' + s.msTotal + '</span>' : '<span class="pf-none">' + L('ไม่มีหมุดหมาย') + '</span>') + '</span>';
           else if (k === 'owner') h += '<span>' + (owner ? avatar(owner, 'sm') + '<span class="pf-owner">' + esc(owner.name) + '</span>' : '<span class="pf-none">—</span>') + '</span>';
-          else if (k === 'priority') { var pp = s.priority ? prio(s.priority) : null; h += '<span>' + (pp ? '<span class="chip" style="background:' + pp.color + '22;color:' + pp.color + '">' + esc(L(pp.label)) + '</span>' : '<span class="pf-none">—</span>') + '</span>'; }
+          else if (k === 'priority') {
+            var pp = s.priority ? prio(s.priority) : null;
+            var pEd = cs && it.kind === 'project' && S.canInProject(it.id, 'edit');   // Portfolios 2 — คลิกเซลล์เพื่อแก้ความสำคัญ
+            h += '<span class="pfx-cell' + (pEd ? ' ed' : '') + '"' + (pEd ? ' data-act="pf-prio" data-id="' + esc(it.id) + '"' : '') + '>' +
+              (pp ? '<span class="chip" style="background:' + pp.color + '22;color:' + pp.color + '">' + esc(L(pp.label)) + '</span>' : '<span class="pf-none">—</span>') + '</span>';
+          }
           else if (k === 'due') h += '<span class="' + (s.due ? dueClass(s.due, false) : '') + '">' + (s.due ? fmtDate(s.due) : '<span class="pf-none">—</span>') + '</span>';
           else if (k === 'overdue') h += '<span class="' + (s.overdue ? 'pf-bad' : 'pf-none') + '">' + (s.overdue || '—') + '</span>';
           else if (k === 'goals') {
@@ -2550,8 +2560,25 @@
     }).join('') + '</select>';
   }
 
+  /* Portfolios 2 — ซูมไทม์ไลน์ (px ต่อวัน) + ใส่สีตามฟิลด์ */
+  var PF_ZOOMS = [['week', 'สัปดาห์', 14], ['month', 'เดือน', 6], ['quarter', 'ไตรมาส', 2.4], ['year', 'ปี', 0.9]];
+  function pfTlColor(f, p, cb) {
+    if (cb === 'owner') { var u = p.owner ? S.user(p.owner) : null; return u ? { c: u.color, k: u.id, n: u.name } : { c: '#9ca0a8', k: '', n: L('ยังไม่มอบหมาย') }; }
+    if (cb === 'priority') { var pr = p.priority && p.priority !== 'none' ? prio(p.priority) : null; return pr ? { c: pr.color, k: pr.id, n: L(pr.label) } : { c: '#9ca0a8', k: '', n: L('ไม่ระบุ') }; }
+    if (cb.indexOf('f:') === 0) {
+      var fd = S.pfField(f, cb.slice(2)), v = fd ? (f.values[p.id] || {})[fd.id] : null;
+      var o = v ? (fd.options || []).filter(function (x) { return x.name === v; })[0] : null;
+      return o ? { c: o.color || '#9ca0a8', k: o.name, n: o.name } : { c: '#9ca0a8', k: '', n: L('ว่าง') };
+    }
+    var stt = p.status ? projectState(p.status.state) : null;
+    return stt ? { c: stt.color, k: stt.id, n: L(stt.label) } : { c: p.color, k: '', n: L('ยังไม่รายงาน') };
+  }
+
   function pfTimeline(f, list, ui) {
     var tl = (ui && ui.tl) || {}, cs = S.can('structure');
+    var cb = tl.cb || 'status';
+    if (cb.indexOf('f:') === 0 && !S.pfField(f, cb.slice(2))) cb = 'status';
+    var zi = Math.max(0, PF_ZOOMS.map(function (z) { return z[0]; }).indexOf(tl.zoom || 'month'));
     var owners = {};
     list.forEach(function (p) { if (p.owner) owners[p.owner] = true; });
     var fl = list.filter(function (p) {
@@ -2562,7 +2589,13 @@
     var bar0 = '<div class="vtb pfx-tb">' + I('filter', 14) + ' ' +
       pfSel('pftl-st', tl.st || '', [['', L('ทุกสถานะ')]].concat(S.PROJECT_STATES.map(function (x) { return [x.id, L(x.label)]; }), [['__none', L('ยังไม่รายงาน')]])) +
       pfSel('pftl-ow', tl.ow || '', [['', L('ทุกเจ้าของ')]].concat(Object.keys(owners).map(function (u) { return [u, (S.user(u) || {}).name || u]; }))) +
-      '<span class="grow"></span><span class="pf-none">' + (cs ? L('ลากแถบเพื่อเลื่อนวัน ลากขอบเพื่อปรับช่วง') : '') + '</span></div>';
+      '<span class="pf-tl-cb">' + L('ใส่สีตาม') + '</span>' +
+      pfSel('pftl-cb', cb, [['status', L('สถานะ')], ['owner', L('เจ้าของ')], ['priority', L('ความสำคัญ')]].concat(
+        (f.fields || []).filter(function (fd) { return fd.type === 'select'; }).map(function (fd) { return ['f:' + fd.id, fd.name]; }))) +
+      '<span class="grow"></span><span class="pf-none">' + (cs ? L('ลากแถบเพื่อเลื่อนวัน ลากขอบเพื่อปรับช่วง') : '') + '</span>' +
+      '<div class="g-zoomctl pf-zoom"><span class="lbl">' + esc(L(PF_ZOOMS[zi][1])) + '</span>' +
+      '<button data-act="pftl-zoom" data-d="1"' + (zi >= PF_ZOOMS.length - 1 ? ' disabled' : '') + ' title="' + esc(L('ดูช่วงกว้างขึ้น')) + '">&minus;</button>' +
+      '<button data-act="pftl-zoom" data-d="-1"' + (zi <= 0 ? ' disabled' : '') + ' title="' + esc(L('ดูละเอียดขึ้น')) + '">+</button></div></div>';
     var spans = fl.map(function (p) {
       var d = S.projectDates(p.id);
       var from = p.startOn || (d && d.from) || null, to = p.dueOn || (d && d.to) || null;
@@ -2586,14 +2619,16 @@
     var days = S.daysBetween(min, max) + 1;
     function pct(d) { return (S.daysBetween(min, d) / days) * 100; }
 
-    var h = bar0 + '<div class="pf-tl" data-min="' + min + '" data-days="' + days + '">';
+    var ppd = PF_ZOOMS[zi][2], legend = {};
+    var h = bar0 + '<div class="pf-tl-scroll"><div class="pf-tl" data-zoom="' + PF_ZOOMS[zi][0] + '" data-min="' + min + '" data-days="' + days +
+      '" style="min-width:' + Math.round(210 + days * ppd) + 'px">';
     h += '<div class="pf-tl-head"><span class="pf-tl-nm"></span><span class="pf-tl-track">';
     var cur = min.slice(0, 8) + '01', guard = 0;
     while (cur <= max && guard++ < 160) {
       var d = new Date(cur + 'T00:00:00');
       var next = S.iso(new Date(d.getFullYear(), d.getMonth() + 1, 1));
       var left = Math.max(0, pct(cur)), right = Math.min(100, pct(next));
-      if (right > 0 && left < 100 && right - left > 3) {
+      if (right > 0 && left < 100 && (right - left) * days * ppd / 100 > 26) {
         h += '<span class="pf-tl-mon" style="left:' + left + '%;width:' + (right - left) + '%">' +
           MON()[d.getMonth()] + '</span>';
       }
@@ -2604,8 +2639,8 @@
     spans.forEach(function (x) {
       var p = x.p;
       var s = S.projectStats(p.id);
-      var stt = p.status ? projectState(p.status.state) : null;
-      var color = stt ? stt.color : p.color;
+      var tc = pfTlColor(f, p, cb), color = tc.c;
+      legend[tc.k + '|' + tc.n] = tc;
       var edit = cs && S.canInProject(p.id, 'edit');
       h += '<div class="pf-tl-row" data-act="go" data-route="project" data-id="' + esc(p.id) + '">';
       h += '<span class="pf-tl-nm"><span class="em">' + esc(p.icon) + '</span>' +
@@ -2631,7 +2666,10 @@
       h += '<span class="pf-tl-today" style="left:' + pct(td) + '%"></span>';
       h += '</span></div>';
     });
-    return h + '</div>';
+    h += '</div></div><div class="pf-legend">' + Object.keys(legend).map(function (k) {
+      return '<span><i style="background:' + esc(legend[k].c) + '"></i>' + esc(legend[k].n) + '</span>';
+    }).join('') + '</div>';
+    return h;
   }
 
   /* ---------- งานทั้งหมดในพอร์ต (รวมพอร์ตย่อย) ---------- */
@@ -3106,9 +3144,12 @@
 
   /* Pre-pilot B — รายการพอร์ตโฟลิโอ (เปิดจากแถบกลยุทธ์) */
   function portfoliosView() {
-    var all = S.portfolios();
+    var every = S.portfolios(), nArch = every.filter(function (f) { return f.archived; }).length;
+    var all = every.filter(function (f) { return !f.archived || global.Render.pfShowArch; });
     var h = '<div class="pjx"><div class="pjx-head">' + I('grid', 17) + '<b>' + L('พอร์ตโฟลิโอ') + '</b><span class="n">' +
-      L('{n} พอร์ตโฟลิโอ', { n: all.length }) + '</span></div>';
+      L('{n} พอร์ตโฟลิโอ', { n: all.length }) + '</span><span class="grow"></span>' +
+      (nArch ? '<label class="chk pf-arch-tg"><input type="checkbox" data-act="pf-show-arch"' + (global.Render.pfShowArch ? ' checked' : '') + '> ' +
+        L('แสดงที่เก็บแล้ว') + ' (' + nArch + ')</label>' : '') + '</div>';
     h += '<p class="prj-note">' + L('รวมหลายโปรเจกต์ไว้ดูภาพรวมและสถานะเดียวกัน เหมาะกับผู้บริหารที่ต้องติดตามหลายงานพร้อมกัน') + '</p>';
     if (!all.length) {
       return h + '<div class="ovw-empty">' + L('ยังไม่มีพอร์ตโฟลิโอ') +
@@ -3117,9 +3158,9 @@
     h += '<div class="pjx-grid">';
     all.forEach(function (f) {
       var n = S.portfolioProjects(f.id).length;
-      h += '<div class="pjx-card" data-act="go" data-route="portfolio" data-id="' + esc(f.id) + '">' +
+      h += '<div class="pjx-card' + (f.archived ? ' pf-archived' : '') + '" data-act="go" data-route="portfolio" data-id="' + esc(f.id) + '">' +
         '<div class="pjx-top"><span class="hproj-ic" style="background:' + esc(f.color) + '22">' + esc(f.icon) + '</span>' +
-        '<span class="grow"><b>' + esc(f.name) + '</b></span></div>' +
+        '<span class="grow"><b>' + esc(f.name) + '</b></span>' + (f.archived ? '<span class="chip">' + L('เก็บแล้ว') + '</span>' : '') + '</div>' +
         '<div class="pjx-meta"><span class="pf-none">' + esc(L('{n} โปรเจกต์', { n: n })) + '</span></div></div>';
     });
     return h + '</div></div>';
@@ -5908,7 +5949,7 @@
     /* 4a */
     'team.create': 'ได้สร้างทีม', 'team.delete': 'ได้ลบทีม', 'team.privacy': 'ได้เปลี่ยนความเป็นส่วนตัวของทีม',
     'team.member': 'ได้เพิ่มสมาชิกทีม', 'team.member-remove': 'ได้ถอดสมาชิกออกจากทีม', 'team.join': 'ได้เข้าร่วมทีม',
-    'project.team': 'ได้แชร์โปรเจกต์ให้ทีม', 'portfolio.nest': 'ได้ใส่พอร์ตโฟลิโอย่อย',
+    'project.team': 'ได้แชร์โปรเจกต์ให้ทีม', 'portfolio.nest': 'ได้ใส่พอร์ตโฟลิโอย่อย', 'portfolio.archive': 'ได้เก็บพอร์ตโฟลิโอ', 'portfolio.restore': 'ได้คืนค่าพอร์ตโฟลิโอ', 'portfolio.templates': 'ได้ตั้งเทมเพลตของพอร์ตโฟลิโอ', 'settings.pfAdminOnly': 'ได้ตั้งสิทธิ์ปรับแต่งพอร์ตโฟลิโอเป็น', 'project.priority': 'ได้ตั้งความสำคัญโปรเจกต์',
     'goal.create': 'ได้สร้างเป้าหมาย', 'goal.delete': 'ได้ลบเป้าหมาย', 'goal.close': 'ได้ปิดเป้าหมาย',
     'settings.orgLang': 'ได้ตั้งภาษาเริ่มต้นขององค์กรเป็น',
     'settings.orgPrivacy': 'ได้ตั้งความเป็นส่วนตัวเริ่มต้นของโปรเจกต์ใหม่เป็น',
@@ -5982,6 +6023,11 @@
       '</div>';
     h += '</section>';
     /* ---- สมาชิกและสิทธิ์ ---- */
+    /* Portfolios 2 — ล็อกการปรับแต่งพอร์ตโฟลิโอให้เฉพาะแอดมิน */
+    h += '<section class="admin-sec"><h3>' + L('พอร์ตโฟลิโอ') + '</h3>' +
+      '<label class="chk"><input type="checkbox" data-act="set-pf-admin"' + (S.pfAdminOnly() ? ' checked' : '') + '> ' +
+      L('ให้เฉพาะแอดมินปรับแต่ง/แชร์พอร์ตโฟลิโอ') + '</label>' +
+      '<p class="opt-note">' + L('เมื่อเปิด เฉพาะแอดมินที่เปลี่ยนฟิลด์ คอลัมน์ การแชร์ สมาชิก และเก็บพอร์ตได้ คนอื่นยังดูและโพสต์อัปเดตสถานะได้') + '</p></section>';
     h += '<section class="admin-sec"><h3>' + L('สมาชิกและสิทธิ์') +
       '<span class="admin-count">' + db.users.length + ' ' + L('คน') + '</span>' +
       '<button class="btn btn-sm btn-primary" data-act="add-user">' + I('plus', 13) + ' ' +

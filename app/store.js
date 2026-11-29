@@ -5404,6 +5404,7 @@
   function updatePortfolio(id, patch) {
     var f = portfolio(id);
     if (!f) return null;
+    if (Object.keys(patch).some(function (k) { return k !== 'status'; }) && !pfCan()) return null;
     Object.keys(patch).forEach(function (k) { f[k] = patch[k]; });
     commit();
     return f;
@@ -5411,7 +5412,7 @@
 
   function deletePortfolio(id) {
     var f = portfolio(id);
-    if (!f) return false;
+    if (!f || !pfCan()) return false;
     snapshot('ลบพอร์ตโฟลิโอ');
     db.portfolios = db.portfolios.filter(function (x) { return x.id !== id; });
     /* 4a — ถอดออกจากพอร์ตโฟลิโอแม่ ทีมที่ปักหมุดไว้ และเป้าหมายที่ผูกไว้ด้วย */
@@ -5427,7 +5428,7 @@
   function addToPortfolio(portfolioId, projectId) {
     var f = portfolio(portfolioId);
     var p = project(projectId);
-    if (!f || !p) return false;
+    if (!f || !p || !pfCan()) return false;
     if (f.projectIds.indexOf(projectId) >= 0) return false;
     snapshot('เพิ่มโปรเจกต์เข้าพอร์ตโฟลิโอ');
     f.projectIds.push(projectId);
@@ -5438,7 +5439,7 @@
 
   function removeFromPortfolio(portfolioId, projectId) {
     var f = portfolio(portfolioId);
-    if (!f) return false;
+    if (!f || !pfCan()) return false;
     var p = project(projectId);
     snapshot('ถอดออกจากพอร์ตโฟลิโอ');
     f.projectIds = f.projectIds.filter(function (x) { return x !== projectId; });
@@ -12316,6 +12317,8 @@
     f.views.forEach(function (v) { v.view = pfFillView(v.view); if (!v.name) v.name = 'มุมมอง'; });
     if (!('defaultTab' in f) || (f.defaultTab && !f.views.some(function (v) { return v.id === f.defaultTab; }))) f.defaultTab = null;
     f.messages = normalizeMsgs(f.messages);
+    f.templateIds = Array.isArray(f.templateIds) ? f.templateIds.filter(function (x) { return typeof x === 'string'; }) : [];
+    if (f.archived && !f.archived.at) f.archived = { at: today(), by: null };
     if (!('status' in f)) f.status = null;
     f.statusLog = f.statusLog || [];
     return f;
@@ -12608,7 +12611,7 @@
   /** ใส่พอร์ตโฟลิโอย่อย — คืน 'cycle' ถ้าจะทำให้วน */
   function addPortfolioToPortfolio(parentId, childId) {
     var f = portfolio(parentId), c = portfolio(childId);
-    if (!f || !c || !can('structure')) return false;
+    if (!f || !c || !pfCan()) return false;
     if (!canNestPortfolio(parentId, childId)) return 'cycle';
     if (f.portfolioIds.indexOf(childId) >= 0) return false;
     snapshot('ใส่พอร์ตโฟลิโอย่อย');
@@ -12680,7 +12683,7 @@
   function pfField(f, fid) { return (f.fields || []).filter(function (x) { return x.id === fid; })[0] || null; }
   function savePfField(pfId, def) {
     var f = portfolio(pfId);
-    if (!f || !can('structure') || !def || !String(def.name || '').trim()) return null;
+    if (!f || !pfCan() || !def || !String(def.name || '').trim()) return null;
     if (PF_FIELD_TYPES.indexOf(def.type) < 0) return null;
     var cur = def.id ? pfField(f, def.id) : null;
     if (!cur && f.fields.length >= PF_FIELD_MAX) return null;
@@ -12697,7 +12700,7 @@
   }
   function deletePfField(pfId, fid) {
     var f = portfolio(pfId);
-    if (!f || !pfField(f, fid) || !can('structure')) return false;
+    if (!f || !pfField(f, fid) || !pfCan()) return false;
     snapshot('ลบฟิลด์พอร์ตโฟลิโอ');
     f.fields = f.fields.filter(function (x) { return x.id !== fid; });
     Object.keys(f.values).forEach(function (k) { delete f.values[k][fid]; });
@@ -12761,6 +12764,7 @@
     { id: 'kind',     label: 'ชนิด',              kind: 'select' },
     { id: 'status',   label: 'สถานะ',             kind: 'select' },
     { id: 'owner',    label: 'เจ้าของ',            kind: 'person' },
+    { id: 'priority', label: 'ความสำคัญ',          kind: 'select' },
     { id: 'due',      label: 'กำหนดส่ง',           kind: 'date' },
     { id: 'progress', label: 'ความคืบหน้า (%)',     kind: 'number' },
     { id: 'msprog',   label: 'หมุดหมายที่เสร็จ (%)', kind: 'number' },
@@ -12789,6 +12793,7 @@
   function pfFilterChoices(pfId, fid) {
     var f = portfolio(pfId);
     if (fid === 'status') return PROJECT_STATES.map(function (x) { return [x.id, x.label, x.color]; });
+    if (fid === 'priority') return PRIORITIES.filter(function (x) { return x.id !== 'none'; }).map(function (x) { return [x.id, x.label, x.color]; });
     if (fid === 'kind') return [['project', 'โปรเจกต์', null], ['portfolio', 'พอร์ตโฟลิโอ', null]];
     if (fid === 'owner') return [[ME, 'ฉัน', null]].concat(orgPeople()
       .map(function (u) { return [u.id, u.name, u.color]; }));
@@ -12804,6 +12809,7 @@
       case 'kind': return it.kind;
       case 'status': return info.status;
       case 'owner': return info.owner;
+      case 'priority': return info.priority;
       case 'due': return info.due;
       case 'progress': return info.percent;
       case 'msprog': return info.msTotal ? info.msPercent : null;
@@ -12836,6 +12842,7 @@
           var s = view.sorts[i];
           var va = pfItemValue(f, a.it, s.k, a.info), vb = pfItemValue(f, b.it, s.k, b.info);
           if (s.k === 'status') { va = va ? rank[va] : null; vb = vb ? rank[vb] : null; }
+          if (s.k === 'priority') { va = va ? priRank(va) : null; vb = vb ? priRank(vb) : null; }
           if (s.k === 'owner') { va = va ? (user(va) || {}).name : null; vb = vb ? (user(vb) || {}).name : null; }
           var ea = va === null || va === undefined || va === '', eb = vb === null || vb === undefined || vb === '';
           if (ea && eb) continue;
@@ -12849,6 +12856,7 @@
     }
     return rows;
   }
+  function priRank(id) { var x = PRIORITIES.filter(function (y) { return y.id === id; })[0]; return x ? x.rank : 9; }
   function projectStateDone(id) {
     var s = PROJECT_STATES.filter(function (x) { return x.id === id; })[0];
     return !!(s && s.done);
@@ -12899,7 +12907,7 @@
   }
   function pfSaveView(pfId, name, view) {
     var f = portfolio(pfId);
-    if (!f || !can('structure') || !String(name || '').trim() || f.views.length >= SV_MAX) return null;
+    if (!f || !pfCan() || !String(name || '').trim() || f.views.length >= SV_MAX) return null;
     snapshot('บันทึกมุมมองพอร์ตโฟลิโอ');
     var v = { id: uid('pv'), name: String(name).trim().slice(0, 60), view: pfFillView(clone(view)) };
     f.views.push(v);
@@ -12908,7 +12916,7 @@
   }
   function pfUpdateView(pfId, vid, patch) {
     var v = pfSavedView(pfId, vid);
-    if (!v || !can('structure')) return false;
+    if (!v || !pfCan()) return false;
     snapshot('แก้มุมมองพอร์ตโฟลิโอ');
     if (patch.name) v.name = String(patch.name).trim().slice(0, 60);
     if (patch.view) v.view = pfFillView(clone(patch.view));
@@ -12917,7 +12925,7 @@
   }
   function pfDeleteView(pfId, vid) {
     var f = portfolio(pfId);
-    if (!f || !pfSavedView(pfId, vid) || !can('structure')) return false;
+    if (!f || !pfSavedView(pfId, vid) || !pfCan()) return false;
     snapshot('ลบมุมมองพอร์ตโฟลิโอ');
     f.views = f.views.filter(function (v) { return v.id !== vid; });
     if (f.defaultTab === vid) f.defaultTab = null;
@@ -12926,7 +12934,7 @@
   }
   function pfSetDefaultTab(pfId, vid) {
     var f = portfolio(pfId);
-    if (!f || !can('structure')) return false;
+    if (!f || !pfCan()) return false;
     snapshot('ตั้งแท็บเริ่มต้นของพอร์ตโฟลิโอ');
     f.defaultTab = vid && pfSavedView(pfId, vid) ? vid : null;
     commit();
@@ -12938,7 +12946,7 @@
     var f = portfolio(pfId);
     if (!f) return null;
     var since = (f.status && f.status.at) || '';
-    var rank = { on_track: 0, on_hold: 0, complete: 0, at_risk: 1, off_track: 2 };
+    var rank = { on_track: 0, on_hold: 0, complete: 0, dropped: 0, at_risk: 1, off_track: 2 };
     var worst = null, rows = [];
     allProjectsUnder(pfId).forEach(function (p) {
       var st = projectStats(p.id), log = p.statusLog || [], state = p.status ? p.status.state : null;
@@ -12975,7 +12983,7 @@
   /** ทำพร้อมกันหลายรายการในรายการพอร์ตโฟลิโอ: status / owner / priority / remove (ids = id ของโปรเจกต์หรือพอร์ตย่อย) */
   function pfBulk(pfId, ids, op, val) {
     var f = portfolio(pfId);
-    if (!f || !can('structure') || !ids || !ids.length) return 0;
+    if (!f || !can('structure') || !ids || !ids.length || (op === 'remove' && !pfCan())) return 0;
     snapshot('แก้หลายรายการในพอร์ตโฟลิโอ');
     var n = 0;
     ids.forEach(function (id) {
@@ -13736,6 +13744,74 @@
     pfSetDefaultTab: pfSetDefaultTab, postPortfolioUpdate: postPortfolioUpdate, pfRollup: pfRollup, pfSetDates: pfSetDates, pfBulk: pfBulk, pfAllTasks: pfAllTasks
   };
   Object.keys(X4A).forEach(function (k) { global.Store[k] = X4A[k]; });
+
+  /* ======================================================================
+   * Portfolios 2 — เก็บพอร์ต เทมเพลตประจำพอร์ต ล็อกให้แอดมินปรับแต่ง ความสำคัญรายโปรเจกต์
+   * f.archived { at, by } | null · f.templateIds[] · settings.pfAdminOnly
+   * ====================================================================== */
+  function pfAdminOnly() { return !!(db.settings && db.settings.pfAdminOnly); }
+  /** แก้ฟิลด์/คอลัมน์/แชร์/สมาชิก/เก็บพอร์ต — ปกติ = can('structure'); เปิดล็อกแล้วต้องเป็นแอดมิน */
+  function pfCan() { return can('structure') && (!pfAdminOnly() || isAdmin()); }
+  function setPfAdminOnly(v) {
+    if (!isAdmin()) return false;
+    snapshot('ตั้งสิทธิ์ปรับแต่งพอร์ตโฟลิโอ');
+    db.settings = db.settings || {};
+    db.settings.pfAdminOnly = !!v;
+    audit('settings.pfAdminOnly', v ? 'เฉพาะแอดมิน' : 'ทุกคนที่แก้โครงสร้างได้');
+    commit();
+    return true;
+  }
+  function archivePortfolio(id) {
+    var f = portfolio(id);
+    if (!f || !pfCan() || f.archived) return false;
+    snapshot('เก็บพอร์ตโฟลิโอ');
+    f.archived = { at: today(), by: db.currentUserId };
+    audit('portfolio.archive', f.name);
+    commit();
+    return true;
+  }
+  function restorePortfolio(id) {
+    var f = portfolio(id);
+    if (!f || !pfCan() || !f.archived) return false;
+    snapshot('คืนค่าพอร์ตโฟลิโอ');
+    f.archived = null;
+    audit('portfolio.restore', f.name);
+    commit();
+    return true;
+  }
+  function setPortfolioTemplates(id, ids) {
+    var f = portfolio(id);
+    if (!f || !pfCan()) return false;
+    var ok = {};
+    projectTemplates().forEach(function (t) { ok[t.id] = true; });
+    snapshot('ตั้งเทมเพลตของพอร์ตโฟลิโอ');
+    f.templateIds = (ids || []).filter(function (x, i, a) { return ok[x] && a.indexOf(x) === i; });
+    audit('portfolio.templates', f.name, '{n} เทมเพลต', { n: f.templateIds.length });
+    commit();
+    return true;
+  }
+  /** เทมเพลตที่ผูกกับพอร์ต (เฉพาะที่ยังใช้ได้) */
+  function portfolioTemplates(id) {
+    var f = portfolio(id);
+    if (!f) return [];
+    var all = projectTemplates();
+    return (f.templateIds || []).map(function (t) { return all.filter(function (x) { return x.id === t; })[0]; }).filter(Boolean);
+  }
+  function setProjectPriority(pid, val) {
+    var p = project(pid);
+    if (!p || !can('structure') || !canInProject(pid, 'edit') || !PRIORITIES.some(function (x) { return x.id === val; })) return false;
+    var nv = val === 'none' ? null : val;
+    if ((p.priority || null) === nv) return false;
+    snapshot('ตั้งความสำคัญโปรเจกต์');
+    p.priority = nv;
+    audit('project.priority', p.name, nv || 'none');
+    commit();
+    return true;
+  }
+  var X_PF2 = { pfCan: pfCan, pfAdminOnly: pfAdminOnly, setPfAdminOnly: setPfAdminOnly, archivePortfolio: archivePortfolio,
+    restorePortfolio: restorePortfolio, setPortfolioTemplates: setPortfolioTemplates, portfolioTemplates: portfolioTemplates,
+    setProjectPriority: setProjectPriority, priRank: priRank };
+  Object.keys(X_PF2).forEach(function (k) { global.Store[k] = X_PF2[k]; });
   /* 4a ส่วนที่ 2 — เป้าหมาย */
   var X4B = {
     GOAL_STATES: GOAL_STATES, GOAL_OUTCOMES: GOAL_OUTCOMES, GOAL_PERIODS: GOAL_PERIODS, GOAL_SRCS: GOAL_SRCS,
