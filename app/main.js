@@ -2475,20 +2475,26 @@
       return '<button data-act="' + act + '"' + d + '>' + I(icon, 14) +
         '<span class="grow">' + label + '</span></button>';
     }
-    var h = '';
-    h += item('pf-rename', 'pencil', L('เปลี่ยนชื่อ'));
-    h += item('pf-desc', 'text', L('แก้คำอธิบาย'));
-    h += item('pf-look', 'star', L('ตั้งสีและไอคอน'));
-    h += '<div class="pop-sep"></div>';
-    h += '<button data-act="pf-add" data-pf="' + R.esc(pfId) + '">' + I('plus', 14) +
-      '<span class="grow">' + L('เพิ่มโปรเจกต์เข้าพอร์ต') + '</span></button>';
+    var h = '', pcan = S.pfCan(), pff = S.portfolio(pfId);
+    if (pcan) {
+      h += item('pf-rename', 'pencil', L('เปลี่ยนชื่อ'));
+      h += item('pf-desc', 'text', L('แก้คำอธิบาย'));
+      h += item('pf-look', 'star', L('ตั้งสีและไอคอน'));
+      h += item('pf-tpls', 'copy', L('เทมเพลตโปรเจกต์ของพอร์ต…'));
+      h += '<div class="pop-sep"></div>';
+      h += '<button data-act="pf-add" data-pf="' + R.esc(pfId) + '">' + I('plus', 14) +
+        '<span class="grow">' + L('เพิ่มโปรเจกต์เข้าพอร์ต') + '</span></button>';
+    }
     h += item('pf-status', 'flag', L('อัปเดตสถานะ'));
     /* Sprint 2B — ติดตามพอร์ตโฟลิโอ (จอแคบใช้ทางนี้แทนปุ่มบนหัว) */
     h += '<button data-act="follow-toggle" data-kind="portfolio"' + d + '>' + I('bell', 14) + '<span class="grow">' +
       (S.pfFollowing(pfId) ? L('เลิกติดตามพอร์ตโฟลิโอ') : L('ติดตามพอร์ตโฟลิโอ')) + '</span></button>';
-    h += '<div class="pop-sep"></div>';
-    h += '<button class="danger" data-act="pf-delete"' + d + '>' + I('trash', 14) +
-      '<span class="grow">' + L('ลบพอร์ตโฟลิโอ') + '</span></button>';
+    if (pcan) {
+      h += '<div class="pop-sep"></div>';
+      h += pff && pff.archived ? item('pf-restore', 'repeat', L('คืนค่าพอร์ตโฟลิโอ')) : item('pf-archive', 'archive', L('เก็บพอร์ตโฟลิโอ'));
+      h += '<button class="danger" data-act="pf-delete"' + d + '>' + I('trash', 14) +
+        '<span class="grow">' + L('ลบพอร์ตโฟลิโอ') + '</span></button>';
+    }
     return h;
   }
 
@@ -4040,6 +4046,9 @@
 
   function ptGalleryHtml() {
     var all = S.projectTemplates();
+    /* Portfolios 2 — สร้างจากในพอร์ตที่ผูกเทมเพลตไว้ แสดงเฉพาะเทมเพลตของพอร์ตนั้น */
+    var npTpls = state.npPf ? S.portfolioTemplates(state.npPf) : [];
+    if (npTpls.length) all = npTpls;
     var h = '';
     [[true, L('เทมเพลตตั้งต้น')], [false, L('เทมเพลตขององค์กร')]].forEach(function (g) {
       var list = all.filter(function (x) { return !!x.builtin === g[0]; });
@@ -8196,10 +8205,59 @@
         }
         return true;
       case 'pf-newproj':
-        state.npTab = 'blank';
+        /* Portfolios 2 — พอร์ตที่ผูกเทมเพลตไว้ เปิดมาที่แท็บเทมเพลต (แสดงเฉพาะที่ผูก) */
+        state.npPf = el.dataset.pf;                   // ปุ่มสร้าง/เทมเพลตจะใส่เข้าพอร์ตนี้
+        state.npTab = S.portfolioTemplates(el.dataset.pf).length ? 'tpl' : 'blank';
         openModal(projectModal(null));
-        state.npPf = el.dataset.pf;                   // หลัง openModal — ปุ่มสร้าง/เทมเพลตจะใส่เข้าพอร์ตนี้
         return true;
+      case 'pf-archive': case 'pf-restore': {
+        closePops();
+        var arId = el.dataset.id || state.route.id, doArch = act === 'pf-archive';
+        if (doArch ? S.archivePortfolio(arId) : S.restorePortfolio(arId)) {
+          renderAll();
+          toast(L(doArch ? 'เก็บพอร์ตโฟลิโอแล้ว' : 'คืนค่าพอร์ตโฟลิโอแล้ว'), L('ย้อนกลับ'), 'undo');
+        }
+        return true;
+      }
+      case 'pf-tpls': {
+        closePops();
+        var tpf = S.portfolio(el.dataset.id || state.route.id);
+        if (!tpf) return true;
+        var th = '<h2>' + L('เทมเพลตโปรเจกต์ของพอร์ต') + '</h2><p class="opt-note" style="margin-top:0">' +
+          L('เลือกเทมเพลตที่ใช้สร้างโปรเจกต์ใหม่ในพอร์ตนี้ โปรเจกต์ที่สร้างจะถูกเพิ่มเข้าพอร์ตอัตโนมัติ') + '</p><div class="pf-tpl-list">';
+        S.projectTemplates().forEach(function (x) {
+          th += '<label class="chk"><input type="checkbox" class="pf-tpl-chk" value="' + R.esc(x.id) + '"' +
+            (tpf.templateIds.indexOf(x.id) >= 0 ? ' checked' : '') + '> ' + R.esc(x.icon) + ' ' + R.esc(x.name) + '</label>';
+        });
+        th += '</div><div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
+          '<button class="btn btn-primary" data-act="pf-tpl-save" data-id="' + R.esc(tpf.id) + '">' + L('บันทึก') + '</button></div>';
+        openModal(th);
+        return true;
+      }
+      case 'pf-tpl-save': {
+        var tids = [].slice.call(document.querySelectorAll('.pf-tpl-chk:checked')).map(function (c) { return c.value; });
+        if (S.setPortfolioTemplates(el.dataset.id, tids)) { closeModal(); renderAll(); toast(L('บันทึกเทมเพลตของพอร์ตแล้ว'), L('ย้อนกลับ'), 'undo'); }
+        return true;
+      }
+      case 'pf-prio': {
+        e.stopPropagation();
+        var ppj = S.project(el.dataset.id);
+        if (!ppj) return true;
+        askChoice(L('ความสำคัญ') + ' · ' + ppj.name, '', S.PRIORITIES.map(function (x) {
+          return { label: L(x.label), primary: (ppj.priority || 'none') === x.id, run: function () {
+            if (S.setProjectPriority(ppj.id, x.id)) { renderAll(); toast(L('บันทึกแล้ว'), L('ย้อนกลับ'), 'undo'); }
+          } };
+        }));
+        return true;
+      }
+      case 'pftl-zoom': {
+        var zs = ['week', 'month', 'quarter', 'year'];
+        state.pfTl = state.pfTl || {};
+        var zn = zs.indexOf(state.pfTl.zoom || 'month') + (+el.dataset.d);
+        state.pfTl.zoom = zs[Math.max(0, Math.min(zs.length - 1, zn))];
+        renderAll();
+        return true;
+      }
       case 'pfv-open': {
         var pvf = S.portfolio(rid), sv = S.pfSavedView(rid, id);
         if (!pvf || !sv) return true;
@@ -8391,9 +8449,19 @@
   /** change ของชิ้นงาน 4a */
   function change4a(act, el) {
     var rid = state.route.id;
-    if (act === 'pftl-st' || act === 'pftl-ow') {
+    if (act === 'pftl-st' || act === 'pftl-ow' || act === 'pftl-cb') {
       state.pfTl = state.pfTl || {};
-      state.pfTl[act === 'pftl-st' ? 'st' : 'ow'] = el.value;
+      state.pfTl[act === 'pftl-st' ? 'st' : act === 'pftl-ow' ? 'ow' : 'cb'] = el.value;
+      renderAll();
+      return true;
+    }
+    if (act === 'pf-show-arch') {
+      R.pfShowArch = !!el.checked;
+      renderAll();
+      return true;
+    }
+    if (act === 'set-pf-admin') {
+      if (S.setPfAdminOnly(!!el.checked)) toast(L('ตั้งค่าแล้ว'));
       renderAll();
       return true;
     }
@@ -9117,6 +9185,10 @@
   /** ผ่านสิทธิ์ไหม ถ้าไม่ผ่านจะเตือนให้ผู้ใช้รู้ว่าทำไม ไม่เงียบหาย */
   function allowed(act, el) {
     var need = NEEDS[act];
+    /* Portfolios 2 — แอดมินล็อกการปรับแต่งพอร์ตโฟลิโอ */
+    if (/^(pf-(rename|desc|look|delete|archive|restore|tpls|tpl-save|nest|unnest|remove|add|pick|pick-multi)|save-pf-look|pfb-remove|pff-(new|edit|save|del|manage)|pfv-(save|update|rename|default|delete))$/.test(act) && !S.pfCan()) {
+      denyToast(); return false;
+    }
     if (PSTRUCT[act]) {
       var psPid = state.route.type === "project" ? state.route.id : el.dataset.id;
       if (psPid && psPid !== '@me' && S.project(psPid) && !S.canStructureProject(psPid)) { denyToast(); return false; }
