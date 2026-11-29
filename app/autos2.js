@@ -321,11 +321,34 @@
       } }
   ];
 
+  /* Autos+Import — ดูตัวอย่างก่อน→หลังของเทมเพลต: ลองกับงานตัวอย่างในโปรเจกต์นี้ (ไม่บันทึกอะไร) */
+  var tplPrev = null;
+  function previewTpl(pid, i) {
+    var a = build(pid, i), p = S.project(pid);
+    if (!a || !p) return false;
+    var open = S.tasksInProject(pid).filter(function (x) { return !x.task.parentId && !x.task.completed; }).slice(0, 40);
+    var pick = null, res = null;
+    for (var k = 0; k < open.length; k++) {
+      var r = null;
+      try { r = S.autoDryRun(pid, a, open[k].task.id); } catch (e) { console.error(e); }
+      if (!res) { pick = open[k].task; res = r; }
+      if (r && r.matched) { pick = open[k].task; res = r; break; }
+    }
+    tplPrev = { pid: pid, i: +i, tid: pick ? pick.id : null, name: pick ? pick.name : '', res: res };
+    return true;
+  }
+
   function galleryHtml(pid, canEdit) {
     var h = '<p class="opt-note">' + L('เลือกเทมเพลตแล้วระบบจะเติมเซกชัน/ฟิลด์ที่ใกล้เคียงของโปรเจกต์นี้ให้ ตรวจและแก้ได้ก่อนกดบันทึก') + '</p><div class="au2-gal">';
     TEMPLATES.forEach(function (x, i) {
       h += '<div class="au2-card"><b>' + esc(L(x.t)) + '</b><div class="sub">' + esc(L(x.d)) + '</div>' +
+        '<div class="au2-card-btns"><button class="btn btn-sm btn-ghost" data-act="auto-tpl-prev" data-v="' + i + '">' + L('ดูตัวอย่าง') + '</button>' +
         (canEdit ? '<button class="btn btn-sm btn-primary" data-act="auto-tpl" data-v="' + i + '">' + L('ใช้เทมเพลตนี้') + '</button>' : '') + '</div>';
+      if (tplPrev && tplPrev.pid === pid && tplPrev.i === i) {
+        h += '<div class="au2-dry"><div class="au2-sh">' + (tplPrev.tid ? L('ตัวอย่างกับงาน “{t}” (ไม่ได้บันทึกอะไร)', { t: tplPrev.name }) : L('ยังไม่มีงานที่เปิดอยู่ในโปรเจกต์นี้ให้ลอง')) + '</div>' +
+          (tplPrev.res ? dryResult(pid, { res: tplPrev.res }) : '') + '</div>';
+      }
+      h += '</div>';
     });
     return h + '</div>';
   }
@@ -360,6 +383,6 @@
     trigParams: function (pid, tr) { return trigParams(pid, tr); },
     actParams: function (pid, a, d) { return actParams(pid, a, d); },
     newAct: newAct, previewHtml: previewHtml, dryBlock: dryBlock, runDry: runDry,
-    galleryHtml: galleryHtml, build: build, runExtra: runExtra, TEMPLATES: TEMPLATES
+    galleryHtml: galleryHtml, previewTpl: previewTpl, build: build, runExtra: runExtra, TEMPLATES: TEMPLATES
   };
 })(window);

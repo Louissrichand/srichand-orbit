@@ -2976,6 +2976,9 @@
     'ไทม์ชีตของฉัน': 'My timesheet', 'สัปดาห์นี้': 'This week', 'รวมทั้งหมด': 'Total', 'รายคน': 'By person', 'งานที่ใช้เวลามากสุด': 'Tasks with the most time',
     'ยังไม่มีใครบันทึกเวลากับงานในโปรเจกต์นี้ — เปิดงานแล้วกดจับเวลาหรือเพิ่มเวลาได้เลย': 'Nobody has logged time on this project yet — open a task and start the timer or add time',
     // Autos+Import
+    'ดูตัวอย่าง': 'Preview',
+    'ตัวอย่างกับงาน “{t}” (ไม่ได้บันทึกอะไร)': 'Preview on “{t}” (nothing is saved)',
+    'ยังไม่มีงานที่เปิดอยู่ในโปรเจกต์นี้ให้ลอง': 'No open task in this project to try it on',
     'หัวหน้าของผู้รับผิดชอบ': 'Assignee’s manager',
     'ไม่พบหัวหน้าของ {who} — ใช้เจ้าของโปรเจกต์ {owner} แทน': 'No manager set for {who} — used project owner {owner} instead',
     'งานนี้ไม่มีผู้รับผิดชอบ — ใช้เจ้าของโปรเจกต์ {owner} แทนหัวหน้า': 'Task has no assignee — used project owner {owner} instead of a manager',

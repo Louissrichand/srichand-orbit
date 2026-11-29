@@ -12443,6 +12443,9 @@
       }
       case 'auto-sec-clear': state.auto.sec = null; refreshAuto(); break;
       case 'auto-tab': state.auto.tab = el.dataset.v === 'runs' ? 'runs' : el.dataset.v === 'gallery' ? 'gallery' : 'list'; refreshAuto(); break;
+      case 'auto-tpl-prev':   // Autos+Import — ตัวอย่างก่อน→หลังของเทมเพลต ไม่บันทึกอะไร
+        if (global.Auto2.previewTpl(state.auto.pid, el.dataset.v)) refreshAuto();
+        break;
       case 'auto-tpl': {   // QA-B — เริ่มกฎใหม่จากเทมเพลต (ยังไม่บันทึก ตรวจและแก้ก่อนได้)
         var tplA = global.Auto2.build(state.auto.pid, el.dataset.v);
         if (tplA) autoEditStart(state.auto.pid, tplA, true);
