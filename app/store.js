@@ -7923,7 +7923,7 @@
   var CSV_NEW_TYPES = ['text', 'number', 'select', 'date'];
 
   /** ดูไฟล์ก่อนนำเข้า — หัวตาราง ตัวอย่างห้าแถว และการจับคู่ที่เดาให้ */
-  function csvPreview(projectId, text) {
+  function csvPreview(projectId, text, preset) {
     var rows = parseCsv(text);
     if (!rows.length) throw new Error('ไฟล์ว่างหรือไม่มีบรรทัดข้อมูล');
     var head = rows[0];
@@ -7949,6 +7949,20 @@
       })[0];
       return f ? 'field:' + f.id : 'ignore';
     });
+    /* นำเข้าจาก Asana — คอลัมน์ที่เหลือ (ฟิลด์กำหนดเอง) สร้างเป็นฟิลด์ใหม่พร้อมเดาชนิดจากค่าในไฟล์ */
+    if (preset === 'asana') {
+      var SKIP = /^(task id|created at|created by|last modified|projects|section\/column)$/i;
+      guess = guess.map(function (g, k) {
+        if (g !== 'ignore' || SKIP.test(String(head[k] || '').trim())) return g;
+        var vals = rows.slice(1).map(function (r) { return String(r[k] == null ? '' : r[k]).trim(); }).filter(Boolean);
+        if (!vals.length) return 'ignore';
+        if (vals.every(function (v) { return csvDate(v); })) return 'new:date';
+        if (vals.every(function (v) { return /^-?\d+(\.\d+)?$/.test(v.replace(/,/g, '')); })) return 'new:number';
+        var dist = {};
+        vals.forEach(function (v) { dist[v] = 1; });
+        return Object.keys(dist).length <= 20 ? 'new:select' : 'new:text';
+      });
+    }
     return { head: head, sample: rows.slice(1, 6), total: rows.length - 1, guess: guess };
   }
 
@@ -7977,7 +7991,7 @@
    * @param map  อาร์เรย์ยาวเท่าหัวตาราง ค่า = id ใน CSV_TARGETS | 'field:<id>' | 'new:<text|number|select|date>'
    * ทุกแถวเป็นงานใหม่ ไม่แตะงานเดิม งานหลัก/ลำดับก่อนหลังจับคู่จากชื่องาน (ในไฟล์ก่อน แล้วในโปรเจกต์)
    */
-  function importTasksCsvMapped(projectId, text, map) {
+  function importTasksCsvMapped(projectId, text, map, opts) {
     var p = project(projectId);
     if (!p) throw new Error('ไม่พบโปรเจกต์');
     /* Sprint 1B — นำเข้า = สร้างงานหลายงานในโปรเจกต์ ต้องผ่านด่านเดียวกับการเพิ่มงาน */
@@ -8054,10 +8068,15 @@
         var type = cell(row, col.type).toLowerCase();
         if (['task', 'milestone', 'approval'].indexOf(type) < 0) type = 'task';
         var assignee = who(cell(row, col.assigneeEmail)) || who(cell(row, col.assignee));
+        var noteTxt = cell(row, col.notes);
+        if (opts && opts.asana && !assignee) {            // Asana — คนที่ไม่ตรงกับสมาชิกองค์กร เก็บชื่อไว้ในรายละเอียด
+          var orig = cell(row, col.assignee) || cell(row, col.assigneeEmail);
+          if (orig) noteTxt = (noteTxt ? noteTxt + '\n\n' : '') + 'ผู้รับผิดชอบเดิมใน Asana: ' + orig;
+        }
         var fol = csvList(cell(row, col.collaborators)).map(who).filter(Boolean);
         var doneAt = csvDate(cell(row, col.completed));
         var t = blankTask({
-          name: name.slice(0, 500), notes: cell(row, col.notes),
+          name: name.slice(0, 500), notes: noteTxt,
           assigneeId: assignee,
           startOn: csvDate(cell(row, col.start)), dueOn: csvDate(cell(row, col.due)),
           priority: prio, type: type,
@@ -8105,9 +8124,21 @@
         var k2 = x.task.name.trim().toLowerCase();
         if (!nameMap[k2]) nameMap[k2] = x.task;
       });
-      made.forEach(function (x) { nameMap[x.t.name.trim().toLowerCase()] = x.t; });
-      function byTaskName(n) { return nameMap[String(n || '').trim().toLowerCase()] || null; }
+      /* ชื่องานซ้ำในไฟล์: ใช้งานที่อยู่ก่อนหน้าแถวนี้ใกล้ที่สุด (Asana ส่งงานหลักก่อนงานย่อย) ไม่มีค่อยใช้ตัวแรกที่ตามมา */
+      var madeBy = {};
+      made.forEach(function (x, ix) { x.ix = ix; var k3 = x.t.name.trim().toLowerCase(); (madeBy[k3] = madeBy[k3] || []).push(x); });
+      var curIx = 0;
+      function byTaskName(n) {
+        var k4 = String(n || '').trim().toLowerCase(), l = madeBy[k4];
+        if (l) {
+          var best = null;
+          l.forEach(function (y) { if (y.ix < curIx) best = y; });
+          return (best || l.filter(function (y) { return y.ix !== curIx; })[0] || l[0]).t;
+        }
+        return nameMap[k4] || null;
+      }
       made.forEach(function (x) {
+        curIx = x.ix;
         var par = byTaskName(cell(x.row, col.parent));
         if (par && par.id !== x.t.id && !treeIds(x.t.id)[par.id]) {
           x.t.parentId = par.id;

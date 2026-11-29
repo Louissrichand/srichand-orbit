@@ -2461,6 +2461,7 @@
     }
     h += '<div class="pop-sep"></div>';
     if (canAdm && canCreate) h += item('import-csv', 'archive', L('นำเข้างานจาก CSV / Excel'));
+    if (canAdm && canCreate) h += item('import-asana', 'archive', L('นำเข้าจาก Asana'));
     h += item('export-csv', 'send', L('ส่งออกเป็น CSV'));
     h += item('export-xlsx', 'send', L('ส่งออกเป็น Excel (.xlsx)'));          // Sprint 4c
     h += item('time-csv', 'send', L('ส่งออกเวลาที่บันทึก (CSV)'));          // 3c
@@ -3603,7 +3604,9 @@
       h += '<button data-act="s4b-bulk-sec">' + I('plus', 15) + '<span class="grow">' + L('เพิ่มหลายเซกชัน…') + '</span></button>';
       h += '<div class="pop-sep"></div>';
       h += '<button data-act="import-csv" data-id="' + R.esc(projectId) + '">' +
-        I('arrowUp', 15) + '<span class="grow">' + L('นำเข้า CSV/Excel') + '</span></button>';
+        I('arrowUp', 15) + '<span class="grow">' + L('นำเข้า CSV/Excel') + '</span></button>' +
+        '<button data-act="import-asana" data-id="' + R.esc(projectId) + '">' +
+        I('arrowUp', 15) + '<span class="grow">' + L('นำเข้าจาก Asana') + '</span></button>';
     }
     return h;
   }
@@ -5791,7 +5794,7 @@
   function csvMapModal() {
     var c = state.csv;
     var pv;
-    try { pv = S.csvPreview(c.pid, c.text); } catch (err) {
+    try { pv = S.csvPreview(c.pid, c.text, c.preset); } catch (err) {
       return '<h2>' + L('นำเข้างานจาก CSV') + '</h2><p class="prj-note">' + R.esc(L(err.message)) + '</p>' +
         '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
     }
@@ -6582,20 +6585,35 @@
     inp.accept = '.csv,.xlsx,.xls,text/csv';          // Sprint 4c - รับ Excel ด้วย
     inp.addEventListener('change', function () {
       var f = inp.files[0];
-      if (!f) return;
-      if (f.size > 5 * 1024 * 1024) { toast(L('ไฟล์ใหญ่เกิน 5 MB')); return; }
-      /* 2c — ดูก่อนนำเข้า: จับคู่คอลัมน์ เลือกการเข้ารหัส แล้วค่อยกดนำเข้า */
-      state.csv = { pid: projectId, file: f, text: '', enc: 'utf-8', map: null };
-      if (/\.xlsx?$/i.test(f.name) && global.Orbit4c) {          // Sprint 4c - Excel: แปลงเป็น CSV แล้วใช้ตัวจับคู่คอลัมน์เดิม
-        var xc = state.csv;
-        toast(L('กำลังอ่านไฟล์ Excel…'));
-        global.Orbit4c.xlsxToCsv(f, function (txt) { xc.text = txt; xc.map = null; openModal(csvMapModal(), true); },
-          function () { state.csv = null; toast(L('อ่านไฟล์ Excel ไม่สำเร็จ ลองบันทึกเป็น CSV UTF-8 แทน')); });
-        return;
-      }
-      readCsvFile('utf-8');
+      if (f) startCsvFile(projectId, f, null);
     });
     inp.click();
+  }
+
+  function startCsvFile(projectId, f, preset) {
+    if (f.size > 5 * 1024 * 1024) { toast(L('ไฟล์ใหญ่เกิน 5 MB')); return; }
+    /* 2c — ดูก่อนนำเข้า: จับคู่คอลัมน์ เลือกการเข้ารหัส แล้วค่อยกดนำเข้า */
+    state.csv = { pid: projectId, file: f, text: '', enc: 'utf-8', map: null, preset: preset || null };
+    if (/\.xlsx?$/i.test(f.name) && global.Orbit4c) {          // Sprint 4c - Excel: แปลงเป็น CSV แล้วใช้ตัวจับคู่คอลัมน์เดิม
+      var xc = state.csv;
+      toast(L('กำลังอ่านไฟล์ Excel…'));
+      global.Orbit4c.xlsxToCsv(f, function (txt) { xc.text = txt; xc.map = null; openModal(csvMapModal(), true); },
+        function () { state.csv = null; toast(L('อ่านไฟล์ Excel ไม่สำเร็จ ลองบันทึกเป็น CSV UTF-8 แทน')); });
+      return;
+    }
+    readCsvFile('utf-8');
+  }
+
+  /** Autos+Import — ขั้นตอนส่งออกจาก Asana แล้วเลือกไฟล์ที่ได้ */
+  function asanaGuideModal(pid) {
+    return '<h2>' + L('นำเข้าจาก Asana') + '</h2>' +
+      '<ol class="as-guide"><li>' + L('ใน Asana: เปิดโปรเจกต์ → ⋯ → Export/Print → CSV') + '</li>' +
+      '<li>' + L('ดาวน์โหลดไฟล์ CSV ที่ได้') + '</li>' +
+      '<li>' + L('เลือกไฟล์ที่นี่ — Orbit จะจับคู่หัวคอลัมน์ของ Asana ให้ ดูและแก้ได้ก่อนนำเข้า') + '</li></ol>' +
+      '<p class="prj-note">' + L('ผู้รับผิดชอบจับคู่ด้วยอีเมลกับสมาชิกใน Orbit คนที่ไม่ตรงจะเก็บชื่อเดิมไว้ในรายละเอียดงาน คอลัมน์ที่เหลือจะสร้างเป็นฟิลด์ใหม่ นำเข้าแล้วย้อนกลับได้ในครั้งเดียว') + '</p>' +
+      '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
+      '<label class="btn btn-primary as-file-btn">' + L('เลือกไฟล์ CSV…') +
+      '<input type="file" id="asanaFile" accept=".csv,.xlsx,.xls,text/csv" data-act="asana-file" data-id="' + R.esc(pid) + '" hidden></label></div>';
   }
 
   /* ---------- รูปประจำตัว ----------
@@ -9063,7 +9081,7 @@
       'save-view', 'delete-view', 'reset-cols',
       'g-set-baseline', 'g-clear-baseline',
       'save-project-details', 'set-depmode', 'set-depscope', 'set-workdays',
-      'project-look', 'save-project-look', 'import-csv',
+      'project-look', 'save-project-look', 'import-csv', 'import-asana',
       'field-format', 'do-field-format'
     ]);
     put('write', [
@@ -9269,7 +9287,7 @@
   var PSTRUCT = {};
   ['toggle-archive', 'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field', 'proj-use-prio', 'drop-field',
     'add-field-picker', 'pick-ftype', 'auto-new', 'auto-tpl', 'auto-tpl-prev', 'auto-lib-use', 'auto-lib-save', 'auto-lib-del', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
-    'save-project-details', 'set-depmode', 'set-depscope', 'set-workdays', 'import-csv', 'field-format', 'do-field-format',
+    'save-project-details', 'set-depmode', 'set-depscope', 'set-workdays', 'import-csv', 'import-asana', 'field-format', 'do-field-format',
     'required-fields', 'save-required-fields', 'stale-days', 'project-settings', 'auto-open', 'types-open'
   ].forEach(function (a) { PSTRUCT[a] = true; });
 
@@ -11566,7 +11584,7 @@
         if (!cv) break;
         var csvRun = function () {
           try {
-            var cres = S.importTasksCsvMapped(cv.pid, cv.text, cv.map);
+            var cres = S.importTasksCsvMapped(cv.pid, cv.text, cv.map, { asana: cv.preset === 'asana' });
             closeModal();
             state.csv = null;
             renderAll();
@@ -12201,6 +12219,10 @@
       case 'import-csv':
         closePops();
         pickCsvFile(id);
+        break;
+      case 'import-asana':   // Autos+Import — คำแนะนำสั้น ๆ แล้วเลือกไฟล์ → ตัวนำเข้า CSV เดิมพร้อมค่าตั้งต้นของ Asana
+        closePops();
+        openModal(asanaGuideModal(id || state.route.id));
         break;
       /* --- สิทธิ์รายโปรเจกต์ --- */
       /* ปิดเมนูโปรเจกต์ก่อน ไม่งั้นเมนูลอยค้างอยู่หลังหน้าต่าง (แบบเดียวกับฟอร์ม/เทมเพลตที่เปิดจากเมนูเดียวกัน) */
@@ -13874,6 +13896,12 @@
       return;
     }
     if (act === 'csv-enc') { readCsvFile(el.value); return; }
+    if (act === 'asana-file') {
+      var asF = el.files && el.files[0], asPid = el.dataset.id;
+      el.value = '';
+      if (asF) startCsvFile(asPid, asF, 'asana');
+      return;
+    }
     if (act === 'csv-map') {
       if (state.csv && state.csv.map) state.csv.map[+el.dataset.k] = el.value;
       return;

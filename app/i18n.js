@@ -2976,6 +2976,13 @@
     'ไทม์ชีตของฉัน': 'My timesheet', 'สัปดาห์นี้': 'This week', 'รวมทั้งหมด': 'Total', 'รายคน': 'By person', 'งานที่ใช้เวลามากสุด': 'Tasks with the most time',
     'ยังไม่มีใครบันทึกเวลากับงานในโปรเจกต์นี้ — เปิดงานแล้วกดจับเวลาหรือเพิ่มเวลาได้เลย': 'Nobody has logged time on this project yet — open a task and start the timer or add time',
     // Autos+Import
+    'นำเข้าจาก Asana': 'Import from Asana',
+    'ใน Asana: เปิดโปรเจกต์ → ⋯ → Export/Print → CSV': 'In Asana: open the project → ⋯ → Export/Print → CSV',
+    'ดาวน์โหลดไฟล์ CSV ที่ได้': 'Download the CSV file',
+    'เลือกไฟล์ที่นี่ — Orbit จะจับคู่หัวคอลัมน์ของ Asana ให้ ดูและแก้ได้ก่อนนำเข้า': 'Pick the file here — Orbit maps Asana’s column headers for you; review and change them before importing',
+    'ผู้รับผิดชอบจับคู่ด้วยอีเมลกับสมาชิกใน Orbit คนที่ไม่ตรงจะเก็บชื่อเดิมไว้ในรายละเอียดงาน คอลัมน์ที่เหลือจะสร้างเป็นฟิลด์ใหม่ นำเข้าแล้วย้อนกลับได้ในครั้งเดียว': 'Assignees are matched to Orbit members by email; anyone unmatched is kept as a note in the task description. Remaining columns become new fields. One undo reverses the whole import.',
+    'เลือกไฟล์ CSV…': 'Choose CSV file…',
+    'ผู้รับผิดชอบเดิมใน Asana: ': 'Original Asana assignee: ',
     'กฎของทีม': 'Team rules', 'เทมเพลตมาตรฐาน': 'Built-in templates', 'ใช้กฎนี้': 'Use this rule',
     'จากโปรเจกต์ “{p}”': 'From project “{p}”', 'ลบออกจากคลัง': 'Remove from library',
     'บันทึกเป็นกฎของทีม': 'Save as team rule', 'บันทึกเป็นกฎของทีมแล้ว': 'Saved as a team rule',
