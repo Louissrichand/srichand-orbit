@@ -813,7 +813,7 @@
         I('grid', 13) + '<span>' + L('จัดกลุ่ม') + (opts.groupLabel ? ': ' + esc(opts.groupLabel) : '') + '</span></button>';
     }
     h += SEP + '<button class="vtb-btn" data-act="g-options" title="' + L('ตัวเลือก') + '">' +
-      I('settings', 14) + '<span>' + L('ตัวเลือก') + '</span></button>';
+      I('settings', 14) + '<span class="m2a-hide">' + L('ตัวเลือก') + '</span><span class="m2a-show">' + L('มุมมอง') + '</span></button>';
     /* Sprint 2A — มือถือซ่อนช่องติ๊กเลือกหลายงาน (กันกดพลาดกับวงกลมทำเสร็จ) เข้าโหมดเลือกจากปุ่มนี้หรือกดค้างที่แถว */
     if (kind === 'list' || kind === 'board') h += selectModeBtn();
 

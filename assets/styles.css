@@ -6294,7 +6294,7 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
 .check::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
 .check.milestone::before { border-radius: 4px; }
 /* UX#3 — มือจับลากปรับความกว้าง + ยุบเป็นรางเองตอนเปิดแผงงานบนจอ < 1440 */
-.sidebar { position: relative; }
+@media (min-width: 861px) { .sidebar { position: relative; } }
 .sb-resize { position: absolute; top: 0; right: -3px; width: 6px; height: 100%; cursor: col-resize; z-index: 5; }
 .sb-resize:hover, .sb-resize.drag { background: var(--accent); opacity: .5; }
 @media (min-width: 861px) {
@@ -6319,3 +6319,13 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
 .sb-rail-btn, .sb-rail-lbl { font-size: 12px; }
 /* UX#9 — การ์ดบอร์ดที่รองานอื่น ไม่มีขอบแดงซ้าย (ป้าย "รองานอื่นอยู่" บอกแล้ว) ลดสีแดงบนบอร์ด */
 .card.blocked { border-left: 1px solid var(--line); padding-left: 12px; }
+/* UX#10 — มือถือ: แถบเครื่องมือเหลือปุ่มเดียว "⚙ มุมมอง" เปิดแผ่นล่างที่มีป้ายครบ (ตัวกรอง เรียง จัดกลุ่ม คอลัมน์) · อวาตาร์แถว 24px */
+.vtb .m2a-show { display: none; }
+@media (max-width: 700px) {
+  .vtb [data-act="g-filter"], .vtb [data-act="g-sort"], .vtb [data-act="g-group"] { display: none; }
+  .vtb [data-act="g-options"] .m2a-hide { display: none; }
+  .vtb [data-act="g-options"] .m2a-show { display: inline; }
+  .vtb [data-act="g-options"] { padding: 0 10px; gap: 5px; }
+  #optPanel { top: auto !important; bottom: 0; height: auto !important; max-height: 82vh; border-radius: 16px 16px 0 0; }
+  #view .tr .avatar, #view .row .avatar { width: 24px; height: 24px; flex-basis: 24px; }
+}
