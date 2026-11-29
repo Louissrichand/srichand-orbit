@@ -320,6 +320,9 @@
       var svId = seg[2] && seg[2].indexOf('v_') === 0 ? seg[2]
         : (!seg[2] && p.defaultTab ? p.defaultTab : null);
       var sv = svId ? S.savedView(seg[1], svId) : null;
+      var dtt = !seg[2] && !sv ? S.defaultTabTarget(seg[1]) : null;      // เก็บตก 2 — หน้า/สื่อฝังเป็นแท็บเริ่มต้น
+      if (dtt && dtt.type === 'page') return { route: { type: 'project', id: seg[1], view: 'pages', page: dtt.key }, taskId: taskId };
+      if (dtt && dtt.type === 'embed') return { route: { type: 'project', id: seg[1], view: 'embed', embed: dtt.key }, taskId: taskId };
       if (sv) return { route: { type: 'project', id: seg[1], view: sv.kind || 'list', sv: sv.id }, taskId: taskId };
       var tabPg = seg[2] === 'pages' && seg[3] ? S.pageLoc(seg[3]) : null;
       if (seg[2] === 'embed' && seg[3] && S.projectEmbeds(seg[1]).some(function (e) { return e.id === seg[3]; })) return { route: { type: 'project', id: seg[1], view: 'embed', embed: seg[3] }, taskId: taskId };
@@ -1962,8 +1965,11 @@
     var dsv = !view && p.defaultTab ? S.savedView(id, p.defaultTab) : null;
     var v = view || p.defaultView || okViews[0];
     if (okViews.indexOf(v) < 0) v = okViews[0];
+    var dtt2 = !view && !dsv ? S.defaultTabTarget(id) : null;      // เก็บตก 2
     state.route = dsv ? { type: 'project', id: id, view: dsv.kind || 'list', sv: dsv.id }
-                      : { type: 'project', id: id, view: v };
+      : dtt2 && dtt2.type === 'page' ? { type: 'project', id: id, view: 'pages', page: dtt2.key }
+      : dtt2 && dtt2.type === 'embed' ? { type: 'project', id: id, view: 'embed', embed: dtt2.key }
+      : { type: 'project', id: id, view: v };
     state.calOffset = 0;
     state.tlScrollLeft = null;
     clearSel();
@@ -3217,9 +3223,9 @@
       if (h && canSt) h += '<div class="pop-sep"></div>';
     }
     if (!canSt) return h || '<div class="pop-note">' + L('เฉพาะคนที่แก้โครงสร้างโปรเจกต์ได้จึงแก้แท็บนี้ได้') + '</div>';
-    var defKey = p.defaultTab && S.savedView(pid, p.defaultTab) ? p.defaultTab : (p.defaultView || S.projectViews(pid)[0]);
+    var defKey = S.defaultTabTarget(pid) ? p.defaultTab : (p.defaultView || S.projectViews(pid)[0]);
     h += '<button data-act="tab-rename" data-key="' + k + '">' + I('pencil', 14) + ' ' + L('เปลี่ยนชื่อ') + '</button>';
-    if (t.type === 'view' || t.type === 'sv') {
+    if (t.type === 'view' || t.type === 'sv' || t.type === 'page' || t.type === 'embed') {
       h += defKey === key ? '<div class="pop-note">' + L('นี่คือมุมมองเริ่มต้นของโปรเจกต์') + '</div>'
         : '<button data-act="tab-default" data-tab="' + k + '">' + I('home', 14) + ' ' + L('ตั้งเป็นแท็บเริ่มต้น') + '</button>';
     }

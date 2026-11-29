@@ -626,7 +626,7 @@
         v.view = viewDiff(full);
         return v;
       });
-      if (p.defaultTab && !p.savedViews.some(function (v) { return v.id === p.defaultTab; })) p.defaultTab = null;
+      if (p.defaultTab && /^v_/.test(p.defaultTab) && !p.savedViews.some(function (v) { return v.id === p.defaultTab; })) p.defaultTab = null;
     });
     /* v11 — ค้นหา ฟิลด์ และงานดูแลโปรเจกต์ (ชิ้นงาน 2c)
      *   fieldLib[]           ฟิลด์ขององค์กร { id, name, type, options, format, desc, notify }
@@ -3605,12 +3605,23 @@
     return true;
   }
 
+  /** เก็บตก 2 — แท็บเริ่มต้นที่ยังมีอยู่จริง: มุมมองที่บันทึก · หน้าที่ปักเป็นแท็บ · สื่อฝัง (ไม่มี = null) */
+  function defaultTabTarget(projectId) {
+    var p = project(projectId), k = p && p.defaultTab;
+    if (!k) return null;
+    if (savedView(projectId, k)) return { type: 'sv', key: k };
+    if ((p.pages || []).some(function (x) { return x.id === k && x.tab; })) return { type: 'page', key: k };
+    if ((p.embeds || []).some(function (x) { return x.id === k; })) return { type: 'embed', key: k };
+    return null;
+  }
+
   /** ตั้งแท็บเริ่มต้นของโปรเจกต์ — รับได้ทั้งมุมมองในตัว ('list') และแท็บที่บันทึกไว้ ('v_…') */
   function setDefaultTab(projectId, tab) {
     var p = project(projectId);
     if (!p) return false;
     snapshot('ตั้งมุมมองเริ่มต้น');
-    if (savedView(projectId, tab)) p.defaultTab = tab;
+    var pgT = (p.pages || []).some(function (x) { return x.id === tab && x.tab; }), emT = (p.embeds || []).some(function (x) { return x.id === tab; });
+    if (savedView(projectId, tab) || pgT || emT) p.defaultTab = tab;
     else { p.defaultTab = null; p.defaultView = tab; }
     commit();
     return true;
@@ -13604,7 +13615,7 @@
     saveView: saveView, deleteSavedView: deleteSavedView,
     /* 2b — มุมมองของโปรเจกต์ */
     SV_MAX: SV_MAX, SV_KINDS: SV_KINDS, savedView: savedView, updateSavedView: updateSavedView,
-    renameSavedView: renameSavedView, moveSavedView: moveSavedView, setDefaultTab: setDefaultTab,
+    renameSavedView: renameSavedView, moveSavedView: moveSavedView, setDefaultTab: setDefaultTab, defaultTabTarget: defaultTabTarget,
     ME: ME, FILTER_OPS: FILTER_OPS, filterFields: filterFields, filterField: filterField,
     filterChoices: filterChoices, filterCount: filterCount, matchCond: matchCond, taskValue: taskValue,
     lastModified: lastModified, setSorts: setSorts, viewDiff: viewDiff, groupItems: groupItems,

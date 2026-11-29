@@ -662,7 +662,7 @@
       var tp = S.project(route.id);
       var canStruct = S.canStructureProject(route.id);
       var onViews = S.projectViews(route.id);
-      var defTab = tp && tp.defaultTab && S.savedView(route.id, tp.defaultTab) ? tp.defaultTab
+      var defTab = tp && tp.defaultTab && S.defaultTabTarget(route.id) ? tp.defaultTab
         : ((tp && tp.defaultView) || onViews[0]);
       /* Add tab — แถวแท็บเรียงตาม project.tabOrder (ลากสลับได้) ครบสี่แบบ: ในตัว · ที่บันทึกไว้ · หน้า · สื่อฝัง
        * แท็บที่บันทึกเป็นของทั้งโปรเจกต์ ทุกคนเห็นเหมือนกัน แต่ตัวกรอง "ฉัน" ตีความตามคนที่เปิดดู */
