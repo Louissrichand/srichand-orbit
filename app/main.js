@@ -8839,7 +8839,7 @@
       'pick-assignee', 'set-assignee', 'pick-priority', 'set-priority', 'set-approval',
       'add-dependency', 'do-add-dependency', 'remove-dependency', 'g-del-dep', 'g-dep-pop', 'g-dep-type',
       'add-attachment', 'remove-attachment',
-      'add-tag', 'remove-tag', 'task-tags',
+      'add-tag', 'remove-tag', 'task-tags', 'sub-edit',
       'edit-cell', 'dp-open', 'cell-set-assignee', 'cell-set-option', 'cell-toggle-option',
       'dw-field-multi', 'dw-clear-dates'
     ]);
@@ -10396,6 +10396,27 @@
         break;
       }
       case 'inline-add': inlineAdd(el, sectionId); break;
+      case 'sub-edit': {
+        /* คลิกชื่องานย่อยแล้วแก้ในที่ — Enter/ออกจากช่อง = บันทึก, Esc = ยกเลิก, ว่าง = คงชื่อเดิม */
+        if (el.tagName === 'INPUT') break;
+        var seId = el.dataset.id, seOld = (S.task(seId) || {}).name || '';
+        var seIn = document.createElement('input');
+        seIn.className = 'sub-name-inp'; seIn.value = seOld; seIn.setAttribute('aria-label', L('ชื่องานย่อย'));
+        el.replaceWith(seIn); seIn.focus(); seIn.select();
+        var seDone = false;
+        var seFin = function (save) {
+          if (seDone) return; seDone = true;
+          var nv = seIn.value.trim();
+          if (save && nv && nv !== seOld) S.updateTask(seId, { name: nv });
+          renderAll();
+        };
+        seIn.addEventListener('keydown', function (ke) {
+          if (ke.key === 'Enter') { ke.preventDefault(); ke.stopPropagation(); seFin(true); }
+          else if (ke.key === 'Escape') { ke.preventDefault(); ke.stopPropagation(); seFin(false); }
+        });
+        seIn.addEventListener('blur', function () { seFin(true); });
+        break;
+      }
       case 'add-subtask': {
         var parentId = id;
         askText(L('ชื่องานย่อย'), '', function (v) {
@@ -13684,6 +13705,42 @@
       toast(L('สร้าง {n} งานแล้ว', { n: made.length }), L('ย้อนกลับ'), 'undo');
     }, { ok: L('สร้าง {n} งาน', { n: lines.length }), safe: true });
   });
+
+  /* ลากจัดลำดับงานย่อยในแผงงาน (เฉพาะเรียงแบบ "ลำดับเดิม") */
+  (function () {
+    var dragSub = null;
+    document.addEventListener('dragstart', function (e) {
+      var r = e.target.closest && e.target.closest('.sub-row[data-subid]');
+      if (!r) return;
+      dragSub = r.dataset.subid; r.classList.add('dragging');
+      try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragSub); } catch (x) { /* ignore */ }
+    });
+    document.addEventListener('dragover', function (e) {
+      if (!dragSub) return;
+      var r = e.target.closest && e.target.closest('.sub-row[data-subid]');
+      if (r) { e.preventDefault(); r.classList.toggle('drop-above', e.offsetY < r.offsetHeight / 2); r.classList.toggle('drop-below', e.offsetY >= r.offsetHeight / 2); }
+    });
+    document.addEventListener('dragleave', function (e) {
+      var r = e.target.closest && e.target.closest('.sub-row[data-subid]');
+      if (r) r.classList.remove('drop-above', 'drop-below');
+    });
+    document.addEventListener('drop', function (e) {
+      if (!dragSub) return;
+      var r = e.target.closest && e.target.closest('.sub-row[data-subid]');
+      if (!r) return;
+      e.preventDefault();
+      var above = e.offsetY < r.offsetHeight / 2, before = r.dataset.subid;
+      if (!above) { var nx = r.nextElementSibling; before = nx && nx.dataset && nx.dataset.subid ? nx.dataset.subid : null; }
+      var mv = dragSub; dragSub = null;
+      if (S.reorderSubtask(mv, before)) toast(L('จัดลำดับงานย่อยแล้ว'), L('ย้อนกลับ'), 'undo');
+      renderAll();
+    });
+    document.addEventListener('dragend', function () {
+      dragSub = null;
+      Array.prototype.forEach.call(document.querySelectorAll('.sub-row.dragging, .sub-row.drop-above, .sub-row.drop-below'),
+        function (x) { x.classList.remove('dragging', 'drop-above', 'drop-below'); });
+    });
+  })();
 
   /* ---------- keyboard ---------- */
 

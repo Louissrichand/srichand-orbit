@@ -5315,9 +5315,10 @@
       var canWS = S.can('write', s.id);
       var whenHtml = I('calendar', 13) + (when ? '<span>' + esc(fmtDate(when)) + '</span>' : '');
       var whoTip = s.assigneeId ? esc((S.user(s.assigneeId) || {}).name || '') : L('มอบหมายงานย่อยนี้');
-      h += '<div class="sub-row' + (s.completed ? ' done' : '') + '">' +
+      h += '<div class="sub-row' + (s.completed ? ' done' : '') + '" data-subid="' + esc(s.id) + '"' + (canWS && (sv.sort || 'manual') === 'manual' ? ' draggable="true"' : '') + '>' +
+        (canWS ? '<span class="sub-grip" aria-hidden="true">' + I('grip', 12) + '</span>' : '') +
         (canWS ? checkbox(s) : checkbox(s).replace('<button ', '<button disabled ')) +
-        '<span class="nm" data-act="open-task" data-id="' + esc(s.id) +
+        '<span class="nm" data-act="' + (canWS ? 'sub-edit' : 'open-task') + '" data-id="' + esc(s.id) +
         '" style="cursor:pointer">' + esc(s.name) + '</span>' + approvalIcon(s) +
         (outsideIds[s.id] ? '<span class="sub-out" title="' + L('อยู่นอกช่วงวันของงานหลัก') + '">' +
           I('alert', 13) + '</span>' : '') +
@@ -5327,6 +5328,7 @@
             L('ตั้งวันเริ่มและกำหนดส่ง') + '">' + whenHtml + '</button>' +
             '<button class="sub-who" data-act="sub-assign" data-id="' + esc(s.id) + '" title="' + whoTip +
             '">' + avatar(S.user(s.assigneeId), 'sm') + '</button>' +
+            '<button class="sub-open" data-act="open-task" data-id="' + esc(s.id) + '" title="' + esc(L('เปิดงานย่อย')) + '" aria-label="' + esc(L('เปิดงานย่อย')) + '">' + I('chevronRight', 14) + '</button>' +
             '<button class="x" data-act="delete-task" data-id="' + esc(s.id) +
             '" title="' + L('ลบงานย่อยนี้') + '">' + I('close', 13) + '</button>'
           : (when ? '<span class="sub-date on ro' + dueClass(s.dueOn, s.completed) + '">' + whenHtml + '</span>' : '') +

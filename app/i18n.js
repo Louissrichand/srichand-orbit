@@ -2897,7 +2897,7 @@
     'แสดงอีก {n} ช่อง': 'Show {n} more', 'ซ่อนช่องที่ว่าง': 'Hide empty fields',
     'แสดงช่องที่มีค่า ตั้งเป็นสำคัญ ต้องกรอกก่อนเสร็จ หรือเป็นความสำคัญ ที่เหลือซ่อนไว้ก่อน':
       'Shown by default: fields with a value, marked important, required before completing, or Priority. The rest are hidden.',
-    'แท็ก…': 'Tags…',
+    'แท็ก…': 'Tags…', 'เปิดงานย่อย': 'Open subtask', 'จัดลำดับงานย่อยแล้ว': 'Subtasks reordered',
     // Panel
     'ความเชื่อมโยง': 'Dependencies', 'เวลา': 'Time', 'รองานนี้': 'Blocking this task',
     'ล้างวันที่': 'Clear dates', 'ล้างวันที่แล้ว': 'Dates cleared',
