@@ -3027,7 +3027,7 @@
     var h = '';
     function opt(k, val, label, extra) {
       var on = String(v[k]) === String(val);
-      return '<button data-act="mt-set" data-k="' + k + '" data-v="' + R.esc(val) + '"' + (on ? ' class="on"' : '') + '>' +
+      return '<button data-act="mt-set" data-k="' + k + '" data-v="' + R.esc(val) + '"' + ' class="tb-opt' + (on ? ' on' : '') + '"' + '>' +
         popCheck(on) + (extra || '') + '<span class="grow">' + R.esc(label) + '</span></button>';
     }
     if (kind === 'filter') {
@@ -11799,7 +11799,7 @@
         if (popIsOpenFor(el)) { closePops(); break; }
         var mkind = act.slice(3);
         var mpop = openPop(el, mtPop(mkind));
-        if (mpop) { mpop.dataset.kind = mkind; if (mkind === 'filter') mpop.classList.add('pop-tall'); }
+        if (mpop) { mpop.dataset.kind = mkind; mpop.classList.add('tb-pop'); if (mkind === 'filter') mpop.classList.add('pop-tall'); }
         break;
       }
       case 'mt-set': {

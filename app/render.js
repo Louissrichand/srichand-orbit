@@ -3795,7 +3795,7 @@
     var nf = mtFilterCount(v);
     h += '<button class="vtb-btn' + (nf ? ' on' : '') + '" data-act="mt-filter" title="' + L('ตัวกรอง') + '">' +
       I('filter', 14) + '<span>' + L('ตัวกรอง') + (nf ? ': ' + nf : '') + '</span>' +
-      (nf ? '<span class="vtb-n">' + nf + '</span><span class="vtb-x" data-act="mt-filter-clear" title="' +
+      (nf ? '<span class="vtb-x" data-act="mt-filter-clear" title="' +
         L('ล้างตัวกรอง') + '">' + I('close', 11) + '</span>' : '') + '</button>';
     if (v.mode === 'list' || v.mode === 'board') {
       var sortOn = v.sort && v.sort !== 'manual';

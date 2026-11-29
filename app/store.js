@@ -2468,7 +2468,9 @@
     { id: 'overdue', label: 'เลยกำหนด' },
     { id: 'today',   label: 'ครบวันนี้' },
     { id: 'week',    label: 'ภายใน 7 วัน' },
-    { id: 'none',    label: 'ไม่มีกำหนด' }
+    { id: 'thisweek', label: 'ครบกำหนดสัปดาห์นี้' },
+    { id: 'nextweek', label: 'ครบกำหนดสัปดาห์หน้า' },
+    { id: 'none',   label: 'ไม่มีกำหนด' }
   ];
 
   var SORTS = [
@@ -3034,6 +3036,10 @@
       if (f.due === 'overdue' && !(t.dueOn && t.dueOn < td && !t.completed)) return false;
       if (f.due === 'today' && t.dueOn !== td) return false;
       if (f.due === 'week' && !(t.dueOn && t.dueOn >= td && t.dueOn <= addDays(td, 7))) return false;
+      if (f.due === 'thisweek' || f.due === 'nextweek') {      // เก็บตก 2 — สัปดาห์ปฏิทิน จันทร์–อาทิตย์
+        var lw0 = addDays(td, -((new Date(td + 'T00:00:00').getDay() + 6) % 7) + (f.due === 'nextweek' ? 7 : 0));
+        if (!(t.dueOn && t.dueOn >= lw0 && t.dueOn <= addDays(lw0, 6))) return false;
+      }
     }
     var conds = f.filters || [];
     for (var i = 0; i < conds.length; i++) {
