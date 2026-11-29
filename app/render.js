@@ -2298,7 +2298,7 @@
    */
 
   var PF_TABS = [['list', 'รายการ'], ['timeline', 'ไทม์ไลน์'], ['dashboard', 'สรุปผล'],
-                 ['progress', 'ความคืบหน้า'], ['workload', 'ภาระงาน'], ['messages', 'ประกาศ']];
+                 ['progress', 'ความคืบหน้า'], ['workload', 'ภาระงาน'], ['tasks', 'งานทั้งหมด'], ['messages', 'ประกาศ']];
 
   function pfProgress(pct, color) {
     return '<span class="pf-bar" title="' + pct + '%"><i style="width:' + pct +
@@ -2350,11 +2350,12 @@
       return h + '</div>';
     }
 
-    if (tab === 'list') h += pfToolbar(f, ui) + pfTable(f, ui.view || S.pfView(f.id));
+    if (tab === 'list') h += pfToolbar(f, ui) + pfBulkBar(f, ui) + pfTable(f, ui.view || S.pfView(f.id), ui);
     else if (tab === 'timeline') {
       var direct = S.allProjectsUnder(f.id);
-      h += direct.length ? pfTimeline(f, direct) : '<div class="empty"><div class="big">📅</div>' + L('ยังไม่มีโปรเจกต์ในพอร์ตโฟลิโอนี้') + '</div>';
+      h += direct.length ? pfTimeline(f, direct, ui) : '<div class="empty"><div class="big">📅</div>' + L('ยังไม่มีโปรเจกต์ในพอร์ตโฟลิโอนี้') + '</div>';
     }
+    else if (tab === 'tasks') h += pfTasksTab(f, ui);
     else h += pfDashboard(f, list, st);
 
     h += '</div>';
@@ -2363,8 +2364,21 @@
 
   /* ---------- 4a — ตารางพอร์ตโฟลิโอ: ตัวกรอง เรียง จัดกลุ่ม ฟิลด์ rollup หมุดหมาย เป้าหมายที่เชื่อม ---------- */
   var PF_COLS = [['status', 'สถานะ', '132px'], ['progress', 'ความคืบหน้า', '140px'], ['msprog', 'หมุดหมาย', '130px'],
-                 ['owner', 'เจ้าของ', '140px'], ['due', 'กำหนดส่ง', '104px'], ['overdue', 'เลยกำหนด', '78px'],
+                 ['owner', 'เจ้าของ', '140px'], ['priority', 'ความสำคัญ', '104px'], ['due', 'กำหนดส่ง', '104px'], ['overdue', 'เลยกำหนด', '78px'],
                  ['goals', 'เป้าหมายที่เชื่อม', '170px']];
+
+  /** แถบทำพร้อมกันหลายรายการ (ขึ้นเมื่อติ๊กเลือกแถว) */
+  function pfBulkBar(f, ui) {
+    var sel = (ui && ui.sel) || [];
+    if (!sel.length || !S.can('structure')) return '';
+    var users = (S.db.users || []).filter(function (u) { return u.active !== false; });
+    return '<div class="pf-bulk"><b>' + esc(L('เลือกแล้ว {n} รายการ', { n: sel.length })) + '</b>' +
+      pfSel('pfb-status', '', [['', L('ตั้งสถานะ…')]].concat(S.PROJECT_STATES.map(function (x) { return [x.id, L(x.label)]; }))) +
+      pfSel('pfb-owner', '', [['', L('ตั้งเจ้าของ…')], ['__clear', L('ล้างเจ้าของ')]].concat(users.map(function (u) { return [u.id, u.name]; }))) +
+      pfSel('pfb-priority', '', [['', L('ตั้งความสำคัญ…')]].concat(S.PRIORITIES.map(function (x) { return [x.id, L(x.label)]; }))) +
+      '<button class="btn btn-sm" data-act="pfb-remove" data-pf="' + esc(f.id) + '">' + I('close', 13) + ' ' + L('ถอดออกจากพอร์ต') + '</button>' +
+      '<span class="grow"></span><button class="btn btn-sm btn-ghost" data-act="pfb-clear">' + L('ยกเลิกการเลือก') + '</button></div>';
+  }
 
   function pfToolbar(f, ui) {
     var v = ui.view || S.pfView(f.id);
@@ -2410,7 +2424,8 @@
       : '<span class="pf-none">' + L('ยังไม่รายงาน') + '</span>';
   }
 
-  function pfTable(f, view) {
+  function pfTable(f, view, ui) {
+    var sel = (ui && ui.sel) || [];
     view = S.pfFillView(view);
     var hide = {};
     view.hide.forEach(function (k) { hide[k] = true; });
@@ -2442,7 +2457,7 @@
         all.push(r);
         var it = r.it, p = it.o, s = r.info, owner = S.user(s.owner);
         h += '<div class="pfx-row" data-act="pf-open" data-kind="' + it.kind + '" data-id="' + esc(it.id) + '"' + rowStyle + '>';
-        h += '<span class="pf-nm"><span class="hproj-ic" style="background:' + esc(p.color) + '22">' + esc(p.icon) + '</span>' +
+        h += '<span class="pf-nm">' + (cs ? '<input type="checkbox" class="pf-chk" data-act="pf-sel" data-id="' + esc(it.id) + '"' + (sel.indexOf(it.id) >= 0 ? ' checked' : '') + '>' : '') + '<span class="hproj-ic" style="background:' + esc(p.color) + '22">' + esc(p.icon) + '</span>' +
           '<span class="grow"><b>' + esc(p.name) + '</b><em>' + (it.kind === 'portfolio'
             ? esc(L('พอร์ตโฟลิโอ · {n} โปรเจกต์', { n: s.projects })) : esc(p.description || '')) + '</em></span></span>';
         cols.forEach(function (c) {
@@ -2452,6 +2467,7 @@
           else if (k === 'msprog') h += '<span class="pf-prog">' + (s.msTotal ? pfProgress(s.msPercent, 'var(--ok)') +
             '<span class="pf-msn">' + s.msDone + '/' + s.msTotal + '</span>' : '<span class="pf-none">' + L('ไม่มีหมุดหมาย') + '</span>') + '</span>';
           else if (k === 'owner') h += '<span>' + (owner ? avatar(owner, 'sm') + '<span class="pf-owner">' + esc(owner.name) + '</span>' : '<span class="pf-none">—</span>') + '</span>';
+          else if (k === 'priority') { var pp = s.priority ? prio(s.priority) : null; h += '<span>' + (pp ? '<span class="chip" style="background:' + pp.color + '22;color:' + pp.color + '">' + esc(L(pp.label)) + '</span>' : '<span class="pf-none">—</span>') + '</span>'; }
           else if (k === 'due') h += '<span class="' + (s.due ? dueClass(s.due, false) : '') + '">' + (s.due ? fmtDate(s.due) : '<span class="pf-none">—</span>') + '</span>';
           else if (k === 'overdue') h += '<span class="' + (s.overdue ? 'pf-bad' : 'pf-none') + '">' + (s.overdue || '—') + '</span>';
           else if (k === 'goals') {
@@ -2528,12 +2544,36 @@
 
   /** ไทม์ไลน์ระดับโปรเจกต์ หนึ่งแท่งคือหนึ่งโปรเจกต์ ไม่ใช่หนึ่งงาน
    *  ใช้สัดส่วนเปอร์เซ็นต์ ไม่ใช้พิกเซล จะได้ยืดเต็มจอโดยไม่ต้องเลื่อนแนวนอน */
-  function pfTimeline(f, list) {
-    var spans = list.map(function (p) { return { p: p, d: S.projectDates(p.id) }; });
+  function pfSel(act, cur, opts) {
+    return '<select class="opt-select" data-act="' + act + '">' + opts.map(function (o) {
+      return '<option value="' + esc(o[0]) + '"' + (cur === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+    }).join('') + '</select>';
+  }
+
+  function pfTimeline(f, list, ui) {
+    var tl = (ui && ui.tl) || {}, cs = S.can('structure');
+    var owners = {};
+    list.forEach(function (p) { if (p.owner) owners[p.owner] = true; });
+    var fl = list.filter(function (p) {
+      if (tl.st && (tl.st === '__none' ? !!p.status : !p.status || p.status.state !== tl.st)) return false;
+      if (tl.ow && p.owner !== tl.ow) return false;
+      return true;
+    });
+    var bar0 = '<div class="vtb pfx-tb">' + I('filter', 14) + ' ' +
+      pfSel('pftl-st', tl.st || '', [['', L('ทุกสถานะ')]].concat(S.PROJECT_STATES.map(function (x) { return [x.id, L(x.label)]; }), [['__none', L('ยังไม่รายงาน')]])) +
+      pfSel('pftl-ow', tl.ow || '', [['', L('ทุกเจ้าของ')]].concat(Object.keys(owners).map(function (u) { return [u, (S.user(u) || {}).name || u]; }))) +
+      '<span class="grow"></span><span class="pf-none">' + (cs ? L('ลากแถบเพื่อเลื่อนวัน ลากขอบเพื่อปรับช่วง') : '') + '</span></div>';
+    var spans = fl.map(function (p) {
+      var d = S.projectDates(p.id);
+      var from = p.startOn || (d && d.from) || null, to = p.dueOn || (d && d.to) || null;
+      if (from && !to) to = from;
+      if (to && !from) from = to;
+      return { p: p, d: from ? { from: from < to ? from : to, to: from < to ? to : from } : null };
+    }).sort(function (a, b) { return (a.d ? a.d.from : '9999') < (b.d ? b.d.from : '9999') ? -1 : 1; });
     var dated = spans.filter(function (x) { return x.d; });
     if (!dated.length) {
-      return '<div class="empty"><div class="big">📅</div>' +
-        L('ยังไม่มีโปรเจกต์ไหนที่มีวันที่') + '</div>';
+      return bar0 + '<div class="empty"><div class="big">📅</div>' +
+        L(list.length && !fl.length ? 'ไม่มีโปรเจกต์ที่ตรงกับตัวกรอง' : 'ยังไม่มีโปรเจกต์ไหนที่มีวันที่') + '</div>';
     }
     var td = S.today();
     var min = td, max = td;
@@ -2546,7 +2586,7 @@
     var days = S.daysBetween(min, max) + 1;
     function pct(d) { return (S.daysBetween(min, d) / days) * 100; }
 
-    var h = '<div class="pf-tl">';
+    var h = bar0 + '<div class="pf-tl" data-min="' + min + '" data-days="' + days + '">';
     h += '<div class="pf-tl-head"><span class="pf-tl-nm"></span><span class="pf-tl-track">';
     var cur = min.slice(0, 8) + '01', guard = 0;
     while (cur <= max && guard++ < 160) {
@@ -2566,23 +2606,58 @@
       var s = S.projectStats(p.id);
       var stt = p.status ? projectState(p.status.state) : null;
       var color = stt ? stt.color : p.color;
+      var edit = cs && S.canInProject(p.id, 'edit');
       h += '<div class="pf-tl-row" data-act="go" data-route="project" data-id="' + esc(p.id) + '">';
       h += '<span class="pf-tl-nm"><span class="em">' + esc(p.icon) + '</span>' +
         '<span class="grow">' + esc(p.name) + '</span></span>';
       h += '<span class="pf-tl-track">';
       if (x.d) {
-        var l = pct(x.d.from), w = Math.max(pct(x.d.to) - l, 1.2);
-        h += '<span class="pf-tl-bar" style="left:' + l + '%;width:' + w + '%;background:' +
+        var l = pct(x.d.from), w = Math.max(pct(S.addDays(x.d.to, 1)) - l, 1.2);
+        h += '<span class="pf-tl-bar' + (edit ? ' drag' : '') + '" data-pid="' + esc(p.id) + '" data-from="' + x.d.from + '" data-to="' + x.d.to +
+          '" style="left:' + l + '%;width:' + w + '%;background:' +
           esc(color) + '2e;border-color:' + esc(color) + '" title="' +
           esc(fmtDate(x.d.from) + ' – ' + fmtDate(x.d.to)) + '">' +
+          (edit ? '<u class="pf-h pf-hl" data-h="l"></u>' : '') +
           '<i style="width:' + s.percent + '%;background:' + esc(color) + '"></i>' +
-          '<b>' + s.percent + '%</b></span>';
+          '<b>' + s.percent + '%</b>' + (edit ? '<u class="pf-h pf-hr" data-h="r"></u>' : '') + '</span>';
+        S.projectMilestones(p.id, true).forEach(function (m) {
+          if (!m.dueOn) return;
+          h += '<span class="pf-tl-ms' + (m.completed ? ' done' : '') + '" style="left:' + pct(m.dueOn) + '%" title="' +
+            esc(m.name + ' · ' + fmtDate(m.dueOn)) + '"></span>';
+        });
       } else {
         h += '<span class="pf-tl-nodate">' + L('ไม่มีวันที่') + '</span>';
       }
       h += '<span class="pf-tl-today" style="left:' + pct(td) + '%"></span>';
       h += '</span></div>';
     });
+    return h + '</div>';
+  }
+
+  /* ---------- งานทั้งหมดในพอร์ต (รวมพอร์ตย่อย) ---------- */
+  function pfTasksTab(f, ui) {
+    var tk = (ui && ui.tk) || { done: 'open' };
+    var projs = S.allProjectsUnder(f.id);
+    var assg = {};
+    projs.forEach(function (p) { S.tasksInProject(p.id).forEach(function (x) { if (x.task.assigneeId) assg[x.task.assigneeId] = true; }); });
+    var rows = S.pfAllTasks(f.id, tk);
+    var h = '<div class="vtb pfx-tb">' + I('filter', 14) + ' ' +
+      pfSel('pftk-assignee', tk.assignee || '', [['', L('ทุกคน')], ['__none', L('ยังไม่มอบหมาย')]].concat(Object.keys(assg).map(function (u) { return [u, (S.user(u) || {}).name || u]; }))) +
+      pfSel('pftk-due', tk.due || '', [['', L('ทุกกำหนดส่ง')], ['overdue', L('เลยกำหนด')], ['week', L('ครบใน 7 วัน')], ['none', L('ไม่มีกำหนดส่ง')]]) +
+      pfSel('pftk-done', tk.done || 'open', [['open', L('ยังไม่เสร็จ')], ['done', L('เสร็จแล้ว')], ['all', L('ทั้งหมด')]]) +
+      pfSel('pftk-project', tk.project || '', [['', L('ทุกโปรเจกต์')]].concat(projs.map(function (p) { return [p.id, p.name]; }))) +
+      '<span class="grow"></span><span class="pf-none">' + esc(L('{n} งาน', { n: rows.length })) + '</span></div>';
+    if (!rows.length) return h + '<div class="empty"><div class="big">✅</div>' + L('ไม่มีงานที่ตรงกับตัวกรอง') + '</div>';
+    h += '<div class="pft">';
+    rows.slice(0, 300).forEach(function (r) {
+      var t = r.task, u = t.assigneeId ? S.user(t.assigneeId) : null, pr = prio(t.priority);
+      h += '<div class="pft-row" data-act="open-task" data-id="' + esc(t.id) + '"><span class="pft-nm' + (t.completed ? ' done' : '') + '">' + esc(t.name) + '</span>' +
+        '<span class="pft-pj">' + esc(r.project.icon) + ' ' + esc(r.project.name) + '</span>' +
+        '<span class="pft-as">' + (u ? avatar(u, 'sm') + '<span class="pf-owner">' + esc(u.name) + '</span>' : '<span class="pf-none">—</span>') + '</span>' +
+        '<span class="' + (t.dueOn ? dueClass(t.dueOn, t.completed) : '') + '">' + (t.dueOn ? fmtDate(t.dueOn) : '<span class="pf-none">—</span>') + '</span>' +
+        '<span>' + (t.priority && t.priority !== 'none' ? '<span class="chip" style="background:' + pr.color + '22;color:' + pr.color + '">' + esc(L(pr.label)) + '</span>' : '') + '</span></div>';
+    });
+    if (rows.length > 300) h += '<div class="pf-none" style="padding:8px">' + esc(L('แสดง 300 งานแรก')) + '</div>';
     return h + '</div>';
   }
 

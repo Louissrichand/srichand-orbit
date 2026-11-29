@@ -467,7 +467,7 @@
       if (r.sv && !S.pfSavedView(r.id, r.sv)) { delete r.sv; r.view = 'list'; }
       if (!r.sv && EXT.pfViews[r.view]) body = EXT.pfViews[r.view](r.id, r);
       else body = R.portfolioView(r.id, r.view || 'list', { view: pfViewFor(r.id), sv: r.sv || null, dirty: pfDirty(),
-        files: state.msgFiles });
+        files: state.msgFiles, tl: state.pfTl, tk: state.pfTk, sel: state.pfSel });
     } else if (r.type === 'team') {
       if (!S.team(r.id) || !S.canSeeTeam(r.id)) { state.route = { type: 'teams' }; return renderAll(); }
       var tcx = calxGet('team:' + r.id);
@@ -8391,6 +8391,27 @@
   /** change ของชิ้นงาน 4a */
   function change4a(act, el) {
     var rid = state.route.id;
+    if (act === 'pftl-st' || act === 'pftl-ow') {
+      state.pfTl = state.pfTl || {};
+      state.pfTl[act === 'pftl-st' ? 'st' : 'ow'] = el.value;
+      renderAll();
+      return true;
+    }
+    if (/^pftk-/.test(act)) {
+      state.pfTk = state.pfTk || { done: 'open' };
+      state.pfTk[act.slice(5)] = el.value;
+      renderAll();
+      return true;
+    }
+    if (/^pfb-(status|owner|priority)$/.test(act)) {
+      if (el.value && S.can('structure')) {
+        var bop = act.slice(4), bv = el.value === '__clear' ? '' : el.value;
+        var bn = S.pfBulk(state.route.id, state.pfSel || [], bop, bv);
+        toast(L('แก้แล้ว {n} รายการ', { n: bn }), L('ย้อนกลับ'), 'undo');
+      }
+      renderAll();
+      return true;
+    }
     if (act === 'pfq-field' || act === 'pfq-op' || act === 'pfq-val' || act === 'pfq-val2') {
       var c = pfViewFor(rid).filters[+el.dataset.i];
       if (!c) return true;
@@ -8878,7 +8899,7 @@
       'auto-new', 'auto-tpl', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
       'pick-status', 'clear-status', 'toggle-view',
       'new-portfolio', 'pf-rename', 'pf-desc', 'pf-look', 'save-pf-look', 'pf-delete',
-      'pf-add', 'pf-pick', 'pf-pick-multi', 'pf-remove', 'pf-pick-status', 'pf-clear-status',
+      'pf-add', 'pf-pick', 'pf-pick-multi', 'pf-remove', 'pfb-remove', 'pf-pick-status', 'pf-clear-status',
       'pf-toggle-project', 'add-to-portfolio',
       'manage-templates', 'delete-template', 'save-template', 'use-template',
       'save-view', 'delete-view', 'reset-cols',
@@ -11745,6 +11766,20 @@
         renderAll();
         break;
       }
+      case 'pf-sel': {
+        e.stopPropagation();
+        var sl = state.pfSel = state.pfSel || [], si = sl.indexOf(id);
+        if (si >= 0) sl.splice(si, 1); else sl.push(id);
+        renderAll();
+        break;
+      }
+      case 'pfb-clear': state.pfSel = []; renderAll(); break;
+      case 'pfb-remove': {
+        var rn = S.pfBulk(el.dataset.pf, state.pfSel || [], 'remove');
+        state.pfSel = []; renderAll();
+        toast(L('ถอดออกจากพอร์ตโฟลิโอแล้ว {n} รายการ', { n: rn }), L('ย้อนกลับ'), 'undo');
+        break;
+      }
       case 'pf-remove': {
         e.stopPropagation();
         S.removeFromPortfolio(el.dataset.pf, id);
@@ -13225,6 +13260,46 @@
       var prevI = document.getElementById('lookPrev');
       if (prevI) prevI.textContent = ic.dataset.icon;
     }
+  });
+
+  /* พอร์ตโฟลิโอ · ไทม์ไลน์: ลากแถบเลื่อนวัน / ลากขอบปรับช่วง (บันทึกที่ startOn/dueOn ของโปรเจกต์) */
+  document.addEventListener('pointerdown', function (e) {
+    var bar = e.target.closest ? e.target.closest('.pf-tl-bar.drag') : null;
+    if (!bar || e.button) return;
+    var root = bar.closest('.pf-tl'), track = bar.parentElement;
+    var min = root.dataset.min, days = +root.dataset.days, px = track.getBoundingClientRect().width / days;
+    var from0 = bar.dataset.from, to0 = bar.dataset.to, mode = (e.target.dataset && e.target.dataset.h) || 'm';
+    var x0 = e.clientX, dd = 0, moved = false;
+    function calc() {
+      var f = from0, t = to0;
+      if (mode === 'm') { f = S.addDays(from0, dd); t = S.addDays(to0, dd); }
+      else if (mode === 'l') { f = S.addDays(from0, dd); if (f > t) f = t; }
+      else { t = S.addDays(to0, dd); if (t < f) t = f; }
+      return { f: f, t: t };
+    }
+    function move(ev) {
+      dd = Math.round((ev.clientX - x0) / px);
+      if (!moved && Math.abs(ev.clientX - x0) < 4) return;
+      moved = true;
+      bar.classList.add('dragging');
+      var r = calc(), l = S.daysBetween(min, r.f) / days * 100, w = (S.daysBetween(r.f, r.t) + 1) / days * 100;
+      bar.style.left = l + '%'; bar.style.width = Math.max(w, 1.2) + '%';
+      bar.title = r.f + ' – ' + r.t;
+    }
+    function up() {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      if (!moved) return;
+      var swallow = function (ev) { ev.stopPropagation(); ev.preventDefault(); };
+      document.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(function () { document.removeEventListener('click', swallow, true); }, 0);
+      var r = calc();
+      if (dd && S.pfSetDates(bar.dataset.pid, r.f, r.t)) toast(L('เลื่อนวันโปรเจกต์แล้ว'), L('ย้อนกลับ'), 'undo');
+      renderAll();
+    }
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+    e.preventDefault();
   });
 
   /* ---------- change events ---------- */
