@@ -6255,3 +6255,9 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
 
 /* แท็บ: ▾ ไม่กินที่ ถ้าไม่ได้ชี้/ไม่ใช่แท็บที่เปิดอยู่ — แถบแท็บจะได้ชิดกันแบบ Asana */
 .tb-tabs .tb-tab:not(.active):not(:hover):not(:focus-within) .tb-tab-caret { width: 0; margin: 0; padding: 0; overflow: hidden; }
+
+/* Leftovers 2 */
+.g-dep-add { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px dashed var(--line); background: transparent; color: var(--muted); font-size: 13px; line-height: 1; cursor: pointer; opacity: 0; padding: 0; }
+.g-lrow:hover .g-dep-add, .g-dep-add:focus-visible { opacity: 1; }
+.g-dep-add:hover { color: var(--accent); border-color: var(--accent); }
+@media (hover: none) { .g-dep-add { opacity: 1; } }

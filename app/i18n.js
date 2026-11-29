@@ -9,6 +9,9 @@
   'use strict';
 
   var EN = {
+    // Leftovers 2
+    'รองานอื่นอยู่': 'Waiting on another task', 'งานที่รออยู่ปลดล็อกแล้ว: {t}': 'Unblocked — the task you were waiting on: {t}',
+    'เพิ่มงานที่ต้องรอ': 'Add a blocking task',
     // Toolbar
     'เพิ่มงาน': 'Add task', 'เพิ่มเซกชัน': 'Add section', 'เพิ่มหมุดหมาย': 'Add milestone',
     'เพิ่มงานขออนุมัติ': 'Add approval', 'เพิ่มจากเทมเพลตงาน': 'Add from task template',

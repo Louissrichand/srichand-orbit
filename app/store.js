@@ -4300,8 +4300,13 @@
           if (b.completed) return;
           var others = blockers(b.id).filter(function (x) { return x.id !== id; });
           if (!others.length) {
-            notifyOnly(b.id, b.assigneeId ? [b.assigneeId] : [],
-              'งาน “{t}” พร้อมทำต่อแล้ว', 'unblock', { t: b.name }, true);
+            /* เก็บตก 2 — แจ้งครั้งเดียวต่อชุดตัวบล็อก (ติ๊ก/ยกเลิกซ้ำไม่แจ้งซ้ำ) */
+            var ukey = (b.dependsOn || []).map(function (d) { return d && d.id ? d.id : d; }).sort().join(',');
+            if (b.unlockKey !== ukey) {
+              b.unlockKey = ukey;
+              notifyOnly(b.id, b.assigneeId ? [b.assigneeId] : [],
+                'งานที่รออยู่ปลดล็อกแล้ว: {t}', 'unblock', { t: b.name }, true);
+            }
             autoFire('unblocked', b.id, { by: id });
           }
         });

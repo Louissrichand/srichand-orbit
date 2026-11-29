@@ -897,6 +897,12 @@
   }
 
   /** ป้ายสถานะย่อย ๆ ที่ใช้ทั้งในแถวและการ์ด */
+  /** เก็บตก 2 — ป้าย "รองานอื่นอยู่" เมื่อมีงานที่บล็อกอยู่ยังไม่เสร็จ (แบบ Asana) */
+  function blockedChip(t) {
+    if (t.completed || !S.isBlocked(t.id)) return '';
+    return '<span class="chip blocked" title="' + L('รองานอื่นให้เสร็จก่อน') + '">' + I('blocked', 11) + ' ' + L('รองานอื่นอยู่') + '</span>';
+  }
+
   function badges(t, opts) {
     var h = statusPill(t);
     if (t.type === 'milestone') h += '<span class="chip">' + I('diamond', 11) + ' ' + L('หมุดหมาย') + '</span>';
@@ -905,9 +911,7 @@
       h += '<span class="approval-pill" style="background:' + a.color + '22;color:' + a.color +
         '">' + esc(L(a.label)) + '</span>';
     }
-    if (!t.completed && S.isBlocked(t.id)) {
-      h += '<span class="chip blocked" title="' + L('รองานอื่นให้เสร็จก่อน') + '">' + I('blocked', 11) + ' ' + L('ถูกบล็อก') + '</span>';
-    }
+    h += blockedChip(t);
     if (t.recur) h += '<span class="chip recur" title="' + L('ทำซ้ำ') + '">' + I('repeat', 11) + ' ' + esc(recurLabel(t.recur)) + '</span>';
 
     var subs = S.subtasks(t.id);
@@ -1000,7 +1004,7 @@
     h += checkbox(t) + '<span class="nm" data-dbl="rename" data-id="' + id + '" title="' +
       L('ดับเบิลคลิกเพื่อเปลี่ยนชื่อ') + '">' + esc(t.name) + '</span>' + approvalIcon(t) + '</div>';
 
-    var foot = statusPill(t);
+    var foot = statusPill(t) + blockedChip(t);
     if (show('priority') && S.taskShowsPriority(t) && size !== 's') {
       foot += '<span class="chip" style="background:' + pr.color + '22;color:' + pr.color +
         '"><span class="swatch" style="background:' + pr.color + '"></span>' + L(pr.label) + '</span>';
@@ -1052,7 +1056,7 @@
     h += (opts.dots ? newDot(t) : '') + checkbox(t) + '<span class="nm">' + esc(t.name) + '</span>' +
       approvalIcon(t) + '</div>';
 
-    var foot = '';
+    var foot = blockedChip(t);
     if (S.taskShowsPriority(t)) {
       foot += '<span class="chip" style="background:' + pr.color + '22;color:' + pr.color +
         '"><span class="swatch" style="background:' + pr.color + '"></span>' + L(pr.label) + '</span>';

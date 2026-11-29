@@ -304,7 +304,7 @@
             return { task: S.task(dp.id), type: dp.type, id: dp.id };
           }).filter(function (x) { return x.task; }).map(function (x) {
             return { id: x.task.id, name: x.task.name, completed: x.task.completed, type: x.type };
-          }), true, t.id) + '</span>';
+          }), true, t.id) + (S.can('write') ? '<button class="g-dep-add" data-act="add-dependency" data-id="' + esc(t.id) + '" title="' + esc(L('เพิ่มงานที่ต้องรอ')) + '">+</button>' : '') + '</span>';
         } else {
           h += '<span class="g-c-blocking g-c-dep">' + depChips(S.blocking(t.id)) + '</span>';
         }
