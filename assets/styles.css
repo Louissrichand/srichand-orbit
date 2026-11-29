@@ -6015,3 +6015,46 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
 .dw-done-btn:hover .dw-done-ic { border-color: var(--ok); color: var(--ok); }
 .dw-done-btn.on .dw-done-ic { background: var(--ok); border-color: var(--ok); color: #fff; }
 @media (max-width: 700px) { .dw-done-btn { height: 36px; } .dw-done-ic { width: 18px; height: 18px; } .dw-done-ic svg { width: 10px; height: 10px; } }
+
+/* Asana scale — ปรับสัดส่วนให้ใกล้ Asana บนจอ 1536 CSS px (1920 @125%) ----------------------
+ * อ้างอิงภาพ Asana (px ภาพ ÷ 1.25 = CSS px): แถบข้าย 78+420 → 62+336 · แถวเมนู 40 → 32 ·
+ * หัวโปรเจกต์ 26 → 21 · แถบแท็บ ~16 → 14 · แถวตาราง 45 → 36 · หัวตาราง 60 → 48 · อวาตาร์ 28 → 22 · แท่ง Gantt 28 → 22
+ * (แถว Gantt คง 34px เพราะตำแหน่งแท่งคำนวณใน JS) */
+:root { --sidebar-w: clamp(228px, 21.9vw, 336px); --rail-w: 64px; }
+.sb-rail-btn { width: 60px; }
+.sb-rail-lbl { max-width: 60px; }
+.sb-item { min-height: 32px; padding: 5px 12px; gap: 12px; }
+.sb-section { padding: 4px 10px; }
+.sb-label { padding: 14px 12px 4px; }
+
+.topbar { padding: 12px 24px 0; }
+.tb-row { min-height: 40px; }
+.tb-title { font-size: 21px; }
+.tb-title .emoji { font-size: 21px; }
+.tb-tabs { margin-top: 2px; }
+.tb-tab { padding: 6px 10px; font-size: 14px; }
+.vtb { padding: 12px 24px; }
+.vtb-btn { height: 30px; font-size: 13px; }
+
+/* ตาราง List / งานของฉัน */
+.tbl-head { min-height: 48px; }
+.th { padding: 12px 12px; font-size: 12.5px; font-weight: 500; letter-spacing: 0; }
+.td { min-height: 36px; padding: 5px 12px; font-size: 13.5px; }
+.tbl-sec { min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
+.tbl-sec .sec-nm { font-size: 15px; }
+.td .avatar, .td .avatar.sm, .g-lrow .avatar, .g-lrow .avatar.sm { width: 22px; height: 22px; flex-basis: 22px; font-size: 10px; }
+.card .foot .avatar.sm, .row .avatar.sm { width: 22px; height: 22px; flex-basis: 22px; }
+.chip { height: 22px; font-size: 12.5px; }
+.col-head h3 { font-size: 14px; }
+
+/* Gantt */
+.g-lhead { height: 48px; font-size: 12.5px; font-weight: 500; }
+.g-lhead > :nth-child(n+3) { line-height: 47px; }
+.g-rhead { height: 48px; }
+.g-band { height: 24px; }
+.g-band-cell { font-size: 12px; padding-top: 4px; }
+.g-lrow { font-size: 13.5px; }
+.g-lrow.g-sec .g-sec-nm, .g-lrow.g-sec b { font-size: 14px; }
+.g-bar { height: 22px; margin-top: -1px; border-radius: 4px; }
+.g-depchip { font-size: 12px; padding: 2px 8px; border-radius: 11px; }
+.g-c-due { font-size: 13px; }

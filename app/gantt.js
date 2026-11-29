@@ -17,7 +17,7 @@
     half:    { w: 1.4,  top: 'year',    bottom: 'quarter' },
     year:    { w: 0.62, top: 'year',    bottom: 'half' }
   };
-  var G_ROW = 34;
+  var G_ROW = 36;   // แถวสูงเท่า Asana
 
   /* ความกว้างของช่องชื่องานอย่างเดียว ไม่รวมคอลัมน์อื่น
    *
@@ -26,7 +26,7 @@
    * ใช้คีย์ gName ไม่ใช่ gLeft เดิม ค่าที่เคยลากไว้แบบเก่าจึงไม่ถูกตีความผิด
    */
   function gLeft(projectId) {
-    var fallback = (global.innerWidth < 860) ? 180 : 250;
+    var fallback = (global.innerWidth < 860) ? 180 : 272;   // ตาราง Gantt กว้างใกล้ Asana
     return projectId ? S.colWidth(projectId, 'gName', fallback) : fallback;
   }
 
