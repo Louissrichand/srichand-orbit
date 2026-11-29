@@ -9,6 +9,17 @@
   'use strict';
 
   var EN = {
+    // Toolbar
+    'เพิ่มงาน': 'Add task', 'เพิ่มเซกชัน': 'Add section', 'เพิ่มหมุดหมาย': 'Add milestone',
+    'เพิ่มงานขออนุมัติ': 'Add approval', 'เพิ่มจากเทมเพลตงาน': 'Add from task template',
+    'นำเข้า CSV/Excel': 'Import CSV/Excel',
+    'ชื่อหมุดหมายใหม่': 'New milestone name', 'ชื่องานขออนุมัติใหม่': 'New approval name',
+    'งานที่ยังไม่เสร็จ': 'Incomplete tasks', 'งานที่เสร็จแล้ว': 'Completed tasks', 'งานทั้งหมด': 'All tasks',
+    'งานของฉัน': 'My tasks', 'ครบกำหนดสัปดาห์นี้': 'Due this week', 'ครบกำหนดสัปดาห์หน้า': 'Due next week',
+    'เพิ่มตัวกรอง': 'Add filter', 'ล้างตัวกรอง': 'Clear filters',
+    'สัปดาห์นี้': 'This week', 'สัปดาห์หน้า': 'Next week',
+    'ไม่เรียง (ลำดับที่จัดเอง)': 'No sort (manual order)', 'น้อยไปมาก': 'Ascending', 'มากไปน้อย': 'Descending',
+    'บันทึกแผนเดิม': 'Save baseline', 'พิมพ์ / PDF': 'Print / PDF',
     /* Sprint 2A */
     'ตัวเลือกของงาน': 'Task options', 'ค้นหางาน': 'Search tasks', 'ปิดช่องค้นหา': 'Close search',
     'เมนูงานของฉัน': 'My Tasks menu', 'เมนูกล่องแจ้งเตือน': 'Inbox menu', 'เมนูหลัก': 'Main menu',

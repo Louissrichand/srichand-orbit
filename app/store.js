@@ -2776,6 +2776,7 @@
     multi:  [['any', 'มีอย่างใดอย่างหนึ่ง'], ['all', 'มีครบทุกค่า'], ['none', 'ไม่มี'],
              ['empty', 'ว่าง'], ['notempty', 'ไม่ว่าง']],
     date:   [['overdue', 'เลยมาแล้ว'], ['today', 'วันนี้'], ['week', 'ภายใน 7 วันข้างหน้า'],
+             ['thisweek', 'สัปดาห์นี้'], ['nextweek', 'สัปดาห์หน้า'],
              ['next', 'ภายใน N วันข้างหน้า'], ['last', 'ย้อนหลัง N วัน'],
              ['before', 'ก่อนวันที่'], ['after', 'หลังวันที่'], ['on', 'ตรงวันที่'], ['between', 'ระหว่าง'],
              ['empty', 'ว่าง'], ['notempty', 'ไม่ว่าง']],
@@ -2988,6 +2989,11 @@
       if (op === 'overdue') return !!d && d < td && !doneSkipOverdue;
       if (op === 'today') return d === td;
       if (op === 'week') return !!d && d >= td && d <= addDays(td, 7);
+      if (op === 'thisweek' || op === 'nextweek') {
+        /* สัปดาห์ปฏิทิน จันทร์–อาทิตย์ */
+        var wk0 = addDays(td, -((new Date(td + 'T00:00:00').getDay() + 6) % 7) + (op === 'nextweek' ? 7 : 0));
+        return !!d && d >= wk0 && d <= addDays(wk0, 6);
+      }
       var N = Math.max(0, parseInt(c.v, 10) || 0);
       if (op === 'next') return !!d && d >= td && d <= addDays(td, N);
       if (op === 'last') return !!d && d <= td && d >= addDays(td, -N);

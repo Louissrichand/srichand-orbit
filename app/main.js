@@ -908,6 +908,12 @@
         '<span class="grow">' + L('งานย่อย') + '</span>' +
         optSelect('g-subtasks', [['collapsed', L('ซ่อนไว้')], ['expanded', L('กางออก')]], v.gSubtasks) +
         '</div>';
+      /* ย้ายมาจากแถบเครื่องมือ (แบบ Asana ที่แถวนั้นมีแต่ปุ่มหลัก) */
+      h += '<div class="opt-sep"></div>' +
+        '<button class="opt-row" data-act="g-set-baseline" title="' + esc(L('บันทึกวันที่ของทุกงานไว้เป็นแผนเดิม แล้วเทียบกับวันที่ปัจจุบัน')) + '">' +
+        I('calendar', 15) + '<span class="grow">' + L('บันทึกแผนเดิม') + '</span></button>' +
+        '<button class="opt-row" data-act="s4b-print-gantt" data-id="' + esc(id) + '">' +
+        I('printer', 15) + '<span class="grow">' + L('พิมพ์ / PDF') + '</span></button>';
     }
     /* 3a — อัตโนมัติของโปรเจกต์ (เปิดเป็นหน้าต่าง รายการ + ประวัติการรัน) */
     var nAuto = S.automations(id).filter(function (a) { return a.on; }).length;
@@ -960,7 +966,7 @@
     if (!def) return '';
     var kind = def.kind, op = c.op;
     if (kind === 'bool' || op === 'empty' || op === 'notempty' ||
-        ['overdue', 'today', 'week'].indexOf(op) >= 0) return '';
+        ['overdue', 'today', 'week', 'thisweek', 'nextweek'].indexOf(op) >= 0) return '';
     var di = ' data-i="' + i + '"';
     if (kind === 'person' || kind === 'select' || kind === 'multi') {
       var ch = S.filterChoices(pid, c.f);
@@ -1103,6 +1109,10 @@
       var tv = viewFor(state.route.id);
       var ex = state.route.view === 'gantt' ? ganttExtras(tv) : {};
       ex.kind = state.route.view;
+      var tbp0 = S.project(state.route.id);
+      if (tv.sorts[0]) ex.sortLabel = sortLabel(tbp0, tv.sorts[0].k);
+      ex.groupLabel = tv.group !== 'section' && state.route.view !== 'board' ? groupLabelOf(tbp0, tv.group)
+        : state.route.view === 'board' && tv.bGroup !== 'section' ? groupLabelOf(tbp0, tv.bGroup) : '';
       ex.dirty = dirtySv();
       ex.canSave = S.can('structure') && S.canInProject(state.route.id, 'edit');
       html += R.viewToolbar(state.route.id, tv, ex);
@@ -1115,6 +1125,7 @@
     renderTopbar();
     renderViewBody();
     refreshOpts();
+    tbRepop();
   }
 
   /** ปุ่มที่มีเฉพาะใน Gantt แทรกเข้าไปในแถบเครื่องมือร่วม */
@@ -1126,7 +1137,7 @@
         I('arrowLeft', 14) + '</button>' +
         '<button class="g-today-btn" data-act="g-today">' + L('วันนี้') + '</button>' +
         '<button data-act="g-pan" data-d="1" title="' + L('เลื่อนไปทางขวา') + '">' +
-        I('arrowRight', 14) + '</button></div>' + (R.s4bGanttBtns ? R.s4bGanttBtns(state.route.id) : ''),
+        I('arrowRight', 14) + '</button></div>',
       right: '<div class="g-zoomctl">' +
         '<span class="lbl" data-act="g-zoom-menu" role="button" tabindex="0">' +
         R.esc(zoomLabel(v.gZoom)) + '</span>' +
@@ -3575,18 +3586,74 @@
    * ส่วนที่นาน ๆ ใช้ทีอย่างเทมเพลตกับนำเข้าไฟล์ อยู่หลังลูกศรไม่ให้เกะกะ */
   function addMenu(projectId) {
     var h = '<button data-act="quick-add">' + I('plus', 15) +
-      '<span class="grow">' + L('เพิ่มงานเปล่า') + '</span></button>';
-    if (S.taskTemplatesFor(projectId).length || S.can('structure')) {
-      h += '<button data-act="tt-pick">' + I('star', 15) +
-        '<span class="grow">' + L('เพิ่มจากเทมเพลต') + '</span></button>';
-    }
+      '<span class="grow">' + L('เพิ่มงาน') + '</span></button>';
     if (S.can('structure')) {
       h += '<button data-act="add-section">' + I('grid', 15) +
         '<span class="grow">' + L('เพิ่มเซกชัน') + '</span></button>';
+    }
+    h += '<button data-act="tb-add-type" data-v="milestone" data-id="' + R.esc(projectId) + '">' + I('diamond', 15) +
+      '<span class="grow">' + L('เพิ่มหมุดหมาย') + '</span></button>';
+    h += '<button data-act="tb-add-type" data-v="approval" data-id="' + R.esc(projectId) + '">' + I('checkCircle', 15) +
+      '<span class="grow">' + L('เพิ่มงานขออนุมัติ') + '</span></button>';
+    if (S.taskTemplatesFor(projectId).length || S.can('structure')) {
+      h += '<button data-act="tt-pick">' + I('star', 15) +
+        '<span class="grow">' + L('เพิ่มจากเทมเพลตงาน') + '</span></button>';
+    }
+    if (S.can('structure')) {
       h += '<button data-act="s4b-bulk-sec">' + I('plus', 15) + '<span class="grow">' + L('เพิ่มหลายเซกชัน…') + '</span></button>';
       h += '<div class="pop-sep"></div>';
       h += '<button data-act="import-csv" data-id="' + R.esc(projectId) + '">' +
-        I('arrowUp', 15) + '<span class="grow">' + L('นำเข้างานจาก CSV') + '</span></button>';
+        I('arrowUp', 15) + '<span class="grow">' + L('นำเข้า CSV/Excel') + '</span></button>';
+    }
+    return h;
+  }
+
+  /* ---------- ป๊อปโอเวอร์ของแถบเครื่องมือ: ตัวกรอง เรียง จัดกลุ่ม (แบบ Asana) ---------- */
+  function tbItem(act, label, on, extra, icon) {
+    return '<button class="tb-opt' + (on ? ' on' : '') + '" data-act="' + act + '"' + (extra || '') + '>' +
+      (icon ? I(icon, 14) : '') + '<span class="grow">' + esc(label) + '</span>' + (on ? I('check', 14) : '') + '</button>';
+  }
+
+  function tbRepop() {
+    var pp = document.querySelector('.pop.tb-pop');
+    if (pp && pp.dataset.tb) pp.innerHTML = tbPop(pp.dataset.tb);
+  }
+
+  function tbPop(kind) {
+    var id = state.route.id, p = S.project(id);
+    if (!p) return '';
+    var v = viewFor(id), h = '';
+    if (kind === 'filter') {
+      var cf = function (op, f) { return v.filters.some(function (c) { return c.f === (f || 'due') && c.op === op; }); };
+      var doneOn = cf('yes', 'completed');
+      var st = !v.showCompleted ? 'open' : doneOn ? 'done' : 'all';
+      h += tbItem('tb-flt-status', L('งานที่ยังไม่เสร็จ'), st === 'open', ' data-v="open"', 'clock');
+      h += tbItem('tb-flt-status', L('งานที่เสร็จแล้ว'), st === 'done', ' data-v="done"', 'checkCircle');
+      h += tbItem('tb-flt-status', L('งานทั้งหมด'), st === 'all', ' data-v="all"', 'menu');
+      h += '<div class="pop-sep"></div>';
+      h += tbItem('flt-me', L('งานของฉัน'), v.filters.some(isMeFilter), '', 'users');
+      h += tbItem('tb-flt-due', L('ครบกำหนดสัปดาห์นี้'), cf('thisweek'), ' data-v="thisweek"', 'calendar');
+      h += tbItem('tb-flt-due', L('ครบกำหนดสัปดาห์หน้า'), cf('nextweek'), ' data-v="nextweek"', 'calendar');
+      h += '<div class="pop-sep"></div>';
+      h += '<button data-act="tb-flt-more">' + I('plus', 14) + '<span class="grow">' + L('เพิ่มตัวกรอง') + '</span>' +
+        (S.filterCount(v) ? '<span class="tb-cnt">' + S.filterCount(v) + '</span>' : '') + '</button>';
+      if (S.filterCount(v)) h += '<button data-act="flt-clear">' + I('close', 14) + '<span class="grow">' + L('ล้างตัวกรอง') + '</span></button>';
+    } else if (kind === 'sort') {
+      var cur = v.sorts[0] || null;
+      var keys = sortKeys(p).filter(function (x) { return x[0] !== 'priority' || S.projectUsesPriority(p); });
+      h += tbItem('tb-sort-set', L('ไม่เรียง (ลำดับที่จัดเอง)'), !cur, ' data-k="manual"');
+      keys.forEach(function (x) { h += tbItem('tb-sort-set', x[1], !!cur && cur.k === x[0], ' data-k="' + esc(x[0]) + '"'); });
+      if (cur) {
+        h += '<div class="pop-sep"></div><div class="tb-seg">' +
+          '<button data-act="tb-sort-dir" data-d="asc" class="' + (cur.d !== 'desc' ? 'on' : '') + '">' + I('arrowUp', 13) + ' ' + L('น้อยไปมาก') + '</button>' +
+          '<button data-act="tb-sort-dir" data-d="desc" class="' + (cur.d === 'desc' ? 'on' : '') + '">' + I('arrowDown', 13) + ' ' + L('มากไปน้อย') + '</button></div>';
+      }
+    } else if (kind === 'group') {
+      var board = state.route.view === 'board';
+      var gc = (board ? boardGroupChoices(p, false) : listGroupChoices(p))
+        .filter(function (x) { return x[0] !== 'priority' || S.projectUsesPriority(p); });
+      var gcur = board ? v.bGroup : v.group;
+      gc.forEach(function (x) { h += tbItem('tb-group-set', x[1], x[0] === gcur, ' data-v="' + esc(x[0]) + '"'); });
     }
     return h;
   }
@@ -9035,10 +9102,10 @@
     put('manage', ['fix-user-name', 'set-manager']);        // Sprint 4 — เฉพาะผู้ดูแลระบบ        // Sprint 4
     put('manage', ['set-org-lang', 'set-org-privacy']);       // Sprint 3 — เฉพาะผู้ดูแลระบบ        // Sprint 3 — ย้ายงานระหว่างเซกชัน = แก้งาน ไม่ใช่แก้โครงสร้าง
     put('write:task', ['set-cover', 'clear-cover', 'cell-set-priority']);
-    put('create', ['tl-new']);
+    put('create', ['tl-new', 'tb-add-type']);
     put('self', [
       'flt-add', 'flt-del', 'flt-opt', 'flt-me', 'flt-week', 'flt-clear', 'flt-field', 'flt-op', 'flt-val', 'flt-val2',
-      'srt-add', 'srt-del', 'srt-dir', 'srt-key', 'sort-col', 'clear-sort', 'f-completed', 'f-showempty', 'reset-view',
+      'srt-add', 'srt-del', 'srt-dir', 'srt-key', 'tb-flt-status', 'tb-flt-due', 'tb-sort-set', 'tb-sort-dir', 'tb-group-set', 'sort-col', 'clear-sort', 'f-completed', 'f-showempty', 'reset-view',
       'lcol-toggle', 'lcol-move', 'foot-set', 'sec-collapse', 'sec-collapse-all', 'sec-expand-all',
       'bcol-toggle', 'bcol-all', 'bcard', 'bsize', 'b-group', 'b-swim',
       'cal-weekends', 'cal-colorby', 'tl-colorby', 'sv-discard'
@@ -9260,7 +9327,7 @@
     if (!el || ['pick-assignee', 'pick-priority', 'pick-follower',
          'add-field-picker', 'field-menu', 'opt-color', 'edit-cell', 'dp-open',
          'project-menu', 'status-menu', 'g-zoom-menu', 'g-views-menu', 'pf-menu', 'pf-status',
-         'view-menu', 'toggle-view', 'add-menu', 'react-menu',
+         'view-menu', 'toggle-view', 'add-menu', 'react-menu', 'g-filter', 'g-sort', 'g-group',
          'add-tag', 'tag-search', 'sub-dates', 'sub-assign',
          'sub-start', 'sub-due', 'comment-menu', 'dw-field-multi',
          'mt-filter', 'mt-sort', 'mt-group', 'inbox-filter', 'inbox-sort', 'dnd-menu', 'notif-snooze',
@@ -9645,9 +9712,66 @@
 
       /* ตัวกรอง เรียง จัดกลุ่ม เปิดเป็นหน้าย่อยของแผงเดียวกัน
        * ไม่แยกเป็นเมนูลอย เพราะสามอย่างนี้มักปรับต่อเนื่องกัน ถ้าเป็นเมนูลอยจะต้องเปิดปิดทีละอัน */
-      case 'g-filter':  openOpts('filters'); break;
-      case 'g-sort':    openOpts('sorts');   break;
-      case 'g-group':   openOpts('groups');  break;
+      case 'g-filter':
+      case 'g-sort':
+      case 'g-group': {
+        if (popIsOpenFor(el)) { closePops(); break; }
+        var tbk = act.slice(2);
+        var tbp = openPop(el, tbPop(tbk));
+        if (tbp) { tbp.dataset.tb = tbk; tbp.classList.add('tb-pop'); }
+        break;
+      }
+      case 'tb-flt-more': closePops(); openOpts('filters'); break;
+      case 'tb-flt-status': {
+        var vts = viewFor(state.route.id);
+        vts.filters = vts.filters.filter(function (c) { return !(c.f === 'completed'); });
+        vts.showCompleted = el.dataset.v !== 'open';
+        if (el.dataset.v === 'done') vts.filters.push({ f: 'completed', op: 'yes', v: null });
+        refreshView(); tbRepop();
+        break;
+      }
+      case 'tb-flt-due': {
+        var vtd = viewFor(state.route.id), tdv = el.dataset.v;
+        var hadD = vtd.filters.some(function (c) { return c.f === 'due' && c.op === tdv; });
+        vtd.filters = vtd.filters.filter(function (c) { return !(c.f === 'due' && (c.op === 'thisweek' || c.op === 'nextweek')); });
+        if (!hadD) vtd.filters.push({ f: 'due', op: tdv, v: null });
+        refreshView(); tbRepop();
+        break;
+      }
+      case 'tb-sort-set': {
+        var vss = viewFor(state.route.id), skk = el.dataset.k;
+        var sd0 = vss.sorts[0] ? vss.sorts[0].d : 'asc';
+        S.setSorts(vss, skk === 'manual' ? [] : [{ k: skk, d: sd0 }]);
+        refreshView(); tbRepop();
+        break;
+      }
+      case 'tb-sort-dir': {
+        var vsx = viewFor(state.route.id);
+        if (vsx.sorts[0]) S.setSorts(vsx, [{ k: vsx.sorts[0].k, d: el.dataset.d }].concat(vsx.sorts.slice(1)));
+        refreshView(); tbRepop();
+        break;
+      }
+      case 'tb-group-set': {
+        var vgs = viewFor(state.route.id);
+        if (state.route.view === 'board') {
+          vgs.bGroup = el.dataset.v; vgs.bCollapsed = {};
+          if (vgs.bSwim === el.dataset.v) vgs.bSwim = 'none';
+        } else vgs.group = el.dataset.v;
+        refreshView(); tbRepop();
+        break;
+      }
+      case 'tb-add-type': {
+        var tap = S.project(id || state.route.id);
+        if (!tap) break;
+        closePops();
+        var tatype = el.dataset.v;
+        askText(L(tatype === 'milestone' ? 'ชื่อหมุดหมายใหม่' : 'ชื่องานขออนุมัติใหม่'), '', function (nm) {
+          if (!nm) return;
+          var nt2 = S.createTask({ name: nm, type: tatype }, tap.id, tap.sections[0].id);
+          if (nt2) openTask(nt2.id);
+        }, { ok: L('เพิ่มงาน') });
+        break;
+      }
       case 'g-options': openOpts('root');    break;
       case 'g-opt-page':
         state.optPage = el.dataset.page || 'root';

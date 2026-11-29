@@ -771,19 +771,20 @@
     /* Sprint 1B — เดิมเช็กแค่บทบาทองค์กร คนที่แสดงความเห็นได้/ดูได้อย่างเดียวในโปรเจกต์นี้ก็เห็นปุ่ม */
     if (S.canCreateTask(projectId)) {
       h += '<div class="vtb-add">' +
-        '<button class="btn btn-sm btn-primary" data-act="quick-add">' +
+        '<button class="btn btn-sm vtb-addbtn" data-act="quick-add">' +
         I('plus', 13) + ' ' + L('เพิ่มงาน') + '</button>' +
-        '<button class="btn btn-sm btn-primary vtb-caret" data-act="add-menu" data-id="' +
+        '<button class="btn btn-sm vtb-caret" data-act="add-menu" data-id="' +
         esc(projectId) + '" title="' + L('วิธีเพิ่มงานแบบอื่น') + '">' +
         I('chevronDown', 13) + '</button></div>';
     }
 
-    h += (opts.left || '') + '<div class="vtb-spacer"></div>' + (opts.right || '');
+    var SEP = '<span class="vtb-sep" aria-hidden="true"></span>';
+    h += (opts.left || '') + '<div class="vtb-spacer"></div>' + (opts.right ? opts.right + SEP : '');
 
     /* --- ขวา: ตัวกรอง เรียง จัดกลุ่ม ตัวเลือก --- */
     h += '<button class="vtb-btn' + (nf ? ' on' : '') + '" data-act="g-filter" title="' +
-      L('ตัวกรอง') + '">' + I('filter', 14) + '<span>' + L('ตัวกรอง') + '</span>' +
-      (nf ? '<span class="vtb-n">' + nf + '</span>' +
+      L('ตัวกรอง') + '">' + I('filter', 14) + '<span>' + L('ตัวกรอง') + (nf ? ': ' + nf : '') + '</span>' +
+      (nf ? '' +
         '<span class="vtb-x" data-act="flt-clear" title="' + L('ล้างตัวกรอง') + '">' +
         I('close', 11) + '</span>' : '') + '</button>';
     /* ปุ่มที่กำลังทำงานอยู่มีกากบาทล้างค่าในตัว
@@ -793,7 +794,7 @@
     h += '<button class="vtb-btn' + (sortOn ? ' on' : '') +
       '" data-act="g-sort" title="' + L('เรียง') + '">' +
       I(view.sortDir === 'desc' ? 'arrowDown' : 'arrowUp', 14) +
-      '<span>' + L('เรียง') + '</span>' + (nSort > 1 ? '<span class="vtb-n">' + nSort + '</span>' : '') +
+      '<span>' + L('เรียง') + (opts.sortLabel ? ': ' + esc(opts.sortLabel) : '') + '</span>' +
       (sortOn ? '<span class="vtb-x" data-act="clear-sort" title="' + L('เลิกเรียง') + '">' +
         I('close', 11) + '</span>' : '') + '</button>';
     /* บอร์ดจัดคอลัมน์ด้วย bGroup ส่วนมุมมองอื่นใช้ group — ปุ่มเดียวกันเปิดหน้าที่ตรงกับมุมมอง */
@@ -803,14 +804,15 @@
     if (kind !== 'calendar') {
       h += '<button class="vtb-btn' + (grpOn ? ' on' : '') +
         '" data-act="g-group" title="' + L('จัดกลุ่ม') + '">' +
-        I('grid', 13) + '<span>' + L('จัดกลุ่ม') + '</span></button>';
+        I('grid', 13) + '<span>' + L('จัดกลุ่ม') + (opts.groupLabel ? ': ' + esc(opts.groupLabel) : '') + '</span></button>';
     }
-    h += '<button class="vtb-btn" data-act="g-options" title="' + L('ตัวเลือก') + '">' +
+    h += SEP + '<button class="vtb-btn" data-act="g-options" title="' + L('ตัวเลือก') + '">' +
       I('settings', 14) + '<span>' + L('ตัวเลือก') + '</span></button>';
     /* Sprint 2A — มือถือซ่อนช่องติ๊กเลือกหลายงาน (กันกดพลาดกับวงกลมทำเสร็จ) เข้าโหมดเลือกจากปุ่มนี้หรือกดค้างที่แถว */
     if (kind === 'list' || kind === 'board') h += selectModeBtn();
 
     /* --- ค้นหา --- */
+    h += SEP;
     if (view.q) {
       h += '<div class="vtb-search open">' + I('search', 13) +
         '<input id="vQ" type="search" data-act="f-q" placeholder="' +
@@ -3780,13 +3782,13 @@
   function mtToolbar(v) {
     var h = '<div class="vtb mt-tb">';
     if (S.can('write')) {
-      h += '<div class="vtb-add"><button class="btn btn-sm btn-primary" data-act="mt-add-top">' +
+      h += '<div class="vtb-add"><button class="btn btn-sm vtb-addbtn" data-act="mt-add-top">' +
         I('plus', 13) + ' ' + L('เพิ่มงาน') + '</button></div>';
     }
     h += '<div class="vtb-spacer"></div>';
     var nf = mtFilterCount(v);
     h += '<button class="vtb-btn' + (nf ? ' on' : '') + '" data-act="mt-filter" title="' + L('ตัวกรอง') + '">' +
-      I('filter', 14) + '<span>' + L('ตัวกรอง') + '</span>' +
+      I('filter', 14) + '<span>' + L('ตัวกรอง') + (nf ? ': ' + nf : '') + '</span>' +
       (nf ? '<span class="vtb-n">' + nf + '</span><span class="vtb-x" data-act="mt-filter-clear" title="' +
         L('ล้างตัวกรอง') + '">' + I('close', 11) + '</span>' : '') + '</button>';
     if (v.mode === 'list' || v.mode === 'board') {
