@@ -919,7 +919,7 @@
       var rollA = S.subRollup(t.id);
       h += '<span class="chip" title="' + (rollA.total ? Math.round(100 * rollA.done / rollA.total) + '%' : '') + '">' + I('subtask', 11) + ' ' + rollA.done + '/' + rollA.total + '</span>';
     }
-    if (t.attachments.length) h += '<span class="chip">' + I('paperclip', 11) + ' ' + t.attachments.length + '</span>';
+    if (t.attachments.length) h += '<span class="chip" title="' + esc(L('ไฟล์แนบ {n} ไฟล์', { n: t.attachments.length })) + '">' + I('paperclip', 11) + ' ' + t.attachments.length + '</span>';
     if (t.likes.length) h += '<span class="chip">' + I('heart', 11) + ' ' + t.likes.length + '</span>';
     /* แท็กกดแล้วไปหน้าแท็ก (#/tag/<ชื่อ>) */
     t.tags.forEach(function (tg) {
@@ -968,7 +968,7 @@
     if (opts.dots) h += '<span class="dot-slot">' + newDot(t) + '</span>';
     h += checkbox(t);
     if (S.taskShowsPriority(t)) {
-      h += '<span class="prio-bar" style="background:' + pr.color + '" title="' + L(pr.label) + '"></span>';
+      h += '<span class="prio-bar" style="background:' + pr.color + '" title="' + esc(L('ความสำคัญ: {p}', { p: L(pr.label) })) + '"></span>';
     }
     h += '<span class="nm">' + esc(t.name) + '</span>';
     h += '<span class="meta">' + badges(t, opts) + avatar(u, 'sm') + '</span>';
@@ -1228,11 +1228,11 @@
       : '<span class="sub-caret-sp"></span>';
     h += checkbox(t);
     if (S.taskShowsPriority(t)) {
-      h += '<span class="prio-bar" style="background:' + pr.color + '" title="' + L(pr.label) + '"></span>';
+      h += '<span class="prio-bar" style="background:' + pr.color + '" title="' + esc(L('ความสำคัญ: {p}', { p: L(pr.label) })) + '"></span>';
     }
     var lty = S.typeOf(t);
     h += '<span class="nm">' + (lty ? '<span class="ty-ic" title="' + esc(lty.name) + '">' + esc(lty.icon) + '</span> ' : '') +
-      (t.type === 'milestone' ? I('diamond', 11) + ' ' : '') +
+      /* UX#9 — วงกลมเป็นข้าวหลามตัดอยู่แล้ว ไม่ต้องใส่ ◇ ซ้ำหน้าชื่อ */
       esc(t.name) + '</span>' + approvalIcon(t);
     if (subs.length) {
       h += '<span class="cell-mini">' + I('subtask', 11) + ' ' +
@@ -1242,7 +1242,7 @@
       h += '<span class="cell-mini danger" title="' + L('รองานอื่นให้เสร็จก่อน') + '">' + I('blocked', 11) + '</span>';
     }
     if (t.recur) h += '<span class="cell-mini">' + I('repeat', 11) + '</span>';
-    if (t.attachments.length) h += '<span class="cell-mini">' + I('paperclip', 11) + '</span>';
+    if (t.attachments.length) h += '<span class="cell-mini" title="' + esc(L('ไฟล์แนบ {n} ไฟล์', { n: t.attachments.length })) + '">' + I('paperclip', 11) + '</span>';
     h += '</div>';
 
     cols.forEach(function (c) {

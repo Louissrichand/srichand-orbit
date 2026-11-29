@@ -6310,3 +6310,12 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
 .dw-type-chip { display: inline-block; margin: 2px 0 10px; }
 .dw-type-chip select.inp { width: auto; height: 26px; padding: 0 24px 0 10px; border-radius: 13px; font-size: 12.5px; background-color: var(--bg-soft, var(--bg)); }
 .rte-notes-wrap .rte-notes { min-height: 80px; }
+/* UX#8 — ตัวหนังสือรอง (ตัวนับ ตัวเลขรอง) ≥4.5:1 ทั้งสองธีม · ช่องว่างปล่อยว่าง ชี้แล้วขึ้น "+" · ป้ายรางอย่างน้อย 12px */
+:root { --fg-faint: #6B7078; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg-faint: #9CA0A4; } }
+:root[data-theme="dark"] { --fg-faint: #9CA0A4; }
+.cell-empty, .pf-none { font-size: 0; }
+.td:hover .cell-empty::after { content: "+"; font-size: 14px; color: var(--fg-faint); }
+.sb-rail-btn, .sb-rail-lbl { font-size: 12px; }
+/* UX#9 — การ์ดบอร์ดที่รองานอื่น ไม่มีขอบแดงซ้าย (ป้าย "รองานอื่นอยู่" บอกแล้ว) ลดสีแดงบนบอร์ด */
+.card.blocked { border-left: 1px solid var(--line); padding-left: 12px; }

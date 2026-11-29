@@ -278,7 +278,7 @@
       description: L('ตัวอย่างแผนเปิดตัวสินค้า ทั้งช่องทางออนไลน์และออฟไลน์'),
       archived: false, defaultView: 'list',
       sections: [
-        { id: 's_l1', name: 'Backlog' },
+        { id: 's_l1', name: 'รอเริ่ม' },
         { id: 's_l2', name: L('กำลังทำ') },
         { id: 's_l3', name: L('รอตรวจ') },
         { id: 's_l4', name: L('เสร็จแล้ว') }
