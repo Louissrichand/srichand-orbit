@@ -957,7 +957,7 @@
     if (opts.selectable) h += selbox(t, opts.selected);
     if (opts.dots) h += '<span class="dot-slot">' + newDot(t) + '</span>';
     h += checkbox(t);
-    if (t.priority !== 'none') {
+    if (S.taskShowsPriority(t)) {
       h += '<span class="prio-bar" style="background:' + pr.color + '" title="' + L(pr.label) + '"></span>';
     }
     h += '<span class="nm">' + esc(t.name) + '</span>';
@@ -993,7 +993,7 @@
       L('ดับเบิลคลิกเพื่อเปลี่ยนชื่อ') + '">' + esc(t.name) + '</span>' + approvalIcon(t) + '</div>';
 
     var foot = statusPill(t);
-    if (show('priority') && t.priority !== 'none' && size !== 's') {
+    if (show('priority') && S.taskShowsPriority(t) && size !== 's') {
       foot += '<span class="chip" style="background:' + pr.color + '22;color:' + pr.color +
         '"><span class="swatch" style="background:' + pr.color + '"></span>' + L(pr.label) + '</span>';
     }
@@ -1045,7 +1045,7 @@
       approvalIcon(t) + '</div>';
 
     var foot = '';
-    if (t.priority !== 'none') {
+    if (S.taskShowsPriority(t)) {
       foot += '<span class="chip" style="background:' + pr.color + '22;color:' + pr.color +
         '"><span class="swatch" style="background:' + pr.color + '"></span>' + L(pr.label) + '</span>';
     }
@@ -1168,7 +1168,7 @@
     if (c.id === 'priority') {
       var pr = prio(t.priority);
       return '<div class="td td-edit" data-act="edit-cell" data-cell="priority" data-id="' + id + '">' +
-        (t.priority && t.priority !== 'none'
+        (S.taskShowsPriority(t)
           ? '<span class="opt-pill" style="background:' + pr.color + '22;color:' + pr.color + '">' + L(pr.label) + '</span>'
           : '<span class="cell-empty">—</span>') + '</div>';
     }
@@ -1217,7 +1217,7 @@
         '" title="' + (open ? L('ซ่อนงานย่อย') : L('แสดงงานย่อย')) + '">' + I('chevronRight', 12) + '</button>'
       : '<span class="sub-caret-sp"></span>';
     h += checkbox(t);
-    if (t.priority !== 'none') {
+    if (S.taskShowsPriority(t)) {
       h += '<span class="prio-bar" style="background:' + pr.color + '" title="' + L(pr.label) + '"></span>';
     }
     var lty = S.typeOf(t);
@@ -4905,21 +4905,26 @@
     var showTime  = more || !!t.dueTime || !!t.startTime;
     var showRecur = more || !!t.recur;
 
-    h += '<div class="fld"><label>' + L('วันเริ่ม') + '</label><div class="val fld-inline">' +
-      '<button type="button" class="inp date-btn' + (t.startOn ? '' : ' empty') + '" data-act="dp-open" data-f="start" data-id="' + esc(t.id) + '" style="flex:1">' +
-      (t.startOn ? esc(fmtDate(t.startOn)) : L('ไม่มีกำหนด')) + '</button>' +
-      (showTime
-        ? '<input class="inp" type="time" data-act="edit-starttime" value="' + esc(t.startTime || '') +
-          '" style="flex:0 0 110px" title="' + L('เวลาเริ่ม (ไม่บังคับ)') + '">'
-        : '') + '</div></div>';
+    /* แถวเดียวแบบ Asana: วงกลมปฏิทิน + ช่วงวันที่ + ✕ ล้างทั้งคู่ — กดแล้วเปิดตัวเลือกช่วงวันที่ (เวลา/ทำซ้ำอยู่ท้ายตัวเลือก) */
+    var hasDates = !!(t.startOn || t.dueOn);
+    var dateTxt = hasDates ? fmtSpan(t) + (t.dueTime && t.dueOn && !t.startOn ? ' · ' + esc(t.dueTime) : '') : '';
+    h += '<div class="fld dw-due"><label>' + L('กำหนดส่ง') + '</label><div class="val fld-inline">' +
+      '<button type="button" class="dw-datebtn' + (hasDates ? '' : ' empty') + '" data-act="dp-open" data-f="due" data-id="' + esc(t.id) + '"' +
+      (canW ? '' : ' disabled') + '><span class="dw-dic">' + I('calendar', 15) + '</span><span class="dw-dtxt' +
+      (hasDates && !t.completed && t.dueOn ? dueClass(t.dueOn, t.completed) : '') + '">' +
+      (hasDates ? dateTxt : esc(L('ไม่มีกำหนด'))) + '</span></button>' +
+      (hasDates && canW ? '<button type="button" class="dw-dclear" data-act="dw-clear-dates" data-id="' + esc(t.id) +
+        '" title="' + esc(L('ล้างวันที่')) + '" aria-label="' + esc(L('ล้างวันที่')) + '">' + I('close', 12) + '</button>' : '') +
+      '</div></div>';
 
-    h += '<div class="fld"><label>' + L('กำหนดส่ง') + '</label><div class="val fld-inline">' +
-      '<button type="button" class="inp date-btn' + (t.dueOn ? '' : ' empty') + '" data-act="dp-open" data-f="due" data-id="' + esc(t.id) + '" style="flex:1">' +
-      (t.dueOn ? esc(fmtDate(t.dueOn)) : L('ไม่มีกำหนด')) + '</button>' +
-      (showTime
-        ? '<input class="inp" type="time" data-act="edit-duetime" value="' + esc(t.dueTime || '') +
-          '" style="flex:0 0 110px" title="' + L('เวลา (ไม่บังคับ') + ')">'
-        : '') + '</div></div>';
+    if (showTime) {
+      h += '<div class="fld"><label>' + L('เวลา') + '</label><div class="val fld-inline">' +
+        '<input class="inp" type="time" data-act="edit-starttime" value="' + esc(t.startTime || '') +
+        '" style="flex:0 0 110px" title="' + esc(L('เวลาเริ่ม (ไม่บังคับ)')) + '">' +
+        '<span class="recur-every">–</span>' +
+        '<input class="inp" type="time" data-act="edit-duetime" value="' + esc(t.dueTime || '') +
+        '" style="flex:0 0 110px" title="' + esc(L('เวลาส่ง (ไม่บังคับ)')) + '"></div></div>';
+    }
 
     if (showRecur) {
       var rc = t.recur;
@@ -4963,42 +4968,99 @@
       h += '</div></div>';
     }
 
-    if (window.Orbit4c) h += window.Orbit4c.reminderRow(t);          // Sprint 4c - เตือนฉัน
-    h += '<div class="fld"><label>' + L('ความสำคัญ') + '</label><div class="val picker">' +
-      '<button class="picker-btn" data-act="pick-priority">' +
-      '<span class="swatch" style="width:9px;height:9px;border-radius:50%;display:inline-block;background:' +
-      pr.color + '"></span><span>' + L(pr.label) + '</span></button></div></div>';
-
-    // โปรเจกต์ (multi-homing)
-    h += '<div class="fld"><label>' + L('โปรเจกต์') + '</label><div class="val" style="padding-top:5px">';
-    /* งานส่วนตัว — บอกให้ชัดว่าใครเห็นบ้าง และทางออกคือเพิ่มเข้าโปรเจกต์ */
-    var priv = S.isPrivate(t.id);
-    if (priv && !t.parentId) {
-      h += '<div class="dw-private">' + privateChip() + '<span>' +
-        L('เห็นเฉพาะคนสร้าง ผู้รับผิดชอบ และผู้ติดตาม') + '</span></div>' +
-        (canW ? '<button class="btn btn-sm" data-act="make-public" data-id="' + esc(t.id) + '">' +
-        I('users', 13) + ' ' + L('ทำให้เป็นสาธารณะ…') + '</button>' : '') + '</div></div>';
-    } else if (priv) {
-      h += '<div class="dw-private">' + privateChip() + '<span>' +
-        L('ส่วนตัวตามงานหลัก') + '</span></div></div></div>';
-    }
-    if (!priv) homes.forEach(function (x) {
-      var sec = S.section(x.project.id, x.membership.sectionId);
-      h += '<span class="chip" style="margin:0 5px 5px 0"><span class="swatch" style="background:' +
-        esc(x.project.color) + '"></span>' + esc(x.project.name) +
-        /* 3a — กดชื่อคอลัมน์เพื่อย้าย (ผ่าน S.moveTask อัตโนมัติ "ย้ายเข้าคอลัมน์" จึงทำงาน)
-         * แก้งานไม่ได้ = ชื่อคอลัมน์เป็นข้อความเฉย ๆ (ย้ายคอลัมน์ก็คือแก้งาน) */
-        (sec ? ' · ' + (canW ? '<button class="chip-sec" data-act="dw-sec" data-id="' + esc(t.id) + '" data-project="' +
-          esc(x.project.id) + '" title="' + esc(L('ย้ายไปเซกชันอื่น')) + '">' + esc(sec.name) + ' ' +
-          I('chevronDown', 10) + '</button>' : '<span class="chip-sec ro">' + esc(sec.name) + '</span>') : '') +
-        (homes.length > 1 && canW ? '<button data-act="unhome" data-id="' + esc(t.id) +
-          '" data-project="' + esc(x.project.id) + '" title="' +
-          L('เอางานออกจากโปรเจกต์นี้') + '">' + I('close', 13) + '</button>' : '') + '</span>';
+    /* ความเชื่อมโยง — ทางเข้ากระชับแบบ Asana (รายละเอียดเต็มอยู่หัวข้อ "ลำดับก่อนหลัง" ด้านล่าง) */
+    var depBtns = '';
+    blockedBy.slice(0, 2).forEach(function (x) {
+      depBtns += '<span class="chip dw-depchip" data-act="open-task" data-id="' + esc(x.task.id) + '" title="' +
+        esc(L('รองานนี้')) + '"><span class="dot" style="background:' + (x.task.completed ? 'var(--ok)' : 'var(--danger)') +
+        '"></span>' + esc(x.task.name) + '</span>';
     });
-    if (!priv) {
-      h += (canW ? '<button class="btn btn-sm btn-ghost" data-act="add-home" data-id="' + esc(t.id) +
-        '">+ ' + L('เพิ่มโปรเจกต์') + '</button>' : '') + '</div></div>';
+    if (blockedBy.length > 2) depBtns += '<span class="chip dw-depchip">+' + (blockedBy.length - 2) + '</span>';
+    if (blocks.length) depBtns += '<span class="dw-depnote">' + esc(L('กำลังบล็อก {n} งาน', { n: blocks.length })) + '</span>';
+    h += '<div class="fld dw-deps"><label>' + L('ความเชื่อมโยง') + '</label><div class="val fld-inline">' + depBtns +
+      (canW ? '<button class="dw-addlink" data-act="add-dependency" data-id="' + esc(t.id) + '">' +
+        L('เพิ่มความเชื่อมโยง') + '</button>' : (depBtns ? '' : '<span class="dw-empty">—</span>')) + '</div></div>';
+
+    // โปรเจกต์ (multi-homing) — หัวข้อ + บล็อกฟิลด์ของแต่ละโปรเจกต์ แบบ Asana
+    var priv = S.isPrivate(t.id);
+    if (priv) {
+      h += '<div class="fld"><label>' + L('โปรเจกต์') + '</label><div class="val" style="padding-top:5px">';
+      /* งานส่วนตัว — บอกให้ชัดว่าใครเห็นบ้าง และทางออกคือเพิ่มเข้าโปรเจกต์ */
+      if (!t.parentId) {
+        h += '<div class="dw-private">' + privateChip() + '<span>' +
+          L('เห็นเฉพาะคนสร้าง ผู้รับผิดชอบ และผู้ติดตาม') + '</span></div>' +
+          (canW ? '<button class="btn btn-sm" data-act="make-public" data-id="' + esc(t.id) + '">' +
+          I('users', 13) + ' ' + L('ทำให้เป็นสาธารณะ…') + '</button>' : '');
+      } else {
+        h += '<div class="dw-private">' + privateChip() + '<span>' + L('ส่วนตัวตามงานหลัก') + '</span></div>';
+      }
+      h += '</div></div>';
+    } else {
+      var collapsedMap = S.pref('dwCollapsed') || {};
+      var pMore = (opts && opts.pMore) || {};
+      var fsOn = !!(opts && opts.fsOn);
+      h += '<div class="dw-projs"><div class="dw-projs-h"><b>' + L('โปรเจกต์') + '</b>' +
+        '<span class="dw-cnt">' + homes.length + '</span>' +
+        (canW ? '<button class="dw-ibtn" data-act="add-home" data-id="' + esc(t.id) + '" title="' +
+          esc(L('เพิ่มเข้าโปรเจกต์')) + '" aria-label="' + esc(L('เพิ่มเข้าโปรเจกต์')) + '">' + I('plus', 14) + '</button>' : '') +
+        '<span class="grow"></span>' +
+        '<button class="dw-ibtn' + (fsOn ? ' on' : '') + '" data-act="dw-fsearch" title="' + esc(L('ค้นหาฟิลด์')) +
+        '" aria-label="' + esc(L('ค้นหาฟิลด์')) + '">' + I('search', 14) + '</button></div>';
+      if (fsOn) {
+        h += '<input class="inp dw-fsearch" id="dwFQ" type="search" data-act="dw-fq" placeholder="' + esc(L('ค้นหาฟิลด์…')) +
+          '" value="' + esc((opts && opts.fq) || '') + '">';
+      }
+      homes.forEach(function (x) {
+        var pj = x.project, pid = pj.id;
+        var sec = S.section(pid, x.membership.sectionId);
+        var closed = !!collapsedMap[pid];
+        h += '<div class="dw-pb' + (closed ? ' closed' : '') + '" data-pid="' + esc(pid) + '"><div class="dw-pb-h">' +
+          '<button class="dw-caret" data-act="dw-pcollapse" data-project="' + esc(pid) + '" aria-expanded="' + !closed +
+          '" aria-label="' + esc(pj.name) + '">' + I(closed ? 'chevronRight' : 'chevronDown', 14) + '</button>' +
+          '<span class="swatch dw-psw" style="background:' + esc(pj.color) + '"></span>' +
+          '<span class="dw-pname" title="' + esc(pj.name) + '">' + esc(pj.name) + '</span>' +
+          (sec ? (canW ? '<button class="chip-sec dw-psec" data-act="dw-sec" data-id="' + esc(t.id) + '" data-project="' + esc(pid) +
+            '" title="' + esc(L('ย้ายไปเซกชันอื่น')) + '">' + esc(sec.name) + ' ' + I('chevronDown', 10) + '</button>'
+            : '<span class="chip-sec ro">' + esc(sec.name) + '</span>') : '') +
+          '<span class="grow"></span>' +
+          (homes.length > 1 && canW ? '<button class="dw-ibtn dw-unhome" data-act="unhome" data-id="' + esc(t.id) +
+            '" data-project="' + esc(pid) + '" title="' + esc(L('เอางานออกจากโปรเจกต์นี้')) + '">' + I('close', 12) + '</button>' : '') +
+          '</div>';
+        if (!closed) {
+          /* แถวของโปรเจกต์นี้: ความสำคัญ (ถ้าโปรเจกต์ใช้) แล้วตามด้วยฟิลด์กำหนดเอง */
+          var rows = [];
+          if (S.projectUsesPriority(pj)) {
+            var prx = prio(t.priority);
+            rows.push({ name: L('ความสำคัญ'), icon: 'flag', html: '<div class="picker"><button class="picker-btn" data-act="pick-priority"' +
+              (canW ? '' : ' disabled') + '><span class="swatch" style="width:9px;height:9px;border-radius:50%;display:inline-block;background:' +
+              prx.color + '"></span><span>' + L(prx.label) + '</span></button></div>' });
+          }
+          pj.fields.forEach(function (f) {
+            var ft = S.FIELD_TYPES.filter(function (z) { return z.id === f.type; })[0];
+            rows.push({ name: f.name, desc: f.desc, icon: ft ? ft.icon : 'text', html: fieldInput(f) });
+          });
+          var lim = 5, showAll = !!pMore[pid] || rows.length <= lim;
+          if (!rows.length) {
+            h += '<div class="dw-pnone">' + esc(L('โปรเจกต์นี้ยังไม่มีฟิลด์')) + '</div>';
+          } else {
+            h += '<div class="dw-ptable">';
+            rows.forEach(function (r, i) {
+              h += '<div class="dw-prow' + (i >= lim && !showAll ? ' dw-hide' : '') + '" data-name="' + esc(String(r.name).toLowerCase()) + '">' +
+                '<div class="dw-pk" title="' + esc(r.desc || r.name) + '">' + I(r.icon, 14) + '<span>' + esc(r.name) + '</span></div>' +
+                '<div class="dw-pv">' + r.html + '</div></div>';
+            });
+            h += '</div>';
+            if (rows.length > lim) {
+              h += '<button class="dw-pmore" data-act="dw-pmore" data-project="' + esc(pid) + '">' +
+                (showAll ? esc(L('แสดงน้อยลง')) : esc(L('แสดงเพิ่มอีก {n}', { n: rows.length - lim }))) + '</button>';
+            }
+          }
+        }
+        h += '</div>';
+      });
+      h += '</div>';
     }
+
 
     // แท็ก
     /* แก้งานไม่ได้และไม่มีแท็ก = ไม่ต้องมีแถวว่างที่มีแต่หัวข้อ */
@@ -5074,39 +5136,16 @@
         var dec = f.format && f.format.decimals != null ? f.format.decimals : null;
         s += '<div class="fld-inline"><input class="inp" type="number" step="' +
           (dec == null ? 'any' : (dec ? (1 / Math.pow(10, dec)).toFixed(dec) : '1')) +
-          '" data-act="edit-field" data-field="' + esc(f.id) + '" value="' + esc(v == null ? '' : v) +
+          '" placeholder="—" data-act="edit-field" data-field="' + esc(f.id) + '" value="' + esc(v == null ? '' : v) +
           '" style="flex:1">' + (v !== null && v !== undefined && v !== '' && f.format
             ? '<span class="num-fmt">' + esc(S.formatNumber(f, v)) + '</span>' : '') + '</div>';
       } else {
         var typ = f.type === 'date' ? 'date' : 'text';
-        s += '<input class="inp" type="' + typ + '" data-act="edit-field" data-field="' +
+        s += '<input class="inp" type="' + typ + '" placeholder="—" data-act="edit-field" data-field="' +
           esc(f.id) + '" value="' + esc(v == null ? '' : v) + '">';
       }
       return s;
     }
-
-    homes.forEach(function (x) {
-      if (!x.project.fields.length) return;
-      /* บล็อกฟิลด์ของโปรเจกต์โผล่เมื่อมีค่ากรอกไว้แล้วอย่างน้อยหนึ่งช่อง
-       * โปรเจกต์ที่ตั้งฟิลด์ไว้แต่ยังไม่มีใครกรอก จะเป็นกล่องที่มีแต่ขีดกลาง
-       * ซึ่งกินที่ครึ่งหน้าจอโดยไม่ได้บอกอะไร กดแสดงฟิลด์เพิ่มเติมแล้วค่อยขึ้น */
-      var hasVal = x.project.fields.some(function (f) {
-        var v = S.fieldValue(t.id, f.id);
-        return v !== null && v !== undefined && v !== '';
-      });
-      if (!more && !hasVal) return;
-      var sec2 = S.section(x.project.id, x.membership.sectionId);
-      h += '<div class="dw-pfields"><div class="dw-phead">' +
-        '<span class="swatch" style="background:' + esc(x.project.color) + '"></span>' +
-        '<b>' + esc(x.project.name) + '</b>' +
-        (sec2 ? '<em>' + esc(sec2.name) + '</em>' : '') + '</div>';
-      x.project.fields.forEach(function (f) {
-        h += '<div class="fld"><label' + (f.desc ? ' title="' + esc(f.desc) + '"' : '') + '>' + esc(f.name) +
-          (f.desc ? ' <span class="fld-q fld-info">ⓘ</span>' : '') + '</label>' +
-          '<div class="val">' + fieldInput(f) + '</div></div>';
-      });
-      h += '</div>';
-    });
 
     /* ปุ่มกางฟิลด์ที่ซ่อนไว้ นับให้ด้วยว่ามีกี่อัน
      * ถ้าไม่มีอะไรถูกซ่อนก็ไม่ต้องมีปุ่ม จะได้ไม่มีปุ่มที่กดแล้วไม่มีอะไรเปลี่ยน */
@@ -5115,14 +5154,6 @@
       if (!t.dueTime && !t.startTime) hiddenFields++;
       if (!t.recur) hiddenFields++;
       if (t.followers.length <= 1) hiddenFields++;
-      homes.forEach(function (x) {
-        if (!x.project.fields.length) return;
-        var hv = x.project.fields.some(function (f) {
-          var v = S.fieldValue(t.id, f.id);
-          return v !== null && v !== undefined && v !== '';
-        });
-        if (!hv) hiddenFields++;
-      });
     }
     if (hiddenFields) {
       h += '<button class="dw-morefields" data-act="dw-more-fields">' +
