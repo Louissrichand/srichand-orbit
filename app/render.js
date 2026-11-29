@@ -5000,7 +5000,8 @@
     }
 
     // ชนิดงาน
-    h += '<div class="fld"><label>' + L('ชนิดงาน') + '</label><div class="val"><select class="inp" ' +
+    /* UX#6 — ชนิดงานเป็นชิปเล็กใต้ชื่อ (แบบ Asana) ไม่ใช่แถวฟิลด์บนสุด */
+    h += '<div class="dw-type-chip" title="' + esc(L('ชนิดงาน')) + '"><select class="inp" aria-label="' + esc(L('ชนิดงาน')) + '" ' +
       'data-act="edit-type">';
     /* 3b — ชนิดในตัว + ชนิดกำหนดเองของโปรเจกต์ที่งานอยู่ */
     var curType = t.ctype || t.type;
@@ -5008,7 +5009,7 @@
       h += '<option value="' + esc(x.id) + '"' + (curType === x.id ? ' selected' : '') + '>' +
         esc(x.icon) + ' ' + esc(x.custom ? x.label : L(x.label)) + '</option>';
     });
-    h += '</select></div></div>';
+    h += '</select></div>';
     var cty = S.typeOf(t);
     if (cty) {
       h += '<div class="fld"><label>' + L('สถานะ') + '</label><div class="val fld-inline">' + statusPill(t) +
@@ -5276,7 +5277,7 @@
     }
     if (hiddenFields) {
       h += '<button class="dw-morefields" data-act="dw-more-fields">' +
-        I('chevronDown', 13) + L('แสดงฟิลด์เพิ่มเติม ({n})', { n: hiddenFields }) + '</button>';
+        I('chevronDown', 13) + L('แสดงทุกช่อง ({n})', { n: hiddenFields }) + '</button>';
     } else if (more && t.followers.length <= 1) {
       h += '<button class="dw-morefields" data-act="dw-more-fields">' +
         I('chevronRight', 13) + L('ซ่อนฟิลด์ที่ไม่ได้ใช้') + '</button>';
@@ -5290,7 +5291,7 @@
       h += '<div class="rte-wrap rte-notes-wrap">' + global.RichText.toolbar(false) +
         '<div class="rte rte-notes" contenteditable="true" spellcheck="true" data-save="notes" data-key="n:' +
         esc(t.id) + '" data-id="' + esc(t.id) + '" data-placeholder="' +
-        esc(L('เพิ่มรายละเอียด… พิมพ์ @ เพื่ออ้างถึงคน งาน หรือโปรเจกต์')) + '">' +
+        esc(L('เพิ่มรายละเอียด ลิงก์ หรือไฟล์…')) + '">' +
         global.RichText.toHtml(t.notes, { editable: true }) + '</div></div>';
     } else {
       h += '<div class="rte rte-notes ro">' + (t.notes && t.notes.trim()
@@ -5658,7 +5659,7 @@
     var ck = 'c:' + t.id;
     if (S.can('comment', t.id)) {
       h += '<div class="dw-foot"><div class="comment-box">' + avatar(S.me()) +
-        composerHtml(ck, t.id, L('เขียนความเห็น… พิมพ์ @ เพื่ออ้างถึงคน งาน หรือโปรเจกต์ (Ctrl+Enter ส่ง)'),
+        composerHtml(ck, t.id, L('เขียนความเห็น… พิมพ์ @ชื่อ เพื่อแจ้งเพื่อน'),
           draft(ck), 'commentInput') +
         '<button class="btn btn-primary btn-sm" data-act="send-comment" data-id="' +
         esc(t.id) + '">' + L('ส่ง') + '</button></div></div>';
