@@ -29,7 +29,7 @@
 
   function peopleText(a) {
     var names = (a.users || []).map(function (u) { return c.auUserName(u); });
-    var VL = { creator: 'คนสร้างงาน', triggerer: 'คนที่ทำให้ทำงาน', assignee: 'ผู้รับผิดชอบ', owner: 'เจ้าของโปรเจกต์' };
+    var VL = { creator: 'คนสร้างงาน', triggerer: 'คนที่ทำให้ทำงาน', assignee: 'ผู้รับผิดชอบ', owner: 'เจ้าของโปรเจกต์', manager: 'หัวหน้าของผู้รับผิดชอบ' };
     (a.vars || []).forEach(function (v) { names.push(L(VL[v] || v)); });
     return names.join(', ') || L('(ยังไม่เลือกคน)');
   }
@@ -52,7 +52,7 @@
 
   /* ---------- ช่องตั้งค่า ---------- */
   function chips(pid, a, key, withVars) {
-    var VARS = [['creator', 'คนสร้างงาน'], ['triggerer', 'คนที่ทำให้อัตโนมัติทำงาน'], ['assignee', 'ผู้รับผิดชอบ'], ['owner', 'เจ้าของโปรเจกต์']];
+    var VARS = [['creator', 'คนสร้างงาน'], ['triggerer', 'คนที่ทำให้อัตโนมัติทำงาน'], ['assignee', 'ผู้รับผิดชอบ'], ['owner', 'เจ้าของโปรเจกต์'], ['manager', 'หัวหน้าของผู้รับผิดชอบ']];
     var us = a.users || [], vs = a.vars || [];
     var h = '<div class="flt-chips">';
     VARS.forEach(function (x) {
@@ -204,6 +204,7 @@
       return '<span class="au-pill ' + (bad ? 'err' : 'ok') + '">' + esc(L(dfn ? dfn.label : ty)) + (bad ? ' ✕' : '') + '</span>';
     }).join('') + '</div>';
     if (r.err) h += '<div class="au-err">' + esc(r.err) + '</div>';
+    (r.notes || []).forEach(function (n) { h += '<div class="au-note">' + esc(L(n)) + '</div>'; });
     var rows = [];
     r.tasks.forEach(function (x) {
       x.keys.forEach(function (k) {
@@ -320,11 +321,46 @@
       } }
   ];
 
+  /* Autos+Import — ดูตัวอย่างก่อน→หลังของเทมเพลต: ลองกับงานตัวอย่างในโปรเจกต์นี้ (ไม่บันทึกอะไร) */
+  var tplPrev = null;
+  function previewTpl(pid, i) {
+    var a = build(pid, i), p = S.project(pid);
+    if (!a || !p) return false;
+    var open = S.tasksInProject(pid).filter(function (x) { return !x.task.parentId && !x.task.completed; }).slice(0, 40);
+    var pick = null, res = null;
+    for (var k = 0; k < open.length; k++) {
+      var r = null;
+      try { r = S.autoDryRun(pid, a, open[k].task.id); } catch (e) { console.error(e); }
+      if (!res) { pick = open[k].task; res = r; }
+      if (r && r.matched) { pick = open[k].task; res = r; break; }
+    }
+    tplPrev = { pid: pid, i: +i, tid: pick ? pick.id : null, name: pick ? pick.name : '', res: res };
+    return true;
+  }
+
   function galleryHtml(pid, canEdit) {
     var h = '<p class="opt-note">' + L('เลือกเทมเพลตแล้วระบบจะเติมเซกชัน/ฟิลด์ที่ใกล้เคียงของโปรเจกต์นี้ให้ ตรวจและแก้ได้ก่อนกดบันทึก') + '</p><div class="au2-gal">';
+    var lib = S.ruleLibrary();
+    if (lib.length) {
+      h = h.replace('<div class="au2-gal">', '');
+      h += '<div class="au2-sh">' + L('กฎของทีม') + '</div><div class="au2-gal">';
+      lib.forEach(function (x) {
+        var by = S.user(x.by);
+        h += '<div class="au2-card"><b>' + esc(x.name) + '</b><div class="sub">' + esc(L('จากโปรเจกต์ “{p}”', { p: x.from || '' }) + (by ? ' · ' + by.name : '')) + '</div>' +
+          '<div class="au2-card-btns">' + (canEdit ? '<button class="btn btn-sm btn-primary" data-act="auto-lib-use" data-v="' + esc(x.id) + '">' + L('ใช้กฎนี้') + '</button>' : '') +
+          (S.isAdmin() ? '<button class="btn btn-sm btn-ghost btn-danger" data-act="auto-lib-del" data-v="' + esc(x.id) + '">' + L('ลบออกจากคลัง') + '</button>' : '') + '</div></div>';
+      });
+      h += '</div><div class="au2-sh">' + L('เทมเพลตมาตรฐาน') + '</div><div class="au2-gal">';
+    }
     TEMPLATES.forEach(function (x, i) {
       h += '<div class="au2-card"><b>' + esc(L(x.t)) + '</b><div class="sub">' + esc(L(x.d)) + '</div>' +
+        '<div class="au2-card-btns"><button class="btn btn-sm btn-ghost" data-act="auto-tpl-prev" data-v="' + i + '">' + L('ดูตัวอย่าง') + '</button>' +
         (canEdit ? '<button class="btn btn-sm btn-primary" data-act="auto-tpl" data-v="' + i + '">' + L('ใช้เทมเพลตนี้') + '</button>' : '') + '</div>';
+      if (tplPrev && tplPrev.pid === pid && tplPrev.i === i) {
+        h += '<div class="au2-dry"><div class="au2-sh">' + (tplPrev.tid ? L('ตัวอย่างกับงาน “{t}” (ไม่ได้บันทึกอะไร)', { t: tplPrev.name }) : L('ยังไม่มีงานที่เปิดอยู่ในโปรเจกต์นี้ให้ลอง')) + '</div>' +
+          (tplPrev.res ? dryResult(pid, { res: tplPrev.res }) : '') + '</div>';
+      }
+      h += '</div>';
     });
     return h + '</div>';
   }
@@ -359,6 +395,6 @@
     trigParams: function (pid, tr) { return trigParams(pid, tr); },
     actParams: function (pid, a, d) { return actParams(pid, a, d); },
     newAct: newAct, previewHtml: previewHtml, dryBlock: dryBlock, runDry: runDry,
-    galleryHtml: galleryHtml, build: build, runExtra: runExtra, TEMPLATES: TEMPLATES
+    galleryHtml: galleryHtml, previewTpl: previewTpl, build: build, runExtra: runExtra, TEMPLATES: TEMPLATES
   };
 })(window);

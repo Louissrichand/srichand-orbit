@@ -2467,6 +2467,7 @@
     }
     h += '<div class="pop-sep"></div>';
     if (canAdm && canCreate) h += item('import-csv', 'archive', L('นำเข้างานจาก CSV / Excel'));
+    if (canAdm && canCreate) h += item('import-asana', 'archive', L('นำเข้าจาก Asana'));
     h += item('export-csv', 'send', L('ส่งออกเป็น CSV'));
     h += item('export-xlsx', 'send', L('ส่งออกเป็น Excel (.xlsx)'));          // Sprint 4c
     h += item('time-csv', 'send', L('ส่งออกเวลาที่บันทึก (CSV)'));          // 3c
@@ -3609,7 +3610,9 @@
       h += '<button data-act="s4b-bulk-sec">' + I('plus', 15) + '<span class="grow">' + L('เพิ่มหลายเซกชัน…') + '</span></button>';
       h += '<div class="pop-sep"></div>';
       h += '<button data-act="import-csv" data-id="' + R.esc(projectId) + '">' +
-        I('arrowUp', 15) + '<span class="grow">' + L('นำเข้า CSV/Excel') + '</span></button>';
+        I('arrowUp', 15) + '<span class="grow">' + L('นำเข้า CSV/Excel') + '</span></button>' +
+        '<button data-act="import-asana" data-id="' + R.esc(projectId) + '">' +
+        I('arrowUp', 15) + '<span class="grow">' + L('นำเข้าจาก Asana') + '</span></button>';
     }
     return h;
   }
@@ -4429,7 +4432,7 @@
     return ((p && p.fields) || []).filter(function (f) { return f.id === fid; })[0] || null;
   }
   var AU_FREQ = [['daily', 'ทุกวัน'], ['weekly', 'ทุกสัปดาห์'], ['monthly', 'ทุกเดือน']];
-  var AU_VARS_USER = [['creator', 'คนสร้างงาน'], ['triggerer', 'คนที่ทำให้อัตโนมัติทำงาน'], ['assignee', 'ผู้รับผิดชอบเดิม'], ['owner', 'เจ้าของโปรเจกต์']];
+  var AU_VARS_USER = [['creator', 'คนสร้างงาน'], ['triggerer', 'คนที่ทำให้อัตโนมัติทำงาน'], ['assignee', 'ผู้รับผิดชอบเดิม'], ['owner', 'เจ้าของโปรเจกต์'], ['manager', 'หัวหน้าของผู้รับผิดชอบ']];
   var AU_VAR_LABEL = { task: 'ชื่องาน', link: 'ลิงก์งาน', assignee: 'ผู้รับผิดชอบ', creator: 'คนสร้าง',
     triggerer: 'คนที่ทำให้ทำงาน', due: 'กำหนดส่ง', start: 'วันเริ่ม', created: 'วันที่สร้าง',
     project: 'โปรเจกต์', section: 'เซกชัน' };
@@ -4636,9 +4639,10 @@
         h += '<div class="au-row' + (a.on ? '' : ' off') + '">' +
           '<button class="switch' + (a.on ? ' on' : '') + '" data-act="auto-toggle" data-auto="' + esc(a.id) + '" role="switch" aria-checked="' +
             (a.on ? 'true' : 'false') + '" title="' + esc(a.on ? L('ปิดอัตโนมัตินี้') : L('เปิดอัตโนมัตินี้')) + '"' + (canEdit ? '' : ' disabled') + '><i></i></button>' +
-          '<div class="grow"><b>' + esc(autoTitle(pid, a)) + '</b><div class="sub">' + esc(meta.join(' · ')) + '</div>' + (autoBad(pid, a) ? '<div class="au-warn">' + I('alert', 12) + ' ' + esc(L('ต้องแก้: {m}', { m: L(autoBad(pid, a)) })) + '</div>' : '') + '</div>' +
+          '<div class="grow"><b>' + esc(autoTitle(pid, a)) + '</b><div class="sub">' + esc(meta.join(' · ')) + '</div>' + (a.autoOff && !a.on ? '<div class="au-off-badge">' + esc(L(a.autoOff)) + '</div>' : '') + (autoBad(pid, a) ? '<div class="au-warn">' + I('alert', 12) + ' ' + esc(L('ต้องแก้: {m}', { m: L(autoBad(pid, a)) })) + '</div>' : '') + '</div>' +
           '<span class="au-row-acts">' +
           (canEdit ? '<button class="btn btn-sm btn-ghost" data-act="auto-edit" data-auto="' + esc(a.id) + '" title="' + esc(L('แก้ไข')) + '">' + I('pencil', 13) + '</button>' +
+            '<button class="btn btn-sm btn-ghost" data-act="auto-lib-save" data-auto="' + esc(a.id) + '" title="' + esc(L('บันทึกเป็นกฎของทีม')) + '">' + I('star', 13) + '</button>' +
             '<button class="btn btn-sm btn-ghost" data-act="auto-dup" data-auto="' + esc(a.id) + '" title="' + esc(L('ทำสำเนา')) + '">' + I('copy', 13) + '</button>' +
             '<button class="btn btn-sm btn-ghost btn-danger" data-act="auto-del" data-auto="' + esc(a.id) + '" title="' + esc(L('ลบ')) + '">' + I('trash', 13) + '</button>'
             : '') + '</span></div>';
@@ -4675,6 +4679,7 @@
         (by ? ' · ' + esc(by.name) : '') + ' · ' + L('{n} การกระทำ', { n: r.n || 0 }) +
         (r.p === -1 ? ' · ' + L('เส้นทาง “อื่น ๆ”') : r.p > 0 ? ' · ' + L('เส้นทาง {n}', { n: r.p + 1 }) : '') + '</div>' +
         (global.Auto2 ? global.Auto2.runExtra(pid, r) : '') +
+        (r.nt ? r.nt.map(function (n) { return '<div class="au-note">' + esc(L(n.k, n.p)) + '</div>'; }).join('') : '') +
         (r.e ? '<div class="au-err">' + esc(L(r.e, r.ep || undefined)) + '</div>' : '') +
         '</div></div>';
     });
@@ -5795,7 +5800,7 @@
   function csvMapModal() {
     var c = state.csv;
     var pv;
-    try { pv = S.csvPreview(c.pid, c.text); } catch (err) {
+    try { pv = S.csvPreview(c.pid, c.text, c.preset); } catch (err) {
       return '<h2>' + L('นำเข้างานจาก CSV') + '</h2><p class="prj-note">' + R.esc(L(err.message)) + '</p>' +
         '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
     }
@@ -6586,20 +6591,35 @@
     inp.accept = '.csv,.xlsx,.xls,text/csv';          // Sprint 4c - รับ Excel ด้วย
     inp.addEventListener('change', function () {
       var f = inp.files[0];
-      if (!f) return;
-      if (f.size > 5 * 1024 * 1024) { toast(L('ไฟล์ใหญ่เกิน 5 MB')); return; }
-      /* 2c — ดูก่อนนำเข้า: จับคู่คอลัมน์ เลือกการเข้ารหัส แล้วค่อยกดนำเข้า */
-      state.csv = { pid: projectId, file: f, text: '', enc: 'utf-8', map: null };
-      if (/\.xlsx?$/i.test(f.name) && global.Orbit4c) {          // Sprint 4c - Excel: แปลงเป็น CSV แล้วใช้ตัวจับคู่คอลัมน์เดิม
-        var xc = state.csv;
-        toast(L('กำลังอ่านไฟล์ Excel…'));
-        global.Orbit4c.xlsxToCsv(f, function (txt) { xc.text = txt; xc.map = null; openModal(csvMapModal(), true); },
-          function () { state.csv = null; toast(L('อ่านไฟล์ Excel ไม่สำเร็จ ลองบันทึกเป็น CSV UTF-8 แทน')); });
-        return;
-      }
-      readCsvFile('utf-8');
+      if (f) startCsvFile(projectId, f, null);
     });
     inp.click();
+  }
+
+  function startCsvFile(projectId, f, preset) {
+    if (f.size > 5 * 1024 * 1024) { toast(L('ไฟล์ใหญ่เกิน 5 MB')); return; }
+    /* 2c — ดูก่อนนำเข้า: จับคู่คอลัมน์ เลือกการเข้ารหัส แล้วค่อยกดนำเข้า */
+    state.csv = { pid: projectId, file: f, text: '', enc: 'utf-8', map: null, preset: preset || null };
+    if (/\.xlsx?$/i.test(f.name) && global.Orbit4c) {          // Sprint 4c - Excel: แปลงเป็น CSV แล้วใช้ตัวจับคู่คอลัมน์เดิม
+      var xc = state.csv;
+      toast(L('กำลังอ่านไฟล์ Excel…'));
+      global.Orbit4c.xlsxToCsv(f, function (txt) { xc.text = txt; xc.map = null; openModal(csvMapModal(), true); },
+        function () { state.csv = null; toast(L('อ่านไฟล์ Excel ไม่สำเร็จ ลองบันทึกเป็น CSV UTF-8 แทน')); });
+      return;
+    }
+    readCsvFile('utf-8');
+  }
+
+  /** Autos+Import — ขั้นตอนส่งออกจาก Asana แล้วเลือกไฟล์ที่ได้ */
+  function asanaGuideModal(pid) {
+    return '<h2>' + L('นำเข้าจาก Asana') + '</h2>' +
+      '<ol class="as-guide"><li>' + L('ใน Asana: เปิดโปรเจกต์ → ⋯ → Export/Print → CSV') + '</li>' +
+      '<li>' + L('ดาวน์โหลดไฟล์ CSV ที่ได้') + '</li>' +
+      '<li>' + L('เลือกไฟล์ที่นี่ — Orbit จะจับคู่หัวคอลัมน์ของ Asana ให้ ดูและแก้ได้ก่อนนำเข้า') + '</li></ol>' +
+      '<p class="prj-note">' + L('ผู้รับผิดชอบจับคู่ด้วยอีเมลกับสมาชิกใน Orbit คนที่ไม่ตรงจะเก็บชื่อเดิมไว้ในรายละเอียดงาน คอลัมน์ที่เหลือจะสร้างเป็นฟิลด์ใหม่ นำเข้าแล้วย้อนกลับได้ในครั้งเดียว') + '</p>' +
+      '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
+      '<label class="btn btn-primary as-file-btn">' + L('เลือกไฟล์ CSV…') +
+      '<input type="file" id="asanaFile" accept=".csv,.xlsx,.xls,text/csv" data-act="asana-file" data-id="' + R.esc(pid) + '" hidden></label></div>';
   }
 
   /* ---------- รูปประจำตัว ----------
@@ -9058,7 +9078,7 @@
       'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field', 'proj-use-prio',
       'drop-field', 'add-field-picker', 'pick-ftype', 'add-option', 'remove-option',
       'opt-color', 'set-opt-color',
-      'auto-new', 'auto-tpl', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
+      'auto-new', 'auto-tpl', 'auto-tpl-prev', 'auto-lib-use', 'auto-lib-save', 'auto-lib-del', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
       'pick-status', 'clear-status', 'toggle-view',
       'new-portfolio', 'pf-rename', 'pf-desc', 'pf-look', 'save-pf-look', 'pf-delete',
       'pf-add', 'pf-pick', 'pf-pick-multi', 'pf-remove', 'pfb-remove', 'pf-pick-status', 'pf-clear-status',
@@ -9067,7 +9087,7 @@
       'save-view', 'delete-view', 'reset-cols',
       'g-set-baseline', 'g-clear-baseline',
       'save-project-details', 'set-depmode', 'set-depscope', 'set-workdays',
-      'project-look', 'save-project-look', 'import-csv',
+      'project-look', 'save-project-look', 'import-csv', 'import-asana',
       'field-format', 'do-field-format'
     ]);
     put('write', [
@@ -9272,8 +9292,8 @@
   /* Pre-pilot B — คำสั่งแก้โครงสร้างโปรเจกต์ ทำได้เฉพาะเจ้าของ/ผู้ดูแลโปรเจกต์/ผู้ดูแลระบบ (สมาชิกทั่วไปยังเพิ่ม/เปลี่ยนชื่อเซกชันได้) */
   var PSTRUCT = {};
   ['toggle-archive', 'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field', 'proj-use-prio', 'drop-field',
-    'add-field-picker', 'pick-ftype', 'auto-new', 'auto-tpl', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
-    'save-project-details', 'set-depmode', 'set-depscope', 'set-workdays', 'import-csv', 'field-format', 'do-field-format',
+    'add-field-picker', 'pick-ftype', 'auto-new', 'auto-tpl', 'auto-tpl-prev', 'auto-lib-use', 'auto-lib-save', 'auto-lib-del', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
+    'save-project-details', 'set-depmode', 'set-depscope', 'set-workdays', 'import-csv', 'import-asana', 'field-format', 'do-field-format',
     'required-fields', 'save-required-fields', 'stale-days', 'project-settings', 'auto-open', 'types-open'
   ].forEach(function (a) { PSTRUCT[a] = true; });
 
@@ -11570,7 +11590,7 @@
         if (!cv) break;
         var csvRun = function () {
           try {
-            var cres = S.importTasksCsvMapped(cv.pid, cv.text, cv.map);
+            var cres = S.importTasksCsvMapped(cv.pid, cv.text, cv.map, { asana: cv.preset === 'asana' });
             closeModal();
             state.csv = null;
             renderAll();
@@ -12212,6 +12232,10 @@
         closePops();
         pickCsvFile(id);
         break;
+      case 'import-asana':   // Autos+Import — คำแนะนำสั้น ๆ แล้วเลือกไฟล์ → ตัวนำเข้า CSV เดิมพร้อมค่าตั้งต้นของ Asana
+        closePops();
+        openModal(asanaGuideModal(id || state.route.id));
+        break;
       /* --- สิทธิ์รายโปรเจกต์ --- */
       /* ปิดเมนูโปรเจกต์ก่อน ไม่งั้นเมนูลอยค้างอยู่หลังหน้าต่าง (แบบเดียวกับฟอร์ม/เทมเพลตที่เปิดจากเมนูเดียวกัน) */
       case 'project-access': closePops(); openModal(projectAccessModal(id || state.route.id)); break;
@@ -12454,6 +12478,29 @@
       }
       case 'auto-sec-clear': state.auto.sec = null; refreshAuto(); break;
       case 'auto-tab': state.auto.tab = el.dataset.v === 'runs' ? 'runs' : el.dataset.v === 'gallery' ? 'gallery' : 'list'; refreshAuto(); break;
+      case 'auto-lib-save': {   // Autos+Import — บันทึกกฎเป็นกฎของทีม (เจ้าของ/ผู้ดูแลโปรเจกต์)
+        var lsA = S.automation(state.auto.pid, el.dataset.auto);
+        if (lsA && S.saveRuleToLibrary(state.auto.pid, lsA.id, autoTitle(state.auto.pid, lsA))) toast(L('บันทึกเป็นกฎของทีมแล้ว'), L('ย้อนกลับ'), 'undo');
+        else denyToast();
+        break;
+      }
+      case 'auto-lib-use': {
+        var luR = S.libraryRuleFor(state.auto.pid, el.dataset.v);
+        if (!luR) break;
+        autoEditStart(state.auto.pid, luR.rule, true);
+        if (luR.unmapped.length) toast(L('จับคู่ตามชื่อไม่ได้ เลือกเองในกฎ: {n}', { n: luR.unmapped.join(', ') }));
+        break;
+      }
+      case 'auto-lib-del': {
+        var ldId = el.dataset.v;
+        askConfirm(L('ลบกฎนี้ออกจากคลังของทีม?'), L('กฎที่ถูกนำไปใช้ในโปรเจกต์แล้วไม่ได้รับผลกระทบ'), function () {
+          if (S.deleteLibraryRule(ldId)) { refreshAuto(); toast(L('ลบออกจากคลังแล้ว'), L('ย้อนกลับ'), 'undo'); } else denyToast();
+        }, { ok: L('ลบ') });
+        break;
+      }
+      case 'auto-tpl-prev':   // Autos+Import — ตัวอย่างก่อน→หลังของเทมเพลต ไม่บันทึกอะไร
+        if (global.Auto2.previewTpl(state.auto.pid, el.dataset.v)) refreshAuto();
+        break;
       case 'auto-tpl': {   // QA-B — เริ่มกฎใหม่จากเทมเพลต (ยังไม่บันทึก ตรวจและแก้ก่อนได้)
         var tplA = global.Auto2.build(state.auto.pid, el.dataset.v);
         if (tplA) autoEditStart(state.auto.pid, tplA, true);
@@ -13861,6 +13908,12 @@
       return;
     }
     if (act === 'csv-enc') { readCsvFile(el.value); return; }
+    if (act === 'asana-file') {
+      var asF = el.files && el.files[0], asPid = el.dataset.id;
+      el.value = '';
+      if (asF) startCsvFile(asPid, asF, 'asana');
+      return;
+    }
     if (act === 'csv-map') {
       if (state.csv && state.csv.map) state.csv.map[+el.dataset.k] = el.value;
       return;
