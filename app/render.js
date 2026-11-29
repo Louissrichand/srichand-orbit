@@ -831,12 +831,10 @@
     }
 
     /* แท็บที่บันทึกไว้แต่มีการแก้ค้าง — บันทึกทับหรือทิ้ง */
+    /* UX#5 — มุมมองที่ถูกปรับ (ตัวกรอง/เรียง/จัดกลุ่ม/คอลัมน์) — ปุ่มเดียว "บันทึกมุมมอง ▾" แบบ Asana */
     if (opts.dirty) {
-      h += '<span class="vtb-dirty">' +
-        (opts.canSave ? '<button class="btn btn-sm btn-primary" data-act="sv-update" data-id="' + esc(opts.dirty) +
-          '">' + L('บันทึกมุมมอง') + '</button>' : '') +
-        '<button class="btn btn-sm btn-ghost" data-act="sv-discard" data-id="' + esc(opts.dirty) + '">' +
-        L('ทิ้งการเปลี่ยนแปลง') + '</button></span>';
+      h += '<span class="vtb-dirty"><button class="btn btn-sm btn-primary" data-act="sv-menu" data-id="' + esc(opts.dirty) +
+        '" data-can="' + (opts.canSave ? '1' : '') + '">' + L('บันทึกมุมมอง') + ' ▾</button></span>';
     }
     h += '</div>';
     return h;

@@ -929,7 +929,7 @@
       L('แท็บที่บันทึกไว้ {n}/{max}', { n: p.savedViews.length, max: S.SV_MAX }) + '</label>';
     if (!p.savedViews.length) {
       h += '<p class="opt-note" style="margin-top:0">' +
-        L('ตั้งตัวกรอง เรียง จัดกลุ่มให้ถูกใจ แล้วกด “บันทึกเป็นแท็บใหม่…” ถ้าต้องการแท็บแยก แท็บจะขึ้นต่อท้ายแท็บของโปรเจกต์ให้ทุกคนใช้') + '</p>';
+        L('ตั้งตัวกรอง เรียง จัดกลุ่มให้ถูกใจ แล้วกด “บันทึกมุมมอง ▾” → “บันทึกเป็นแท็บใหม่” แท็บจะขึ้นต่อท้ายแท็บของโปรเจกต์ให้ทุกคนใช้') + '</p>';
     } else {
       h += '<div class="opt-views">';
       p.savedViews.forEach(function (sv) {
@@ -945,16 +945,9 @@
   }
 
   function optFoot() {
-    var r = state.route, canDef = r.type === 'project' && S.SV_KINDS.indexOf(r.view) >= 0 && S.canStructureProject(r.id);
+    /* UX#5 — ไม่มีปุ่มบันทึกในแผงแล้ว เปลี่ยนแล้วมีผลทันที จะเก็บให้ทุกคน/เป็นแท็บใหม่ ใช้ปุ่ม “บันทึกมุมมอง ▾” บนแถบเครื่องมือ */
     return '<div class="opt-foot opt-foot-v">' +
-      '<p class="opt-note opt-foot-note">' + L('เปลี่ยนแล้วแสดงผลทันที') + '</p>' +
-      (canDef ? '<label class="opt-chk"><input type="checkbox" id="ovDefault"> ' + L('ใช้แบบนี้เป็นค่าเริ่มต้นของทุกคนในโปรเจกต์') + '</label>' : '') +
-      '<div class="opt-foot-btns">' +
-      '<button class="btn btn-ghost btn-sm" data-act="reset-view" title="' +
-      L('คืนตัวกรอง เรียง จัดกลุ่ม และคอลัมน์เป็นค่าเริ่มต้น') + '">' + L('รีเซ็ต') + '</button>' +
-      '<span class="grow"></span>' +
-      '<button class="btn btn-primary btn-sm" data-act="save-opts">' + L('บันทึก') + '</button></div>' +
-      (S.can('structure') ? '<button class="opt-link" data-act="save-view">' + L('บันทึกเป็นแท็บใหม่…') + '</button>' : '') +
+      '<p class="opt-note opt-foot-note">' + L('เปลี่ยนแล้วแสดงผลทันที · กด “บันทึกมุมมอง” บนแถบเครื่องมือเพื่อเก็บไว้ให้ทุกคน') + '</p>' +
       '</div>';
   }
 
@@ -1119,6 +1112,9 @@
       ex.groupLabel = tv.group !== 'section' && state.route.view !== 'board' ? groupLabelOf(tbp0, tv.group)
         : state.route.view === 'board' && tv.bGroup !== 'section' ? groupLabelOf(tbp0, tv.bGroup) : '';
       ex.dirty = dirtySv();
+      /* UX#5 — แท็บในตัวที่ต่างจากค่าเริ่มต้นของโปรเจกต์ ก็ขึ้นปุ่ม "บันทึกมุมมอง ▾" (แทนปุ่มบันทึกในแผงตัวเลือก) */
+      if (!ex.dirty && !state.route.sv && S.SV_KINDS.indexOf(state.route.view) >= 0 &&
+          JSON.stringify(S.viewDiff(S.clone(tv))) !== JSON.stringify(S.viewDiff(S.projectViewDefault(state.route.id, state.route.view)))) ex.dirty = '__base';
       ex.canSave = S.can('structure') && S.canInProject(state.route.id, 'edit');
       html += R.viewToolbar(state.route.id, tv, ex);
     }
@@ -9191,7 +9187,7 @@
     ]);
     /* 2b — แท็บมุมมองที่บันทึกไว้เป็นของทั้งโปรเจกต์ (แก้ได้เฉพาะคนที่แก้โครงสร้างได้)
      * ส่วนตัวกรอง เรียง จัดกลุ่ม คอลัมน์ การ์ด และปฏิทินเป็นมุมมองของแต่ละคน จำลง db.personal */
-    put('structure', ['sv-rename', 'sv-move', 'sv-update', 'sv-delete', 'tab-default',
+    put('structure', ['sv-rename', 'sv-move', 'sv-update', 'sv-save-base', 'sv-delete', 'tab-default',
       'tab-add', 'tab-embed-save', 'tab-rename', 'tab-dup', 'tab-move', 'tab-del',
       'dup-section', 'do-dup-section']);
     put('write', ['carry-over', 'slip-overdue', 'pg-move', 'set-next-meeting', 'new-meeting-page', 'carry-open', 'carry-open-go']);
@@ -10518,6 +10514,25 @@
         closePops();
         S.moveSavedView(state.route.id, id, +el.dataset.d);
         break;
+      case 'sv-menu': {
+        if (popIsOpenFor(el)) { closePops(); break; }
+        var smCan = !!el.dataset.can, smBase = id === '__base';
+        openPop(el,
+          (smCan ? '<button data-act="' + (smBase ? 'sv-save-base' : 'sv-update') + '" data-id="' + R.esc(id) + '">' + I('users', 14) +
+            '<span class="grow">' + L('บันทึกให้ทุกคนในโปรเจกต์') + '</span></button>' : '') +
+          (S.can('structure') ? '<button data-act="save-view">' + I('plus', 14) + '<span class="grow">' + L('บันทึกเป็นแท็บใหม่') + '</span></button>' : '') +
+          '<div class="pop-sep"></div><button data-act="' + (smBase ? 'reset-view' : 'sv-discard') + '" data-id="' + R.esc(id) + '">' +
+          I('close', 14) + '<span class="grow">' + L('ล้างการเปลี่ยนแปลง') + '</span></button>');
+        break;
+      }
+      case 'sv-save-base': {
+        closePops();
+        if (!S.canStructureProject(state.route.id)) { toast(L('บันทึกไม่ได้')); break; }
+        S.setProjectViewDefault(state.route.id, state.route.view, viewFor(state.route.id));
+        refreshView();
+        toast(L('บันทึกแล้ว ทุกคนในโปรเจกต์จะเห็นแบบนี้'), L('ย้อนกลับ'), 'undo');
+        break;
+      }
       case 'sv-update': {
         closePops();
         var usv = S.savedView(state.route.id, id);
