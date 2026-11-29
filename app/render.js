@@ -4739,7 +4739,7 @@
       '<button class="dw-done-btn' + (t.completed ? ' on' : '') + '"' +
       (canW ? ' data-act="toggle" data-id="' + esc(t.id) + '"' : ' disabled') +
       ' aria-pressed="' + !!t.completed + '" title="' + esc(t.type === 'approval' && !t.completed
-        ? L('ปิดงานนี้ด้วยการอนุมัติหรือปฏิเสธของผู้อนุมัติ') : doneTxt) + '">' + I('check', 14) +
+        ? L('ปิดงานนี้ด้วยการอนุมัติหรือปฏิเสธของผู้อนุมัติ') : doneTxt) + '">' + '<span class="dw-done-ic" aria-hidden="true">' + ICON.check + '</span>' +
       '<span class="dw-done-full">' + doneTxt + '</span><span class="dw-done-short">' + doneShort + '</span></button>' +
       '<div style="flex:1"></div>' +
       '<button class="btn btn-sm btn-ghost dw-ic dw-like" data-act="toggle-like" data-id="' + esc(t.id) +

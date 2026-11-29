@@ -2840,6 +2840,7 @@
     'ปุ่มกดเองในเมนู ⋯ ของงาน สร้างงานย่อยชุดมาตรฐานของการพัฒนาสินค้าใหม่ แก้รายการได้ตามต้องการ': 'A manual button in a task ⋯ menu that adds the standard new-product-development subtasks; edit the list as you like',
     'เมื่อมีคนพิมพ์คำว่า “ขออนุมัติ” ในความเห็น สร้างงานย่อยขออนุมัติให้เจ้าของโปรเจกต์': 'When someone writes “ขออนุมัติ” in a comment, create an approval subtask for the project owner',
     'ทุกสัปดาห์สร้างงานทบทวนความคืบหน้าให้เจ้าของโปรเจกต์ (ตามกำหนดเวลา ทำงานตอนมีคนเปิด Orbit)': 'Every week create a progress-review task for the owner (scheduled; runs while someone has Orbit open)',
+    'น้ำเงิน (ค่าเริ่มต้น)': 'Blue (default)',
     //@@B
     // QA-C
     'ชั่วโมงทำงาน': 'Working hours', 'รายการแบบจุด': 'Bulleted list',
