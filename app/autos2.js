@@ -29,7 +29,7 @@
 
   function peopleText(a) {
     var names = (a.users || []).map(function (u) { return c.auUserName(u); });
-    var VL = { creator: 'คนสร้างงาน', triggerer: 'คนที่ทำให้ทำงาน', assignee: 'ผู้รับผิดชอบ', owner: 'เจ้าของโปรเจกต์' };
+    var VL = { creator: 'คนสร้างงาน', triggerer: 'คนที่ทำให้ทำงาน', assignee: 'ผู้รับผิดชอบ', owner: 'เจ้าของโปรเจกต์', manager: 'หัวหน้าของผู้รับผิดชอบ' };
     (a.vars || []).forEach(function (v) { names.push(L(VL[v] || v)); });
     return names.join(', ') || L('(ยังไม่เลือกคน)');
   }
@@ -52,7 +52,7 @@
 
   /* ---------- ช่องตั้งค่า ---------- */
   function chips(pid, a, key, withVars) {
-    var VARS = [['creator', 'คนสร้างงาน'], ['triggerer', 'คนที่ทำให้อัตโนมัติทำงาน'], ['assignee', 'ผู้รับผิดชอบ'], ['owner', 'เจ้าของโปรเจกต์']];
+    var VARS = [['creator', 'คนสร้างงาน'], ['triggerer', 'คนที่ทำให้อัตโนมัติทำงาน'], ['assignee', 'ผู้รับผิดชอบ'], ['owner', 'เจ้าของโปรเจกต์'], ['manager', 'หัวหน้าของผู้รับผิดชอบ']];
     var us = a.users || [], vs = a.vars || [];
     var h = '<div class="flt-chips">';
     VARS.forEach(function (x) {
@@ -204,6 +204,7 @@
       return '<span class="au-pill ' + (bad ? 'err' : 'ok') + '">' + esc(L(dfn ? dfn.label : ty)) + (bad ? ' ✕' : '') + '</span>';
     }).join('') + '</div>';
     if (r.err) h += '<div class="au-err">' + esc(r.err) + '</div>';
+    (r.notes || []).forEach(function (n) { h += '<div class="au-note">' + esc(L(n)) + '</div>'; });
     var rows = [];
     r.tasks.forEach(function (x) {
       x.keys.forEach(function (k) {

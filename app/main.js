@@ -4423,7 +4423,7 @@
     return ((p && p.fields) || []).filter(function (f) { return f.id === fid; })[0] || null;
   }
   var AU_FREQ = [['daily', 'ทุกวัน'], ['weekly', 'ทุกสัปดาห์'], ['monthly', 'ทุกเดือน']];
-  var AU_VARS_USER = [['creator', 'คนสร้างงาน'], ['triggerer', 'คนที่ทำให้อัตโนมัติทำงาน'], ['assignee', 'ผู้รับผิดชอบเดิม'], ['owner', 'เจ้าของโปรเจกต์']];
+  var AU_VARS_USER = [['creator', 'คนสร้างงาน'], ['triggerer', 'คนที่ทำให้อัตโนมัติทำงาน'], ['assignee', 'ผู้รับผิดชอบเดิม'], ['owner', 'เจ้าของโปรเจกต์'], ['manager', 'หัวหน้าของผู้รับผิดชอบ']];
   var AU_VAR_LABEL = { task: 'ชื่องาน', link: 'ลิงก์งาน', assignee: 'ผู้รับผิดชอบ', creator: 'คนสร้าง',
     triggerer: 'คนที่ทำให้ทำงาน', due: 'กำหนดส่ง', start: 'วันเริ่ม', created: 'วันที่สร้าง',
     project: 'โปรเจกต์', section: 'เซกชัน' };
@@ -4630,7 +4630,7 @@
         h += '<div class="au-row' + (a.on ? '' : ' off') + '">' +
           '<button class="switch' + (a.on ? ' on' : '') + '" data-act="auto-toggle" data-auto="' + esc(a.id) + '" role="switch" aria-checked="' +
             (a.on ? 'true' : 'false') + '" title="' + esc(a.on ? L('ปิดอัตโนมัตินี้') : L('เปิดอัตโนมัตินี้')) + '"' + (canEdit ? '' : ' disabled') + '><i></i></button>' +
-          '<div class="grow"><b>' + esc(autoTitle(pid, a)) + '</b><div class="sub">' + esc(meta.join(' · ')) + '</div>' + (autoBad(pid, a) ? '<div class="au-warn">' + I('alert', 12) + ' ' + esc(L('ต้องแก้: {m}', { m: L(autoBad(pid, a)) })) + '</div>' : '') + '</div>' +
+          '<div class="grow"><b>' + esc(autoTitle(pid, a)) + '</b><div class="sub">' + esc(meta.join(' · ')) + '</div>' + (a.autoOff && !a.on ? '<div class="au-off-badge">' + esc(L(a.autoOff)) + '</div>' : '') + (autoBad(pid, a) ? '<div class="au-warn">' + I('alert', 12) + ' ' + esc(L('ต้องแก้: {m}', { m: L(autoBad(pid, a)) })) + '</div>' : '') + '</div>' +
           '<span class="au-row-acts">' +
           (canEdit ? '<button class="btn btn-sm btn-ghost" data-act="auto-edit" data-auto="' + esc(a.id) + '" title="' + esc(L('แก้ไข')) + '">' + I('pencil', 13) + '</button>' +
             '<button class="btn btn-sm btn-ghost" data-act="auto-dup" data-auto="' + esc(a.id) + '" title="' + esc(L('ทำสำเนา')) + '">' + I('copy', 13) + '</button>' +
@@ -4669,6 +4669,7 @@
         (by ? ' · ' + esc(by.name) : '') + ' · ' + L('{n} การกระทำ', { n: r.n || 0 }) +
         (r.p === -1 ? ' · ' + L('เส้นทาง “อื่น ๆ”') : r.p > 0 ? ' · ' + L('เส้นทาง {n}', { n: r.p + 1 }) : '') + '</div>' +
         (global.Auto2 ? global.Auto2.runExtra(pid, r) : '') +
+        (r.nt ? r.nt.map(function (n) { return '<div class="au-note">' + esc(L(n.k, n.p)) + '</div>'; }).join('') : '') +
         (r.e ? '<div class="au-err">' + esc(L(r.e, r.ep || undefined)) + '</div>' : '') +
         '</div></div>';
     });

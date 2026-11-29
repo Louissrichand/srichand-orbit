@@ -8576,7 +8576,7 @@
    *   และเพิ่มช่องตั้งค่าใน autoTrigParams / autoActParams ของ main.js
    * ====================================================================== */
 
-  var AUTO_RUNS_MAX = 200, AUTO_MAX_DEPTH = 3, AUTO_MAX_ACTS = 20, AUTO_MAX_PATHS = 5,
+  var AUTO_ERR_LIMIT = 5, AUTO_RUNS_MAX = 200, AUTO_MAX_DEPTH = 3, AUTO_MAX_ACTS = 20, AUTO_MAX_PATHS = 5,
       AUTO_MAX_CONDS = 10, AUTO_MAX = 50, AUTO_MANUAL_MAX = 50, AUTO_TIME_CAP = 50, AUTO_FIRED_DAYS = 60;
 
   function dateIs(tr, ev) {
@@ -8736,6 +8736,19 @@
   }
 
   /** คนจากสเปก { mode: user|var|rr|none, user, var, list } */
+  /** Autos+Import — หัวหน้าของผู้รับผิดชอบ (ตั้งที่หน้าผู้ดูแล) ไม่มีหัวหน้า → เจ้าของโปรเจกต์ + บันทึกหมายเหตุในประวัติการรัน */
+  function autoManagerId(ctx) {
+    var t = ctx.t, as = t && t.assigneeId ? user(t.assigneeId) : null;
+    var mg = as && as.managerId ? user(as.managerId) : null;
+    if (mg && mg.active !== false) return mg.id;
+    var ow = ctx.p && ctx.p.owner && user(ctx.p.owner);
+    if (!ow || ow.active === false) return null;
+    if ((ctx.notes || []).length) return ow.id;
+    (ctx.notes = ctx.notes || []).push({ k: as ? 'ไม่พบหัวหน้าของ {who} — ใช้เจ้าของโปรเจกต์ {owner} แทน' : 'งานนี้ไม่มีผู้รับผิดชอบ — ใช้เจ้าของโปรเจกต์ {owner} แทนหัวหน้า',
+      p: { who: as ? as.name : '', owner: ow.name } });
+    return ow.id;
+  }
+
   function autoUser(spec, ctx) {
     var mode = spec.mode || 'user', t = ctx.t;
     if (mode === 'none') return null;
@@ -8746,6 +8759,10 @@
       if (v === 'creator') id = t && t.createdBy;
       else if (v === 'triggerer') id = ctx.ev && ctx.ev.by;
       else if (v === 'assignee') id = t && t.assigneeId;
+      else if (v === 'manager') {
+        id = autoManagerId(ctx);
+        if (!id) throw autoErr('ไม่พบหัวหน้าของผู้รับผิดชอบ และโปรเจกต์ยังไม่ได้ตั้งเจ้าของ');
+      }
       else if (v === 'owner') {                             // QA-B — เจ้าของโปรเจกต์
         id = ctx.p && ctx.p.owner;
         if (!id) throw autoErr('โปรเจกต์นี้ยังไม่ได้ตั้งเจ้าของ');
@@ -8827,7 +8844,7 @@
       var t = needTask(ctx), people = (a.users || []).slice(), skipped = null;
       (a.vars || []).forEach(function (v) {
         var id = v === 'creator' ? t.createdBy : v === 'triggerer' ? ctx.ev.by : v === 'assignee' ? t.assigneeId
-          : v === 'owner' ? (ctx.p && ctx.p.owner) : null;
+          : v === 'owner' ? (ctx.p && ctx.p.owner) : v === 'manager' ? autoManagerId(ctx) : null;
         if (!id) return;
         /* คนจากตัวแปรที่ไม่ได้เป็นสมาชิกโปรเจกต์ (ปิด) — ไม่เพิ่ม คนอื่นยังเพิ่มตามปกติ แล้วบอกในประวัติการรัน */
         var r = revealOutsiders([t.id], [id]);
@@ -8914,7 +8931,8 @@
     var t = ctx.t, out = (a.users || []).slice();
     (a.vars || []).forEach(function (v) {
       var id = v === 'creator' ? t && t.createdBy : v === 'triggerer' ? ctx.ev && ctx.ev.by
-        : v === 'assignee' ? t && t.assigneeId : v === 'owner' ? ctx.p && ctx.p.owner : null;
+        : v === 'assignee' ? t && t.assigneeId : v === 'owner' ? ctx.p && ctx.p.owner
+        : v === 'manager' ? autoManagerId(ctx) : null;
       if (id) out.push(id);
     });
     return out.filter(function (u, i) { return u && user(u) && user(u).active !== false && out.indexOf(u) === i; });
@@ -9058,7 +9076,7 @@
     if (!acts && a.els) { acts = a.els; pathIdx = -1; }
     if (!acts || !acts.length) return false;     // ไม่ตรงเงื่อนไข หรือเส้นทางนั้นไม่มีการกระทำ ไม่ถือเป็นการรัน (Auto QA)
     var prev = autoCtx;
-    autoCtx = { depth: ev.depth, a: a, p: p, t: t, m: m, ev: ev };
+    autoCtx = { depth: ev.depth, a: a, p: p, t: t, m: m, ev: ev, notes: [] };
     var done = 0, err = null, trace = [];
     acts.slice(0, AUTO_MAX_ACTS).forEach(function (act) {
       try {
@@ -9075,8 +9093,9 @@
         if (!(e && e.autoKey)) console.error('อัตโนมัติทำไม่สำเร็จ', e);
       }
     });
+    var notes = autoCtx.notes;
     autoCtx = prev;
-    autoLog(p, a, t, ev, err ? 'err' : 'ok', done, err, pathIdx, trace);
+    autoLog(p, a, t, ev, err ? 'err' : 'ok', done, err, pathIdx, trace, notes);
     return true;
   }
 
@@ -9100,7 +9119,7 @@
       var ev = { type: a.trigger.type, taskId: t.id, info: {}, depth: 0, by: db.currentUserId };
       res.matched = !!autoRun(a, p, t, ev);
       var last = (p.autoRuns || [])[(p.autoRuns || []).length - 1];
-      if (res.matched && last) { res.path = last.p; res.acts = (last.ac || []).slice(); res.err = last.e ? fill(last.e, last.ep || undefined) : null; }
+      if (res.matched && last) { res.path = last.p; res.acts = (last.ac || []).slice(); res.err = last.e ? fill(last.e, last.ep || undefined) : null; res.notes = (last.nt || []).map(function (n) { return fill(n.k, n.p); }); }
       db.tasks.forEach(function (x) {
         if (!(x.id in oldTasks)) { res.created.push({ id: x.id, name: x.name, type: x.type, sub: !!x.parentId }); return; }
         var o = JSON.parse(oldTasks[x.id]), keys = [];
@@ -9158,17 +9177,28 @@
     return bad;
   }
 
-  function autoLog(p, a, t, ev, s, n, err, path, trace) {
+  function autoLog(p, a, t, ev, s, n, err, path, trace, notes) {
     var list = p ? (p.autoRuns = p.autoRuns || []) : personalOf().autoRuns;
     list.push({
       ac: trace || [],   // QA-B — การกระทำที่ทำ (type) ต่อท้าย ! = ทำไม่สำเร็จ
       at: new Date().toISOString(), a: a.id, an: (a.name || '').slice(0, 60),
       t: t ? t.id : null, tn: t ? String(t.name).slice(0, 60) : null,
       s: s, n: n, e: err ? err.autoKey : null, ep: err ? err.params : null,
-      by: ev.by || null, tr: ev.type, p: path
+      by: ev.by || null, tr: ev.type, p: path, nt: notes && notes.length ? notes.slice(0, 5) : undefined
     });
     var max = p ? AUTO_RUNS_MAX : 50;
     if (list.length > max) list.splice(0, list.length - max);
+    /* Autos+Import — ผิดพลาดติดกัน 5 ครั้ง → ปิดเอง + แจ้งคนตั้งกฎ/เจ้าของโปรเจกต์ครั้งเดียว (เปิดใหม่ = เริ่มนับใหม่) */
+    if (s === 'err') {
+      a.errN = (a.errN || 0) + 1;
+      if (a.errN >= AUTO_ERR_LIMIT && a.on) {
+        a.on = false;
+        a.autoOff = 'ปิดอัตโนมัติ: ผิดพลาดซ้ำ 5 ครั้ง';
+        var who = [a.by, p && p.owner].filter(function (u, i, arr) { return u && user(u) && arr.indexOf(u) === i; });
+        if (who.length) notifyOnly(null, who, 'อัตโนมัติ “{a}” ถูกปิดเองเพราะผิดพลาดซ้ำ 5 ครั้ง', 'activity',
+          { a: a.name || a.trigger.type }, true, { projectId: p ? p.id : null, route: 'p-overview' });
+      }
+    } else if (s === 'ok' && a.errN) a.errN = 0;
   }
 
   /* ---------- อัตโนมัติตามเวลา ---------- */
@@ -9372,6 +9402,7 @@
     if (!a || !canEditAutos(pid)) return false;
     snapshot(on ? 'เปิดอัตโนมัติ' : 'ปิดอัตโนมัติ');
     a.on = !!on;
+    if (on) { delete a.errN; delete a.autoOff; } else if (a.autoOff) delete a.autoOff;
     commit();
     return true;
   }

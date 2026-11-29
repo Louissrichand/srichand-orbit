@@ -2975,6 +2975,13 @@
     'ไม่ใส่ = ใช้ชื่อเว็บไซต์': 'Leave blank to use the site name',
     'ไทม์ชีตของฉัน': 'My timesheet', 'สัปดาห์นี้': 'This week', 'รวมทั้งหมด': 'Total', 'รายคน': 'By person', 'งานที่ใช้เวลามากสุด': 'Tasks with the most time',
     'ยังไม่มีใครบันทึกเวลากับงานในโปรเจกต์นี้ — เปิดงานแล้วกดจับเวลาหรือเพิ่มเวลาได้เลย': 'Nobody has logged time on this project yet — open a task and start the timer or add time',
+    // Autos+Import
+    'หัวหน้าของผู้รับผิดชอบ': 'Assignee’s manager',
+    'ไม่พบหัวหน้าของ {who} — ใช้เจ้าของโปรเจกต์ {owner} แทน': 'No manager set for {who} — used project owner {owner} instead',
+    'งานนี้ไม่มีผู้รับผิดชอบ — ใช้เจ้าของโปรเจกต์ {owner} แทนหัวหน้า': 'Task has no assignee — used project owner {owner} instead of a manager',
+    'ไม่พบหัวหน้าของผู้รับผิดชอบ และโปรเจกต์ยังไม่ได้ตั้งเจ้าของ': 'No manager for the assignee and the project has no owner',
+    'ปิดอัตโนมัติ: ผิดพลาดซ้ำ 5 ครั้ง': 'Auto-disabled: failed 5 times in a row',
+    'อัตโนมัติ “{a}” ถูกปิดเองเพราะผิดพลาดซ้ำ 5 ครั้ง': 'Automation “{a}” was turned off after failing 5 times in a row',
   };
 
   /* ข้อความที่เก็บไว้ในบันทึก/การแจ้งเตือนเก่าเป็นคีย์ไทยเดิมที่เรียกเซกชันว่า "คอลัมน์"
