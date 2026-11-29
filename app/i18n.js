@@ -2886,6 +2886,9 @@
     'ทุกสัปดาห์สร้างงานทบทวนความคืบหน้าให้เจ้าของโปรเจกต์ (ตามกำหนดเวลา ทำงานตอนมีคนเปิด Orbit)': 'Every week create a progress-review task for the owner (scheduled; runs while someone has Orbit open)',
     'น้ำเงิน (ค่าเริ่มต้น)': 'Blue (default)',
     //@@B
+    // PF QA
+    'เขียนประกาศถึงทุกคนในพอร์ตโฟลิโอนี้… พิมพ์ @ เพื่ออ้างถึง': 'Write a message to everyone in this portfolio… type @ to mention',
+    'ยังไม่มีประกาศ ใช้ที่นี่สำหรับเรื่องที่เป็นของทั้งพอร์ตโฟลิโอ ไม่ใช่ของโปรเจกต์ใดโปรเจกต์หนึ่ง': 'No messages yet. Use this for things that belong to the whole portfolio rather than one project.',
     // QA-C
     'ชั่วโมงทำงาน': 'Working hours', 'รายการแบบจุด': 'Bulleted list',
     // QA-A
