@@ -19,12 +19,12 @@
   --line-soft:   #f0f0f1;
   --line-strong: #d5d5d7;
 
-  --accent:      #B32240;   /* สีแบรนด์ Srichand */
-  --accent-dk:   #8F1A33;
-  --accent-bg:   #FBEDF0;
+  --accent:      #4573D2;   /* น้ำเงินแบบ Asana (โลโก้ Orbit ยังเป็นแดง Srichand) */
+  --accent-dk:   #3A62B5;
+  --accent-bg:   #E8EEFB;
 
-  --danger:      #D63E26;   /* ส้มแดง แยกจากสีแบรนด์ที่เป็นแดงเลือดหมู */
-  --danger-bg:   #FDECE8;
+  --danger:      #E03E52;   /* แดงแบบ Asana (เลยกำหนด ลบ ด่วน) */
+  --danger-bg:   #FDECEE;
   --warn:        #f5a623;
   --warn-bg:     #fff4e0;
   --warn-fg:     #b8730a;
@@ -71,12 +71,12 @@
     --line-soft:   #26282c;
     --line-strong: #414449;
 
-    --accent:      #DB4D73;
-    --accent-dk:   #EE8AA3;
-    --accent-bg:   #3A1A23;
+    --accent:      #6A9AF5;
+    --accent-dk:   #A3C1FA;
+    --accent-bg:   #1E2A42;
 
-    --danger:      #FF7A5C;
-    --danger-bg:   #3A2420;
+    --danger:      #FF6B7D;
+    --danger-bg:   #3D1F25;
     --warn:        #ffc061;
     --warn-bg:     #3a2f1c;
     --warn-fg:     #ffc061;
@@ -108,12 +108,12 @@
   --line-soft:   #26282c;
   --line-strong: #414449;
 
-  --accent:      #DB4D73;
-  --accent-dk:   #EE8AA3;
-  --accent-bg:   #3A1A23;
+  --accent:      #6A9AF5;
+  --accent-dk:   #A3C1FA;
+  --accent-bg:   #1E2A42;
 
-  --danger:      #FF7A5C;
-  --danger-bg:   #3A2420;
+  --danger:      #FF6B7D;
+  --danger-bg:   #3D1F25;
   --warn:        #ffc061;
   --warn-bg:     #3a2f1c;
   --warn-fg:     #ffc061;
@@ -5405,8 +5405,8 @@ button.xo-kpi:hover { border-color: var(--line-strong); background: var(--bg-sun
   --bg: #ffffff; --bg-sunk: #f6f7f8; --bg-raise: #ffffff; --bg-inset: #eef0f2;
   --fg: #1e1f21; --fg-soft: #55575a; --fg-faint: #85888e;
   --line: #dcdcde; --line-soft: #ececed; --line-strong: #c8c8cb;
-  --accent: #B32240; --accent-dk: #8F1A33; --accent-bg: #FBEDF0;
-  --danger: #C2361F; --danger-bg: #FDECE8; --warn: #f5a623; --warn-bg: #fff4e0; --warn-fg: #a0620a;
+  --accent: #4573D2; --accent-dk: #3A62B5; --accent-bg: #E8EEFB;
+  --danger: #E03E52; --danger-bg: #FDECEE; --warn: #f5a623; --warn-bg: #fff4e0; --warn-fg: #a0620a;
   --ok: #1f9e87; --ok-bg: #e4f7f3;
   --chart-1: #796eff; --chart-2: #14aaf5; --chart-3: #37c5ab; --chart-4: #f5a623;
   --chart-5: #fd612c; --chart-6: #aa62e3; --chart-7: #e362e3; --chart-8: #6d6e6f;
