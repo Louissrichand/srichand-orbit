@@ -6625,6 +6625,12 @@
       if (done) done(0);
       return;
     }
+    /* ผู้ใช้ขอ: ไม่ต้องถามก่อน — เลื่อนงานที่รออยู่ตามโหมดของโปรเจกต์ให้เลย (แบบ Asana) แล้วบอกในแถบแจ้ง กดย้อนกลับได้ */
+    var nAuto = S.applyDates(taskId, patch, true);
+    if (done) done(nAuto);
+    toast(nAuto ? L('เปลี่ยนวันแล้ว และเลื่อนงานที่รออยู่ {n} งาน', { n: nAuto }) : L('เปลี่ยนวันแล้ว'), L('ย้อนกลับ'), 'undo');
+    return;
+    /* eslint-disable no-unreachable */
     pendingShift = { id: taskId, patch: patch, done: done };
     var t = S.task(taskId);
     var h = '<h2>' + L('งานที่รออยู่จะขยับตาม') + '</h2>' +
