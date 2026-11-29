@@ -6163,3 +6163,9 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
 .pjx-card.pf-archived { opacity: .6; }
 .pf-arch-bar { display: flex; align-items: center; gap: 8px; }
 .pf-tpl-list { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; margin: 8px 0; }
+
+/* หัวตารางติดด้านบนตอนเลื่อน — ให้กล่องตาราง (.tbl-wrap) เป็นตัวเลื่อนทั้งแนวตั้งและแนวนอนเอง
+ * เดิม .tbl-wrap มี overflow:auto (ไว้เลื่อนแนวนอน) แต่สูงเต็มเนื้อหา คนที่เลื่อนแนวตั้งจริงคือ .view
+ * หัวตาราง sticky จึงยึดกับกล่องที่ไม่ได้เลื่อน → ไม่ติด */
+.view:has(> .tbl-wrap:only-child) { overflow: hidden; display: flex; flex-direction: column; }
+.view > .tbl-wrap:only-child { flex: 1 1 auto; min-height: 0; overflow: auto; }
