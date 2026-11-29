@@ -9490,6 +9490,18 @@
         pageRoute('', id);
         break;
 
+      case 'sb-grp-toggle': {
+        /* UX#11 — พับ/กางหมวดในแถบข้าย (จำไว้ในเบราว์เซอร์นี้) ไม่วาดใหม่ทั้งแถบ */
+        var grp = el.closest('.sb-grp'), gk = el.dataset.g, gc = {};
+        if (!grp) break;
+        var gOff = !grp.classList.contains('closed');
+        grp.classList.toggle('closed', gOff);
+        el.setAttribute('aria-expanded', String(!gOff));
+        try { gc = JSON.parse(global.localStorage.getItem('orbit.sbGrpClosed') || '{}') || {}; } catch (er) { gc = {}; }
+        if (gOff) gc[gk] = 1; else delete gc[gk];
+        try { global.localStorage.setItem('orbit.sbGrpClosed', JSON.stringify(gc)); } catch (er) { /* ไม่มีที่เก็บก็ไม่จำ */ }
+        break;
+      }
       case 'go': {
         closeSidebar();
         state.navPick = null;     // Sprint 1A — เลือกหน้าแล้ว แถบซ้ายกลับไปตามหมวดของหน้านั้น (แม้เป็นหน้าเดิม)

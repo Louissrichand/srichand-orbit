@@ -6338,3 +6338,23 @@ button.hstat { font: inherit; }
 .au-limits { margin-top: 12px; font-size: 12.5px; color: var(--fg-soft); }
 .au-limits summary { cursor: pointer; }
 @media (max-width: 700px) { .tb-customize span { display: none; } }
+/* UX#11 — แถบข้ายแถวเดียว 240px (รางไอคอนโผล่เฉพาะตอนยุบ/เปิดแผงงานบนจอแคบ) */
+.sidebar:has(.sb-single) { width: var(--sidebar-w); flex-basis: var(--sidebar-w); }
+.sidebar:has(.sb-single) .sb-rail { display: none; }
+body.sb-collapsed .sidebar:has(.sb-single) .sb-rail, body.sb-auto .sidebar:has(.sb-single) .sb-rail { display: flex; }
+@media (min-width: 861px) {
+  body.sb-collapsed .sidebar:has(.sb-single), body.sb-auto .sidebar:has(.sb-single) { width: var(--rail-w); flex-basis: var(--rail-w); }
+}
+@media (max-width: 860px) { .sidebar:has(.sb-single) { width: min(280px, calc(100vw - 40px)); } }
+.sb-single { width: 100%; overflow-y: auto; }
+.sb-single-head { display: flex; align-items: center; gap: 8px; }
+.sb-single-brand { display: flex; align-items: center; gap: 8px; color: var(--sidebar-on); font-size: 15px; padding: 2px 4px; border-radius: 6px; flex: 1; min-width: 0; }
+.sb-single-brand:hover { background: var(--sidebar-hl); }
+.sb-grp-h { display: flex; align-items: center; gap: 6px; width: 100%; padding: 12px 12px 4px; color: var(--sidebar-dim); font-size: 12px; font-weight: 600; }
+.sb-grp-h:hover { color: var(--sidebar-on); }
+.sb-grp-h svg { transition: transform .12s; }
+.sb-grp.closed .sb-grp-h svg { transform: rotate(-90deg); }
+.sb-grp.closed .sb-grp-b { display: none; }
+.sb-grp-more { margin-top: auto; border-top: 1px solid var(--sidebar-line); padding-top: 4px; }
+.sb-single-me { display: flex; align-items: center; gap: 8px; padding: 8px 12px 12px; color: var(--sidebar-on); font-size: 13px; }
+.sb-single-me .sb-rail-me { width: auto; }

@@ -350,6 +350,9 @@
     var p = '<div class="sb-panel-head"><span class="sb-panel-title">' + gLabel(g0) + '</span>' +
       '<button class="sb-panel-hide" data-act="toggle-sidebar" title="' + esc(L('ซ่อนแถบเมนู')) + ' (Tab+O)">' + I('menu', 16) + '</button></div>';
 
+    /* UX#11 — เนื้อในของแต่ละหมวด แยกเป็นฟังก์ชัน ใช้ได้ทั้งแบบรางสองชั้นเดิมและแบบแถบเดียว */
+    function build(group) {
+    var p = '';
     if (group === 'work') {
       var mine = S.myTasks(db.currentUserId);
       var mineCount = mine.overdue.length + mine.today.length + mine.upcoming.length + mine.later.length + mine.nodate.length;
@@ -451,13 +454,32 @@
           esc(L('ติดตั้งเป็นแอปบนเครื่องนี้ เปิดได้จากหน้าจอหลัก')) + '">' + I('install') + '<span class="grow">' + L('ติดตั้ง Orbit') + '</span>' +
           '<span class="sb-x" data-act="pwa-dismiss" title="' + esc(L('ไม่ต้องแสดงอีก')) + '">' + I('close', 11) + '</span></button>' : ''));
     }
+    return p;
+    }
 
     // ตั้งค่าโหมดทีมไว้แล้วแต่ยังไม่ได้ล็อกอิน — ต้องมีทางกลับเข้าไปทุกหมวด
     var signIn = !(global.OrbitSync && global.OrbitSync.state.mode === 'team') && teamReady()
       ? '<div class="sb-foot"><button class="sb-item sb-signin" data-act="show-gate">' + I('signIn') +
         '<span class="grow">' + L('เข้าสู่ระบบด้วยบัญชีบริษัท') + '</span></button></div>' : '';
 
-    return h + '<div class="sb-panel">' + p + signIn + '</div>';
+    /* UX#11 — แถบเดียว 240px แบบ Asana: งาน (หน้าแรก งานของฉัน กล่องแจ้งเตือน โปรเจกต์) / ภาพรวม / ความรู้ / ทีม
+     * แต่ละหมวดพับได้ (จำไว้ในเบราว์เซอร์) ตั้งค่า ถังขยะ ผู้ดูแลระบบ อยู่ล่างสุด · รางไอคอนโผล่เฉพาะตอนยุบแถบ */
+    var closed = {};
+    try { closed = JSON.parse(global.localStorage.getItem('orbit.sbGrpClosed') || '{}') || {}; } catch (e) { closed = {}; }
+    var SINGLE_LABEL = { work: '', strategy: 'ภาพรวม', knowledge: 'ความรู้', people: 'ทีม' };
+    var sp = '<div class="sb-panel-head sb-single-head"><button class="sb-single-brand" data-act="go" data-route="home" title="Orbit">' +
+      global.Icons.logoMark(24) + '<b>Orbit</b></button>' +
+      '<button class="sb-panel-hide" data-act="toggle-sidebar" title="' + esc(L('ซ่อนแถบเมนู')) + ' (Tab+O)">' + I('menu', 16) + '</button></div>';
+    ['work', 'strategy', 'knowledge', 'people'].forEach(function (g) {
+      var body = build(g), lbl = SINGLE_LABEL[g];
+      if (!lbl) { sp += '<div class="sb-grp sb-grp-top">' + body + '</div>'; return; }
+      var off = !!closed[g];
+      sp += '<div class="sb-grp' + (off ? ' closed' : '') + '" data-g="' + g + '"><button class="sb-grp-h" data-act="sb-grp-toggle" data-g="' + g +
+        '" aria-expanded="' + !off + '">' + I('chevronDown', 12) + '<span>' + esc(L(lbl)) + '</span></button><div class="sb-grp-b">' + body + '</div></div>';
+    });
+    sp += '<div class="sb-grp sb-grp-more">' + build('more') + '</div>';
+    sp += '<div class="sb-single-me">' + railAccount(me) + '<span class="grow">' + esc(me ? me.name : '') + '</span></div>';
+    return h + '<div class="sb-panel sb-single">' + sp + signIn + '</div>';
   }
 
   /** รูปตัวเองท้ายชั้นนอก กดแล้วเปิดเมนูบัญชีเหมือนแถวบัญชีเดิม */
