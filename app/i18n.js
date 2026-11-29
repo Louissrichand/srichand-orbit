@@ -2893,6 +2893,18 @@
     'ตั้งค่าเริ่มต้นของมุมมอง': 'Set view default',
     'ตั้งตัวกรอง เรียง จัดกลุ่มให้ถูกใจ แล้วกด “บันทึกเป็นแท็บใหม่…” ถ้าต้องการแท็บแยก แท็บจะขึ้นต่อท้ายแท็บของโปรเจกต์ให้ทุกคนใช้':
       'Set up filters, sorting and grouping, then press “Save as new tab…” if you want a separate tab — it appears after the project tabs for everyone.',
+    // Panel
+    'ความเชื่อมโยง': 'Dependencies', 'เวลา': 'Time', 'รองานนี้': 'Blocking this task',
+    'ล้างวันที่': 'Clear dates', 'ล้างวันที่แล้ว': 'Dates cleared',
+    'เตือนฉัน…': 'Remind me…',
+    'เพิ่มความเชื่อมโยง': 'Add dependencies',
+    'กำลังบล็อก {n} งาน': 'Blocking {n} tasks',
+    'ค้นหาฟิลด์': 'Search fields', 'ค้นหาฟิลด์…': 'Search fields…',
+    'แสดงน้อยลง': 'Show less', 'แสดงเพิ่มอีก {n}': 'Show {n} more',
+    'โปรเจกต์นี้ยังไม่มีฟิลด์': 'This project has no fields yet',
+    'เวลาส่ง (ไม่บังคับ)': 'Due time (optional)',
+    'ใช้ฟิลด์ความสำคัญในโปรเจกต์นี้': 'Use the Priority field in this project',
+    'ตั้งค่าฟิลด์ความสำคัญของโปรเจกต์': 'Changed the project Priority field setting'
   };
 
   /* ข้อความที่เก็บไว้ในบันทึก/การแจ้งเตือนเก่าเป็นคีย์ไทยเดิมที่เรียกเซกชันว่า "คอลัมน์"

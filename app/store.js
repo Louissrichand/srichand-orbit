@@ -1245,6 +1245,39 @@
       .filter(function (x) { return x.project; });
   }
 
+  /* ความสำคัญเป็นฟิลด์ของโปรเจกต์ ไม่ใช่ฟิลด์ตั้งต้นของงาน (แบบ Asana)
+   * ใช้เมื่อ p.usePriority === true หรือยังไม่เคยตั้ง (undefined) และมีงานในโปรเจกต์ที่ตั้งความสำคัญไว้แล้ว
+   * ค่าที่เก็บไว้ในงานไม่ถูกลบเมื่อปิดใช้ */
+  function projectUsesPriority(p) {
+    if (typeof p === 'string') p = project(p);
+    if (!p) return false;
+    if (p.usePriority === true) return true;
+    if (p.usePriority === false) return false;
+    var ms = index().memByProject[p.id] || [];
+    for (var k = 0; k < ms.length; k++) {
+      var t = task(ms[k].taskId);
+      if (t && t.priority && t.priority !== 'none') return true;
+    }
+    return false;
+  }
+
+  /** แสดงป้ายความสำคัญของงานนี้ไหม (แถว/การ์ด) — งานนอกโปรเจกต์แสดงเมื่อมีค่า */
+  function taskShowsPriority(t) {
+    if (!t || !t.priority || t.priority === 'none') return false;
+    var hs = projectsOfTask(t.id);
+    if (!hs.length) return true;
+    return hs.some(function (x) { return x.project.usePriority !== false; });
+  }
+
+  function setProjectUsePriority(projectId, on) {
+    var p = project(projectId);
+    if (!p || !canStructureProject(projectId)) return false;
+    snapshot('ตั้งค่าฟิลด์ความสำคัญของโปรเจกต์');
+    p.usePriority = !!on;
+    commit();
+    return true;
+  }
+
   function storiesOfTask(taskId) {
     return (index().storyByTask[taskId] || []).slice()
       .sort(function (a, b) { return a.createdAt < b.createdAt ? -1 : 1; });
@@ -2794,7 +2827,7 @@
       return filterFields(projectId.slice(2)).concat([SEARCH_BUILTIN[0]]);
     }
     var p = project(projectId);
-    var out = FILTER_BUILTIN.slice();
+    var out = FILTER_BUILTIN.filter(function (x) { return x.id !== 'priority' || !p || projectUsesPriority(p); });
     ((p && p.fields) || []).forEach(function (f) {
       out.push({ id: 'field:' + f.id, label: f.name, kind: fieldKind(f), field: f, custom: true });
     });
@@ -3242,7 +3275,8 @@
   function listColumns(projectId, v) {
     var p = project(projectId);
     var hasTypes = !!(p && p.types && p.types.length);
-    var all = LIST_COLS.map(function (c) {
+    var usesPrio = projectUsesPriority(p);
+    var all = LIST_COLS.filter(function (c) { return c.id !== 'priority' || usesPrio; }).map(function (c) {
       /* 3b — คอลัมน์สถานะเปิดเองเมื่อโปรเจกต์มีชนิดงานกำหนดเอง */
       var dflt = c.id === 'cstatus' ? hasTypes : c.on;
       return { id: c.id, label: c.label, w: c.w, sort: c.sort || null, builtin: true,
@@ -13429,6 +13463,7 @@
     setProjectStatus: setProjectStatus, statusLog: statusLog, archiveProject: archiveProject,
     addSection: addSection, renameSection: renameSection,
     setStaleMoveTo: setStaleMoveTo, mergeFields: mergeFields, mergeFieldsPreview: mergeFieldsPreview, deleteSection: deleteSection, moveSection: moveSection, addSections: addSections, reorderSection: reorderSection,
+    projectUsesPriority: projectUsesPriority, taskShowsPriority: taskShowsPriority, setProjectUsePriority: setProjectUsePriority,
     addField: addField, renameField: renameField, deleteField: deleteField,
     colWidth: colWidth, setColWidth: setColWidth, resetColWidths: resetColWidths,
     saveView: saveView, deleteSavedView: deleteSavedView,

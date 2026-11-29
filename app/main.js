@@ -1358,7 +1358,7 @@
       global.RichText.closeMention();
       $drawer.innerHTML = R.drawer(state.openTaskId,
         { actTab: state.actTab, actSort: state.actSort, actAll: state.actAll,
-          wide: state.dwWide, moreFields: state.dwMore,
+          wide: state.dwWide, moreFields: state.dwMore, pMore: state.dwPMore, fsOn: state.dwFS, fq: state.dwFQ,
           draft: getDraft, openThreads: state.openThreads, subView: state.subView,
           editStory: state.editStory, flashStory: state.flashStory });
       drawerRendering = false;
@@ -2861,6 +2861,7 @@
       /* Sprint 2A — ย้ายคอลัมน์ในโปรเจกต์/เซกชันในงานของฉันได้โดยไม่ต้องลาก (จอสัมผัส) — mobile.js */
       (global.OrbitMobile && global.OrbitMobile.canMoveSec(taskId) ? item('m2a-move-sec', 'grid', L('ย้ายไปเซกชัน…')) : '') +
       (t.recur && canW ? item('stop-recur', 'repeat', L('หยุดทำซ้ำ')) : '') +
+      (S.isActive() ? item('rm-open', 'bell', L('เตือนฉัน…')) : '') +
       (canW ? item('save-template', 'star', L('บันทึกเป็นเทมเพลต')) : '') +
       (!t.parentId && canW ? item('to-project', 'grid', L('แปลงเป็นโปรเจกต์…')) : '') +
       item('copy-link', 'link', L('คัดลอกลิงก์ของงานนี้')) +
@@ -5507,6 +5508,10 @@
   function fieldsModal(projectId) {
     var p = S.project(projectId);
     var h = '<h2>' + L('ฟิลด์ของ') + ' ' + R.esc(p.name) + '</h2>';
+    /* ความสำคัญเป็นฟิลด์ของโปรเจกต์ (แบบ Asana) — เปิดแล้วโผล่ในบล็อกโปรเจกต์ของแผงงาน คอลัมน์รายการ และตัวกรอง */
+    h += '<label class="chk fld-prio-opt"><input type="checkbox" data-act="proj-use-prio" data-id="' + R.esc(projectId) +
+      '" data-project="' + R.esc(projectId) + '"' + (S.projectUsesPriority(p) ? ' checked' : '') + '> ' +
+      L('ใช้ฟิลด์ความสำคัญในโปรเจกต์นี้') + '</label>';
     if (!p.fields.length) {
       h += '<div class="prj-note">' + L('ยังไม่มีฟิลด์') + '</div>';
     }
@@ -8791,7 +8796,7 @@
       'new-project', 'create-project', 'edit-project', 'save-project', 'dup-project', 'dup-project-go',
       'toggle-archive', 'update-status', 'save-status',
       'add-section', 'rename-section', 'delete-section', 'move-section',
-      'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field',
+      'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field', 'proj-use-prio',
       'drop-field', 'add-field-picker', 'pick-ftype', 'add-option', 'remove-option',
       'opt-color', 'set-opt-color',
       'auto-new', 'auto-tpl', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
@@ -8826,7 +8831,7 @@
       'add-attachment', 'remove-attachment',
       'add-tag', 'remove-tag',
       'edit-cell', 'dp-open', 'cell-set-assignee', 'cell-set-option', 'cell-toggle-option',
-      'dw-field-multi'
+      'dw-field-multi', 'dw-clear-dates'
     ]);
     put('comment', [
       'send-comment', 'toggle-follow', 'do-follow', 'remove-follower',
@@ -9006,7 +9011,7 @@
 
   /* Pre-pilot B — คำสั่งแก้โครงสร้างโปรเจกต์ ทำได้เฉพาะเจ้าของ/ผู้ดูแลโปรเจกต์/ผู้ดูแลระบบ (สมาชิกทั่วไปยังเพิ่ม/เปลี่ยนชื่อเซกชันได้) */
   var PSTRUCT = {};
-  ['toggle-archive', 'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field', 'drop-field',
+  ['toggle-archive', 'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field', 'proj-use-prio', 'drop-field',
     'add-field-picker', 'pick-ftype', 'auto-new', 'auto-tpl', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
     'save-project-details', 'set-depmode', 'set-depscope', 'set-workdays', 'import-csv', 'field-format', 'do-field-format',
     'required-fields', 'save-required-fields', 'stale-days', 'project-settings', 'auto-open', 'types-open'
@@ -10587,6 +10592,40 @@
         toast(onNow ? L('ปักหมุดไว้บนสุดแล้ว') : L('เอาหมุดออกแล้ว'));
         break;
       }
+
+      /* แผงงานแบบ Asana — ล้างวันเริ่ม+กำหนดส่งพร้อมกัน / พับบล็อกโปรเจกต์ (ค่าส่วนตัว) / ฟิลด์เพิ่มเติม / ค้นหาฟิลด์ */
+      case 'dw-clear-dates':
+        setDates(id, { startOn: null, dueOn: null });
+        renderAll();
+        toast(L('ล้างวันที่แล้ว'), L('ย้อนกลับ'), 'undo');
+        break;
+      case 'dw-pcollapse': {
+        var dcm = {};
+        var dco = S.pref('dwCollapsed') || {};
+        Object.keys(dco).forEach(function (k) { if (dco[k]) dcm[k] = true; });
+        if (dcm[projectId]) delete dcm[projectId]; else dcm[projectId] = true;
+        S.setPref('dwCollapsed', dcm);
+        renderDrawer();
+        break;
+      }
+      case 'dw-pmore':
+        state.dwPMore = state.dwPMore || {};
+        state.dwPMore[projectId] = !state.dwPMore[projectId];
+        renderDrawer();
+        break;
+      case 'dw-fsearch': {
+        state.dwFS = !state.dwFS;
+        if (!state.dwFS) state.dwFQ = '';
+        renderDrawer();
+        var fqIn = document.getElementById('dwFQ');
+        if (fqIn) fqIn.focus();
+        break;
+      }
+      case 'proj-use-prio':
+        S.setProjectUsePriority(projectId, !!el.checked);
+        openModal(fieldsModal(projectId));
+        renderAll();
+        break;
 
       case 'dw-more-fields':
         state.dwMore = !state.dwMore;
@@ -13489,6 +13528,18 @@
   document.addEventListener('input', function (e) {
     var el = e.target;
     if (el && el.dataset && el.dataset.act) syncDraft3b(el);
+  });
+  /* แผงงาน — ค้นหาฟิลด์: กรองแถวใน DOM ตรง ๆ ไม่วาดแผงใหม่ (ไม่งั้นช่องพิมพ์เสียโฟกัส) */
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (!el || !el.dataset || el.dataset.act !== 'dw-fq') return;
+    state.dwFQ = el.value;
+    var q = el.value.trim().toLowerCase();
+    $drawer.querySelectorAll('.dw-prow').forEach(function (r) {
+      var hit = !q || (r.dataset.name || '').indexOf(q) >= 0;
+      r.classList.toggle('dw-fhide', !hit);
+      if (q && hit) r.classList.remove('dw-hide');
+    });
   });
   /* สมุดโน้ตส่วนตัวบันทึกเองหลังหยุดพิมพ์ครู่หนึ่ง (และตอนออกจากช่องผ่าน change) */
   var noteTimer = null;
