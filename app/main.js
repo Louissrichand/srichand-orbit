@@ -2031,6 +2031,48 @@
     });
   }
 
+  /* Subtasks — "@ชื่อ วันที่" ในชื่องานย่อย: คืน attrs {name, assigneeId?, dueOn?} (id = งานย่อยหรืองานแม่) */
+  function subQuick(taskId, text) {
+    var tk = S.task(taskId), pid = tk && tk.parentId ? tk.parentId : taskId;
+    var hp = (S.projectsOfTask(pid) || [])[0];
+    var q = S.quickAdd(text, hp && hp.project ? hp.project.id : null, true), a = {};
+    a.name = q.name || text;
+    if (q.assigneeId) a.assigneeId = q.assigneeId;
+    if (q.dueOn) a.dueOn = q.dueOn;
+    return a;
+  }
+  /* ปุ่ม "+ เพิ่มงานย่อย" → แถวว่างท้ายรายการ: Enter = สร้างแล้วเปิดแถวใหม่, Esc/ว่างตอนออกจากช่อง = ทิ้ง, มีข้อความตอนออก = บันทึก */
+  function subAddRow(btn) {
+    var parentId = btn.dataset.id;
+    if (document.querySelector('.sub-new-inp')) { document.querySelector('.sub-new-inp').focus(); return; }
+    var row = document.createElement('div');
+    row.className = 'sub-row sub-new';
+    var inp = document.createElement('input');
+    inp.className = 'sub-name-inp sub-new-inp'; inp.dataset.id = parentId;
+    inp.placeholder = L('ชื่องานย่อย — พิมพ์ @ชื่อ วันที่ ได้');
+    inp.setAttribute('aria-label', L('ชื่องานย่อย'));
+    row.appendChild(inp);
+    btn.parentNode.insertBefore(row, btn);
+    var done = false;
+    var fin = function (save, again) {
+      if (done) return; done = true;
+      var v = inp.value.trim();
+      if (save && v) S.createTask(Object.assign(subQuick(parentId, v), { parentId: parentId }), null, null);
+      renderAll();
+      if (again) {
+        var nb = document.querySelector('[data-act="sub-add-row"][data-id="' + parentId + '"]');
+        if (nb) subAddRow(nb);
+      }
+    };
+    inp.addEventListener('keydown', function (ke) {
+      if (ke.key === 'Enter') { ke.preventDefault(); ke.stopPropagation(); if (inp.value.trim()) fin(true, true); }
+      else if (ke.key === 'Escape') { ke.preventDefault(); ke.stopPropagation(); fin(false); }
+    });
+    inp.addEventListener('blur', function () { fin(true); });
+    inp.focus();
+    inp.scrollIntoView({ block: 'nearest' });
+  }
+
   function inlineAdd(btn, sectionId) {
     var projectId = state.route.id;
     var input = document.createElement('input');
@@ -10396,6 +10438,7 @@
         break;
       }
       case 'inline-add': inlineAdd(el, sectionId); break;
+      case 'sub-add-row': subAddRow(el); break;
       case 'sub-edit': {
         /* คลิกชื่องานย่อยแล้วแก้ในที่ — Enter/ออกจากช่อง = บันทึก, Esc = ยกเลิก, ว่าง = คงชื่อเดิม */
         if (el.tagName === 'INPUT') break;
@@ -10407,7 +10450,10 @@
         var seFin = function (save) {
           if (seDone) return; seDone = true;
           var nv = seIn.value.trim();
-          if (save && nv && nv !== seOld) S.updateTask(seId, { name: nv });
+          if (save && nv && nv !== seOld) {
+            var seA = subQuick(seId, nv);   // @ชื่อ วันที่ ในชื่อ
+            S.updateTask(seId, seA);
+          }
           renderAll();
         };
         seIn.addEventListener('keydown', function (ke) {
@@ -13685,7 +13731,7 @@
     var el = e.target;
     if (!el || el.tagName !== 'INPUT') return;
     var ctx = null;
-    if (el.id === 'subAdd') ctx = { parentId: el.dataset.id };
+    if (el.classList.contains('sub-new-inp')) ctx = { parentId: el.dataset.id };
     else if (el.classList.contains('inline-add-input')) {
       ctx = el.dataset.mtsec ? { mtSection: el.dataset.mtsec }
         : { projectId: el.dataset.project, sectionId: el.dataset.section };
@@ -13843,17 +13889,6 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       return;
     }
 
-    if (e.key === 'Enter' && e.target.id === 'subAdd') {
-      e.preventDefault();
-      var sname = e.target.value.trim();
-      if (!sname) return;
-      S.createTask({ name: sname, parentId: e.target.dataset.id }, null, null);
-      renderAll();
-      var againS = document.getElementById('subAdd');
-      if (againS) { againS.value = ''; againS.focus(); }
-      return;
-    }
-
     if (e.key === 'Escape') {
       if ($mdBack.classList.contains('open')) { if (!psGuardClose()) closeModal(); return; }     // Sprint 1C
       if (document.querySelector('.pop')) { closePops(); return; }
@@ -13988,8 +14023,8 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       } else if (k === 's' && !e.shiftKey) {
         withDrawer(function (id) {
           if (!S.can('write', id)) { denyToast(); return; }
-          var sa = document.getElementById('subAdd');
-          if (sa) { sa.scrollIntoView({ block: 'center' }); sa.focus(); }
+          var sa = $drawer.querySelector('[data-act="sub-add-row"]');
+          if (sa) { sa.scrollIntoView({ block: 'center' }); sa.click(); }
         });
       } else if (k === 'f' && !e.shiftKey) {
         withDrawer(function (id) {
