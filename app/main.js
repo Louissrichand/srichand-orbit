@@ -8029,7 +8029,24 @@
       h += '<button class="flt-chip' + (cur === x.id ? ' on' : '') + '" data-act="pf-update-state" data-id="' + esc(pfId) + '" data-v="' + x.id + '">' +
         '<i class="flt-dot" style="background:' + x.color + '"></i>' + esc(L(x.label)) + '</button>';
     });
-    h += '</div><div class="field"><label>' + L('สรุปความคืบหน้า') + '</label><textarea id="pfUpdText" class="inp" rows="5" placeholder="' +
+    h += '</div>';
+    var ru = S.pfRollup(pfId);
+    if (ru && ru.rows.length) {
+      var sg = ru.suggested ? S.PROJECT_STATES.filter(function (x) { return x.id === ru.suggested; })[0] : null;
+      h += '<div class="pf-roll"><div class="pf-roll-h"><b>' + L('สถานะโปรเจกต์ในพอร์ต') + '</b><span class="grow"></span>' +
+        (sg ? '<button class="as-link" data-act="pf-update-state" data-id="' + esc(pfId) + '" data-v="' + sg.id + '">' +
+          L('ใช้สถานะที่แนะนำ: {s}', { s: L(sg.label) }) + '</button>' : '') +
+        '<button class="as-link" data-act="pf-update-fill" data-id="' + esc(pfId) + '">' + L('เติมสรุปอัตโนมัติ') + '</button></div>';
+      ru.rows.forEach(function (r) {
+        var stt = r.state ? S.PROJECT_STATES.filter(function (x) { return x.id === r.state; })[0] : null;
+        h += '<div class="pf-roll-r"><span class="grow">' + esc(r.p.icon) + ' ' + esc(r.p.name) + '</span>' +
+          (stt ? '<span class="status-pill" style="background:' + stt.color + '22;color:' + stt.color + '"><i style="background:' + stt.color + '"></i>' + esc(L(stt.label)) + '</span>' : '<span class="pf-none">' + L('ยังไม่รายงาน') + '</span>') +
+          '<span class="pf-pct">' + r.percent + '%</span>' + (r.overdue ? '<span class="pf-bad">' + L('เลยกำหนด {n}', { n: r.overdue }) + '</span>' : '') +
+          (r.chg ? '<span class="chip">' + L('เปลี่ยนตั้งแต่รอบก่อน') + '</span>' : '') + '</div>';
+      });
+      h += '</div>';
+    }
+    h += '<div class="field"><label>' + L('สรุปความคืบหน้า') + '</label><textarea id="pfUpdText" class="inp" rows="5" placeholder="' +
       esc(L('เกิดอะไรขึ้นบ้าง อะไรเสี่ยง ต้องการความช่วยเหลือเรื่องไหน')) + '">' + esc(state.pfUpdText || '') + '</textarea></div>';
     return h + '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button><button class="btn btn-primary" data-act="pf-update-post" data-id="' +
       esc(pfId) + '">' + L('โพสต์อัปเดต') + '</button></div>';
@@ -8341,6 +8358,13 @@
         state.pfUpd = null; state.pfUpdText = '';
         openModal(pfUpdateHtml(id));
         return true;
+      case 'pf-update-fill': {
+        var rr = S.pfRollup(id);
+        var ut0 = $modal.querySelector('#pfUpdText');
+        state.pfUpdText = (ut0 && ut0.value ? ut0.value + '\n\n' : '') + (rr ? rr.text : '');
+        openModal(pfUpdateHtml(id));
+        return true;
+      }
       case 'pf-update-state': {
         var ut = $modal.querySelector('#pfUpdText');
         state.pfUpdText = ut ? ut.value : '';
@@ -8984,7 +9008,7 @@
      * ตัวกรอง/เรียง/จัดกลุ่ม/คอลัมน์ของพอร์ตโฟลิโอเป็นมุมมองของแต่ละคน */
     put('structure', ['team-new', 'team-share', 'team-share-set', 'pf-nest', 'pf-unnest', 'pf-newproj',
       'pfv-save', 'pfv-update', 'pfv-rename', 'pfv-default', 'pfv-delete', 'pff-new', 'pff-edit', 'pff-save', 'pff-del',
-      'pff-cell', 'pf-update', 'pf-update-post']);
+      'pff-cell', 'pf-update', 'pf-update-post', 'pf-update-fill']);
     put('self', ['team-save', 'team-edit', 'team-join', 'team-privacy-set', 'team-delete', 'team-add-member', 'team-add-pick',
       'team-role', 'team-remove', 'team-req-ok', 'team-req-no', 'team-pin', 'team-pin-pick', 'team-res-add', 'team-res-del',
       'pfq-add', 'pfq-del', 'pfq-opt', 'pfq-field', 'pfq-op', 'pfq-val', 'pfq-val2', 'pfs-add', 'pfs-del', 'pfs-dir', 'pfs-key',

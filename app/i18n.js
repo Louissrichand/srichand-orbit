@@ -988,6 +988,11 @@
     'เลยกำหนด {n}': '{n} overdue',
     'ยังไม่มีโปรเจกต์ไหนที่มีวันที่': 'No project has dates yet',
     'ไม่มีวันที่': 'No dates',
+    // Portfolios
+    'สถานะโปรเจกต์ในพอร์ต': 'Project statuses in this portfolio',
+    'ใช้สถานะที่แนะนำ: {s}': 'Use suggested status: {s}',
+    'เติมสรุปอัตโนมัติ': 'Auto-fill summary',
+    'เปลี่ยนตั้งแต่รอบก่อน': 'Changed since last update',
     '{n} งาน · เสร็จ {p}%': '{n} [n|task|tasks] · {p}% done',
     '{n} โปรเจกต์': '{n} [n|project|projects]',
     'แก้คำอธิบาย': 'Edit description',

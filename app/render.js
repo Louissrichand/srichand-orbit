@@ -2352,11 +2352,7 @@
 
     if (tab === 'list') h += pfToolbar(f, ui) + pfTable(f, ui.view || S.pfView(f.id));
     else if (tab === 'timeline') {
-      if ((f.portfolioIds || []).length) {
-        h += '<div class="pf-hidden">' + I('alert', 14) + '<span>' +
-          L('ไทม์ไลน์แสดงเฉพาะโปรเจกต์ที่อยู่ในพอร์ตโฟลิโอนี้โดยตรง พอร์ตโฟลิโอย่อยไม่แสดงในไทม์ไลน์ (แบบเดียวกับ Asana)') + '</span></div>';
-      }
-      var direct = S.portfolioProjects(f.id);
+      var direct = S.allProjectsUnder(f.id);
       h += direct.length ? pfTimeline(f, direct) : '<div class="empty"><div class="big">📅</div>' + L('ยังไม่มีโปรเจกต์ในพอร์ตโฟลิโอนี้') + '</div>';
     }
     else h += pfDashboard(f, list, st);

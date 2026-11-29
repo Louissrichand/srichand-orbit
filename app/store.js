@@ -12932,6 +12932,34 @@
     return true;
   }
   /** อัปเดตสถานะพอร์ตโฟลิโอพร้อมข้อความ (แท็บความคืบหน้า) */
+  /** Asana-style roll-up ของพอร์ตโฟลิโอ: สถานะล่าสุดของแต่ละโปรเจกต์ + ที่เปลี่ยนตั้งแต่รอบก่อน + สถานะที่แนะนำ (แย่สุดของลูก) */
+  function pfRollup(pfId) {
+    var f = portfolio(pfId);
+    if (!f) return null;
+    var since = (f.status && f.status.at) || '';
+    var rank = { on_track: 0, on_hold: 0, complete: 0, at_risk: 1, off_track: 2 };
+    var worst = null, rows = [];
+    allProjectsUnder(pfId).forEach(function (p) {
+      var st = projectStats(p.id), log = p.statusLog || [], state = p.status ? p.status.state : null;
+      var chg = null;
+      for (var i = log.length - 1; i >= 0; i--) {
+        if (since && log[i].at && log[i].at > since) { chg = { from: i > 0 ? log[i - 1].state : null, to: log[i].state }; }
+        else break;
+      }
+      if (chg && chg.from === chg.to) chg = null;
+      if (state && rank[state] !== undefined && (worst === null || rank[state] > rank[worst])) worst = state;
+      rows.push({ p: p, state: state, percent: st.percent, overdue: st.overdue, done: st.done, total: st.total, chg: chg });
+    });
+    var lbl = function (id) { var x = PROJECT_STATES.filter(function (y) { return y.id === id; })[0]; return x ? x.label : id; };
+    var tot = rows.reduce(function (a, r) { a.t += r.total; a.d += r.done; a.o += r.overdue; return a; }, { t: 0, d: 0, o: 0 });
+    var lines = ['ภาพรวม: ' + rows.length + ' โปรเจกต์ · เสร็จ ' + (tot.t ? Math.round(tot.d * 100 / tot.t) : 0) + '% · เลยกำหนด ' + tot.o + ' งาน'];
+    rows.forEach(function (r) {
+      lines.push('- ' + r.p.name + ': ' + (r.state ? lbl(r.state) : 'ยังไม่รายงาน') + ' (' + r.percent + '%' + (r.overdue ? ', เลยกำหนด ' + r.overdue : '') + ')' +
+        (r.chg ? ' [เปลี่ยนจาก ' + (r.chg.from ? lbl(r.chg.from) : 'ไม่มี') + ' เป็น ' + lbl(r.chg.to) + ']' : ''));
+    });
+    return { suggested: worst, rows: rows, text: lines.join('\n'), since: since };
+  }
+
   function postPortfolioUpdate(pfId, state, text) {
     if (!portfolio(pfId) || !can('structure') || !PROJECT_STATES.some(function (x) { return x.id === state; })) return false;
     /* Sprint 2B — แจ้งผู้ติดตามอยู่ใน setPortfolioStatus แล้ว (เดิมแจ้งเจ้าของซ้ำที่นี่) */
@@ -13644,7 +13672,7 @@
     pfDefaultView: pfDefaultView, pfFillView: pfFillView, pfFilterFields: pfFilterFields, pfItemValue: pfItemValue,
     pfViewItems: pfViewItems, pfViewGroups: pfViewGroups, pfView: pfView, setPfView: setPfView,
     pfSavedView: pfSavedView, pfSaveView: pfSaveView, pfUpdateView: pfUpdateView, pfDeleteView: pfDeleteView,
-    pfSetDefaultTab: pfSetDefaultTab, postPortfolioUpdate: postPortfolioUpdate
+    pfSetDefaultTab: pfSetDefaultTab, postPortfolioUpdate: postPortfolioUpdate, pfRollup: pfRollup
   };
   Object.keys(X4A).forEach(function (k) { global.Store[k] = X4A[k]; });
   /* 4a ส่วนที่ 2 — เป้าหมาย */
