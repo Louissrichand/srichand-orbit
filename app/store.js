@@ -4887,6 +4887,26 @@
     return true;
   }
 
+  /** จัดลำดับงานย่อยใหม่ในงานหลักเดียวกัน — วางไว้ก่อน beforeId (ว่าง = ท้ายสุด); ย้อนกลับได้ */
+  function reorderSubtask(id, beforeId) {
+    var t = task(id);
+    if (!t || !t.parentId || id === beforeId) return false;
+    if (!can('write', t.id)) { denied('write'); return false; }
+    var b = beforeId ? task(beforeId) : null;
+    if (b && b.parentId !== t.parentId) return false;
+    snapshot('จัดลำดับงานย่อย');
+    db.tasks.splice(db.tasks.indexOf(t), 1);
+    var at = b ? db.tasks.indexOf(b) : -1;
+    if (at < 0) {
+      var last = -1;
+      db.tasks.forEach(function (x, i) { if (x.parentId === t.parentId) last = i; });
+      at = last < 0 ? db.tasks.length : last + 1;
+    }
+    db.tasks.splice(at, 0, t);
+    commit();
+    return true;
+  }
+
   function moveTask(taskId, projectId, toSectionId, beforeTaskId) {
     var m = db.memberships.filter(function (x) {
       return x.taskId === taskId && x.projectId === projectId;
@@ -13402,7 +13422,7 @@
     sortItems: sortItems, projectStats: projectStats,
 
     quickAdd: quickAdd, searchDocs: searchDocs, createTask: createTask, createTasks: createTasks, updateTask: updateTask, deleteTask: deleteTask,
-    deleteTasks: deleteTasks, duplicateTask: duplicateTask, moveTask: moveTask,
+    deleteTasks: deleteTasks, duplicateTask: duplicateTask, moveTask: moveTask, reorderSubtask: reorderSubtask,
     DUP_KEYS: DUP_KEYS, assignCopies: assignCopies, mergeDuplicate: mergeDuplicate,
     createFollowUp: createFollowUp, setParent: setParent, promoteSubtask: promoteSubtask,
     fitParentDates: fitParentDates, subtasksOutside: subtasksOutside,

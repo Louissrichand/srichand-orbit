@@ -6108,3 +6108,20 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
 @media (max-width: 720px) {
   .dw-pk { flex-basis: 40%; }
 }
+
+/* Panel 2 */
+.dp-pop .dp-extra { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.dp-pop .dp-extra .fld { display: block; margin: 0; }
+.dp-pop .dp-extra .fld > label { display: none; }
+.pop .dp-ic.on { background: var(--bg-soft, rgba(127,127,127,.15)); color: var(--accent, inherit); }
+.dw-pmore .dw-tip { color: var(--fg-faint); margin-left: 4px; font-size: 12px; }
+.sub-row .nm[data-act="sub-edit"] { cursor: text !important; }
+.sub-row .sub-open { border: 0; background: none; color: var(--fg-faint); padding: 2px; cursor: pointer; border-radius: 4px; }
+.sub-row .sub-open:hover { background: var(--bg-soft, rgba(127,127,127,.15)); color: var(--fg); }
+.sub-row .sub-name-inp { flex: 1; min-width: 0; font: inherit; padding: 2px 6px; border: 1px solid var(--accent, #4a7); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.sub-row .sub-grip { opacity: 0; cursor: grab; color: var(--fg-faint); display: inline-flex; margin-left: -4px; }
+.sub-row:hover .sub-grip, .sub-row:focus-within .sub-grip { opacity: 1; }
+.sub-row.dragging { opacity: .4; }
+.sub-row.drop-above { box-shadow: 0 -2px 0 var(--accent, #4a7); }
+.sub-row.drop-below { box-shadow: 0 2px 0 var(--accent, #4a7); }
+@media (hover: none) { .sub-row .sub-grip { display: none; } }
