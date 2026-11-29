@@ -13146,8 +13146,8 @@
       if (op === 'remove') {
         if (isPf) { if (f.portfolioIds) f.portfolioIds = f.portfolioIds.filter(function (x) { return x !== id; }); }
         else f.projectIds = f.projectIds.filter(function (x) { return x !== id; });
-      } else if (op === 'owner') o.owner = val || null;
-      else if (op === 'priority') o.priority = PRIORITIES.some(function (x) { return x.id === val; }) && val !== 'none' ? val : null;
+      } else if (op === 'owner') { if (!isPf && !canInProject(id, 'edit')) return; o.owner = val || null; }   /* PF QA: ผู้ดูอย่างเดียวห้ามเปลี่ยนเจ้าของ/ความสำคัญผ่านแถบทำพร้อมกัน */
+      else if (op === 'priority') { if (!isPf && !canInProject(id, 'edit')) return; o.priority = PRIORITIES.some(function (x) { return x.id === val; }) && val !== 'none' ? val : null; }
       else if (op === 'status') {
         if (!PROJECT_STATES.some(function (x) { return x.id === val; })) return;
         if (isPf) { o.status = { state: val, text: (o.status && o.status.text) || '', by: db.currentUserId, at: new Date().toISOString() }; }
