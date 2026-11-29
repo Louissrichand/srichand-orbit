@@ -2430,6 +2430,8 @@
     } else if (cs && !ui.sv) {
       h += '<button class="btn btn-sm btn-ghost" data-act="pfv-save">' + I('plus', 13) + ' ' + L('บันทึกเป็นแท็บ') + '</button>';
     }
+    /* UX#12 — ขอรายงานสถานะจากเจ้าของโปรเจกต์ที่ยังไม่รายงานใน 7 วัน (แจ้งเตือนเข้ากล่องแจ้งเตือนของเขา) */
+    h += '<button class="btn btn-sm" data-act="pf-ask-status" data-pf="' + esc(f.id) + '" title="' + esc(L('แจ้งเจ้าของโปรเจกต์ที่ยังไม่รายงานสถานะใน 7 วัน')) + '">' + I('send', 13) + ' ' + L('ขอรายงานสถานะ') + '</button>';
     if (cs) h += '<button class="btn btn-sm" data-act="pf-newproj" data-pf="' + esc(f.id) + '">' + I('plus', 13) + ' ' + L('โปรเจกต์ใหม่') + '</button>';
     return h + '</div>';
   }

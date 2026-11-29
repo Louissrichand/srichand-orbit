@@ -8464,6 +8464,11 @@
           toast(L('ลบแท็บแล้ว'), L('ย้อนกลับ'), 'undo');
         }
         return true;
+      case 'pf-ask-status': {
+        var askN = S.pfRequestStatus(el.dataset.pf || rid);
+        toast(askN ? L('ส่งคำขอรายงานสถานะถึง {n} คนแล้ว', { n: askN }) : L('ไม่มีใครต้องขอ — ทุกโปรเจกต์รายงานแล้วใน 7 วัน หรือคุณเป็นเจ้าของเอง'));
+        return true;
+      }
       case 'pfv-save':
         askText(L('ชื่อแท็บมุมมอง'), L('มุมมองใหม่'), function (v) {
           if (!v) return;

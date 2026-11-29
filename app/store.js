@@ -455,7 +455,10 @@
       settings: { theme: 'auto', lang: null },
       users: users, projects: projects, tasks: tasks,
       memberships: memberships, stories: stories, fieldValues: fieldValues,
-      notifications: notifications, taskTemplates: []
+      notifications: notifications, taskTemplates: [],
+      /* UX#12 — พอร์ตโฟลิโอตัวอย่างสำหรับมุมมองผู้บริหาร */
+      portfolios: [{ id: 'pf_bd_q', name: L('BD ไตรมาสนี้'), icon: '📊', color: '#4573d2', description: L('ตัวอย่างพอร์ตโฟลิโอ รวมโปรเจกต์ของทีม BD ไว้ดูสถานะในที่เดียว'),
+        owner: 'u_me', projectIds: ['p_launch', 'p_content', 'p_ops'], status: null, statusLog: [], createdBy: 'u_me', createdAt: today() }]
     };
   }
 
@@ -5428,6 +5431,24 @@
     audit('portfolio.create', f.name);
     commit();
     return f;
+  }
+
+  /** UX#12 — "ขอรายงานสถานะ": แจ้งเจ้าของโปรเจกต์ในพอร์ตที่ยังไม่รายงานใน 7 วัน คืนจำนวนคนที่ได้รับแจ้ง
+   *  (แค่ส่งแจ้งเตือน ไม่แตะการคำนวณสรุปของพอร์ต) */
+  function pfRequestStatus(pfId) {
+    var me = user(db.currentUserId), cutoff = addDays(today(), -7), sent = {};
+    portfolioProjects(pfId).forEach(function (p) {
+      if (!p || !p.owner || p.owner === db.currentUserId) return;
+      var lg = p.statusLog || [], last = lg[lg.length - 1], at = last && String(last.at || last.createdAt || '').slice(0, 10);
+      if (p.status && at && at >= cutoff) return;
+      var n = pushNotif({ userId: p.owner, actorId: db.currentUserId, actorName: me ? me.name : null, projectId: p.id,
+        route: { type: 'project', id: p.id, view: 'overview' }, kind: 'status',
+        key: '{who} ขอรายงานสถานะโปรเจกต์ {p}', params: { who: me ? me.name : '', p: p.name }, dedupe: 'stq:' + p.id + ':' + today() });
+      if (n) sent[p.owner] = 1;
+    });
+    var k = Object.keys(sent).length;
+    if (k) commit();
+    return k;
   }
 
   function updatePortfolio(id, patch) {
@@ -12925,7 +12946,7 @@
     { id: 'overdue',  label: 'งานเลยกำหนด',        kind: 'number' }
   ];
   var PF_GROUPS = [['none', 'ไม่จัดกลุ่ม'], ['status', 'สถานะ'], ['owner', 'เจ้าของ'], ['kind', 'ชนิด']];
-  function pfDefaultView() { return { filters: [], sorts: [], group: 'none', hide: [] }; }
+  function pfDefaultView() { return { filters: [], sorts: [], group: 'none', hide: ['msprog', 'priority', 'goals'] }; }   // UX#12 — ค่าตั้งต้น: สถานะ · ความคืบหน้า · เจ้าของ · กำหนดส่ง · เลยกำหนด
   function pfFillView(v) {
     var d = pfDefaultView();
     v = isObj(v) ? v : {};
@@ -13722,7 +13743,7 @@
     dndOf: dndOf, isDnd: isDnd, setDnd: setDnd,
     PROJ_NOTIFY: PROJ_NOTIFY, projNotifyOf: projNotifyOf, setProjNotify: setProjNotify,
 
-    portfolios: portfolios, portfolio: portfolio, portfolioProjects: portfolioProjects,
+    portfolios: portfolios, portfolio: portfolio, portfolioProjects: portfolioProjects, pfRequestStatus: pfRequestStatus,
     portfolioHidden: portfolioHidden, portfoliosOfProject: portfoliosOfProject,
     createPortfolio: createPortfolio, updatePortfolio: updatePortfolio,
     deletePortfolio: deletePortfolio, addToPortfolio: addToPortfolio,
