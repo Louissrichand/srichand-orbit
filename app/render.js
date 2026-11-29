@@ -2169,10 +2169,18 @@
     }
 
     if (layout === 'list') {
+      var psort = S.pref('projectsSort') === 'desc' ? 'desc' : S.pref('projectsSort') === 'asc' ? 'asc' : '';   // เก็บตก 2
+      if (psort) {
+        all = all.map(function (p, i) { return { p: p, i: i }; }).sort(function (a, b) {
+          var d = S.priRank(a.p.priority || 'none') - S.priRank(b.p.priority || 'none');
+          return (psort === 'desc' ? -d : d) || a.i - b.i;
+        }).map(function (x) { return x.p; });
+      }
       h += '<div class="pjx-table" role="table">';
       h += '<div class="pjx-tr pjx-th" role="row">' +
         '<span role="columnheader">' + L('ชื่อ') + '</span>' +
         '<span role="columnheader" title="' + esc(L('สถานะล่าสุดที่เจ้าของโปรเจกต์รายงาน ไม่ใช่ความคืบหน้าอัตโนมัติ')) + '">' + L('สถานะ') + ' <span class="fld-info">ⓘ</span></span>' +
+        '<span role="columnheader" class="c-prio"><button class="pjx-sort" data-act="pjx-sort" title="' + esc(L('เรียงตามความสำคัญ')) + '">' + L('ความสำคัญ') + (psort ? ' ' + I(psort === 'desc' ? 'arrowDown' : 'arrowUp', 11) : '') + '</button></span>' +
         '<span role="columnheader" class="c-prog">' + L('ความคืบหน้า') + '</span>' +
         '<span role="columnheader" class="c-due">' + L('กำหนดส่ง') + '</span>' +
         '<span role="columnheader" class="c-owner">' + L('เจ้าของ') + '</span>' +
@@ -2189,6 +2197,11 @@
             star(p) + '</span>' +
           '<span role="cell" class="c-st">' + statusPill(p) +
             (s.overdue ? '<span class="chip due-over">' + esc(L('{n} งานเลยกำหนด', { n: s.overdue })) + '</span>' : '') + '</span>' +
+          '<span role="cell" class="c-prio">' + (function () {
+            var pr = p.priority ? prio(p.priority) : null, ed = S.can('structure') && S.canInProject(p.id, 'edit');
+            return '<span class="pfx-cell' + (ed ? ' ed' : '') + '"' + (ed ? ' data-act="pf-prio" data-id="' + esc(p.id) + '" title="' + esc(L('เปลี่ยนความสำคัญ')) + '"' : '') + '>' +
+              (pr ? '<span class="chip" style="background:' + pr.color + '22;color:' + pr.color + '">' + esc(L(pr.label)) + '</span>' : '<span class="pf-none">—</span>') + '</span>';
+          })() + '</span>' +
           '<span role="cell" class="c-prog">' + progress(p, s) + '</span>' +
           '<span role="cell" class="c-due' + (late ? ' late' : '') + '">' + (p.dueOn ? esc(fmtDate(p.dueOn)) : '<span class="pf-none">—</span>') + '</span>' +
           '<span role="cell" class="c-owner">' + (owner ? avatar(owner, 'sm') + '<span class="on">' + esc(owner.name) + '</span>' : '<span class="pf-none">—</span>') + '</span>' +

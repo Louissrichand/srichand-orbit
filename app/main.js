@@ -11979,6 +11979,12 @@
       /* --- projects --- */
       case 'new-project': state.npTab = 'blank'; state.npPf = null; openModal(projectModal(null)); break;
       /* หน้าโปรเจกต์ทั้งหมด — การ์ด/รายการ จำไว้กับผู้ใช้ */
+      case 'pjx-sort': {      // เก็บตก 2 — ไม่เรียง → ด่วนก่อน → ด่วนทีหลัง → ไม่เรียง
+        var psn = S.pref('projectsSort');
+        S.setPref('projectsSort', psn === 'asc' ? 'desc' : psn === 'desc' ? '' : 'asc');
+        renderAll();
+        break;
+      }
       case 'pjx-layout': S.setPref('projectsLayout', el.dataset.v === 'list' ? 'list' : 'grid'); renderAll(); break;
       case 'create-project': {
         var secInput = document.getElementById('pSections');
