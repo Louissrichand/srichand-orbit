@@ -9477,6 +9477,9 @@
         if (rt === 'portfolio') { goPortfolio(id); break; }
         if (rt === 'goal' || rt === 'team') { state.route = rt === 'goal' ? { type: 'goal', id: id } : { type: 'team', id: id, view: 'overview' }; clearSel(); renderAll(); break; }
         if (rt === 'profile') { goProfile(id); break; }
+        /* UX#16 — ชิปบนหน้าแรกพาไปงานของฉันที่กรองไว้แล้ว (เสร็จสัปดาห์นี้ / เลยกำหนด / ภายใน 7 วัน) */
+        var mtf = el.dataset.mtf;
+        if (rt === 'mytasks' && mtf) S.mtSetView(mtf === 'done' ? { show: 'done', due: 'any' } : { show: 'open', due: mtf });
         state.route = { type: rt };
         state.calOffset = 0;
         clearSel();

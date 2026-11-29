@@ -6329,3 +6329,8 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
   #optPanel { top: auto !important; bottom: 0; height: auto !important; max-height: 82vh; border-radius: 16px 16px 0 0; }
   #view .tr .avatar, #view .row .avatar { width: 24px; height: 24px; flex-basis: 24px; }
 }
+/* UX#16/17 — ป้าย "กำลังใช้งาน" มีช่องไฟจากชื่อ · กล่องข้อมูลสิทธิ์ในหัวข้อสมาชิก (สีข้อมูล ไม่ใช่สีเตือน) */
+.admin-who b .pill-off, .admin-who b .pill-me { margin-left: 8px; }
+.pill-me { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--accent-bg); color: var(--accent-dk, var(--accent)); }
+.admin-note-info { margin: 0 0 12px; background: var(--accent-bg); border-color: transparent; }
+button.hstat { font: inherit; }

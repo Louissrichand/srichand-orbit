@@ -3410,15 +3410,16 @@
     h += '<h1 class="home-hi">' +
       esc(L('{greet}, {name}', { greet: greeting(), name: meUser ? meUser.name : '' })) + '</h1>';
     h += '<div class="home-stats">';
-    h += '<span class="hstat">' + I('checkCircle', 14) +
-      esc(L('{n} งานเสร็จสัปดาห์นี้', { n: stats.doneWeek })) + '</span>';
+    /* UX#16 — ชิปทุกอันกดไปหน้าที่กรองไว้แล้ว · ยังไม่มีงานเสร็จ = บอกเป็นประโยค ไม่ใช่ "0 งาน" */
+    h += '<button class="hstat hstat-btn" data-act="go" data-route="mytasks" data-mtf="done">' + I('checkCircle', 14) +
+      esc(stats.doneWeek ? L('{n} งานเสร็จสัปดาห์นี้', { n: stats.doneWeek }) : L('สัปดาห์นี้ยังไม่มีงานเสร็จ')) + '</button>';
     h += stats.overdue
-      ? '<span class="hstat warn">' + I('alert', 14) +
-        esc(L('{n} งานเลยกำหนด', { n: stats.overdue })) + '</span>'
-      : '<span class="hstat">' + I('calendar', 14) +
-        esc(L('{n} งานครบกำหนดใน 7 วัน', { n: stats.dueWeek })) + '</span>';
-    h += '<span class="hstat">' + I('users', 14) +
-      esc(L('{n} เพื่อนร่วมงาน', { n: stats.collaborators })) + '</span>';
+      ? '<button class="hstat hstat-btn warn" data-act="go" data-route="mytasks" data-mtf="overdue">' + I('alert', 14) +
+        esc(L('{n} งานเลยกำหนด', { n: stats.overdue })) + '</button>'
+      : '<button class="hstat hstat-btn" data-act="go" data-route="mytasks" data-mtf="week">' + I('calendar', 14) +
+        esc(L('{n} งานครบกำหนดใน 7 วัน', { n: stats.dueWeek })) + '</button>';
+    h += '<button class="hstat hstat-btn" data-act="go" data-route="teams">' + I('users', 14) +
+      esc(L('{n} เพื่อนร่วมงาน', { n: stats.collaborators })) + '</button>';
     h += '<button class="hstat hstat-btn' + (execOn ? ' on' : '') + '" data-act="home-exec" aria-pressed="' + execOn +
       '" title="' + esc(L('แสดงภาพรวมผู้บริหารไว้บนสุด ซ่อนงานส่วนตัวชั่วคราว (กดอีกครั้งเพื่อกลับ)')) + '">' +
       I('gauge', 14) + esc(L('มุมมองผู้บริหาร')) + '</button>';
@@ -6016,9 +6017,9 @@
 
     var h = '<div class="admin">';
 
-    /* ความจริงที่ต้องบอกก่อน ไม่ให้เข้าใจผิดว่าตั้งบทบาทแล้วปลอดภัย */
-    h += '<div class="admin-note">' + I('shield', 16) +
-      '<div><b>' + L('บทบาทที่นี่ใช้จัดระเบียบ ไม่ใช่กำแพงความปลอดภัย') + '</b><br>' +
+    /* UX#17 — ข้อจริงเรื่องสิทธิ์ย้ายไปเป็นกล่องข้อมูลในหัวข้อ "สมาชิกและสิทธิ์" (เดิมเป็นแถบเตือนบนสุดของหน้า) */
+    var roleNote = '<div class="admin-note admin-note-info">' + I('shield', 16) +
+      '<div><b>' + L('วิธีตั้งสิทธิ์อ่านอย่างเดียวบน SharePoint') + '</b><br>' +
       L('Orbit ทำงานในเบราว์เซอร์ จึงบังคับสิทธิ์จริงไม่ได้ ' +
         'ถ้าต้องการให้ใครแก้ไม่ได้จริง ให้ตั้งสิทธิ์บนไซต์ SharePoint เป็น Read ' +
         'แล้ว Microsoft จะปฏิเสธการบันทึกให้เอง') + '</div></div>';
@@ -6057,6 +6058,7 @@
       '<button class="btn btn-sm btn-primary" data-act="add-user">' + I('plus', 13) + ' ' +
       L('เพิ่มสมาชิกใหม่') + '</button>' +
       '<button class="btn btn-sm" data-act="bulk-invite">' + I('upload', 13) + ' ' + L('เพิ่มหลายคน') + '</button></h3>';
+    h += roleNote;
 
     if (team) {
       h += '<div class="admin-demo">' + I('alert', 15) + '<div>' +
@@ -6092,7 +6094,7 @@
       h += '<div class="admin-tr' + (off ? ' is-off' : '') + '">';
 
       h += '<span class="admin-who">' + avatar(u) +
-        '<span><b>' + esc(u.name) + (isMe ? ' <i>' + L('(คุณ)') + '</i>' : '') +
+        '<span><b>' + esc(u.name) + (isMe ? ' <span class="pill-me">' + L('กำลังใช้งาน') + '</span>' : '') +
         (off ? '<span class="pill-off">' + L('ปิดใช้งาน') + '</span>' : '') +
         (u.sample ? '<span class="pill-off smp-pill">' + L('ตัวอย่าง') + '</span>' : '') + '</b>' +
         '<em>' + esc(u.email || '—') + authTag(u) + '</em>' +
