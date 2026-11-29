@@ -3761,22 +3761,26 @@
   };
   var ADD_TAB_ITEMS = {
     popular: [
-      ['list', 'รายการ', 'จัดงานในตารางที่ใช้ง่าย'], ['page', 'หน้าเอกสาร', 'เขียน แก้ และทำงานร่วมกัน'],
+      ['list', 'รายการ', 'จัดงานในตารางที่ใช้ง่าย'], ['page', 'หน้า', 'เขียน แก้ และทำงานร่วมกัน'],
       ['gantt', 'Gantt', 'ติดตามความเชื่อมโยงและแผนเดิม'], ['board', 'บอร์ด', 'ติดตามงานแบบคัมบัง'],
       ['calendar', 'ปฏิทิน', 'วางแผนรายสัปดาห์หรือรายเดือน'], ['timeline', 'ไทม์ไลน์', 'วางกำหนดการตามเวลา']
     ],
     other: [
-      ['workload', 'ภาระงาน', 'ดูว่าทีมยุ่งแค่ไหนจากงานและงานย่อย'], ['dashboard', 'แดชบอร์ด', 'ดูตัวชี้วัดและภาพรวมของโปรเจกต์'],
+      ['workload', 'ภาระงาน', 'ดูว่าทีมยุ่งแค่ไหนจากงานและงานย่อย'], ['dashboard', 'สรุปผล', 'ดูตัวชี้วัดและภาพรวมของโปรเจกต์'],
       ['knowledge', 'ความรู้', 'ดูหน้าเอกสาร การประชุม และไฟล์แนบ'], ['embed', 'ฝังเนื้อหา', 'ฝังเนื้อหาภายนอกที่อัปเดตตลอด'],
       ['timesheets', 'ไทม์ชีต', 'ติดตามเวลาที่ใช้กับงานในโปรเจกต์นี้']
     ]
   };
 
   function viewMenu(projectId) {
+    /* UX#4 — มุมมองที่เปิดเป็นแท็บอยู่แล้ว ติ๊ก ✓ “มีแล้ว” (หน้า/สื่อฝังเพิ่มได้หลายอัน ไม่ติ๊ก) */
+    var open = S.projectViews(projectId) || [];
     var item = function (x) {
-      return '<button class="at-item" data-act="tab-add" data-id="' + R.esc(projectId) + '" data-kind="' + x[0] + '">' +
+      var has = x[0] !== 'page' && x[0] !== 'embed' && open.indexOf(x[0]) >= 0;
+      return '<button class="at-item' + (has ? ' has' : '') + '" data-act="tab-add" data-id="' + R.esc(projectId) + '" data-kind="' + x[0] + '">' +
         '<svg class="at-ic" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">' + ATI[x[0]] + '</svg>' +
-        '<span class="at-tx"><b>' + R.esc(L(x[1])) + '</b><em>' + R.esc(L(x[2])) + '</em></span></button>';
+        '<span class="at-tx"><b>' + R.esc(L(x[1])) + (has ? ' <span class="at-has">✓ ' + R.esc(L('มีแล้ว')) + '</span>' : '') +
+        '</b><em>' + R.esc(L(x[2])) + '</em></span></button>';
     };
     return '<div class="at-hd">' + L('ยอดนิยม') + '</div><div class="at-grid">' + ADD_TAB_ITEMS.popular.map(item).join('') + '</div>' +
       '<div class="at-hd">' + (global.I18N.getLang() === 'en' ? 'Other' : 'อื่น ๆ') + '</div><div class="at-grid">' + ADD_TAB_ITEMS.other.map(item).join('') + '</div>';

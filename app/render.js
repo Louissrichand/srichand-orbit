@@ -411,7 +411,7 @@
       var np = S.notepadPage();
       var openPage = route.type === 'pages' ? (route.page || null) : null;
       p += section('',
-        item(route.type === 'pages' && !openPage, 'data-act="go" data-route="pages"', I('note'), L('หน้าเอกสาร')) +
+        item(route.type === 'pages' && !openPage, 'data-act="go" data-route="pages"', I('note'), L('หน้า')) +
         (np ? item(openPage === np.id, 'data-act="sb-page" data-id="' + esc(np.id) + '"', I('bookmark'), L('สมุดโน้ตส่วนตัว')) : ''));
       var pages = S.myPages();
       if (pages.length) {
@@ -564,7 +564,7 @@
     } else if (route.type === 'calendar') {
       h += '<div class="tb-title">' + I('calendar', 20) + ' ' + L('ปฏิทินรวม') + '</div>';
     } else if (route.type === 'pages') {
-      h += '<div class="tb-title">' + I('note', 20) + ' ' + L('หน้าเอกสาร') + '</div>';
+      h += '<div class="tb-title">' + I('note', 20) + ' ' + L('หน้า') + '</div>';
     } else if (route.type === 'projects') {
       h += '<div class="tb-title">' + I('grid', 20) + ' ' + L('โปรเจกต์ทั้งหมด') + '</div>';
     } else if (route.type === 'profile') {
@@ -4657,7 +4657,7 @@
       var href = d.kind === 'page' ? '#/page/' + d.id : '#/project/' + d.project.id + (d.kind === 'status' ? '/overview' : '/messages');
       h += '<a class="sdoc" href="' + esc(href) + '">' + I(d.kind === 'page' ? 'note' : d.kind === 'status' ? 'flag' : 'send', 15) +
         '<span class="nm">' + esc(d.title || (d.kind === 'status' ? L('อัปเดตสถานะ') : L('ไม่มีชื่อ'))) + '</span><span class="sub">' +
-        (d.kind === 'page' ? L('หน้าเอกสาร') : d.kind === 'status' ? L('รายงานสถานะ') : L('ข้อความโปรเจกต์')) + (d.project ? ' · ' + esc(d.project.name) : '') + '</span>' +
+        (d.kind === 'page' ? L('หน้า') : d.kind === 'status' ? L('รายงานสถานะ') : L('ข้อความโปรเจกต์')) + (d.project ? ' · ' + esc(d.project.name) : '') + '</span>' +
         (d.snip ? '<span class="snip">' + esc(d.snip) + '</span>' : '') + '</a>';
     });
     return h + '</div>';
@@ -6406,7 +6406,7 @@
     if (!p) return '';
     var list = S.dashWidgets(projectId);
     var canEdit = S.canEditDash(projectId);
-    var h = '<div class="dashb"><div class="dashb-bar"><b>' + L('แดชบอร์ด') + '</b><span class="dashb-n">' +
+    var h = '<div class="dashb"><div class="dashb-bar"><b>' + L('สรุปผล') + '</b><span class="dashb-n">' +
       esc(L('{n}/{max} วิดเจ็ต', { n: list.length, max: S.DASH_MAX })) + '</span><span class="grow"></span>' +
       (S.can('structure') && S.canInProject(projectId, 'edit') ? '<button class="btn btn-sm" data-act="update-status">' + L('อัปเดตสถานะ') + '</button>' : '') +
       (canEdit ? '<button class="btn btn-sm btn-primary" data-act="dash-add"' + (list.length >= S.DASH_MAX ? ' disabled' : '') + '>' +
@@ -6559,7 +6559,7 @@
     var list = scope ? S.projectPages(scope) : S.myPages().concat(S.visibleProjectPages());   // Sprint 3 — รายการหน้ารวมมีหน้าของโปรเจกต์ด้วย (ติดป้ายโปรเจกต์)
     var canNew = scope ? (S.can('write') && S.canInProject(scope, 'edit')) : S.isActive();
     if (!pageId && list.length) pageId = list[0].id;
-    var h = '<div class="pgv"><nav class="pgv-list"><div class="pgv-head"><b>' + (scope ? L('หน้าของโปรเจกต์') : L('หน้าเอกสาร')) + '</b>' +
+    var h = '<div class="pgv"><nav class="pgv-list"><div class="pgv-head"><b>' + (scope ? L('หน้าของโปรเจกต์') : L('หน้า')) + '</b>' +
       (canNew ? '<button class="btn btn-sm btn-primary" data-act="pg-new" data-project="' + esc(scope || '') + '">' + I('plus', 13) + ' ' +
         L('หน้าใหม่') + '</button>' : '') + '</div>';
     if (!list.length) h += '<div class="ovw-empty">' + (scope ? L('ยังไม่มีหน้า เก็บบรีฟ สรุปประชุม หรือคู่มือของโปรเจกต์ไว้ที่นี่')

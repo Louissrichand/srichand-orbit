@@ -6303,3 +6303,6 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
   body.sb-auto .sb-rail { border-right: 0; }
 }
 @media (max-width: 860px) { .sb-resize { display: none; } }
+/* UX#4 — มุมมองที่มีแล้วในเมนู + */
+.at-has { margin-left: 6px; font-size: 11.5px; font-weight: 600; color: var(--ok); }
+.at-item.has { opacity: .75; }

@@ -5597,7 +5597,7 @@
       workDays: 'all',
       baseline: null,
       fields: [], status: null, automations: [], autoRuns: [], savedViews: [], colWidths: {},
-      visibility: 'org', locked: false, views: null, statusLog: [], messages: [],
+      visibility: 'org', locked: false, views: ['overview', 'list', 'board', 'timeline', 'calendar'],   /* UX#4 — แท็บตั้งต้น 5 อันแบบ Asana */ statusLog: [], messages: [],
       defaultTab: null, roles: {}, accessRequests: [],
       forms: [], types: [], defaultType: '', taskTemplates: [],
       statusLayout: null, statusRemind: false, remindKey: null, remindTask: null,
