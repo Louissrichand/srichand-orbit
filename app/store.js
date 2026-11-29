@@ -2507,7 +2507,8 @@
     { id: 'files',     label: 'ไฟล์',     icon: 'paperclip',  desc: 'ไฟล์แนบทุกชิ้นในโปรเจกต์รวมไว้ที่เดียว' },
     /* 4b — ภาระงานของคนในโปรเจกต์ และสื่อฝัง (เปิดเองเมื่อต้องการ ไม่ขึ้นเป็นแท็บให้โปรเจกต์ที่ยังไม่เคยเลือกมุมมอง) */
     { id: 'workload',  label: 'ภาระงาน',  icon: 'users',      desc: 'ใครรับงานเท่าไรในแต่ละวัน/สัปดาห์ เทียบกับความจุ' },
-    { id: 'embed',     label: 'สื่อฝัง',    icon: 'link',       desc: 'ฝัง Google Docs/Sheets/Slides, Figma, Miro, Loom, YouTube หรือไฟล์ Microsoft 365', optIn: true }
+    { id: 'timesheets', label: 'ไทม์ชีต',  icon: 'clock',      desc: 'เวลาที่ทีมบันทึกกับงานในโปรเจกต์นี้', optIn: true },
+    { id: 'embed',     label: 'สื่อฝัง',    icon: 'link',      desc: 'ฝัง Google Docs/Sheets/Slides, Figma, Miro, Loom, YouTube หรือไฟล์ Microsoft 365', optIn: true }
   ];
 
   /* ---------- ประกาศของโปรเจกต์ ----------
@@ -14986,8 +14987,8 @@
     try { url = new URL(u); } catch (e) { return { ok: false, reason: 'invalid' }; }
     if (url.protocol !== 'https:') return { ok: false, reason: 'https' };
     var s = url.href;
-    var host = EMBED_HOSTS.filter(function (h) { return h.re.test(s); })[0];
-    if (!host) return { ok: false, reason: 'host' };
+    /* Add tab — โฮสต์นอกรายการก็ฝังได้ (ลิงก์ https อะไรก็ได้) ใส่ในกรอบ sandbox เหมือนกัน */
+    var host = EMBED_HOSTS.filter(function (h) { return h.re.test(s); })[0] || { id: 'web', label: url.hostname };
     var g;
     if (host.id === 'youtube') {
       var vid = url.hostname === 'youtu.be' ? url.pathname.slice(1) : (url.searchParams.get('v') || ((/\/(embed|shorts|live)\/([\w-]+)/.exec(url.pathname) || [])[2]));
@@ -15058,6 +15059,186 @@
     addEmbed: addEmbed, removeEmbed: removeEmbed, renameEmbed: renameEmbed
   };
   Object.keys(X4B3).forEach(function (k) { global.Store[k] = X4B3[k]; });
+
+  /* ====================== Add tab — เมนู “+” ของแท็บโปรเจกต์ (แบบ Asana) ======================
+   *
+   * แท็บในแถวเดียวกันมีสี่แบบ: มุมมองในตัว (view) · แท็บที่บันทึกไว้ (sv) · หน้าเอกสารที่ปักเป็นแท็บ (page) · สื่อฝัง (embed)
+   * ฟิลด์ใหม่ไม่บังคับ ไม่มี = เหมือนเดิม (ไม่ขึ้น SCHEMA):
+   *   project.tabOrder  [key] ลำดับแท็บที่ลากสลับ key = id มุมมอง | id แท็บที่บันทึก | id หน้า | id สื่อฝัง
+   *   project.tabNames  { viewId: ชื่อที่ตั้งเอง } เปลี่ยนชื่อแท็บในตัว
+   *   page.tab          true = หน้านี้เป็นแท็บของตัวเอง */
+  var TAB_KIND_ICON = { list: '☰', board: '▦', timeline: '≡', gantt: '▤', calendar: '▣' };
+
+  function viewLabel(id) {
+    var v = PROJECT_VIEWS.filter(function (x) { return x.id === id; })[0];
+    return v ? v.label : id;
+  }
+
+  /** แท็บทั้งหมดของโปรเจกต์ตามลำดับที่แสดง [{ key, type, id, label, custom }] */
+  function projectTabs(pid) {
+    var p = project(pid);
+    if (!p) return [];
+    var names = p.tabNames || {}, list = [];
+    projectViews(pid).forEach(function (id) {
+      list.push({ key: id, type: 'view', id: id, label: names[id] || viewLabel(id), custom: !!names[id] });
+    });
+    (p.savedViews || []).forEach(function (v) {
+      list.push({ key: v.id, type: 'sv', id: v.id, label: v.name, custom: true, icon: v.icon, kind: v.kind || 'list' });
+    });
+    (p.pages || []).forEach(function (g) {
+      if (g.tab) list.push({ key: g.id, type: 'page', id: g.id, label: g.title || 'หน้าใหม่', custom: !g.title, icon: g.icon });
+    });
+    (p.embeds || []).forEach(function (e) {
+      list.push({ key: e.id, type: 'embed', id: e.id, label: e.name, custom: true });
+    });
+    var ord = Array.isArray(p.tabOrder) ? p.tabOrder : null;
+    if (!ord || !ord.length) return list;
+    var idx = function (t) { var i = ord.indexOf(t.key); return i < 0 ? 1e6 : i; };
+    return list.map(function (t, i) { return { t: t, i: i }; })
+      .sort(function (a, b) { return (idx(a.t) - idx(b.t)) || (a.i - b.i); })
+      .map(function (x) { return x.t; });
+  }
+  function tabByKey(pid, key) { return projectTabs(pid).filter(function (t) { return t.key === key; })[0] || null; }
+
+  function freezeTabOrder(p) { p.tabOrder = projectTabs(p.id).map(function (t) { return t.key; }); }
+
+  /** ชื่อแท็บที่บันทึกใหม่ไม่ซ้ำ เช่น “รายการ 2” */
+  function uniqueTabName(p, base) {
+    var taken = {};
+    (p.savedViews || []).forEach(function (v) { taken[v.name] = true; });
+    projectViews(p.id).forEach(function (id) { taken[(p.tabNames || {})[id] || viewLabel(id)] = true; });
+    var n = 2;
+    while (taken[base + ' ' + n]) n++;
+    return base + ' ' + n;
+  }
+
+  /** เพิ่มแท็บจากเมนู “+”  คืน { ok, how: 'open'|'enabled'|'saved'|'page', key, kind?, reason? } */
+  function addTab(pid, kind) {
+    var p = project(pid);
+    if (!p || !canStructureProject(pid)) return { ok: false, reason: 'perm' };
+    var view = kind === 'knowledge' ? 'files' : kind;
+    if (kind === 'page') {
+      if ((p.pages || []).length >= PAGE_MAX) return { ok: false, reason: 'max' };
+      snapshot('เพิ่มแท็บ');
+      freezeTabOrder(p);
+      var pg = normalizePage({ id: uid('pg'), title: '', icon: '📄', body: '', tab: true,
+        by: db.currentUserId, at: new Date().toISOString() });
+      p.pages = p.pages || [];
+      p.pages.push(pg);
+      audit('project.viewOn', p.name, 'หน้า');
+      commit();
+      return { ok: true, how: 'page', key: pg.id };
+    }
+    var vdef = PROJECT_VIEWS.filter(function (v) { return v.id === view; })[0];
+    if (!vdef) return { ok: false, reason: 'kind' };
+    var on = projectViews(pid).indexOf(view) >= 0;
+    if (!on) {
+      snapshot('เพิ่มแท็บ');
+      freezeTabOrder(p);
+      p.views = projectViews(pid).concat([view]);
+      audit('project.viewOn', p.name, vdef.label);
+      commit();
+      return { ok: true, how: 'enabled', key: view };
+    }
+    if (SV_KINDS.indexOf(view) < 0) return { ok: true, how: 'open', key: view };
+    /* มีอยู่แล้ว = แท็บที่บันทึกไว้ใหม่ของชนิดเดียวกัน มีตั้งค่าของตัวเอง */
+    if ((p.savedViews || []).length >= SV_MAX) return { ok: false, reason: 'max' };
+    snapshot('เพิ่มแท็บ');
+    freezeTabOrder(p);
+    var sv = { id: uid('v'), name: uniqueTabName(p, vdef.label), icon: TAB_KIND_ICON[view] || '📊', kind: view,
+      view: viewDiff(defaultView()) };
+    p.savedViews = p.savedViews || [];
+    p.savedViews.push(sv);
+    audit('project.view', p.name, sv.name);
+    commit();
+    return { ok: true, how: 'saved', key: sv.id, kind: view };
+  }
+
+  function renameTab(pid, key, name) {
+    var p = project(pid), t = tabByKey(pid, key), nm = String(name || '').trim().slice(0, 60);
+    if (!p || !t || !canStructureProject(pid) || !nm) return false;
+    if (t.type === 'sv') return renameSavedView(pid, key, nm);
+    if (t.type === 'embed') return renameEmbed(pid, key, nm);
+    if (t.type === 'page') return savePage(key, { title: nm });
+    snapshot('เปลี่ยนชื่อแท็บ');
+    p.tabNames = p.tabNames || {};
+    if (nm === viewLabel(key)) delete p.tabNames[key]; else p.tabNames[key] = nm;
+    commit();
+    return true;
+  }
+
+  /** ลบแท็บ: ในตัว = ซ่อน · ที่บันทึก/หน้า/สื่อฝัง = ลบ (ย้อนกลับได้) */
+  function removeTab(pid, key) {
+    var t = tabByKey(pid, key);
+    if (!t || !canStructureProject(pid)) return false;
+    if (t.type === 'sv') return deleteSavedView(pid, key);
+    if (t.type === 'embed') return removeEmbed(pid, key);
+    if (t.type === 'page') return deletePage(key);
+    return toggleProjectView(pid, key);
+  }
+
+  function duplicateTab(pid, key) {
+    var p = project(pid), sv = savedView(pid, key);
+    if (!p || !sv || !canStructureProject(pid) || p.savedViews.length >= SV_MAX) return null;
+    snapshot('ทำสำเนาแท็บ');
+    freezeTabOrder(p);
+    var c = { id: uid('v'), name: (sv.name + ' (สำเนา)').slice(0, 60), icon: sv.icon, kind: sv.kind, view: clone(sv.view || {}) };
+    p.savedViews.push(c);
+    var i = p.tabOrder.indexOf(key);
+    p.tabOrder = p.tabOrder.filter(function (k) { return k !== c.id; });
+    p.tabOrder.splice(i + 1, 0, c.id);
+    commit();
+    return c;
+  }
+
+  /** ย้ายแท็บ key ไปไว้หน้าแท็บ beforeKey (null = ท้ายสุด) */
+  function reorderTab(pid, key, beforeKey) {
+    var p = project(pid);
+    if (!p || !canStructureProject(pid) || key === beforeKey) return false;
+    var keys = projectTabs(pid).map(function (t) { return t.key; });
+    if (keys.indexOf(key) < 0) return false;
+    var out = keys.filter(function (k) { return k !== key; });
+    var at = beforeKey ? out.indexOf(beforeKey) : -1;
+    if (at < 0) out.push(key); else out.splice(at, 0, key);
+    if (JSON.stringify(out) === JSON.stringify(keys)) return false;
+    snapshot('ย้ายแท็บ');
+    p.tabOrder = out;
+    commit();
+    return true;
+  }
+  function moveTab(pid, key, delta) {
+    var keys = projectTabs(pid).map(function (t) { return t.key; });
+    var i = keys.indexOf(key), j = i + delta;
+    if (i < 0 || j < 0 || j >= keys.length) return false;
+    return reorderTab(pid, key, delta < 0 ? keys[j] : (keys[j + 1] || null));
+  }
+
+  /** สรุปเวลาที่บันทึกกับงานของโปรเจกต์ (แท็บไทม์ชีต) */
+  function projectTimeSummary(pid) {
+    var wk = weekOf(today()), byUser = {}, byTask = [], total = 0, week = 0;
+    tasksInProject(pid).forEach(function (x) {
+      if (!canSeeTask(x.task.id)) return;
+      var sum = 0, sumWk = 0;
+      (x.task.time || []).forEach(function (e) {
+        var m = +e.minutes || 0;
+        sum += m;
+        var u = byUser[e.userId] = byUser[e.userId] || { userId: e.userId, total: 0, week: 0 };
+        u.total += m;
+        if (weekOf(e.date) === wk) { u.week += m; sumWk += m; }
+      });
+      if (sum) byTask.push({ task: x.task, total: sum, week: sumWk });
+      total += sum; week += sumWk;
+    });
+    var users = Object.keys(byUser).map(function (k) { return byUser[k]; }).sort(function (a, b) { return b.total - a.total; });
+    byTask.sort(function (a, b) { return b.total - a.total; });
+    return { users: users, tasks: byTask.slice(0, 15), total: total, week: week };
+  }
+
+  var XADDTAB = {
+    projectTabs: projectTabs, addTab: addTab, renameTab: renameTab, removeTab: removeTab, duplicateTab: duplicateTab,
+    reorderTab: reorderTab, moveTab: moveTab, projectTimeSummary: projectTimeSummary
+  };
+  Object.keys(XADDTAB).forEach(function (k) { global.Store[k] = XADDTAB[k]; });
 
   /* ====================== Sprint 2B — การแจ้งเตือน ศูนย์อนุมัติ การติดตามโปรเจกต์ ======================
    *

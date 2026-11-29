@@ -231,7 +231,7 @@
 
   function buildHash() {
     var r = state.route, parts;
-    if (r.type === 'project') parts = ['project', r.id, r.sv || r.view].concat(r.view === 'pages' && r.page ? [r.page] : []);
+    if (r.type === 'project') parts = ['project', r.id, r.sv || r.view].concat(r.view === 'pages' && r.page ? [r.page] : (r.view === 'embed' && r.embed ? [r.embed] : []));
     else if (r.type === 'pages') parts = r.page ? ['pages', r.page] : ['pages'];
     else if (r.type === 'portfolio') parts = ['portfolio', r.id, r.sv || r.view || 'list'];
     else if (r.type === 'team') parts = ['team', r.id, r.view || 'overview'];
@@ -321,7 +321,9 @@
         : (!seg[2] && p.defaultTab ? p.defaultTab : null);
       var sv = svId ? S.savedView(seg[1], svId) : null;
       if (sv) return { route: { type: 'project', id: seg[1], view: sv.kind || 'list', sv: sv.id }, taskId: taskId };
-      if (seg[2] === 'pages' && okViews.indexOf('pages') >= 0) return { route: { type: 'project', id: seg[1], view: 'pages', page: seg[3] && S.pageLoc(seg[3]) ? seg[3] : null }, taskId: taskId };
+      var tabPg = seg[2] === 'pages' && seg[3] ? S.pageLoc(seg[3]) : null;
+      if (seg[2] === 'embed' && seg[3] && S.projectEmbeds(seg[1]).some(function (e) { return e.id === seg[3]; })) return { route: { type: 'project', id: seg[1], view: 'embed', embed: seg[3] }, taskId: taskId };
+      if (seg[2] === 'pages' && (okViews.indexOf('pages') >= 0 || (tabPg && tabPg.project && tabPg.project.id === seg[1] && tabPg.page.tab))) return { route: { type: 'project', id: seg[1], view: 'pages', page: seg[3] && S.pageLoc(seg[3]) ? seg[3] : null }, taskId: taskId };
       var v = seg[2] || p.defaultView || okViews[0];
       if (okViews.indexOf(v) < 0) v = okViews[0];
       return { route: { type: 'project', id: seg[1], view: v }, taskId: taskId };
@@ -3187,36 +3189,34 @@
     return h + '</div>';
   }
 
-  /** เมนูของแท็บที่เปิดอยู่ (ลูกศรเล็กบนแท็บ) */
-  function tabMenu(pid, svId, viewId) {
-    var canSt = S.can('structure') && S.canInProject(pid, 'edit');
+  /** เมนูของแท็บ (ลูกศรเล็กบนแท็บ หรือคลิกขวา) — key = id มุมมองในตัว | แท็บที่บันทึก | หน้า | สื่อฝัง */
+  function tabMenu(pid, key) {
     var p = S.project(pid);
+    var tabs = S.projectTabs(pid);
+    var t = tabs.filter(function (x) { return x.key === key; })[0];
+    if (!p || !t) return '';
+    var canSt = S.canStructureProject(pid);
+    var i = tabs.indexOf(t);
+    var k = esc(key);
     var h = '';
-    if (svId) {
-      var sv = S.savedView(pid, svId);
-      if (!sv) return '';
-      var i = p.savedViews.indexOf(sv);
-      var dirty = dirtySv() === svId;
-      if (dirty && canSt) {
-        h += '<button data-act="sv-update" data-id="' + esc(svId) + '">' + I('check', 14) + ' ' + L('บันทึกการเปลี่ยนแปลง') + '</button>';
-      }
-      if (dirty) {
-        h += '<button data-act="sv-discard" data-id="' + esc(svId) + '">' + I('repeat', 14) + ' ' + L('ทิ้งการเปลี่ยนแปลง') + '</button>';
-      }
-      if (canSt) {
-        if (h) h += '<div class="pop-sep"></div>';
-        h += '<button data-act="sv-rename" data-id="' + esc(svId) + '">' + I('pencil', 14) + ' ' + L('เปลี่ยนชื่อ') + '</button>' +
-          (i > 0 ? '<button data-act="sv-move" data-id="' + esc(svId) + '" data-d="-1">' + I('arrowLeft', 14) + ' ' + L('ย้ายไปทางซ้าย') + '</button>' : '') +
-          (i < p.savedViews.length - 1 ? '<button data-act="sv-move" data-id="' + esc(svId) + '" data-d="1">' + I('arrowRight', 14) + ' ' + L('ย้ายไปทางขวา') + '</button>' : '') +
-          (p.defaultTab !== svId ? '<button data-act="tab-default" data-tab="' + esc(svId) + '">' + I('home', 14) + ' ' + L('ตั้งเป็นมุมมองเริ่มต้น') + '</button>' : '') +
-          '<button data-act="sv-delete" data-id="' + esc(svId) + '">' + I('trash', 14) + ' ' + L('ลบแท็บ') + '</button>';
-      }
-      if (!h) h = '<div class="pop-note">' + L('เฉพาะคนที่แก้โครงสร้างโปรเจกต์ได้จึงแก้แท็บนี้ได้') + '</div>';
-      return h;
+    if (t.type === 'sv') {
+      var dirty = dirtySv() === key;
+      if (dirty && canSt) h += '<button data-act="sv-update" data-id="' + k + '">' + I('check', 14) + ' ' + L('บันทึกการเปลี่ยนแปลง') + '</button>';
+      if (dirty) h += '<button data-act="sv-discard" data-id="' + k + '">' + I('repeat', 14) + ' ' + L('ทิ้งการเปลี่ยนแปลง') + '</button>';
+      if (h && canSt) h += '<div class="pop-sep"></div>';
     }
-    var isDef = !(p.defaultTab && S.savedView(pid, p.defaultTab)) && (p.defaultView || S.projectViews(pid)[0]) === viewId;
-    return isDef ? '<div class="pop-note">' + L('นี่คือมุมมองเริ่มต้นของโปรเจกต์') + '</div>'
-      : '<button data-act="tab-default" data-tab="' + esc(viewId) + '">' + I('home', 14) + ' ' + L('ตั้งเป็นมุมมองเริ่มต้น') + '</button>';
+    if (!canSt) return h || '<div class="pop-note">' + L('เฉพาะคนที่แก้โครงสร้างโปรเจกต์ได้จึงแก้แท็บนี้ได้') + '</div>';
+    var defKey = p.defaultTab && S.savedView(pid, p.defaultTab) ? p.defaultTab : (p.defaultView || S.projectViews(pid)[0]);
+    h += '<button data-act="tab-rename" data-key="' + k + '">' + I('pencil', 14) + ' ' + L('เปลี่ยนชื่อ') + '</button>';
+    if (t.type === 'view' || t.type === 'sv') {
+      h += defKey === key ? '<div class="pop-note">' + L('นี่คือมุมมองเริ่มต้นของโปรเจกต์') + '</div>'
+        : '<button data-act="tab-default" data-tab="' + k + '">' + I('home', 14) + ' ' + L('ตั้งเป็นแท็บเริ่มต้น') + '</button>';
+    }
+    if (t.type === 'sv') h += '<button data-act="tab-dup" data-key="' + k + '">' + I('copy', 14) + ' ' + L('ทำสำเนา') + '</button>';
+    if (i > 0) h += '<button data-act="tab-move" data-key="' + k + '" data-d="-1">' + I('arrowLeft', 14) + ' ' + L('ย้ายไปทางซ้าย') + '</button>';
+    if (i < tabs.length - 1) h += '<button data-act="tab-move" data-key="' + k + '" data-d="1">' + I('arrowRight', 14) + ' ' + L('ย้ายไปทางขวา') + '</button>';
+    h += '<div class="pop-sep"></div><button data-act="tab-del" data-key="' + k + '">' + I('trash', 14) + ' ' + L('ลบแท็บ') + '</button>';
+    return h;
   }
 
   var SEC_DUP_LABELS = {
@@ -3623,21 +3623,42 @@
     return h + '</div>';
   }
 
+  /* ---------- Add tab — เมนู “+” (แบบ Asana: สองคอลัมน์ ไอคอนสี ชื่อหนา คำอธิบายเทา) ---------- */
+  var ATI_B = '#3b6fd4', ATI_BL = '#9db9f2', ATI_G = '#2c9a6b', ATI_GL = '#8ed3b4';
+  var ATI = {
+    list: '<circle cx="5" cy="7" r="2.2" fill="' + ATI_B + '"/><rect x="10" y="5.8" width="11" height="2.4" rx="1.2" fill="' + ATI_B + '"/><circle cx="5" cy="17" r="2.2" fill="' + ATI_BL + '"/><rect x="10" y="15.8" width="11" height="2.4" rx="1.2" fill="' + ATI_BL + '"/><rect x="3" y="11.3" width="18" height="1.4" rx=".7" fill="' + ATI_BL + '"/>',
+    page: '<rect x="5" y="3" width="14" height="18" rx="2.5" fill="none" stroke="' + ATI_B + '" stroke-width="1.8"/><rect x="8" y="3" width="2" height="18" fill="' + ATI_BL + '"/><rect x="12" y="8" width="4" height="1.8" rx=".9" fill="' + ATI_B + '"/><rect x="12" y="12" width="4" height="1.8" rx=".9" fill="' + ATI_BL + '"/>',
+    gantt: '<rect x="3" y="5" width="12" height="4" rx="2" fill="' + ATI_B + '"/><rect x="9" y="10.5" width="12" height="4" rx="2" fill="' + ATI_BL + '"/><rect x="5" y="16" width="9" height="4" rx="2" fill="' + ATI_B + '"/>',
+    board: '<rect x="3" y="4" width="5" height="15" rx="1.8" fill="none" stroke="' + ATI_B + '" stroke-width="1.8"/><rect x="10" y="4" width="5" height="9" rx="1.8" fill="' + ATI_B + '"/><rect x="17" y="4" width="4" height="12" rx="1.8" fill="' + ATI_BL + '"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="none" stroke="' + ATI_B + '" stroke-width="1.8"/><rect x="3.5" y="5" width="17" height="4.5" fill="' + ATI_BL + '"/><rect x="8" y="2.5" width="1.8" height="4" rx=".9" fill="' + ATI_B + '"/><rect x="14.2" y="2.5" width="1.8" height="4" rx=".9" fill="' + ATI_B + '"/>',
+    timeline: '<rect x="3" y="4.5" width="10" height="4" rx="2" fill="' + ATI_B + '"/><rect x="11" y="10" width="10" height="4" rx="2" fill="' + ATI_BL + '"/><rect x="3" y="15.5" width="10" height="4" rx="2" fill="' + ATI_B + '"/><rect x="11.1" y="3" width="1.8" height="18" rx=".9" fill="' + ATI_B + '" opacity=".35"/>',
+    workload: '<path d="M4.5 17a8.5 8.5 0 1 1 15 0" fill="none" stroke="' + ATI_G + '" stroke-width="1.8" stroke-linecap="round"/><path d="M12 15.2 15.6 9.6" stroke="' + ATI_G + '" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="15.4" r="1.9" fill="' + ATI_G + '"/><rect x="5" y="20" width="14" height="1.6" rx=".8" fill="' + ATI_GL + '"/>',
+    dashboard: '<circle cx="6" cy="17.5" r="2.4" fill="' + ATI_G + '"/><circle cx="12" cy="9" r="2.4" fill="' + ATI_GL + '"/><circle cx="19" cy="5.5" r="2.4" fill="' + ATI_G + '"/><path d="M7.7 15.8 10.4 10.7M14.1 8 17 6.4" stroke="' + ATI_G + '" stroke-width="1.6" stroke-linecap="round"/>',
+    knowledge: '<path d="M16.5 11.5 10.2 17.8a3 3 0 0 1-4.3-4.3l7-7a2 2 0 0 1 2.9 2.9l-6.7 6.7a1 1 0 0 1-1.5-1.5l5.8-5.8" fill="none" stroke="' + ATI_G + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-18 12 12)"/>',
+    embed: '<circle cx="12" cy="12" r="8.7" fill="none" stroke="' + ATI_G + '" stroke-width="1.8"/><ellipse cx="12" cy="12" rx="3.7" ry="8.7" fill="none" stroke="' + ATI_GL + '" stroke-width="1.6"/><path d="M3.6 9.5h16.8M3.6 14.5h16.8" stroke="' + ATI_G + '" stroke-width="1.5"/>',
+    timesheets: '<circle cx="12" cy="13.5" r="7.5" fill="none" stroke="' + ATI_G + '" stroke-width="1.8"/><path d="M12 9.5v4.3l2.8 1.6" stroke="' + ATI_G + '" stroke-width="1.8" stroke-linecap="round" fill="none"/><rect x="9.5" y="2" width="5" height="2" rx="1" fill="' + ATI_GL + '"/><path d="M12 4v2" stroke="' + ATI_G + '" stroke-width="1.8"/>'
+  };
+  var ADD_TAB_ITEMS = {
+    popular: [
+      ['list', 'รายการ', 'จัดงานในตารางที่ใช้ง่าย'], ['page', 'หน้าเอกสาร', 'เขียน แก้ และทำงานร่วมกัน'],
+      ['gantt', 'Gantt', 'ติดตามความเชื่อมโยงและแผนเดิม'], ['board', 'บอร์ด', 'ติดตามงานแบบคัมบัง'],
+      ['calendar', 'ปฏิทิน', 'วางแผนรายสัปดาห์หรือรายเดือน'], ['timeline', 'ไทม์ไลน์', 'วางกำหนดการตามเวลา']
+    ],
+    other: [
+      ['workload', 'ภาระงาน', 'ดูว่าทีมยุ่งแค่ไหนจากงานและงานย่อย'], ['dashboard', 'แดชบอร์ด', 'ดูตัวชี้วัดและภาพรวมของโปรเจกต์'],
+      ['knowledge', 'ความรู้', 'ดูหน้าเอกสาร การประชุม และไฟล์แนบ'], ['embed', 'ฝังเนื้อหา', 'ฝังเนื้อหาภายนอกที่อัปเดตตลอด'],
+      ['timesheets', 'ไทม์ชีต', 'ติดตามเวลาที่ใช้กับงานในโปรเจกต์นี้']
+    ]
+  };
+
   function viewMenu(projectId) {
-    var on = S.projectViews(projectId);
-    var h = '<div class="pop-note">' + L('เลือกมุมมองที่จะให้แสดงเป็นแท็บ') + '</div>';
-    S.PROJECT_VIEWS.forEach(function (v) {
-      var isOn = on.indexOf(v.id) >= 0;
-      var last = isOn && on.length <= 1;
-      h += '<button class="vw-opt' + (isOn ? ' on' : '') + '" data-act="toggle-view" data-id="' +
-        R.esc(projectId) + '" data-view="' + v.id + '"' + (last ? ' disabled' : '') +
-        ' title="' + (last ? L('ต้องเหลืออย่างน้อยหนึ่งมุมมอง') : '') + '">' +
-        I(v.icon, 15) +
-        '<span class="grow"><b>' + R.esc(L(v.label)) + '</b>' +
-        '<em>' + R.esc(L(v.desc)) + '</em></span>' +
-        (isOn ? R.ICON.check : '') + '</button>';
-    });
-    return h;
+    var item = function (x) {
+      return '<button class="at-item" data-act="tab-add" data-id="' + R.esc(projectId) + '" data-kind="' + x[0] + '">' +
+        '<svg class="at-ic" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">' + ATI[x[0]] + '</svg>' +
+        '<span class="at-tx"><b>' + R.esc(L(x[1])) + '</b><em>' + R.esc(L(x[2])) + '</em></span></button>';
+    };
+    return '<div class="at-hd">' + L('ยอดนิยม') + '</div><div class="at-grid">' + ADD_TAB_ITEMS.popular.map(item).join('') + '</div>' +
+      '<div class="at-hd">' + (global.I18N.getLang() === 'en' ? 'Other' : 'อื่น ๆ') + '</div><div class="at-grid">' + ADD_TAB_ITEMS.other.map(item).join('') + '</div>';
   }
 
   /** เมนูเลือกสถานะ — แยกสถานะที่ยังเดินอยู่ออกจากสถานะที่จบแล้วด้วยเส้นคั่น */
@@ -9029,6 +9050,7 @@
     /* 2b — แท็บมุมมองที่บันทึกไว้เป็นของทั้งโปรเจกต์ (แก้ได้เฉพาะคนที่แก้โครงสร้างได้)
      * ส่วนตัวกรอง เรียง จัดกลุ่ม คอลัมน์ การ์ด และปฏิทินเป็นมุมมองของแต่ละคน จำลง db.personal */
     put('structure', ['sv-rename', 'sv-move', 'sv-update', 'sv-delete', 'tab-default',
+      'tab-add', 'tab-embed-save', 'tab-rename', 'tab-dup', 'tab-move', 'tab-del',
       'dup-section', 'do-dup-section']);
     put('write', ['carry-over', 'slip-overdue', 'pg-move', 'set-next-meeting', 'new-meeting-page', 'carry-open', 'carry-open-go']);
     put('structure', ['required-fields', 'save-required-fields', 'stale-days']);
@@ -9260,7 +9282,7 @@
     if (!el || ['pick-assignee', 'pick-priority', 'pick-follower',
          'add-field-picker', 'field-menu', 'opt-color', 'edit-cell', 'dp-open',
          'project-menu', 'status-menu', 'g-zoom-menu', 'g-views-menu', 'pf-menu', 'pf-status',
-         'view-menu', 'toggle-view', 'add-menu', 'react-menu',
+         'view-menu', 'toggle-view', 'tab-add', 'add-menu', 'react-menu',
          'add-tag', 'tag-search', 'sub-dates', 'sub-assign',
          'sub-start', 'sub-due', 'comment-menu', 'dw-field-multi',
          'mt-filter', 'mt-sort', 'mt-group', 'inbox-filter', 'inbox-sort', 'dnd-menu', 'notif-snooze',
@@ -10178,7 +10200,103 @@
       case 'tab-menu': {
         e.stopPropagation();
         if (popIsOpenFor(el)) { closePops(); break; }
-        openPop(el, tabMenu(state.route.id, id || null, el.dataset.view || null));
+        openPop(el, tabMenu(state.route.id, el.dataset.key || null));
+        break;
+      }
+      /* Add tab — เปิดหน้าของแท็บแบบหน้าเอกสาร / สื่อฝัง */
+      case 'open-pgtab':
+        state.route = { type: 'project', id: state.route.id, view: 'pages', page: id };
+        clearSel();
+        renderAll();
+        break;
+      case 'open-emtab':
+        state.route = { type: 'project', id: state.route.id, view: 'embed', embed: id };
+        clearSel();
+        renderAll();
+        break;
+      case 'tab-add': {
+        closePops();
+        var taKind = el.dataset.kind, taPid = id || state.route.id;
+        if (taKind === 'embed') {
+          openModal('<h2>' + L('ฝังเนื้อหา') + '</h2><p class="prj-note">' +
+            esc(L('วางลิงก์ https ของ YouTube, Google Docs/Sheets/Slides, Figma, Miro, Microsoft 365 หรือเว็บอื่น ๆ — ลิงก์แชร์ปกติจะถูกแปลงเป็นลิงก์ฝังให้เอง')) + '</p>' +
+            '<div class="field"><label>' + L('ลิงก์') + ' *</label><input id="embUrl" placeholder="https://…"></div>' +
+            '<div class="field"><label>' + L('ชื่อแท็บ') + '</label><input id="embName" maxlength="60" placeholder="' + esc(L('ไม่ใส่ = ใช้ชื่อเว็บไซต์')) + '"></div>' +
+            '<div id="embErr"></div><div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
+            '<button class="btn btn-primary" data-act="tab-embed-save" data-id="' + esc(taPid) + '">' + L('ฝัง') + '</button></div>');
+          setTimeout(function () { var u = document.getElementById('embUrl'); if (u) u.focus(); }, 30);
+          break;
+        }
+        var ta = S.addTab(taPid, taKind);
+        if (!ta.ok) {
+          toast(ta.reason === 'max' ? L('เพิ่มแท็บไม่ได้ เพราะครบจำนวนสูงสุดแล้ว') : L('เฉพาะคนที่แก้โครงสร้างโปรเจกต์ได้จึงเพิ่มแท็บได้'));
+          break;
+        }
+        state.route = ta.how === 'saved' ? { type: 'project', id: taPid, view: ta.kind, sv: ta.key }
+          : ta.how === 'page' ? { type: 'project', id: taPid, view: 'pages', page: ta.key }
+          : { type: 'project', id: taPid, view: ta.key };
+        state.tlScrollLeft = null; state.ganttScroll = null;
+        clearSel();
+        renderAll();
+        if (ta.how !== 'open') toast(L('เพิ่มแท็บแล้ว'), L('ย้อนกลับ'), 'undo');
+        break;
+      }
+      case 'tab-embed-save': {
+        var er = S.addEmbed(id, (document.getElementById('embName') || {}).value, (document.getElementById('embUrl') || {}).value);
+        if (!er.ok) {
+          var emsg = { https: L('ต้องเป็นลิงก์ https'), invalid: L('ลิงก์ไม่ถูกต้อง'), max: L('ครบจำนวนสื่อฝังแล้ว'), perm: L('คุณแก้โปรเจกต์นี้ไม่ได้') }[er.reason] || L('ฝังไม่ได้');
+          var ebox = document.getElementById('embErr');
+          if (ebox) ebox.innerHTML = '<div class="att-err">' + I('alert', 14) + '<span>' + esc(emsg) + '</span></div>';
+          break;
+        }
+        closeModal();
+        state.route = { type: 'project', id: id, view: 'embed', embed: er.embed.id };
+        renderAll();
+        toast(L('เพิ่มแท็บแล้ว'), L('ย้อนกลับ'), 'undo');
+        break;
+      }
+      case 'tab-rename': {
+        closePops();
+        var trPid = state.route.id, trKey = el.dataset.key;
+        var trTab = S.projectTabs(trPid).filter(function (x) { return x.key === trKey; })[0];
+        if (!trTab) break;
+        askText(L('เปลี่ยนชื่อแท็บ'), trTab.custom ? trTab.label : L(trTab.label), function (nv) {
+          if (nv && S.renameTab(trPid, trKey, nv)) renderAll();
+        });
+        break;
+      }
+      case 'tab-dup': {
+        closePops();
+        var tdc = S.duplicateTab(state.route.id, el.dataset.key);
+        if (!tdc) { toast(L('ทำสำเนาแท็บไม่ได้')); break; }
+        state.route = { type: 'project', id: state.route.id, view: tdc.kind || 'list', sv: tdc.id };
+        renderAll();
+        toast(L('ทำสำเนาแท็บแล้ว'), L('ย้อนกลับ'), 'undo');
+        break;
+      }
+      case 'tab-move':
+        closePops();
+        S.moveTab(state.route.id, el.dataset.key, +el.dataset.d);
+        break;
+      case 'tab-del': {
+        closePops();
+        var tlPid = state.route.id, tlKey = el.dataset.key;
+        var tlTab = S.projectTabs(tlPid).filter(function (x) { return x.key === tlKey; })[0];
+        if (!tlTab) break;
+        if (!S.removeTab(tlPid, tlKey)) { toast(L('ต้องเหลืออย่างน้อยหนึ่งแท็บ')); break; }
+        delete state.svWork[tlKey];
+        var tlLeft = S.projectTabs(tlPid);
+        var tlHere = state.route.sv === tlKey || state.route.page === tlKey || state.route.embed === tlKey ||
+          (tlTab.type === 'view' && state.route.view === tlKey && !state.route.sv);
+        if (tlHere && tlLeft.length) {
+          var tn = tlLeft[0];
+          state.route = tn.type === 'sv' ? { type: 'project', id: tlPid, view: tn.kind || 'list', sv: tn.id }
+            : tn.type === 'page' ? { type: 'project', id: tlPid, view: 'pages', page: tn.id }
+            : tn.type === 'embed' ? { type: 'project', id: tlPid, view: 'embed', embed: tn.id }
+            : { type: 'project', id: tlPid, view: tn.id };
+        }
+        renderAll();
+        toast(L('ลบแท็บแล้ว'), L('ย้อนกลับ'), 'undo');
         break;
       }
       case 'tab-default': {
@@ -12027,7 +12145,8 @@
       }
       case 'view-menu':
         if (popIsOpenFor(el)) { closePops(); break; }
-        openPop(el, viewMenu(id || state.route.id));
+        var atPop = openPop(el, viewMenu(id || state.route.id));
+        if (atPop) { atPop.classList.add('pop-addtab'); keepInView(atPop, el.getBoundingClientRect()); }
         break;
       case 'toggle-view': {
         var vw = el.dataset.view;
@@ -13922,6 +14041,60 @@
       toast(L('สร้าง {n} งานแล้ว', { n: made.length }), L('ย้อนกลับ'), 'undo');
     }, { ok: L('สร้าง {n} งาน', { n: lines.length }), safe: true });
   });
+
+  /* Add tab — คลิกขวาที่แท็บ = เมนูแท็บ · ลากแท็บสลับลำดับ (เก็บที่ project.tabOrder) */
+  (function () {
+    var dragKey = null;
+    var tabOf = function (t) { return t && t.closest ? t.closest('.tb-tabs .tb-tab[data-key]') : null; };
+    var clearMarks = function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.tb-tab.tb-drop-l, .tb-tab.tb-drop-r, .tb-tab.tb-dragging'),
+        function (x) { x.classList.remove('tb-drop-l', 'tb-drop-r', 'tb-dragging'); });
+    };
+    document.addEventListener('contextmenu', function (e) {
+      var t = tabOf(e.target);
+      if (!t || !t.closest('.tb-edit') || state.route.type !== 'project') return;
+      e.preventDefault();
+      closePops();
+      openPop(t, tabMenu(state.route.id, t.dataset.key));
+    });
+    /* ดักตั้งแต่ capture: ปุ่มแท็บบางแบบมี data-id ซึ่งตัวลากงานจะเข้าใจผิดว่าเป็นงาน */
+    document.addEventListener('dragstart', function (e) {
+      var t = tabOf(e.target);
+      if (!t || !t.getAttribute('draggable')) return;
+      e.stopPropagation();
+      dragKey = t.dataset.key;
+      t.classList.add('tb-dragging');
+      try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragKey); } catch (x) { /* ignore */ }
+    }, true);
+    document.addEventListener('dragover', function (e) {
+      if (!dragKey) return;
+      var t = tabOf(e.target);
+      if (!t) { if (e.target.closest && e.target.closest('.tb-tabs')) e.preventDefault(); return; }
+      e.preventDefault();
+      var r = t.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2;
+      clearMarks();
+      var d = document.querySelector('.tb-tab[data-key="' + dragKey + '"]');
+      if (d) d.classList.add('tb-dragging');
+      t.classList.add(left ? 'tb-drop-l' : 'tb-drop-r');
+    });
+    document.addEventListener('drop', function (e) {
+      if (!dragKey) return;
+      var key = dragKey, t = tabOf(e.target);
+      dragKey = null;
+      var inRow = e.target.closest && e.target.closest('.tb-tabs');
+      clearMarks();
+      if (!inRow) return;
+      e.preventDefault();
+      var before = null;
+      if (t) {
+        var r = t.getBoundingClientRect();
+        if (e.clientX < r.left + r.width / 2) before = t.dataset.key;
+        else { var nx = t.nextElementSibling; before = nx && nx.dataset && nx.dataset.key ? nx.dataset.key : null; }
+      }
+      if (S.reorderTab(state.route.id, key, before)) toast(L('ย้ายแท็บแล้ว'), L('ย้อนกลับ'), 'undo');
+    });
+    document.addEventListener('dragend', function () { dragKey = null; clearMarks(); });
+  })();
 
   /* ลากจัดลำดับงานย่อยในแผงงาน (เฉพาะเรียงแบบ "ลำดับเดิม") */
   (function () {
