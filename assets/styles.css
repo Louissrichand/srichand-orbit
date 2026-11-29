@@ -5864,8 +5864,8 @@ label.pf-pick-row { cursor: pointer; }
 .pop .dp-d.out { color: var(--fg-faint); }
 .pop .dp-d.today { font-weight: 700; color: var(--accent); }
 .pop .dp-d.today::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
-.pop .dp-d.in { background: var(--accent-bg); }
-.pop .dp-d.in.pv { background: color-mix(in srgb, var(--accent-bg) 55%, transparent); }
+.pop .dp-d.in { background: color-mix(in srgb, var(--accent) 78%, #fff); color: #fff; border-radius: 0; }   /* แถบช่วงทึบแบบ Asana */
+.pop .dp-d.in.pv { background: var(--accent-bg); color: var(--fg); }
 .pop .dp-d.s, .pop .dp-d.e { background: var(--accent); color: #fff; font-weight: 600; }
 .pop .dp-d.s { border-radius: 17px 0 0 17px; }
 .pop .dp-d.e { border-radius: 0 17px 17px 0; }

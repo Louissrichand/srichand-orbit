@@ -6748,14 +6748,15 @@
     dp.focus = key;
     var cfg = dp.cfg;
     if (!cfg.range) { dpApply({ due: key }); closePops(); return; }
+    /* แบบ Asana: กดวันไหนก็ต้องได้ช่วงที่ถูก ไม่โดนกฎ "วันเริ่มไม่เกินกำหนดส่ง" ตีกลับเงียบ ๆ
+     * ส่งวันเริ่มและกำหนดส่งไปพร้อมกันเสมอเมื่อช่วงจะกลับด้าน */
     var v = cfg.read(), s = v.start || '', e = v.due || '';
     if (dp.active === 'start') {
-      dpApply({ start: key });
+      if (e && key > e) dpApply({ start: e, due: key });      // กดหลังกำหนดส่ง — ขยายช่วงไปถึงวันนั้น
+      else dpApply({ start: key });
       if (dp) dp.active = 'due';
-    } else if (s && !e && key < s) {          // ยังไม่มีกำหนดส่ง แล้วกดวันก่อนวันเริ่ม — สลับให้
-      dpApply({ start: key, due: s });
-    } else if (!s && !e && dp.active === 'start') {
-      dpApply({ start: key });
+    } else if (s && key < s) {                                 // กดก่อนวันเริ่ม — วันนั้นเป็นวันเริ่มใหม่ ช่วงยาวถึงวันเริ่มเดิม/กำหนดส่งเดิม
+      dpApply({ start: key, due: e && e > s ? e : s });
     } else dpApply({ due: key });
   }
   function dpGo(delta) {
