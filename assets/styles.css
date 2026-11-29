@@ -6358,3 +6358,25 @@ body.sb-collapsed .sidebar:has(.sb-single) .sb-rail, body.sb-auto .sidebar:has(.
 .sb-grp-more { margin-top: auto; border-top: 1px solid var(--sidebar-line); padding-top: 4px; }
 .sb-single-me { display: flex; align-items: center; gap: 8px; padding: 8px 12px 12px; color: var(--sidebar-on); font-size: 13px; }
 .sb-single-me .sb-rail-me { width: auto; }
+/* เลือกผู้รับผิดชอบแบบ Asana (กดรูปในแถว/การ์ด/Gantt/แผงงาน) */
+.asg-pop { width: 320px; max-width: calc(100vw - 24px); padding: 0; }
+.asg-head { display: flex; align-items: center; padding: 10px 12px 6px; font-size: 13px; }
+.asg-head b { flex: 1; }
+.asg-x { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--fg-soft); }
+.asg-x:hover { background: var(--bg-sunk); }
+.asg-search { position: relative; padding: 0 12px 8px; }
+.asg-search .asg-q { width: 100%; height: 34px; padding: 0 30px 0 10px; border: 1px solid var(--accent); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; }
+.asg-clear { position: absolute; right: 18px; top: 7px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: var(--fg-soft); }
+.asg-clear:hover { background: var(--bg-sunk); }
+.asg-list { max-height: 280px; overflow-y: auto; padding: 0 4px 6px; border-top: 1px solid var(--line); }
+.pop .asg-opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border-radius: 6px; text-align: left; }
+.pop .asg-opt:hover, .pop .asg-opt:focus { background: var(--bg-sunk); outline: none; }
+.pop .asg-opt.on { background: var(--accent-bg); }
+.asg-tx { display: flex; flex-direction: column; min-width: 0; }
+.asg-tx b { font-weight: 500; font-size: 13.5px; }
+.asg-tx em { font-style: normal; font-size: 12px; color: var(--fg-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asg-cell { display: inline-flex; border-radius: 50%; cursor: pointer; }
+.asg-cell:hover { box-shadow: 0 0 0 2px var(--accent-bg); }
+.pop .asg-x { width: 24px; flex: 0 0 24px; padding: 0; justify-content: center; }
+.pop .asg-clear { width: 20px; padding: 0; justify-content: center; }
+.asg-head b { white-space: nowrap; }

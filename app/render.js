@@ -995,7 +995,7 @@
       h += '<span class="prio-bar" style="background:' + pr.color + '" title="' + esc(L('ความสำคัญ: {p}', { p: L(pr.label) })) + '"></span>';
     }
     h += '<span class="nm">' + esc(t.name) + '</span>';
-    h += '<span class="meta">' + badges(t, opts) + avatar(u, 'sm') + '</span>';
+    h += '<span class="meta">' + badges(t, opts) + '<span class="asg-cell" data-act="edit-cell" data-cell="assignee" data-id="' + esc(t.id) + '" title="' + esc(L('ผู้รับผิดชอบ')) + '">' + avatar(u, 'sm') + '</span></span>';
     /* Sprint 2A — ปุ่ม ⋯ ท้ายแถว (งานของฉัน) ย้ายเซกชันได้โดยไม่ต้องลาก จอสัมผัสลากไม่สะดวก */
     if (opts.rowMenu) {
       h += '<button class="row-more" data-act="m2a-row-menu" data-id="' + esc(t.id) + '" title="' +

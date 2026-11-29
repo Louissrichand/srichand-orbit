@@ -1471,14 +1471,9 @@
 
     if (kind === 'assignee') {
       if (popIsOpenFor(cell)) { closePops(); return; }
-      var ah = '<button data-act="cell-set-assignee" data-id="' + R.esc(tid) +
-        '" data-user="">' + R.avatar(null) + ' ' + L('ยังไม่มอบหมาย') + '</button>';
-      S.orgPeople().forEach(function (u) {
-        ah += '<button data-act="cell-set-assignee" data-id="' + R.esc(tid) +
-          '" data-user="' + R.esc(u.id) + '">' + R.avatar(u) + ' ' + R.esc(u.name) + '</button>';
-      });
-      cell.style.position = 'relative';
-      openPop(cell, ah);
+      if (!S.can('write', tid)) { openTask(tid); return; }      // แก้ไม่ได้ = ไม่มีตัวเลือกคน เปิดดูงานแทน
+      if (getComputedStyle(cell).position === 'static') cell.style.position = 'relative';
+      openAssigneePop(cell, tid, 'cell-set-assignee');
       return;
     }
 
@@ -2236,6 +2231,41 @@
     var f = document.querySelector('.pop .pop-filter');
     if (f) setTimeout(function () { f.focus(); }, 0);
   }
+  /* เลือกผู้รับผิดชอบแบบ Asana — หัว "ผู้รับผิดชอบ" ✕ ปิด · ช่องค้นหา (ชื่อคนปัจจุบันถูกเลือกไว้ พิมพ์ทับได้) ⊗ = เลิกมอบหมาย
+   * รายชื่อคนในองค์กร (S.orgPeople: โหมดทีม = สมาชิกจริง) รูป ชื่อ อีเมล · พิมพ์กรองชื่อ/อีเมล · ลูกศรขึ้นลง + Enter
+   * ใช้ร่วมกันทั้งแผงงาน เซลล์ตาราง การ์ดบอร์ด แถว Gantt/งานของฉัน — บันทึกผ่านทางเดิม (ย้อนกลับได้ แจ้งเตือนตามเดิม) */
+  function openAssigneePop(anchor, tid, act) {
+    var t = S.task(tid), cur = t && S.user(t.assigneeId);
+    var row = function (u) {
+      return '<button class="asg-opt' + (cur && u && cur.id === u.id ? ' on' : '') + '" data-act="' + act + '" data-id="' + R.esc(tid) +
+        '" data-user="' + R.esc(u ? u.id : '') + '">' + R.avatar(u) + '<span class="asg-tx"><b>' + R.esc(u ? u.name : L('ยังไม่มอบหมาย')) +
+        '</b>' + (u && u.email ? '<em>' + R.esc(u.email) + '</em>' : '') + '</span></button>';
+    };
+    var h = '<div class="asg-head"><b>' + L('ผู้รับผิดชอบ') + '</b><button class="asg-x" data-act="asg-close" title="' + R.esc(L('ปิด')) + '">' + I('close', 13) + '</button></div>' +
+      '<div class="asg-search"><input class="pop-filter asg-q" type="search" autocomplete="off" placeholder="' + R.esc(L('ค้นหาชื่อหรืออีเมล')) +
+      '" aria-label="' + R.esc(L('ค้นหาชื่อหรืออีเมล')) + '" value="' + R.esc(cur ? cur.name : '') + '">' +
+      (cur ? '<button class="asg-clear" data-act="' + act + '" data-id="' + R.esc(tid) + '" data-user="" title="' + R.esc(L('เลิกมอบหมาย')) + '">' + I('close', 11) + '</button>' : '') +
+      '</div><div class="asg-list">' + S.orgPeople().map(row).join('') + '</div>';
+    if (act === 'set-assignee') {
+      h += '<div class="pop-sep"></div><button data-act="assign-copies" data-id="' + R.esc(tid) + '">' + I('users', 15) + ' ' + L('มอบสำเนาให้หลายคน…') + '</button>';
+    }
+    var pop = openPop(anchor, h);
+    if (pop) pop.classList.add('asg-pop');
+    var q = document.querySelector('.pop .asg-q');
+    if (q) { q.focus(); q.select(); }
+  }
+  /* ลูกศรขึ้นลงไล่รายชื่อที่ยังเห็น Enter ในช่องค้นหา = เลือกคนแรกที่ตรง */
+  document.addEventListener('keydown', function (e) {
+    var el = e.target, pop = el && el.closest && el.closest('.asg-pop');
+    if (!pop || ['ArrowDown', 'ArrowUp', 'Enter'].indexOf(e.key) < 0) return;
+    var vis = Array.prototype.filter.call(pop.querySelectorAll('.asg-list button'), function (b) { return b.style.display !== 'none'; });
+    if (!vis.length) return;
+    var i = vis.indexOf(el);
+    if (e.key === 'Enter') { if (el.classList.contains('asg-q')) { e.preventDefault(); e.stopPropagation(); vis[0].click(); } return; }
+    e.preventDefault();
+    var n = e.key === 'ArrowDown' ? (i < 0 ? 0 : Math.min(vis.length - 1, i + 1)) : (i <= 0 ? -1 : i - 1);
+    if (n < 0) pop.querySelector('.asg-q').focus(); else vis[n].focus();
+  }, true);
   document.addEventListener('input', function (e) {
     var el = e.target;
     if (!el || !el.classList || !el.classList.contains('pop-filter')) return;
@@ -9752,6 +9782,7 @@
       }
 
       /* --- แก้ค่าในเซลล์ --- */
+      case 'asg-close': closePops(); break;
       case 'edit-cell':
         e.stopPropagation();
         editCell(el);
@@ -10961,17 +10992,8 @@
       /* --- pickers --- */
       case 'pick-assignee': {
         if (popIsOpenFor(el)) { closePops(); break; }
-        var ph = peopleFilterHtml() + '<button data-act="set-assignee" data-id="' + R.esc(state.openTaskId) +
-          '" data-user="">' + R.avatar(null) + ' ' + L('ยังไม่มอบหมาย') + '</button>';
-        S.orgPeople().forEach(function (u) {
-          ph += '<button data-act="set-assignee" data-id="' + R.esc(state.openTaskId) +
-            '" data-user="' + R.esc(u.id) + '">' + R.avatar(u) + ' ' + R.esc(u.name) + '</button>';
-        });
-        /* งานเดียวกันที่ทุกคนต้องทำคนละชิ้น เช่น "ส่งรายงานประจำเดือน" — Asana เรียกว่ามอบสำเนา */
-        ph += '<div class="pop-sep"></div><button data-act="assign-copies" data-id="' +
-          R.esc(state.openTaskId) + '">' + I('users', 15) + ' ' + L('มอบสำเนาให้หลายคน…') + '</button>';
-        openPop(el, ph);
-        focusPopFilter();
+        /* งานเดียวกันที่ทุกคนต้องทำคนละชิ้น เช่น "ส่งรายงานประจำเดือน" — Asana เรียกว่ามอบสำเนา (อยู่ท้ายตัวเลือก) */
+        openAssigneePop(el, state.openTaskId, 'set-assignee');
         break;
       }
       case 'set-assignee': {
