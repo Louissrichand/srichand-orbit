@@ -614,6 +614,8 @@
         h += '<button class="btn btn-ghost nm4c" data-act="set-next-meeting" title="' + esc(L('ตั้งวันประชุมครั้งถัดไป…')) + '">' + I('calendar', 13) + '<span class="hide-sm"> ' + esc(L('ประชุมครั้งถัดไป {d}', { d: fmtDate(nmP.nextMeeting) })) + '</span></button>';
       }
       h += followBtn('project', route.id);            // Sprint 2B — ติดตามโปรเจกต์ (เดิมซ่อนอยู่ใน ⋯)
+      /* UX#13 — ปุ่ม "ปรับแต่ง" บนหัวโปรเจกต์ (แบบ Asana) เปิดหน้ากฎอัตโนมัติ */
+      if (S.canStructureProject(route.id)) h += '<button class="btn btn-ghost tb-customize" data-act="auto-open" data-id="' + esc(route.id) + '">' + I('bolt', 14) + ' <span>' + L('ปรับแต่ง') + '</span></button>';
       h += '<button class="btn btn-ghost" data-act="project-menu" data-id="' +
            esc(route.id) + '" title="' + L('เมนูโปรเจกต์') + '">' + I('more') + '</button>';
     } else if (route.type === 'mytasks') {

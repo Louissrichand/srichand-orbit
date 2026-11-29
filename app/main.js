@@ -4588,7 +4588,7 @@
 
   function openAuto(pid, opts) {
     opts = opts || {};
-    state.auto = { pid: pid, tab: opts.tab || 'list', sec: opts.sec || null, edit: null };
+    state.auto = { pid: pid, tab: opts.tab || (S.automations(pid).length ? 'list' : 'gallery'),   /* UX#13 — ยังไม่มีกฎ = เปิดที่เทมเพลตก่อน */ sec: opts.sec || null, edit: null };
     openModal(autoModalHtml(), true);
   }
 
@@ -4649,12 +4649,13 @@
     var canEdit = S.canEditAutos(pid);
     var all = S.automations(pid);
     var h = '<h2 class="au-h">' + I('bolt', 17) + ' ' + L('ระบบอัตโนมัติ') + ' — ' + esc(p.name) + '</h2>';
+    /* UX#13 — แท็บเทมเพลตมาก่อน (แบบ Asana) */
     h += '<div class="au-tabs">' +
+      '<button class="' + (st.tab === 'gallery' ? 'on' : '') + '" data-act="auto-tab" data-v="gallery">' + L('เทมเพลต') + '</button>' +
       '<button class="' + (st.tab === 'list' ? 'on' : '') + '" data-act="auto-tab" data-v="list">' +
-        L('รายการ') + ' <span>' + all.length + '</span></button>' +
+        L('กฎของโปรเจกต์') + ' <span>' + all.length + '</span></button>' +
       '<button class="' + (st.tab === 'runs' ? 'on' : '') + '" data-act="auto-tab" data-v="runs">' +
-        L('ประวัติการรัน') + ' <span>' + S.autoRuns(pid).length + '</span></button>' +
-      '<button class="' + (st.tab === 'gallery' ? 'on' : '') + '" data-act="auto-tab" data-v="gallery">' + L('เทมเพลต') + '</button></div>';
+        L('ประวัติการรัน') + ' <span>' + S.autoRuns(pid).length + '</span></button></div>';
     if (st.tab === 'gallery') {
       h += global.Auto2.galleryHtml(pid, canEdit);
     } else if (st.tab === 'runs') {
@@ -4700,7 +4701,8 @@
         h += '<p class="opt-note">' + L('คุณดูได้อย่างเดียว คนที่แก้โปรเจกต์ได้เป็นคนสร้างและแก้อัตโนมัติ แต่สิ่งที่คุณทำกับงาน (เช่น แสดงความเห็น) ยังปลุกอัตโนมัติได้ และกดรันอัตโนมัติแบบ “กดรันเอง” ได้จากเมนูของงาน') + '</p>';
       }
     }
-    h += '<p class="opt-note au-note">' + I('alert', 12) + ' ' + L(AU_TIME_NOTE) + '</p>';
+    /* UX#13 — เรื่องเทคนิคพับไว้ใต้หัวข้อเดียว ไม่ให้เป็นแถบเตือนตลอดเวลา */
+    h += '<details class="au-limits"><summary>' + L('ข้อจำกัดของระบบอัตโนมัติ') + '</summary><p class="opt-note au-note">' + L(AU_TIME_NOTE) + '</p></details>';
     h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
     return h;
   }
@@ -4789,6 +4791,20 @@
   }
 
   function auSel(act, options, cur, d) { return optSelect(act, options, cur == null ? '' : String(cur), d); }
+  /* UX#13 — ตัวเลือก "เมื่อ" แบ่งกลุ่มแบบ Asana: งาน · วันที่ · คน · อนุมัติ · ฟอร์ม/เวลา (ทริกเกอร์ใหม่ที่ไม่อยู่ในกลุ่ม ตกไปกลุ่มงาน) */
+  var TRIG_GROUPS = [    ['งาน', ['added', 'moved', 'movedout', 'completed', 'subsdone', 'unblocked', 'field', 'tagadd', 'tagdel', 'attachment', 'comment']],
+    ['วันที่', ['due', 'start', 'approaching', 'overdue']],
+    ['คน', ['assignee', 'follower']],
+    ['อนุมัติ', ['approval']],
+    ['ฟอร์ม/เวลา', ['form', 'scheduled', 'manual']]  ];
+  function trigSelect(cur) {
+    var all = S.AUTO_TRIGGERS, seen = {}, h = '<select class="opt-select" data-act="ae-trig">';
+    var opt = function (x) { seen[x.id] = 1; return '<option value="' + esc(x.id) + '"' + (cur === x.id ? ' selected' : '') + '>' + esc(L(x.label)) + '</option>'; };
+    TRIG_GROUPS.forEach(function (g, gi) {
+      var xs = all.filter(function (x) { return g[1].indexOf(x.id) >= 0; });
+      if (gi === 0) xs = xs.concat(all.filter(function (x) { return TRIG_GROUPS.every(function (gg) { return gg[1].indexOf(x.id) < 0; }); }));
+      if (xs.length) h += '<optgroup label="' + esc(L(g[0])) + '">' + xs.map(opt).join('') + '</optgroup>';    });
+    return h + '</select>';  }
   function auUsers(withNone) {
     return S.orgPeople()
       .map(function (u) { return [u.id, u.name + (S.isAway(u.id) ? ' · ' + L('ไม่อยู่') : '')]; });
@@ -5047,7 +5063,7 @@
     if (global.Auto2) h += global.Auto2.previewHtml(pid, a);   // QA-B — สรุปเป็นประโยค
 
     h += '<div class="au-block"><div class="au-bh">' + L('เมื่อ') + '</div><div class="flt-line">' +
-      auSel('ae-trig', S.AUTO_TRIGGERS.map(function (x) { return [x.id, L(x.label)]; }), a.trigger.type, '') + '</div>' +
+      trigSelect(a.trigger.type) + '</div>' +
       '<div class="au-params">' + autoTrigParams(pid, a.trigger) + (global.Auto2 ? global.Auto2.trigParams(pid, a.trigger) : '') + '</div>' +
       (td.time ? '<p class="opt-note au-hint">' + I('alert', 12) + ' ' + L(AU_TIME_NOTE) + '</p>' : '') +
       (a.trigger.type === 'manual' ? '<p class="opt-note au-hint">' + L('กดรันได้จากเมนู ⋯ ของงาน หรือเลือกได้ถึง 50 งานแล้วกด “เพิ่มเติม → รันอัตโนมัติ”') + '</p>' : '') +
