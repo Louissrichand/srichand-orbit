@@ -2853,6 +2853,7 @@
     var h = '<h2>' + R.esc(t.name) + '</h2>';
     h += '<div class="task-menu">' +
       item('followup', 'plus', L('สร้างงานติดตามผล') + ' <kbd>Shift+Tab+F</kbd>') +
+      (canW ? item('task-tags', 'hash', L('แท็ก…')) : '') +
       item('dup-task', 'copy', L('คัดลอกงาน…')) +
       (canW ? item('merge-task', 'checkCircle', L('รวมเป็นงานซ้ำของ…')) : '') +
       (!canW ? '' : t.parentId
@@ -6692,6 +6693,8 @@
     pop.setAttribute('tabindex', '-1');
     pop.addEventListener('click', dpClick);
     pop.addEventListener('change', dpChange);
+    pop.addEventListener('change', dpRefresh);
+    pop.addEventListener('click', dpRefresh);
     pop.addEventListener('keydown', dpKey);
     pop.addEventListener('mouseover', dpOver);
     dpRender(true);
@@ -6719,10 +6722,12 @@
       h += '<button type="button" class="dp-d' + (dt.getMonth() !== dp.m ? ' out' : '') + (key === today ? ' today' : '') +
         '" data-dpd="' + key + '" tabindex="-1">' + dt.getDate() + '</button>';
     }
-    h += '</div><div class="dp-foot">';
+    h += '</div>';
+    if (cfg.tid && dp.open && S.task(cfg.tid)) h += '<div class="dp-extra">' + R.dpExtraHtml(S.task(cfg.tid), dp.open) + '</div>';
+    h += '<div class="dp-foot">';
     if (cfg.tid) {
-      h += '<button type="button" class="dp-ic" data-dpo="time" title="' + esc(L('เวลา')) + '" aria-label="' + esc(L('เวลา')) + '">' + I('clock', 15) + '</button>' +
-        '<button type="button" class="dp-ic" data-dpo="recur" title="' + esc(L('ทำซ้ำ')) + '" aria-label="' + esc(L('ทำซ้ำ')) + '">' + I('repeat', 15) + '</button>';
+      h += '<button type="button" class="dp-ic' + (dp.open === 'time' ? ' on' : '') + '" data-dpo="time" aria-pressed="' + (dp.open === 'time') + '" title="' + esc(L('เวลา')) + '" aria-label="' + esc(L('เวลา')) + '">' + I('clock', 15) + '</button>' +
+        '<button type="button" class="dp-ic' + (dp.open === 'recur' ? ' on' : '') + '" data-dpo="recur" aria-pressed="' + (dp.open === 'recur') + '" title="' + esc(L('ทำซ้ำ')) + '" aria-label="' + esc(L('ทำซ้ำ')) + '">' + I('repeat', 15) + '</button>';
     }
     h += '<span class="grow"></span><button type="button" class="dp-tx" data-dpt="1">' + esc(L('วันนี้')) + '</button>' +
       '<button type="button" class="dp-tx" data-dpc="1">' + esc(L('ล้าง')) + '</button></div>';
@@ -6775,6 +6780,12 @@
     dp.y = t.getFullYear(); dp.m = t.getMonth();
     dpRender();
   }
+  /** แถวเวลา/ทำซ้ำในตัวเลือกวันที่ แก้แล้ววาดซ้ำหลังตัวจัดการกลางบันทึกเสร็จ (ช่องเลขรอบโผล่/หาย) */
+  function dpRefresh(ev) {
+    var a = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if (!dp || !dp.open || !a) return;
+    setTimeout(function () { if (dp && dp.pop && document.body.contains(dp.pop)) dpRender(); }, 0);
+  }
   function dpClick(ev) {
     ev.stopPropagation();
     var t = ev.target.closest ? ev.target.closest('button') : null;
@@ -6789,11 +6800,10 @@
     else if (d.dpc) { var single = !dp.cfg.range; dpApply(single ? { due: null } : { start: null, due: null }); if (single) closePops(); }
     else if (d.dpt) { var td = S.today(), tp = dpParts(td); dp.y = tp.y; dp.m = tp.m; dpPick(td); }
     else if (d.dpo) {
-      var tid = dp.cfg.tid;
-      closePops();
-      state.dwMore = true;         // เวลา/ทำซ้ำอยู่ในแผงงาน (ช่องเพิ่มเติม) — เปิดให้เลย
-      openTask(tid);
-      renderDrawer();
+      /* เวลา/ทำซ้ำเปิดเป็นแถวในตัวเลือกวันที่เอง (เหมือน Asana) ไม่ต้องกลับไปแผงงาน */
+      if (dp.cfg.tid && state.openTaskId !== dp.cfg.tid) { var keep = dp; openTask(dp.cfg.tid); dp = keep; }   // ตัวจัดการเวลา/ทำซ้ำทำงานกับงานที่เปิดในแผง
+      dp.open = dp.open === d.dpo ? null : d.dpo;
+      dpRender(true);
     }
   }
   function dpChange(ev) {
@@ -8829,7 +8839,7 @@
       'pick-assignee', 'set-assignee', 'pick-priority', 'set-priority', 'set-approval',
       'add-dependency', 'do-add-dependency', 'remove-dependency', 'g-del-dep', 'g-dep-pop', 'g-dep-type',
       'add-attachment', 'remove-attachment',
-      'add-tag', 'remove-tag',
+      'add-tag', 'remove-tag', 'task-tags',
       'edit-cell', 'dp-open', 'cell-set-assignee', 'cell-set-option', 'cell-toggle-option',
       'dw-field-multi', 'dw-clear-dates'
     ]);
@@ -10201,6 +10211,16 @@
         if (c) { openTask(c.id); toast(L('คัดลอกงานแล้ว'), L('ย้อนกลับ'), 'undo'); }   // Sprint 1B — ถูกปฏิเสธ = ไม่บอกว่าสำเร็จ
         break;
       }
+      case 'task-tags': {
+        /* แท็กย้ายออกจากแผงงานมาอยู่ในเมนู ⋯ — ปิดเมนูแล้วเปิดตัวเลือกแท็กเดิมที่ปุ่มเมนูของแผง */
+        closeModal();
+        var tgAnchor = (state.openTaskId === id && $drawer && $drawer.querySelector('[data-act="task-menu"]')) ||
+          document.querySelector('[data-act="task-menu"]') || document.body;
+        openPop(tgAnchor, tagMenu(id, ''));
+        var tqj = document.getElementById('tagQ');
+        if (tqj) tqj.focus();
+        break;
+      }
       case 'followup': openModal(followUpModal(id)); break;
       case 'do-followup': {
         var fuName = ((document.getElementById('fuName') || {}).value || '').trim();
@@ -10609,8 +10629,9 @@
         break;
       }
       case 'dw-pmore':
-        state.dwPMore = state.dwPMore || {};
-        state.dwPMore[projectId] = !state.dwPMore[projectId];
+        var fom = JSON.parse(JSON.stringify(S.pref('dwFldOpen') || {}));
+        fom[projectId] = !fom[projectId];
+        S.setPref('dwFldOpen', fom);
         renderDrawer();
         break;
       case 'dw-fsearch': {

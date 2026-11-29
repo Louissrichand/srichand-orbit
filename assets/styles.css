@@ -6108,3 +6108,10 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
 @media (max-width: 720px) {
   .dw-pk { flex-basis: 40%; }
 }
+
+/* Panel 2 */
+.dp-pop .dp-extra { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.dp-pop .dp-extra .fld { display: block; margin: 0; }
+.dp-pop .dp-extra .fld > label { display: none; }
+.pop .dp-ic.on { background: var(--bg-soft, rgba(127,127,127,.15)); color: var(--accent, inherit); }
+.dw-pmore .dw-tip { color: var(--fg-faint); margin-left: 4px; font-size: 12px; }

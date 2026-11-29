@@ -2893,6 +2893,11 @@
     'ตั้งค่าเริ่มต้นของมุมมอง': 'Set view default',
     'ตั้งตัวกรอง เรียง จัดกลุ่มให้ถูกใจ แล้วกด “บันทึกเป็นแท็บใหม่…” ถ้าต้องการแท็บแยก แท็บจะขึ้นต่อท้ายแท็บของโปรเจกต์ให้ทุกคนใช้':
       'Set up filters, sorting and grouping, then press “Save as new tab…” if you want a separate tab — it appears after the project tabs for everyone.',
+    // Panel 2
+    'แสดงอีก {n} ช่อง': 'Show {n} more', 'ซ่อนช่องที่ว่าง': 'Hide empty fields',
+    'แสดงช่องที่มีค่า ตั้งเป็นสำคัญ ต้องกรอกก่อนเสร็จ หรือเป็นความสำคัญ ที่เหลือซ่อนไว้ก่อน':
+      'Shown by default: fields with a value, marked important, required before completing, or Priority. The rest are hidden.',
+    'แท็ก…': 'Tags…',
     // Panel
     'ความเชื่อมโยง': 'Dependencies', 'เวลา': 'Time', 'รองานนี้': 'Blocking this task',
     'ล้างวันที่': 'Clear dates', 'ล้างวันที่แล้ว': 'Dates cleared',

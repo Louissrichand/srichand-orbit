@@ -4708,6 +4708,61 @@
       global.RichText.toHtml(md || '', { editable: true }) + '</div></div>';
   }
 
+  /** แถวเวลา/ทำซ้ำที่อยู่ในตัวเลือกวันที่ (เดิมเป็นแถวในแผงงาน) */
+  function dpExtraHtml(t, kind) {
+    var h = '', canW = S.can('write', t.id);
+    if (kind === 'time') {
+      h += '<div class="fld"><label>' + L('เวลา') + '</label><div class="val fld-inline">' +
+        '<input class="inp" type="time" data-act="edit-starttime" value="' + esc(t.startTime || '') +
+        '" style="flex:0 0 110px" title="' + esc(L('เวลาเริ่ม (ไม่บังคับ)')) + '">' +
+        '<span class="recur-every">–</span>' +
+        '<input class="inp" type="time" data-act="edit-duetime" value="' + esc(t.dueTime || '') +
+        '" style="flex:0 0 110px" title="' + esc(L('เวลาส่ง (ไม่บังคับ)')) + '"></div></div>';
+    }
+    if (kind === 'recur') {
+      var rc = t.recur;
+      h += '<div class="fld"><label>' + L('ทำซ้ำ') + '</label><div class="val">' +
+        '<div class="fld-inline"><select class="inp" data-act="edit-recur" style="flex:1 1 150px"><option value="">' +
+        L('ไม่ทำซ้ำ') + '</option>';
+      S.RECUR_FREQ.forEach(function (x) {
+        h += '<option value="' + x.id + '"' +
+          (rc && rc.freq === x.id ? ' selected' : '') + '>' + esc(L(x.label)) + '</option>';
+      });
+      h += '</select>';
+      if (rc) {
+        var unitL = { daily: 'วัน', weekly: 'สัปดาห์', monthly: 'เดือน', yearly: 'ปี', after: 'วัน' }[rc.freq];
+        h += '<span class="recur-every">' + (rc.freq === 'after' ? '' : L('ทุก')) + '</span>' +
+          '<input class="inp" type="number" min="1" max="365" data-act="edit-recur-n" value="' +
+          (rc.interval || 1) + '" style="flex:0 0 64px" title="' + L('ทุกกี่รอบ') + '">' +
+          '<span class="recur-every">' + L(unitL) + '</span>';
+      }
+      h += '</div>';
+      if (rc && rc.freq === 'weekly') {
+        /* เลือกได้หลายวัน ไม่เลือกเลย = วันเดียวกับกำหนดส่งเดิม */
+        var dn = DOW(), ws = weekStart();
+        h += '<div class="recur-days">';
+        for (var di = 0; di < 7; di++) {
+          var dd = (di + ws) % 7;
+          var onD = (rc.days || []).indexOf(dd) >= 0;
+          h += '<button class="recur-day' + (onD ? ' on' : '') + '" data-act="recur-day" data-d="' + dd +
+            '" aria-pressed="' + onD + '"' + (canW ? '' : ' disabled') + '>' + esc(dn[dd]) + '</button>';
+        }
+        h += '</div>';
+      }
+      if (rc) {
+        var nx = S.nextOccurrence(t);
+        h += '<div class="fld-hint recur-hint">' +
+          (rc.freq === 'after'
+            ? L('ทำเสร็จแล้วจะสร้างรอบใหม่ ครบกำหนดอีก {n} วันนับจากวันที่ทำเสร็จ', { n: rc.interval || 1 })
+            : L('รอบถัดไปครบกำหนด {d}', { d: fmtDate(nx) })) +
+          (canW ? '<button class="as-link" data-act="stop-recur" data-id="' + esc(t.id) + '">' +
+          L('หยุดทำซ้ำ') + '</button>' : '') + '</div>';
+      }
+      h += '</div></div>';
+    }
+    return h;
+  }
+
   function drawer(taskId, opts) {
     var t = S.task(taskId);
     if (!t) return '';
@@ -4902,8 +4957,6 @@
      */
     var more = !!(opts && opts.moreFields);
     /* เวลาเริ่มกับเวลาส่งโผล่คู่กัน — งานที่มีเวลาส่งมักมีเวลาเริ่ม (ประชุม ถ่ายทำ ไลฟ์) */
-    var showTime  = more || !!t.dueTime || !!t.startTime;
-    var showRecur = more || !!t.recur;
 
     /* แถวเดียวแบบ Asana: วงกลมปฏิทิน + ช่วงวันที่ + ✕ ล้างทั้งคู่ — กดแล้วเปิดตัวเลือกช่วงวันที่ (เวลา/ทำซ้ำอยู่ท้ายตัวเลือก) */
     var hasDates = !!(t.startOn || t.dueOn);
@@ -4916,70 +4969,6 @@
       (hasDates && canW ? '<button type="button" class="dw-dclear" data-act="dw-clear-dates" data-id="' + esc(t.id) +
         '" title="' + esc(L('ล้างวันที่')) + '" aria-label="' + esc(L('ล้างวันที่')) + '">' + I('close', 12) + '</button>' : '') +
       '</div></div>';
-
-    if (showTime) {
-      h += '<div class="fld"><label>' + L('เวลา') + '</label><div class="val fld-inline">' +
-        '<input class="inp" type="time" data-act="edit-starttime" value="' + esc(t.startTime || '') +
-        '" style="flex:0 0 110px" title="' + esc(L('เวลาเริ่ม (ไม่บังคับ)')) + '">' +
-        '<span class="recur-every">–</span>' +
-        '<input class="inp" type="time" data-act="edit-duetime" value="' + esc(t.dueTime || '') +
-        '" style="flex:0 0 110px" title="' + esc(L('เวลาส่ง (ไม่บังคับ)')) + '"></div></div>';
-    }
-
-    if (showRecur) {
-      var rc = t.recur;
-      h += '<div class="fld"><label>' + L('ทำซ้ำ') + '</label><div class="val">' +
-        '<div class="fld-inline"><select class="inp" data-act="edit-recur" style="flex:1 1 150px"><option value="">' +
-        L('ไม่ทำซ้ำ') + '</option>';
-      S.RECUR_FREQ.forEach(function (x) {
-        h += '<option value="' + x.id + '"' +
-          (rc && rc.freq === x.id ? ' selected' : '') + '>' + esc(L(x.label)) + '</option>';
-      });
-      h += '</select>';
-      if (rc) {
-        var unitL = { daily: 'วัน', weekly: 'สัปดาห์', monthly: 'เดือน', yearly: 'ปี', after: 'วัน' }[rc.freq];
-        h += '<span class="recur-every">' + (rc.freq === 'after' ? '' : L('ทุก')) + '</span>' +
-          '<input class="inp" type="number" min="1" max="365" data-act="edit-recur-n" value="' +
-          (rc.interval || 1) + '" style="flex:0 0 64px" title="' + L('ทุกกี่รอบ') + '">' +
-          '<span class="recur-every">' + L(unitL) + '</span>';
-      }
-      h += '</div>';
-      if (rc && rc.freq === 'weekly') {
-        /* เลือกได้หลายวัน ไม่เลือกเลย = วันเดียวกับกำหนดส่งเดิม */
-        var dn = DOW(), ws = weekStart();
-        h += '<div class="recur-days">';
-        for (var di = 0; di < 7; di++) {
-          var dd = (di + ws) % 7;
-          var onD = (rc.days || []).indexOf(dd) >= 0;
-          h += '<button class="recur-day' + (onD ? ' on' : '') + '" data-act="recur-day" data-d="' + dd +
-            '" aria-pressed="' + onD + '"' + (canW ? '' : ' disabled') + '>' + esc(dn[dd]) + '</button>';
-        }
-        h += '</div>';
-      }
-      if (rc) {
-        var nx = S.nextOccurrence(t);
-        h += '<div class="fld-hint recur-hint">' +
-          (rc.freq === 'after'
-            ? L('ทำเสร็จแล้วจะสร้างรอบใหม่ ครบกำหนดอีก {n} วันนับจากวันที่ทำเสร็จ', { n: rc.interval || 1 })
-            : L('รอบถัดไปครบกำหนด {d}', { d: fmtDate(nx) })) +
-          (canW ? '<button class="as-link" data-act="stop-recur" data-id="' + esc(t.id) + '">' +
-          L('หยุดทำซ้ำ') + '</button>' : '') + '</div>';
-      }
-      h += '</div></div>';
-    }
-
-    /* ความเชื่อมโยง — ทางเข้ากระชับแบบ Asana (รายละเอียดเต็มอยู่หัวข้อ "ลำดับก่อนหลัง" ด้านล่าง) */
-    var depBtns = '';
-    blockedBy.slice(0, 2).forEach(function (x) {
-      depBtns += '<span class="chip dw-depchip" data-act="open-task" data-id="' + esc(x.task.id) + '" title="' +
-        esc(L('รองานนี้')) + '"><span class="dot" style="background:' + (x.task.completed ? 'var(--ok)' : 'var(--danger)') +
-        '"></span>' + esc(x.task.name) + '</span>';
-    });
-    if (blockedBy.length > 2) depBtns += '<span class="chip dw-depchip">+' + (blockedBy.length - 2) + '</span>';
-    if (blocks.length) depBtns += '<span class="dw-depnote">' + esc(L('กำลังบล็อก {n} งาน', { n: blocks.length })) + '</span>';
-    h += '<div class="fld dw-deps"><label>' + L('ความเชื่อมโยง') + '</label><div class="val fld-inline">' + depBtns +
-      (canW ? '<button class="dw-addlink" data-act="add-dependency" data-id="' + esc(t.id) + '">' +
-        L('เพิ่มความเชื่อมโยง') + '</button>' : (depBtns ? '' : '<span class="dw-empty">—</span>')) + '</div></div>';
 
     // โปรเจกต์ (multi-homing) — หัวข้อ + บล็อกฟิลด์ของแต่ละโปรเจกต์ แบบ Asana
     var priv = S.isPrivate(t.id);
@@ -5027,32 +5016,43 @@
             '" data-project="' + esc(pid) + '" title="' + esc(L('เอางานออกจากโปรเจกต์นี้')) + '">' + I('close', 12) + '</button>' : '') +
           '</div>';
         if (!closed) {
-          /* แถวของโปรเจกต์นี้: ความสำคัญ (ถ้าโปรเจกต์ใช้) แล้วตามด้วยฟิลด์กำหนดเอง */
+          /* ซ่อนช่องที่ไม่สำคัญไว้ก่อน (แบบ Asana "แสดงอีก N ช่อง") — แสดงเมื่อ มีค่าในงานนี้ / ตั้งเป็นสำคัญ /
+           * อยู่ในรายการที่ต้องกรอกก่อนเสร็จ / เป็นความสำคัญที่โปรเจกต์ใช้ ไม่เข้าเลยก็โชว์ 3 ช่องแรก
+           * จำสถานะกาง/พับแยกตามโปรเจกต์ ต่อผู้ใช้ (ค่ากำหนดในเครื่อง) */
           var rows = [];
           if (S.projectUsesPriority(pj)) {
             var prx = prio(t.priority);
-            rows.push({ name: L('ความสำคัญ'), icon: 'flag', html: '<div class="picker"><button class="picker-btn" data-act="pick-priority"' +
+            rows.push({ core: true, name: L('ความสำคัญ'), icon: 'flag', html: '<div class="picker"><button class="picker-btn" data-act="pick-priority"' +
               (canW ? '' : ' disabled') + '><span class="swatch" style="width:9px;height:9px;border-radius:50%;display:inline-block;background:' +
               prx.color + '"></span><span>' + L(prx.label) + '</span></button></div>' });
           }
+          var reqIds = pj.requiredFields || [];
           pj.fields.forEach(function (f) {
             var ft = S.FIELD_TYPES.filter(function (z) { return z.id === f.type; })[0];
-            rows.push({ name: f.name, desc: f.desc, icon: ft ? ft.icon : 'text', html: fieldInput(f) });
+            var fv = S.fieldValue(t.id, f.id);
+            var hasV = !(fv == null || fv === '' || (Array.isArray(fv) && !fv.length));
+            rows.push({ core: hasV || !!f.important || reqIds.indexOf(f.id) >= 0, name: f.name, desc: f.desc,
+              icon: ft ? ft.icon : 'text', html: fieldInput(f) });
           });
-          var lim = 5, showAll = !!pMore[pid] || rows.length <= lim;
+          if (!rows.some(function (r) { return r.core; })) rows.slice(0, 3).forEach(function (r) { r.core = true; });
+          var nHidden = rows.filter(function (r) { return !r.core; }).length;
+          var openMap = S.pref('dwFldOpen') || {};
+          var showAll = !!openMap[pid] || !nHidden || fsOn;
           if (!rows.length) {
             h += '<div class="dw-pnone">' + esc(L('โปรเจกต์นี้ยังไม่มีฟิลด์')) + '</div>';
           } else {
             h += '<div class="dw-ptable">';
-            rows.forEach(function (r, i) {
-              h += '<div class="dw-prow' + (i >= lim && !showAll ? ' dw-hide' : '') + '" data-name="' + esc(String(r.name).toLowerCase()) + '">' +
+            rows.forEach(function (r) {
+              h += '<div class="dw-prow' + (!r.core && !showAll ? ' dw-hide' : '') + '" data-name="' + esc(String(r.name).toLowerCase()) + '">' +
                 '<div class="dw-pk" title="' + esc(r.desc || r.name) + '">' + I(r.icon, 14) + '<span>' + esc(r.name) + '</span></div>' +
                 '<div class="dw-pv">' + r.html + '</div></div>';
             });
             h += '</div>';
-            if (rows.length > lim) {
-              h += '<button class="dw-pmore" data-act="dw-pmore" data-project="' + esc(pid) + '">' +
-                (showAll ? esc(L('แสดงน้อยลง')) : esc(L('แสดงเพิ่มอีก {n}', { n: rows.length - lim }))) + '</button>';
+            if (nHidden) {
+              h += '<button class="dw-pmore" data-act="dw-pmore" data-project="' + esc(pid) + '" title="' +
+                esc(L('แสดงช่องที่มีค่า ตั้งเป็นสำคัญ ต้องกรอกก่อนเสร็จ หรือเป็นความสำคัญ ที่เหลือซ่อนไว้ก่อน')) + '">' +
+                (showAll ? esc(L('ซ่อนช่องที่ว่าง')) : esc(L('แสดงอีก {n} ช่อง', { n: nHidden }))) +
+                ' <span class="dw-tip" aria-hidden="true">ⓘ</span></button>';
             }
           }
         }
@@ -5061,20 +5061,6 @@
       h += '</div>';
     }
 
-
-    // แท็ก
-    /* แก้งานไม่ได้และไม่มีแท็ก = ไม่ต้องมีแถวว่างที่มีแต่หัวข้อ */
-    if (canW || t.tags.length) {
-      h += '<div class="fld"><label>' + L('แท็ก') + '</label><div class="val" style="padding-top:5px">';
-      t.tags.forEach(function (tg) {
-        h += '<span class="chip tag" style="margin:0 5px 5px 0"><button class="tag-go" data-act="go-tag" data-tag="' +
-          esc(tg) + '" title="' + L('ดูงานทั้งหมดที่มีแท็กนี้') + '">' + esc(tg) + '</button>' +
-          (canW ? '<button data-act="remove-tag" data-id="' + esc(t.id) + '" data-tag="' + esc(tg) +
-          '" title="' + L('เอาแท็กออก') + '">' + I('close', 13) + '</button>' : '') + '</span>';
-      });
-      h += (canW ? '<button class="btn btn-sm btn-ghost" data-act="add-tag" data-id="' + esc(t.id) +
-        '">+ ' + L('แท็ก') + '</button>' : '') + '</div></div>';
-    }
 
     /* ---- ฟิลด์กำหนดเอง แยกกลุ่มตามโปรเจกต์ ----
      *
@@ -5151,14 +5137,12 @@
      * ถ้าไม่มีอะไรถูกซ่อนก็ไม่ต้องมีปุ่ม จะได้ไม่มีปุ่มที่กดแล้วไม่มีอะไรเปลี่ยน */
     var hiddenFields = 0;
     if (!more) {
-      if (!t.dueTime && !t.startTime) hiddenFields++;
-      if (!t.recur) hiddenFields++;
       if (t.followers.length <= 1) hiddenFields++;
     }
     if (hiddenFields) {
       h += '<button class="dw-morefields" data-act="dw-more-fields">' +
         I('chevronDown', 13) + L('แสดงฟิลด์เพิ่มเติม ({n})', { n: hiddenFields }) + '</button>';
-    } else if (more) {
+    } else if (more && t.followers.length <= 1) {
       h += '<button class="dw-morefields" data-act="dw-more-fields">' +
         I('chevronRight', 13) + L('ซ่อนฟิลด์ที่ไม่ได้ใช้') + '</button>';
     }
@@ -6544,7 +6528,7 @@
     fmtDate: fmtDate, fmtWhen: fmtWhen, fmtExact: fmtExact, whenTag: whenTag,
     yearTag: yearTag, dateParams: dateParams, labelParams: labelParams, localizeIso: localizeIso, notifText: notifText,   // Sprint 1C
     prio: prio, taskType: taskType, approvalState: approvalState,
-    projectState: projectState, recurLabel: recurLabel,
+    projectState: projectState, recurLabel: recurLabel, dpExtraHtml: dpExtraHtml,
     MON: MON, MONF: MONF, DOW: DOW, DOWR: DOWR, weekStart: weekStart, YR: YR, ICON: ICON,
     TAB_IDS: TAB_IDS, projectTabs: projectTabs, ZOOMS: ZOOMS, ROW_H: ROW_H,
 
