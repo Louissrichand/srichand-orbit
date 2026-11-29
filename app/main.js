@@ -1364,6 +1364,8 @@
   };
 
   function renderDrawer() {
+    /* UX#3 — จอ < 1440 เปิดแผงงาน = แถบข้ายยุบเหลือราง (ชั่วคราว ไม่จำ) ปิดแผงแล้วกลับมาเหมือนเดิม */
+    document.body.classList.toggle('sb-auto', !!(state.openTaskId && S.task(state.openTaskId)) && global.innerWidth < 1440);
     if (state.openTaskId && S.task(state.openTaskId)) {
       var keep = captureEditor();
       var body = $drawer.querySelector('.dw-body');
@@ -3192,6 +3194,44 @@
     try { global.localStorage.setItem('orbit.sbCollapsed', on ? '1' : ''); } catch (e) { /* ไม่มีที่เก็บก็ไม่จำ */ }
   }
   try { if (global.localStorage.getItem('orbit.sbCollapsed') === '1') document.body.classList.add('sb-collapsed'); } catch (e) { /* ไม่เป็นไร */ }
+
+  /* UX#3 — ลากขอบขวาของแถบข้ายปรับความกว้าง 200–320px (แบบ Asana) จำไว้ในเบราว์เซอร์นี้ ดับเบิลคลิก = ค่าเริ่มต้น */
+  (function sbResize() {
+    var root = document.documentElement, sb = document.getElementById('sidebar');
+    function setW(w) { if (w) root.style.setProperty('--sb-user-w', w + 'px'); else root.style.removeProperty('--sb-user-w'); }
+    try { var w0 = +global.localStorage.getItem('orbit.sbW'); if (w0 >= 200 && w0 <= 320) setW(w0); } catch (e) { /* ไม่เป็นไร */ }
+    if (!sb) return;
+    function ensure() {
+      if (sb.querySelector(':scope > .sb-resize')) return;
+      var h = document.createElement('div');
+      h.className = 'sb-resize';
+      h.title = L('ลากเพื่อปรับความกว้าง');
+      sb.appendChild(h);
+    }
+    new MutationObserver(ensure).observe(sb, { childList: true });
+    ensure();
+    sb.addEventListener('dblclick', function (e) {
+      if (!e.target.classList.contains('sb-resize')) return;
+      setW(0);
+      try { global.localStorage.removeItem('orbit.sbW'); } catch (er) { /* ไม่เป็นไร */ }
+    });
+    sb.addEventListener('mousedown', function (e) {
+      var h = e.target;
+      if (!h.classList || !h.classList.contains('sb-resize')) return;
+      e.preventDefault();
+      var rail = sb.querySelector('.sb-rail'), off = sb.getBoundingClientRect().left + (rail ? rail.offsetWidth : 0), last = 0;
+      h.classList.add('drag');
+      function mv(ev) { last = Math.max(200, Math.min(320, Math.round(ev.clientX - off))); setW(last); }
+      function up() {
+        h.classList.remove('drag');
+        document.removeEventListener('mousemove', mv);
+        document.removeEventListener('mouseup', up);
+        if (last) { try { global.localStorage.setItem('orbit.sbW', String(last)); } catch (er) { /* ไม่เป็นไร */ } }
+      }
+      document.addEventListener('mousemove', mv);
+      document.addEventListener('mouseup', up);
+    });
+  })();
 
   /** เมนูปุ่ม + ท้ายหัวตาราง — เปิดปิดคอลัมน์ และเพิ่มฟิลด์ใหม่ */
   function colMenu() {
@@ -15567,6 +15607,9 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     /* ลิงก์ตรงไปที่งาน #/task/t_xxx อ่านด้วย readHash ไม่ได้ จึงต้องดูจาก hash ดิบ
      * เป็นรูปแบบที่คนคัดลอกส่งกันมากที่สุด ห้ามโดนค่าเริ่มต้นเบียดตก */
     if ((global.location.hash || '').indexOf('#/task/') === 0) return true;
+    /* UX#15 — ลิงก์ที่ระบุหน้า (#/inbox #/mytasks …) = ไปหน้านั้นเสมอ หน้าเริ่มต้นใช้เฉพาะ URL ไม่มี hash หรือ #/home */
+    var hh = (global.location.hash || '').replace(/[?].*$/, '');
+    if (hh && hh !== '#' && hh !== '#/' && hh !== '#/home') return true;
     if (!parsed) return false;
     if (parsed.taskId) return true;
     return ['project', 'portfolio', 'search', 'profile', 'tag', 'form', 'team', 'goal'].concat(EXT.deep).indexOf(parsed.route.type) >= 0;

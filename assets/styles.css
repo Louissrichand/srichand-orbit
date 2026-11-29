@@ -6020,9 +6020,10 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
  * อ้างอิงภาพ Asana (px ภาพ ÷ 1.25 = CSS px): แถบข้าย 78+420 → 62+336 · แถวเมนู 40 → 32 ·
  * หัวโปรเจกต์ 26 → 21 · แถบแท็บ ~16 → 14 · แถวตาราง 45 → 36 · หัวตาราง 60 → 48 · อวาตาร์ 28 → 22 · แท่ง Gantt 28 → 22
  * (แถว Gantt คง 34px เพราะตำแหน่งแท่งคำนวณใน JS) */
-:root { --sidebar-w: clamp(228px, 21.9vw, 336px); --rail-w: 64px; }
-.sb-rail-btn { width: 60px; }
-.sb-rail-lbl { max-width: 60px; }
+/* UX#3 — แถบข้าย 240 + ราง 56 (เดิม 336 + 64 = 400 กินที่งาน) ลากขอบปรับได้ 200–320 จำไว้ในเบราว์เซอร์ */
+:root { --sidebar-w: var(--sb-user-w, 240px); --rail-w: 56px; }
+.sb-rail-btn { width: 56px; font-size: 12px; }
+.sb-rail-lbl { max-width: 54px; }
 .sb-item { min-height: 32px; padding: 5px 12px; gap: 12px; }
 .sb-section { padding: 4px 10px; }
 .sb-label { padding: 14px 12px 4px; }
@@ -6292,3 +6293,13 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
 .check { width: 20px; height: 20px; flex-basis: 20px; position: relative; }
 .check::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
 .check.milestone::before { border-radius: 4px; }
+/* UX#3 — มือจับลากปรับความกว้าง + ยุบเป็นรางเองตอนเปิดแผงงานบนจอ < 1440 */
+.sidebar { position: relative; }
+.sb-resize { position: absolute; top: 0; right: -3px; width: 6px; height: 100%; cursor: col-resize; z-index: 5; }
+.sb-resize:hover, .sb-resize.drag { background: var(--accent); opacity: .5; }
+@media (min-width: 861px) {
+  body.sb-auto .sidebar { display: flex; width: var(--rail-w); flex-basis: var(--rail-w); }
+  body.sb-auto .sb-panel, body.sb-auto .sb-resize, body.sb-collapsed .sb-resize { display: none; }
+  body.sb-auto .sb-rail { border-right: 0; }
+}
+@media (max-width: 860px) { .sb-resize { display: none; } }
