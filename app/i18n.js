@@ -2909,7 +2909,9 @@
     'โปรเจกต์นี้ยังไม่มีฟิลด์': 'This project has no fields yet',
     'เวลาส่ง (ไม่บังคับ)': 'Due time (optional)',
     'ใช้ฟิลด์ความสำคัญในโปรเจกต์นี้': 'Use the Priority field in this project',
-    'ตั้งค่าฟิลด์ความสำคัญของโปรเจกต์': 'Changed the project Priority field setting'
+    'ตั้งค่าฟิลด์ความสำคัญของโปรเจกต์': 'Changed the project Priority field setting',
+    // Subtasks
+    'ชื่องานย่อย — พิมพ์ @ชื่อ วันที่ ได้': 'Subtask name — you can type @name date'
   };
 
   /* ข้อความที่เก็บไว้ในบันทึก/การแจ้งเตือนเก่าเป็นคีย์ไทยเดิมที่เรียกเซกชันว่า "คอลัมน์"

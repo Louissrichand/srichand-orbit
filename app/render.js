@@ -1551,7 +1551,7 @@
    * เส้นลำดับก่อนหลังเป็นสีแดงทึบเมื่อวันชนกัน (งานถัดไปเริ่มก่อนงานก่อนหน้าเสร็จ) */
 
   var ZOOMS = { day: 28, week: 12, month: 4 };
-  var ROW_H = 34;
+  var ROW_H = 36;   // = G_ROW ของ Gantt (gantt.js โหลดทีหลัง จึงใส่เลขตรง ๆ)
 
   /** วันชนกันไหม ตามชนิดความสัมพันธ์ (FS SS FF SF) */
   function depConflict(pred, succ, type) {
@@ -5163,6 +5163,93 @@
         : '<span class="rte-none">' + L('ไม่มีรายละเอียด') + '</span>') + '</div>';
     }
 
+    // งานย่อย
+    /* เรียง กรอง และซ่อนที่เสร็จแล้ว — เป็นความชอบของคนดู เก็บในหน่วยความจำ (main.js) ไม่ลงข้อมูล
+     * งานแม่ที่มีงานย่อยหลายสิบชิ้น ถ้าเห็นทุกชิ้นปนกัน จะหาของที่ยังค้างอยู่ไม่เจอ */
+    var sv = (opts && opts.subView) || {};
+    var subAll = subs;
+    if (sv.hideDone) subs = subs.filter(function (s) { return !s.completed; });
+    if (sv.mine) subs = subs.filter(function (s) { return s.assigneeId === S.db.currentUserId; });
+    if (sv.sort && sv.sort !== 'manual') {
+      subs = S.sortItems(subs.map(function (s) { return { task: s }; }), sv.sort, 'asc')
+        .map(function (x) { return x.task; });
+    }
+    var outside = S.subtasksOutside(t.id);
+    var outsideIds = {};
+    outside.forEach(function (s) { outsideIds[s.id] = true; });
+    h += '<div class="dw-sec-title">' + L('งานย่อย') + ' <span style="color:var(--fg-faint)">' +
+      subAll.filter(function (s) { return s.completed; }).length + '/' + subAll.length + '</span>';
+    if (subAll.length) {
+      h += '<span class="sub-tools">' +
+        '<select class="sub-sort" data-act="sub-sort" title="' + L('เรียงงานย่อย') + '">' +
+        [['manual', 'ลำดับเดิม'], ['due', 'กำหนดส่ง'], ['name', 'ชื่อ ก-ฮ'], ['assignee', 'ผู้รับผิดชอบ'],
+         ['priority', 'ความสำคัญ']].map(function (o) {
+          return '<option value="' + o[0] + '"' + ((sv.sort || 'manual') === o[0] ? ' selected' : '') + '>' +
+            esc(L(o[1])) + '</option>';
+        }).join('') + '</select>' +
+        '<button class="sub-tog' + (sv.mine ? ' on' : '') + '" data-act="sub-mine" aria-pressed="' + !!sv.mine +
+        '" title="' + L('เฉพาะงานย่อยของฉัน') + '">' + I('users', 13) + '</button>' +
+        '<button class="sub-tog' + (sv.hideDone ? ' on' : '') + '" data-act="sub-hide-done" aria-pressed="' +
+        !!sv.hideDone + '" title="' + (sv.hideDone ? L('แสดงงานย่อยที่เสร็จแล้ว') : L('ซ่อนงานย่อยที่เสร็จแล้ว')) +
+        '">' + I('checkCircle', 13) + '</button></span>';
+    }
+    h += '</div>';
+    if (outside.length) {
+      h += '<div class="sub-warn">' + I('alert', 14) + '<span class="grow">' +
+        L('งานย่อย {n} งานอยู่นอกช่วงวันของงานนี้', { n: outside.length }) + '</span>' +
+        (S.can('write', t.id) ? '<button class="as-link" data-act="fit-parent-dates" data-id="' + esc(t.id) + '">' +
+          L('จัดวันงานหลักให้ครอบงานย่อย') + '</button>' : '') + '</div>';
+    } else if (subAll.some(function (s) { return s.startOn || s.dueOn; }) && S.can('write', t.id) &&
+               !(t.startOn || t.dueOn)) {
+      h += '<div class="sub-warn soft"><span class="grow">' + L('งานนี้ยังไม่มีวัน แต่งานย่อยมีแล้ว') +
+        '</span><button class="as-link" data-act="fit-parent-dates" data-id="' + esc(t.id) + '">' +
+        L('จัดวันงานหลักให้ครอบงานย่อย') + '</button></div>';
+    }
+    if (subAll.length && !subs.length) {
+      h += '<div class="sub-none">' + L('ไม่มีงานย่อยที่ตรงกับตัวกรอง') + '</div>';
+    }
+    /* งานย่อยเป็นงานเต็มรูปแบบ ไม่ใช่รายการติ๊กเฉย ๆ
+     * กดที่ชื่อแล้วเปิดแผงรายละเอียดของมันเองซึ่งมีทุกอย่างเหมือนงานปกติ
+     *
+     * ส่วนวันกับผู้รับผิดชอบ ตั้งได้จากแถวนี้เลยโดยไม่ต้องเปิดเข้าไป
+     * เพราะสองอย่างนี้คือสิ่งที่ต้องกรอกทันทีหลังแตกงานย่อยออกมา
+     * ถ้าบังคับให้เปิดเข้าไปทีละอัน การแตกงานสิบชิ้นจะกลายเป็นการเปิดปิดสิบรอบ */
+    subs.forEach(function (s) {
+      var when = s.dueOn || s.startOn;
+      /* สิทธิ์ของงานย่อยตามงานต้นทาง แต่คนที่ถูกมอบงานย่อยโดยตรงแก้งานย่อยของตัวเองได้ จึงตรวจรายแถว
+       * แก้ไม่ได้ = วัน/ผู้รับผิดชอบเป็นป้ายเฉย ๆ ไม่มีปุ่มลบ (เดิมกดได้แล้วโดนปฏิเสธ หรือแย่กว่านั้นคือแก้ได้จริง) */
+      var canWS = S.can('write', s.id);
+      var whenHtml = I('calendar', 13) + (when ? '<span>' + esc(fmtDate(when)) + '</span>' : '');
+      var whoTip = s.assigneeId ? esc((S.user(s.assigneeId) || {}).name || '') : L('มอบหมายงานย่อยนี้');
+      h += '<div class="sub-row' + (s.completed ? ' done' : '') + '" data-subid="' + esc(s.id) + '"' + (canWS && (sv.sort || 'manual') === 'manual' ? ' draggable="true"' : '') + '>' +
+        (canWS ? '<span class="sub-grip" aria-hidden="true">' + I('grip', 12) + '</span>' : '') +
+        (canWS ? checkbox(s) : checkbox(s).replace('<button ', '<button disabled ')) +
+        '<span class="nm" data-act="' + (canWS ? 'sub-edit' : 'open-task') + '" data-id="' + esc(s.id) +
+        '" style="cursor:pointer">' + esc(s.name) + '</span>' + approvalIcon(s) +
+        (outsideIds[s.id] ? '<span class="sub-out" title="' + L('อยู่นอกช่วงวันของงานหลัก') + '">' +
+          I('alert', 13) + '</span>' : '') +
+        (canWS
+          ? '<button class="sub-date' + (when ? ' on' : '') + dueClass(s.dueOn, s.completed) +
+            '" data-act="sub-dates" data-id="' + esc(s.id) + '" title="' +
+            L('ตั้งวันเริ่มและกำหนดส่ง') + '">' + whenHtml + '</button>' +
+            '<button class="sub-who" data-act="sub-assign" data-id="' + esc(s.id) + '" title="' + whoTip +
+            '">' + avatar(S.user(s.assigneeId), 'sm') + '</button>' +
+            '<button class="sub-open" data-act="open-task" data-id="' + esc(s.id) + '" title="' + esc(L('เปิดงานย่อย')) + '" aria-label="' + esc(L('เปิดงานย่อย')) + '">' + I('chevronRight', 14) + '</button>' +
+            '<button class="x" data-act="delete-task" data-id="' + esc(s.id) +
+            '" title="' + L('ลบงานย่อยนี้') + '">' + I('close', 13) + '</button>'
+          : (when ? '<span class="sub-date on ro' + dueClass(s.dueOn, s.completed) + '">' + whenHtml + '</span>' : '') +
+            (s.assigneeId ? '<span class="sub-who ro" title="' + whoTip + '">' + avatar(S.user(s.assigneeId), 'sm') + '</span>' : '')) +
+        '</div>';
+    });
+    /* พิมพ์ชื่อแล้วกด Enter ได้เลย ไม่ต้องผ่านกล่อง prompt ของเบราว์เซอร์
+     * ซึ่งบังคับให้หยุดทุกอย่างและพิมพ์ได้ทีละหนึ่งงาน
+     * ช่องนี้ไม่ล้างโฟกัสหลังเพิ่ม จึงพิมพ์รายการยาว ๆ รวดเดียวได้
+     * เพิ่มงานย่อยได้เฉพาะคนที่แก้งานนี้ได้ (ด่านสร้างงาน canCreateTask ใช้กติกาเดียวกัน) */
+    if (S.canCreateTask(null, t.id)) {
+      h += '<button class="sub-add-btn" data-act="sub-add-row" data-id="' + esc(t.id) + '">' + I('plus', 14) +
+        '<span>' + L('เพิ่มงานย่อย') + '</span></button>';
+    }
+
     // ลำดับก่อนหลัง
     h += '<div class="dw-sec-title">' + L('ลำดับก่อนหลัง') +
       (canW ? '<button class="btn btn-sm btn-ghost" data-act="add-dependency" data-id="' + esc(t.id) +
@@ -5257,93 +5344,6 @@
       h += '</div></div>';
     }
 
-    // งานย่อย
-    /* เรียง กรอง และซ่อนที่เสร็จแล้ว — เป็นความชอบของคนดู เก็บในหน่วยความจำ (main.js) ไม่ลงข้อมูล
-     * งานแม่ที่มีงานย่อยหลายสิบชิ้น ถ้าเห็นทุกชิ้นปนกัน จะหาของที่ยังค้างอยู่ไม่เจอ */
-    var sv = (opts && opts.subView) || {};
-    var subAll = subs;
-    if (sv.hideDone) subs = subs.filter(function (s) { return !s.completed; });
-    if (sv.mine) subs = subs.filter(function (s) { return s.assigneeId === S.db.currentUserId; });
-    if (sv.sort && sv.sort !== 'manual') {
-      subs = S.sortItems(subs.map(function (s) { return { task: s }; }), sv.sort, 'asc')
-        .map(function (x) { return x.task; });
-    }
-    var outside = S.subtasksOutside(t.id);
-    var outsideIds = {};
-    outside.forEach(function (s) { outsideIds[s.id] = true; });
-    h += '<div class="dw-sec-title">' + L('งานย่อย') + ' <span style="color:var(--fg-faint)">' +
-      subAll.filter(function (s) { return s.completed; }).length + '/' + subAll.length + '</span>';
-    if (subAll.length) {
-      h += '<span class="sub-tools">' +
-        '<select class="sub-sort" data-act="sub-sort" title="' + L('เรียงงานย่อย') + '">' +
-        [['manual', 'ลำดับเดิม'], ['due', 'กำหนดส่ง'], ['name', 'ชื่อ ก-ฮ'], ['assignee', 'ผู้รับผิดชอบ'],
-         ['priority', 'ความสำคัญ']].map(function (o) {
-          return '<option value="' + o[0] + '"' + ((sv.sort || 'manual') === o[0] ? ' selected' : '') + '>' +
-            esc(L(o[1])) + '</option>';
-        }).join('') + '</select>' +
-        '<button class="sub-tog' + (sv.mine ? ' on' : '') + '" data-act="sub-mine" aria-pressed="' + !!sv.mine +
-        '" title="' + L('เฉพาะงานย่อยของฉัน') + '">' + I('users', 13) + '</button>' +
-        '<button class="sub-tog' + (sv.hideDone ? ' on' : '') + '" data-act="sub-hide-done" aria-pressed="' +
-        !!sv.hideDone + '" title="' + (sv.hideDone ? L('แสดงงานย่อยที่เสร็จแล้ว') : L('ซ่อนงานย่อยที่เสร็จแล้ว')) +
-        '">' + I('checkCircle', 13) + '</button></span>';
-    }
-    h += '</div>';
-    if (outside.length) {
-      h += '<div class="sub-warn">' + I('alert', 14) + '<span class="grow">' +
-        L('งานย่อย {n} งานอยู่นอกช่วงวันของงานนี้', { n: outside.length }) + '</span>' +
-        (S.can('write', t.id) ? '<button class="as-link" data-act="fit-parent-dates" data-id="' + esc(t.id) + '">' +
-          L('จัดวันงานหลักให้ครอบงานย่อย') + '</button>' : '') + '</div>';
-    } else if (subAll.some(function (s) { return s.startOn || s.dueOn; }) && S.can('write', t.id) &&
-               !(t.startOn || t.dueOn)) {
-      h += '<div class="sub-warn soft"><span class="grow">' + L('งานนี้ยังไม่มีวัน แต่งานย่อยมีแล้ว') +
-        '</span><button class="as-link" data-act="fit-parent-dates" data-id="' + esc(t.id) + '">' +
-        L('จัดวันงานหลักให้ครอบงานย่อย') + '</button></div>';
-    }
-    if (subAll.length && !subs.length) {
-      h += '<div class="sub-none">' + L('ไม่มีงานย่อยที่ตรงกับตัวกรอง') + '</div>';
-    }
-    /* งานย่อยเป็นงานเต็มรูปแบบ ไม่ใช่รายการติ๊กเฉย ๆ
-     * กดที่ชื่อแล้วเปิดแผงรายละเอียดของมันเองซึ่งมีทุกอย่างเหมือนงานปกติ
-     *
-     * ส่วนวันกับผู้รับผิดชอบ ตั้งได้จากแถวนี้เลยโดยไม่ต้องเปิดเข้าไป
-     * เพราะสองอย่างนี้คือสิ่งที่ต้องกรอกทันทีหลังแตกงานย่อยออกมา
-     * ถ้าบังคับให้เปิดเข้าไปทีละอัน การแตกงานสิบชิ้นจะกลายเป็นการเปิดปิดสิบรอบ */
-    subs.forEach(function (s) {
-      var when = s.dueOn || s.startOn;
-      /* สิทธิ์ของงานย่อยตามงานต้นทาง แต่คนที่ถูกมอบงานย่อยโดยตรงแก้งานย่อยของตัวเองได้ จึงตรวจรายแถว
-       * แก้ไม่ได้ = วัน/ผู้รับผิดชอบเป็นป้ายเฉย ๆ ไม่มีปุ่มลบ (เดิมกดได้แล้วโดนปฏิเสธ หรือแย่กว่านั้นคือแก้ได้จริง) */
-      var canWS = S.can('write', s.id);
-      var whenHtml = I('calendar', 13) + (when ? '<span>' + esc(fmtDate(when)) + '</span>' : '');
-      var whoTip = s.assigneeId ? esc((S.user(s.assigneeId) || {}).name || '') : L('มอบหมายงานย่อยนี้');
-      h += '<div class="sub-row' + (s.completed ? ' done' : '') + '" data-subid="' + esc(s.id) + '"' + (canWS && (sv.sort || 'manual') === 'manual' ? ' draggable="true"' : '') + '>' +
-        (canWS ? '<span class="sub-grip" aria-hidden="true">' + I('grip', 12) + '</span>' : '') +
-        (canWS ? checkbox(s) : checkbox(s).replace('<button ', '<button disabled ')) +
-        '<span class="nm" data-act="' + (canWS ? 'sub-edit' : 'open-task') + '" data-id="' + esc(s.id) +
-        '" style="cursor:pointer">' + esc(s.name) + '</span>' + approvalIcon(s) +
-        (outsideIds[s.id] ? '<span class="sub-out" title="' + L('อยู่นอกช่วงวันของงานหลัก') + '">' +
-          I('alert', 13) + '</span>' : '') +
-        (canWS
-          ? '<button class="sub-date' + (when ? ' on' : '') + dueClass(s.dueOn, s.completed) +
-            '" data-act="sub-dates" data-id="' + esc(s.id) + '" title="' +
-            L('ตั้งวันเริ่มและกำหนดส่ง') + '">' + whenHtml + '</button>' +
-            '<button class="sub-who" data-act="sub-assign" data-id="' + esc(s.id) + '" title="' + whoTip +
-            '">' + avatar(S.user(s.assigneeId), 'sm') + '</button>' +
-            '<button class="sub-open" data-act="open-task" data-id="' + esc(s.id) + '" title="' + esc(L('เปิดงานย่อย')) + '" aria-label="' + esc(L('เปิดงานย่อย')) + '">' + I('chevronRight', 14) + '</button>' +
-            '<button class="x" data-act="delete-task" data-id="' + esc(s.id) +
-            '" title="' + L('ลบงานย่อยนี้') + '">' + I('close', 13) + '</button>'
-          : (when ? '<span class="sub-date on ro' + dueClass(s.dueOn, s.completed) + '">' + whenHtml + '</span>' : '') +
-            (s.assigneeId ? '<span class="sub-who ro" title="' + whoTip + '">' + avatar(S.user(s.assigneeId), 'sm') + '</span>' : '')) +
-        '</div>';
-    });
-    /* พิมพ์ชื่อแล้วกด Enter ได้เลย ไม่ต้องผ่านกล่อง prompt ของเบราว์เซอร์
-     * ซึ่งบังคับให้หยุดทุกอย่างและพิมพ์ได้ทีละหนึ่งงาน
-     * ช่องนี้ไม่ล้างโฟกัสหลังเพิ่ม จึงพิมพ์รายการยาว ๆ รวดเดียวได้
-     * เพิ่มงานย่อยได้เฉพาะคนที่แก้งานนี้ได้ (ด่านสร้างงาน canCreateTask ใช้กติกาเดียวกัน) */
-    if (S.canCreateTask(null, t.id)) {
-      h += '<div class="sub-add">' + I('plus', 14) +
-        '<input id="subAdd" data-act="sub-add" data-id="' + esc(t.id) +
-        '" placeholder="' + L('พิมพ์ชื่องานย่อยแล้วกด Enter') + '"></div>';
-    }
 
     /* ---- ความเห็นและความเคลื่อนไหว ----
      *

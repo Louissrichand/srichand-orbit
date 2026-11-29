@@ -595,11 +595,11 @@ a { color: var(--accent); }
 .tl-day.today { background: var(--accent-bg); color: var(--accent-dk); font-weight: 700; }
 .tl-rows { position: relative; }
 .tl-row {
-  position: relative; height: 34px; border-bottom: 1px solid var(--line-soft);
+  position: relative; height: 36px; border-bottom: 1px solid var(--line-soft);
 }
 .tl-row:hover { background: var(--bg-sunk); }
 .tl-bar {
-  position: absolute; top: 6px; height: 22px; border-radius: 5px;
+  position: absolute; top: 7px; height: 22px; border-radius: 5px;
   display: flex; align-items: center; gap: 6px;
   font-size: 12px; color: #fff; cursor: grab; overflow: hidden;
   white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,.15);
@@ -618,14 +618,14 @@ a { color: var(--accent); }
 .tl-bar.done .tl-handle { cursor: default; }
 
 .tl-milestone {
-  position: absolute; top: 8px; width: 18px; height: 18px;
+  position: absolute; top: 9px; width: 18px; height: 18px;
   transform: rotate(45deg); border-radius: 3px; cursor: grab;
   box-shadow: 0 1px 3px rgba(0,0,0,.25); user-select: none;
 }
 .tl-milestone.tl-moving { cursor: grabbing; opacity: .85; z-index: 5; }
 
 .tl-ghost {
-  position: absolute; top: 2px; height: 30px; border-radius: 6px;
+  position: absolute; top: 3px; height: 30px; border-radius: 6px;
   border: 1.5px dashed var(--accent); background: transparent;
   pointer-events: none; z-index: 4;
 }
@@ -635,7 +635,7 @@ a { color: var(--accent); }
   box-shadow: var(--shadow-lg); white-space: nowrap;
 }
 .tl-label {
-  position: absolute; top: 9px; font-size: 12px; color: var(--fg-soft);
+  position: absolute; top: 10px; font-size: 12px; color: var(--fg-soft);
   white-space: nowrap; pointer-events: none;
 }
 .tl-dep { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
@@ -3753,7 +3753,7 @@ button.prof-away:hover { color: var(--accent); }
   padding: 10px; max-height: 70vh; overflow-y: auto; position: sticky; top: 0; }
 .tl-row.tl-new { cursor: copy; border-bottom: 1px dashed var(--line); }
 .tl-row.tl-new:hover { background: var(--accent-bg); }
-.tl-new-hint { position: absolute; top: 8px; font-size: 12px; color: var(--fg-faint); white-space: nowrap; pointer-events: none;
+.tl-new-hint { position: absolute; top: 9px; font-size: 12px; color: var(--fg-faint); white-space: nowrap; pointer-events: none;
   display: inline-flex; align-items: center; gap: 4px; }
 .tl-row.tl-new:hover .tl-new-hint { color: var(--accent-dk); }
 .tl-drop-line { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 18%, transparent);
@@ -6125,3 +6125,9 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
 .sub-row.drop-above { box-shadow: 0 -2px 0 var(--accent, #4a7); }
 .sub-row.drop-below { box-shadow: 0 2px 0 var(--accent, #4a7); }
 @media (hover: none) { .sub-row .sub-grip { display: none; } }
+
+/* Subtasks */
+.sub-add-btn { display: flex; align-items: center; gap: 6px; padding: 7px 4px; margin-top: 2px; border: 0; background: none; color: var(--fg-soft); font: inherit; font-size: 13.5px; cursor: pointer; border-radius: var(--radius); }
+.sub-add-btn:hover { background: var(--bg-sunk); color: var(--fg); }
+.sub-add-btn svg { flex: none; }
+.sub-row.sub-new .sub-name-inp { flex: 1; }
