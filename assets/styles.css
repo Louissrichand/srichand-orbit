@@ -6003,3 +6003,15 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
 .fld .date-btn { text-align: left; cursor: pointer; background: transparent; border-color: transparent; height: 32px; padding: 0 8px; }
 .fld .date-btn:hover { background: var(--bg-sunk); border-color: var(--line); }
 .fld .date-btn.empty { color: var(--fg-faint); }
+
+/* ปุ่ม "ทำเครื่องหมายว่าเสร็จ" — ✓ ในวงกลมแบบ Asana (เดิมเป็นเส้น ✓ บาง ๆ เต็มช่อง สัดส่วนไม่ดี) */
+.dw-done-btn { height: 32px; padding: 0 12px 0 10px; gap: 7px; font-size: 13px; }
+.dw-done-ic {
+  display: inline-grid; place-items: center; flex: none;
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 1.5px solid currentColor; color: inherit; box-sizing: border-box;
+}
+.dw-done-ic svg { width: 9px; height: 9px; display: block; }
+.dw-done-btn:hover .dw-done-ic { border-color: var(--ok); color: var(--ok); }
+.dw-done-btn.on .dw-done-ic { background: var(--ok); border-color: var(--ok); color: #fff; }
+@media (max-width: 700px) { .dw-done-btn { height: 36px; } .dw-done-ic { width: 18px; height: 18px; } .dw-done-ic svg { width: 10px; height: 10px; } }

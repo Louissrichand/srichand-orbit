@@ -37,8 +37,9 @@
    * จะได้ไม่มีแท่งไหนกลายเป็นสีโปร่งใสจนมองไม่เห็น
    */
   function barColor(t, p, colorBy) {
+    var base = colorBy === 'theme' ? p.color : 'var(--accent)';   // ค่าเริ่มต้น = น้ำเงินของธีม (แบบ Asana)
     if (colorBy === 'priority') {
-      return t.priority === 'none' ? p.color : R.prio(t.priority).color;
+      return t.priority === 'none' ? base : R.prio(t.priority).color;
     }
     if (colorBy === 'assignee') {
       var u = S.user(t.assigneeId);
@@ -47,30 +48,31 @@
     if (colorBy === 'type') {
       if (t.type === 'milestone') return 'var(--accent)';
       if (t.type === 'approval') return R.approvalState(t.approval).color;
-      return p.color;
+      return base;
     }
     if (colorBy === 'approval') {
-      return t.type === 'approval' ? R.approvalState(t.approval).color : p.color;
+      return t.type === 'approval' ? R.approvalState(t.approval).color : base;
     }
     if (colorBy === 'progress') {
       /* เขียว = เสร็จ, แดง = เลยกำหนด, เหลือง = ถูกบล็อก, เทา = ยังไม่ถึงคิว */
       if (t.completed) return 'var(--ok)';
       if (t.dueOn && t.dueOn < S.today()) return 'var(--danger)';
       if (S.isBlocked(t.id)) return 'var(--warn)';
-      return p.color;
+      return base;
     }
-    return p.color;
+    return base;
   }
 
   /** คำอธิบายสีใต้แถบเครื่องมือ ไม่มีคำอธิบายก็เดาสีไม่ออกว่าหมายถึงอะไร */
   function colorLegend(p, colorBy) {
+    var base = colorBy === 'theme' ? p.color : 'var(--accent)';
     var items = [];
     if (colorBy === 'priority') {
       S.PRIORITIES.forEach(function (x) {
-        items.push([x.id === 'none' ? p.color : x.color, L(x.label)]);
+        items.push([x.id === 'none' ? base : x.color, L(x.label)]);
       });
     } else if (colorBy === 'type') {
-      items.push([p.color, L('งานทั่วไป')]);
+      items.push([base, L('งานทั่วไป')]);
       items.push(['var(--accent)', L('หมุดหมาย')]);
       items.push([R.approvalState('pending').color, L('ขออนุมัติ')]);
     } else if (colorBy === 'approval') {
@@ -79,7 +81,7 @@
       items.push(['var(--ok)', L('ทำเสร็จแล้ว')]);
       items.push(['var(--danger)', L('เลยกำหนด')]);
       items.push(['var(--warn)', L('ถูกบล็อก')]);
-      items.push([p.color, L('ตามแผน')]);
+      items.push([base, L('ตามแผน')]);
     } else {
       return '';
     }
@@ -350,7 +352,7 @@
         if (!r.bounds) return;
         var sx = xAt(r.bounds[0]), sw = xEnd(r.bounds[1]) - sx;
         h += '<div class="g-rollup" style="left:' + sx + 'px;width:' + sw +
-          'px;top:' + (top + 14) + 'px;background:' + esc(p.color) + '" title="' +
+          'px;top:' + (top + 14) + 'px;background:' + esc(colorBy === 'theme' ? p.color : 'var(--accent)') + '" title="' +
           esc(L(r.label)) + '"></div>';
         return;
       }

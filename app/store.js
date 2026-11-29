@@ -2592,6 +2592,7 @@
   ];
 
   var COLOR_BYS = [
+    { id: 'blue',     label: 'น้ำเงิน (ค่าเริ่มต้น)' },   // แท่งสีน้ำเงินของธีมแบบ Asana
     { id: 'theme',    label: 'สีของโปรเจกต์' },
     { id: 'priority', label: 'ความสำคัญ' },
     { id: 'assignee', label: 'ผู้รับผิดชอบ' },
@@ -2640,7 +2641,7 @@
 
       /* --- Gantt --- */
       gZoom: 'month',
-      gColorBy: 'theme',
+      gColorBy: 'blue',
       gCols: { due: true, blockedBy: true, duration: false, blocking: false },
       gSubtasks: 'collapsed',
       gShowBaseline: false
