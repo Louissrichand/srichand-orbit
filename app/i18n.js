@@ -9,6 +9,17 @@
   'use strict';
 
   var EN = {
+    // Toolbar
+    'เพิ่มงาน': 'Add task', 'เพิ่มเซกชัน': 'Add section', 'เพิ่มหมุดหมาย': 'Add milestone',
+    'เพิ่มงานขออนุมัติ': 'Add approval', 'เพิ่มจากเทมเพลตงาน': 'Add from task template',
+    'นำเข้า CSV/Excel': 'Import CSV/Excel',
+    'ชื่อหมุดหมายใหม่': 'New milestone name', 'ชื่องานขออนุมัติใหม่': 'New approval name',
+    'งานที่ยังไม่เสร็จ': 'Incomplete tasks', 'งานที่เสร็จแล้ว': 'Completed tasks', 'งานทั้งหมด': 'All tasks',
+    'งานของฉัน': 'My tasks', 'ครบกำหนดสัปดาห์นี้': 'Due this week', 'ครบกำหนดสัปดาห์หน้า': 'Due next week',
+    'เพิ่มตัวกรอง': 'Add filter', 'ล้างตัวกรอง': 'Clear filters',
+    'สัปดาห์นี้': 'This week', 'สัปดาห์หน้า': 'Next week',
+    'ไม่เรียง (ลำดับที่จัดเอง)': 'No sort (manual order)', 'น้อยไปมาก': 'Ascending', 'มากไปน้อย': 'Descending',
+    'บันทึกแผนเดิม': 'Save baseline', 'พิมพ์ / PDF': 'Print / PDF',
     /* Sprint 2A */
     'ตัวเลือกของงาน': 'Task options', 'ค้นหางาน': 'Search tasks', 'ปิดช่องค้นหา': 'Close search',
     'เมนูงานของฉัน': 'My Tasks menu', 'เมนูกล่องแจ้งเตือน': 'Inbox menu', 'เมนูหลัก': 'Main menu',
@@ -2941,7 +2952,29 @@
     'ใช้ฟิลด์ความสำคัญในโปรเจกต์นี้': 'Use the Priority field in this project',
     'ตั้งค่าฟิลด์ความสำคัญของโปรเจกต์': 'Changed the project Priority field setting',
     // Subtasks
-    'ชื่องานย่อย — พิมพ์ @ชื่อ วันที่ ได้': 'Subtask name — you can type @name date'
+    'ชื่องานย่อย — พิมพ์ @ชื่อ วันที่ ได้': 'Subtask name — you can type @name date',
+    // Add tab
+    'เพิ่มแท็บ': 'Add tab', 'ยอดนิยม': 'Popular',
+    'ภาระงาน': 'Workload', 'ฝังเนื้อหา': 'Embed', 'ไทม์ชีต': 'Timesheets',
+    'จัดงานในตารางที่ใช้ง่าย': 'Organize tasks in a powerful table', 'เขียน แก้ และทำงานร่วมกัน': 'Write, edit, and collaborate',
+    'ติดตามความเชื่อมโยงและแผนเดิม': 'Track dependencies and baselines', 'ติดตามงานแบบคัมบัง': 'Track work in a Kanban view',
+    'วางแผนรายสัปดาห์หรือรายเดือน': 'Plan weekly or monthly work', 'วางกำหนดการตามเวลา': 'Schedule work over time',
+    'ดูว่าทีมยุ่งแค่ไหนจากงานและงานย่อย': 'See how busy your team is based on tasks and subtasks',
+    'ดูตัวชี้วัดและภาพรวมของโปรเจกต์': 'Monitor project metrics and insights',
+    'ดูหน้าเอกสาร การประชุม และไฟล์แนบ': 'View pages, meetings, and other attachments',
+    'ฝังเนื้อหาภายนอกที่อัปเดตตลอด': 'Add external content for real-time updates',
+    'ติดตามเวลาที่ใช้กับงานในโปรเจกต์นี้': 'Track time spent on tasks in this project',
+    'เวลาที่ทีมบันทึกกับงานในโปรเจกต์นี้': 'Time your team logged on tasks in this project',
+    'ตั้งเป็นแท็บเริ่มต้น': 'Set as default tab',
+    'ลบแท็บแล้ว': 'Tab deleted', 'เพิ่มแท็บแล้ว': 'Tab added', 'ย้ายแท็บแล้ว': 'Tab moved', 'ทำสำเนาแท็บแล้ว': 'Tab duplicated',
+    'ทำสำเนาแท็บไม่ได้': 'Can’t duplicate this tab', 'ต้องเหลืออย่างน้อยหนึ่งแท็บ': 'At least one tab must remain',
+    'เพิ่มแท็บไม่ได้ เพราะครบจำนวนสูงสุดแล้ว': 'Can’t add a tab — the maximum has been reached',
+    'เฉพาะคนที่แก้โครงสร้างโปรเจกต์ได้จึงเพิ่มแท็บได้': 'Only people who can change the project structure can add tabs',
+    'วางลิงก์ https ของ YouTube, Google Docs/Sheets/Slides, Figma, Miro, Microsoft 365 หรือเว็บอื่น ๆ — ลิงก์แชร์ปกติจะถูกแปลงเป็นลิงก์ฝังให้เอง':
+      'Paste an https link from YouTube, Google Docs/Sheets/Slides, Figma, Miro, Microsoft 365 or any other site — ordinary share links are converted to embed links',
+    'ไม่ใส่ = ใช้ชื่อเว็บไซต์': 'Leave blank to use the site name',
+    'ไทม์ชีตของฉัน': 'My timesheet', 'สัปดาห์นี้': 'This week', 'รวมทั้งหมด': 'Total', 'รายคน': 'By person', 'งานที่ใช้เวลามากสุด': 'Tasks with the most time',
+    'ยังไม่มีใครบันทึกเวลากับงานในโปรเจกต์นี้ — เปิดงานแล้วกดจับเวลาหรือเพิ่มเวลาได้เลย': 'Nobody has logged time on this project yet — open a task and start the timer or add time',
   };
 
   /* ข้อความที่เก็บไว้ในบันทึก/การแจ้งเตือนเก่าเป็นคีย์ไทยเดิมที่เรียกเซกชันว่า "คอลัมน์"

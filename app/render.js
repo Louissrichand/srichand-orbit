@@ -659,39 +659,45 @@
     h += '</div>';
 
     if (route.type === 'project') {
-      h += '<div class="tb-tabs">';
-      var onViews = S.projectViews(route.id);
       var tp = S.project(route.id);
-      var canStruct = S.can('structure') && S.canInProject(route.id, 'edit');
+      var canStruct = S.canStructureProject(route.id);
+      var onViews = S.projectViews(route.id);
       var defTab = tp && tp.defaultTab && S.savedView(route.id, tp.defaultTab) ? tp.defaultTab
         : ((tp && tp.defaultView) || onViews[0]);
-      var tabCaret = function (attrs) {
-        return '<span class="tb-tab-caret" data-act="tab-menu"' + attrs + ' title="' +
-          L('ตัวเลือกแท็บ') + '">' + I('chevronDown', 12) + '</span>';
-      };
-      S.PROJECT_VIEWS.forEach(function (v) {
-        if (onViews.indexOf(v.id) < 0) return;
-        var on = route.view === v.id && !route.sv;
-        h += '<button class="tb-tab' + (on ? ' active' : '') +
-             '" data-act="set-view" data-view="' + v.id + '">' + esc(L(v.label)) +
-             (defTab === v.id ? '<span class="tb-def" title="' + L('มุมมองเริ่มต้น') + '"></span>' : '') +
-             (on && canStruct ? tabCaret(' data-view="' + v.id + '"') : '') + '</button>';
+      /* Add tab — แถวแท็บเรียงตาม project.tabOrder (ลากสลับได้) ครบสี่แบบ: ในตัว · ที่บันทึกไว้ · หน้า · สื่อฝัง
+       * แท็บที่บันทึกเป็นของทั้งโปรเจกต์ ทุกคนเห็นเหมือนกัน แต่ตัวกรอง "ฉัน" ตีความตามคนที่เปิดดู */
+      h += '<div class="tb-tabs' + (canStruct ? ' tb-edit' : '') + '">';
+      S.projectTabs(route.id).forEach(function (t) {
+        var nm = t.custom ? esc(t.label) : esc(L(t.label));
+        var on, act, ic = '';
+        if (t.type === 'view') {
+          on = route.view === t.id && !route.sv && !(t.id === 'pages' && route.page && S.pageLoc(route.page) && (S.pageLoc(route.page).page || {}).tab) &&
+            !(t.id === 'embed' && route.embed && S.projectEmbeds(route.id).some(function (e) { return e.id === route.embed; }));
+          act = 'data-act="set-view" data-view="' + esc(t.id) + '"';
+        } else if (t.type === 'sv') {
+          on = route.sv === t.id;
+          act = 'data-act="open-sv" data-id="' + esc(t.id) + '"';
+          ic = '<span class="tb-sv-ic">' + esc(t.icon || '📊') + '</span>';
+        } else if (t.type === 'page') {
+          on = route.view === 'pages' && route.page === t.id;
+          act = 'data-act="open-pgtab" data-id="' + esc(t.id) + '"';
+          ic = '<span class="tb-sv-ic">' + esc(t.icon || '📄') + '</span>';
+        } else {
+          on = route.view === 'embed' && route.embed === t.id;
+          act = 'data-act="open-emtab" data-id="' + esc(t.id) + '"';
+          ic = '<span class="tb-sv-ic">' + I('link', 13) + '</span>';
+        }
+        h += '<button class="tb-tab' + (t.type !== 'view' ? ' tb-sv' : '') + (on ? ' active' : '') + '" ' + act +
+          ' data-key="' + esc(t.key) + '"' + (canStruct ? ' draggable="true"' : '') + ' title="' + nm + '">' + ic +
+          '<span class="tb-sv-nm">' + nm + '</span>' +
+          (defTab === t.key ? '<span class="tb-def" title="' + L('มุมมองเริ่มต้น') + '"></span>' : '') +
+          (canStruct ? '<span class="tb-tab-caret" data-act="tab-menu" data-key="' + esc(t.key) + '" title="' +
+            L('ตัวเลือกแท็บ') + '">' + I('chevronDown', 12) + '</span>' : '') + '</button>';
       });
-      /* แท็บที่บันทึกไว้ต่อท้ายแท็บในตัว — เป็นของทั้งโปรเจกต์ ทุกคนเห็นเหมือนกัน
-       * แต่ตัวกรอง "ฉัน" ตีความตามคนที่เปิดดู แท็บเดียวกันจึงเป็นงานของใครของมัน */
-      ((tp && tp.savedViews) || []).forEach(function (sv) {
-        var on2 = route.sv === sv.id;
-        h += '<button class="tb-tab tb-sv' + (on2 ? ' active' : '') + '" data-act="open-sv" data-id="' +
-          esc(sv.id) + '" title="' + esc(sv.name) + '"><span class="tb-sv-ic">' + esc(sv.icon || '📊') + '</span>' +
-          '<span class="tb-sv-nm">' + esc(sv.name) + '</span>' +
-          (defTab === sv.id ? '<span class="tb-def" title="' + L('มุมมองเริ่มต้น') + '"></span>' : '') +
-          (on2 ? tabCaret(' data-id="' + esc(sv.id) + '"') : '') + '</button>';
-      });
-      /* ปุ่มเพิ่มหรือลดมุมมอง เห็นเฉพาะคนที่แก้โครงสร้างโปรเจกต์ได้
-       * คนอื่นเห็นแท็บที่ทีมเลือกไว้เฉย ๆ ไม่ต้องมีปุ่มที่กดแล้วโดนปฏิเสธ */
-      if (S.can('structure') && S.canInProject(route.id, 'edit')) {
+      /* ปุ่ม “+” เห็นเฉพาะคนที่แก้โครงสร้างโปรเจกต์ได้ คนอื่นเห็นแท็บที่ทีมเลือกไว้เฉย ๆ */
+      if (canStruct) {
         h += '<button class="tb-addview" data-act="view-menu" data-id="' + esc(route.id) +
-             '" title="' + L('เพิ่มหรือลดมุมมอง') + '">' + I('plus', 15) + '</button>';
+             '" title="' + L('เพิ่มแท็บ') + '" aria-label="' + L('เพิ่มแท็บ') + '">' + I('plus', 15) + '</button>';
       }
       h += '</div>';
     }
@@ -771,19 +777,20 @@
     /* Sprint 1B — เดิมเช็กแค่บทบาทองค์กร คนที่แสดงความเห็นได้/ดูได้อย่างเดียวในโปรเจกต์นี้ก็เห็นปุ่ม */
     if (S.canCreateTask(projectId)) {
       h += '<div class="vtb-add">' +
-        '<button class="btn btn-sm btn-primary" data-act="quick-add">' +
+        '<button class="btn btn-sm vtb-addbtn" data-act="quick-add">' +
         I('plus', 13) + ' ' + L('เพิ่มงาน') + '</button>' +
-        '<button class="btn btn-sm btn-primary vtb-caret" data-act="add-menu" data-id="' +
+        '<button class="btn btn-sm vtb-caret" data-act="add-menu" data-id="' +
         esc(projectId) + '" title="' + L('วิธีเพิ่มงานแบบอื่น') + '">' +
         I('chevronDown', 13) + '</button></div>';
     }
 
-    h += (opts.left || '') + '<div class="vtb-spacer"></div>' + (opts.right || '');
+    var SEP = '<span class="vtb-sep" aria-hidden="true"></span>';
+    h += (opts.left || '') + '<div class="vtb-spacer"></div>' + (opts.right ? opts.right + SEP : '');
 
     /* --- ขวา: ตัวกรอง เรียง จัดกลุ่ม ตัวเลือก --- */
     h += '<button class="vtb-btn' + (nf ? ' on' : '') + '" data-act="g-filter" title="' +
-      L('ตัวกรอง') + '">' + I('filter', 14) + '<span>' + L('ตัวกรอง') + '</span>' +
-      (nf ? '<span class="vtb-n">' + nf + '</span>' +
+      L('ตัวกรอง') + '">' + I('filter', 14) + '<span>' + L('ตัวกรอง') + (nf ? ': ' + nf : '') + '</span>' +
+      (nf ? '' +
         '<span class="vtb-x" data-act="flt-clear" title="' + L('ล้างตัวกรอง') + '">' +
         I('close', 11) + '</span>' : '') + '</button>';
     /* ปุ่มที่กำลังทำงานอยู่มีกากบาทล้างค่าในตัว
@@ -793,7 +800,7 @@
     h += '<button class="vtb-btn' + (sortOn ? ' on' : '') +
       '" data-act="g-sort" title="' + L('เรียง') + '">' +
       I(view.sortDir === 'desc' ? 'arrowDown' : 'arrowUp', 14) +
-      '<span>' + L('เรียง') + '</span>' + (nSort > 1 ? '<span class="vtb-n">' + nSort + '</span>' : '') +
+      '<span>' + L('เรียง') + (opts.sortLabel ? ': ' + esc(opts.sortLabel) : '') + '</span>' +
       (sortOn ? '<span class="vtb-x" data-act="clear-sort" title="' + L('เลิกเรียง') + '">' +
         I('close', 11) + '</span>' : '') + '</button>';
     /* บอร์ดจัดคอลัมน์ด้วย bGroup ส่วนมุมมองอื่นใช้ group — ปุ่มเดียวกันเปิดหน้าที่ตรงกับมุมมอง */
@@ -803,14 +810,15 @@
     if (kind !== 'calendar') {
       h += '<button class="vtb-btn' + (grpOn ? ' on' : '') +
         '" data-act="g-group" title="' + L('จัดกลุ่ม') + '">' +
-        I('grid', 13) + '<span>' + L('จัดกลุ่ม') + '</span></button>';
+        I('grid', 13) + '<span>' + L('จัดกลุ่ม') + (opts.groupLabel ? ': ' + esc(opts.groupLabel) : '') + '</span></button>';
     }
-    h += '<button class="vtb-btn" data-act="g-options" title="' + L('ตัวเลือก') + '">' +
+    h += SEP + '<button class="vtb-btn" data-act="g-options" title="' + L('ตัวเลือก') + '">' +
       I('settings', 14) + '<span>' + L('ตัวเลือก') + '</span></button>';
     /* Sprint 2A — มือถือซ่อนช่องติ๊กเลือกหลายงาน (กันกดพลาดกับวงกลมทำเสร็จ) เข้าโหมดเลือกจากปุ่มนี้หรือกดค้างที่แถว */
     if (kind === 'list' || kind === 'board') h += selectModeBtn();
 
     /* --- ค้นหา --- */
+    h += SEP;
     if (view.q) {
       h += '<div class="vtb-search open">' + I('search', 13) +
         '<input id="vQ" type="search" data-act="f-q" placeholder="' +
@@ -3780,13 +3788,13 @@
   function mtToolbar(v) {
     var h = '<div class="vtb mt-tb">';
     if (S.can('write')) {
-      h += '<div class="vtb-add"><button class="btn btn-sm btn-primary" data-act="mt-add-top">' +
+      h += '<div class="vtb-add"><button class="btn btn-sm vtb-addbtn" data-act="mt-add-top">' +
         I('plus', 13) + ' ' + L('เพิ่มงาน') + '</button></div>';
     }
     h += '<div class="vtb-spacer"></div>';
     var nf = mtFilterCount(v);
     h += '<button class="vtb-btn' + (nf ? ' on' : '') + '" data-act="mt-filter" title="' + L('ตัวกรอง') + '">' +
-      I('filter', 14) + '<span>' + L('ตัวกรอง') + '</span>' +
+      I('filter', 14) + '<span>' + L('ตัวกรอง') + (nf ? ': ' + nf : '') + '</span>' +
       (nf ? '<span class="vtb-n">' + nf + '</span><span class="vtb-x" data-act="mt-filter-clear" title="' +
         L('ล้างตัวกรอง') + '">' + I('close', 11) + '</span>' : '') + '</button>';
     if (v.mode === 'list' || v.mode === 'board') {
