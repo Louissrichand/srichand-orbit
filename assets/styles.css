@@ -6252,3 +6252,6 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
   .ptv-cols { grid-template-columns: 1fr; }
   .ptv { padding: 12px 14px 24px; }
 }
+
+/* แท็บ: ▾ ไม่กินที่ ถ้าไม่ได้ชี้/ไม่ใช่แท็บที่เปิดอยู่ — แถบแท็บจะได้ชิดกันแบบ Asana */
+.tb-tabs .tb-tab:not(.active):not(:hover):not(:focus-within) .tb-tab-caret { width: 0; margin: 0; padding: 0; overflow: hidden; }
