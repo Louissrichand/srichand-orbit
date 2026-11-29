@@ -368,6 +368,7 @@
 
     /* สื่อฝังเป็นมุมมองของโปรเจกต์ */
     api.projView('embed', function (pid, r) { return R.embedView(pid, r.embed); });
+    api.projView('timesheets', function (pid) { return R.projectTimeView(pid); });
   });
 
 })(window);

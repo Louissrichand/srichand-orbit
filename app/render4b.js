@@ -524,6 +524,26 @@
       '<p class="emb-note">' + esc(L('ถ้ากรอบว่าง แปลว่าไฟล์ยังไม่ได้แชร์ให้คนที่เปิดดู หรือบริการนั้นไม่ยอมให้ฝัง — กด “เปิดในแท็บใหม่”')) + '</p></div>';
     return h;
   }
+  /** แท็บไทม์ชีตของโปรเจกต์ — สรุปเวลาที่ทีมบันทึกกับงานในโปรเจกต์นี้ (ตารางรายสัปดาห์ของตัวเองอยู่ที่หน้า “ไทม์ชีต”) */
+  function projectTimeView(pid) {
+    var sm = S.projectTimeSummary(pid);
+    var h = '<div class="ptv"><div class="ptv-top"><div class="ptv-stat"><b>' + esc(S.fmtMinutes(sm.week)) + '</b><span>' + L('สัปดาห์นี้') + '</span></div>' +
+      '<div class="ptv-stat"><b>' + esc(S.fmtMinutes(sm.total)) + '</b><span>' + L('รวมทั้งหมด') + '</span></div>' +
+      '<span class="grow"></span><button class="btn btn-sm" data-act="go" data-route="timesheets">' + I('clock', 13) + ' ' + L('ไทม์ชีตของฉัน') + '</button></div>';
+    if (!sm.total) {
+      return h + '<div class="empty"><div class="big">⏱️</div>' + L('ยังไม่มีใครบันทึกเวลากับงานในโปรเจกต์นี้ — เปิดงานแล้วกดจับเวลาหรือเพิ่มเวลาได้เลย') + '</div></div>';
+    }
+    h += '<div class="ptv-cols"><section><h3>' + L('รายคน') + '</h3><table class="ptv-t"><thead><tr><th>' + L('ชื่อ') + '</th><th>' + L('สัปดาห์นี้') + '</th><th>' + L('รวมทั้งหมด') + '</th></tr></thead><tbody>';
+    sm.users.forEach(function (u) {
+      var us = S.user(u.userId);
+      h += '<tr><td>' + esc(us ? us.name : '?') + '</td><td>' + esc(S.fmtMinutes(u.week)) + '</td><td>' + esc(S.fmtMinutes(u.total)) + '</td></tr>';
+    });
+    h += '</tbody></table></section><section><h3>' + L('งานที่ใช้เวลามากสุด') + '</h3><table class="ptv-t"><thead><tr><th>' + L('งาน') + '</th><th>' + L('สัปดาห์นี้') + '</th><th>' + L('รวมทั้งหมด') + '</th></tr></thead><tbody>';
+    sm.tasks.forEach(function (x) {
+      h += '<tr><td><a data-act="open-task" data-id="' + esc(x.task.id) + '">' + esc(x.task.name || '') + '</a></td><td>' + esc(S.fmtMinutes(x.week)) + '</td><td>' + esc(S.fmtMinutes(x.total)) + '</td></tr>';
+    });
+    return h + '</tbody></table></section></div></div>';
+  }
   /** ส่วน "ไฟล์แนบ" ในหน้าผู้ดูแล — สถานะที่เก็บไฟล์ + เครื่องมือย้ายไฟล์ที่ฝังอยู่ในไฟล์ข้อมูลขึ้นไดรฟ์ */
   function adminExt2() {
     var F = global.OrbitFiles, st = F ? F.status() : { mode: 'local', reason: 'local' };
@@ -557,7 +577,7 @@
   var X = {
     embedView: embedView, adminExt2: adminExt2, attStateHtml: attStateHtml, fmtBytes4b: fmtBytes,
     topbarExt: topbarExt, topbarActsExt: topbarActsExt, adminExt: adminExt,
-    workloadView: workloadView, awayModal: awayModal, timesheetsView: timesheetsView,
+    workloadView: workloadView, projectTimeView: projectTimeView, awayModal: awayModal, timesheetsView: timesheetsView,
     reportsView: reportsView, reportView: reportView, rpSpec: rpSpec, rpXOptions: rpXOptions, rpYOptions: rpYOptions,
     tsGridHtml: tsGridHtml, wlSeg: seg, wlSel: sel, pill: pill,
     rpScopeText: scopeText            // Sprint 2C — หัวกระดาษของรายงานที่พิมพ์

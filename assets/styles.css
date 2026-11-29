@@ -6217,3 +6217,38 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
 }
 .topbar > .vtb { margin: 0 -24px; }
 @media (max-width: 700px) { .topbar > .vtb { margin: 0 -12px; } }
+/* Add tab — เมนู “+” ของแท็บโปรเจกต์ (สองคอลัมน์แบบ Asana) · ลากสลับแท็บ · ไทม์ชีตของโปรเจกต์ */
+.pop.pop-addtab { width: min(720px, calc(100vw - 32px)); max-width: none; max-height: min(80vh, 680px); padding: 8px 14px 14px; border-radius: 12px; }
+.pop-addtab .at-hd { font-size: 12.5px; color: var(--fg-faint); padding: 10px 8px 4px; }
+.pop-addtab .at-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+.pop .at-item { align-items: flex-start; gap: 12px; padding: 10px 8px; border-radius: 8px; }
+.pop .at-item:hover { background: var(--bg-sunk); }
+.pop-addtab .at-ic { flex: none; width: 30px; height: 30px; margin-top: 1px; }
+.pop-addtab .at-tx { min-width: 0; }
+.pop-addtab .at-tx b { display: block; font-size: 14.5px; font-weight: 650; color: var(--fg); }
+.pop-addtab .at-tx em { display: block; font-style: normal; font-size: 12.5px; line-height: 1.4; color: var(--fg-faint); margin-top: 1px; font-weight: 400; }
+.tb-tabs .tb-tab .tb-tab-caret { opacity: 0; transition: opacity .12s; }
+.tb-tabs .tb-tab:hover .tb-tab-caret, .tb-tabs .tb-tab.active .tb-tab-caret, .tb-tabs .tb-tab:focus-visible .tb-tab-caret { opacity: 1; }
+.tb-edit .tb-tab[draggable="true"] { cursor: pointer; }
+.tb-tab.tb-dragging { opacity: .4; }
+.tb-tab.tb-drop-l { box-shadow: inset 2px 0 0 var(--accent); }
+.tb-tab.tb-drop-r { box-shadow: inset -2px 0 0 var(--accent); }
+.ptv { padding: 16px 20px 28px; }
+.ptv-top { display: flex; align-items: center; gap: 28px; margin-bottom: 18px; }
+.ptv-stat b { display: block; font-size: 22px; font-weight: 650; }
+.ptv-stat span { font-size: 12.5px; color: var(--fg-faint); }
+.ptv-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+.ptv-cols h3 { font-size: 13.5px; margin: 0 0 8px; }
+.ptv-t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.ptv-t th { text-align: left; font-weight: 500; color: var(--fg-faint); font-size: 12px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.ptv-t td { padding: 7px 8px; border-bottom: 1px solid var(--line); }
+.ptv-t th:not(:first-child), .ptv-t td:not(:first-child) { width: 84px; text-align: right; }
+.ptv-t a { cursor: pointer; }
+.ptv-t a:hover { text-decoration: underline; }
+@media (max-width: 720px) {
+  .pop.pop-addtab { left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; width: 100%;
+    max-height: 84vh !important; border-radius: 16px 16px 0 0; padding: 6px 12px calc(14px + env(safe-area-inset-bottom)); }
+  .pop-addtab .at-grid { grid-template-columns: 1fr; }
+  .ptv-cols { grid-template-columns: 1fr; }
+  .ptv { padding: 12px 14px 24px; }
+}
