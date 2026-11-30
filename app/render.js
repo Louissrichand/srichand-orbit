@@ -350,6 +350,9 @@
     var p = '<div class="sb-panel-head"><span class="sb-panel-title">' + gLabel(g0) + '</span>' +
       '<button class="sb-panel-hide" data-act="toggle-sidebar" title="' + esc(L('ซ่อนแถบเมนู')) + ' (Tab+O)">' + I('menu', 16) + '</button></div>';
 
+    /* UX#11 — เนื้อในของแต่ละหมวด แยกเป็นฟังก์ชัน ใช้ได้ทั้งแบบรางสองชั้นเดิมและแบบแถบเดียว */
+    function build(group) {
+    var p = '';
     if (group === 'work') {
       var mine = S.myTasks(db.currentUserId);
       var mineCount = mine.overdue.length + mine.today.length + mine.upcoming.length + mine.later.length + mine.nodate.length;
@@ -411,7 +414,7 @@
       var np = S.notepadPage();
       var openPage = route.type === 'pages' ? (route.page || null) : null;
       p += section('',
-        item(route.type === 'pages' && !openPage, 'data-act="go" data-route="pages"', I('note'), L('หน้าเอกสาร')) +
+        item(route.type === 'pages' && !openPage, 'data-act="go" data-route="pages"', I('note'), L('หน้า')) +
         (np ? item(openPage === np.id, 'data-act="sb-page" data-id="' + esc(np.id) + '"', I('bookmark'), L('สมุดโน้ตส่วนตัว')) : ''));
       var pages = S.myPages();
       if (pages.length) {
@@ -451,13 +454,32 @@
           esc(L('ติดตั้งเป็นแอปบนเครื่องนี้ เปิดได้จากหน้าจอหลัก')) + '">' + I('install') + '<span class="grow">' + L('ติดตั้ง Orbit') + '</span>' +
           '<span class="sb-x" data-act="pwa-dismiss" title="' + esc(L('ไม่ต้องแสดงอีก')) + '">' + I('close', 11) + '</span></button>' : ''));
     }
+    return p;
+    }
 
     // ตั้งค่าโหมดทีมไว้แล้วแต่ยังไม่ได้ล็อกอิน — ต้องมีทางกลับเข้าไปทุกหมวด
     var signIn = !(global.OrbitSync && global.OrbitSync.state.mode === 'team') && teamReady()
       ? '<div class="sb-foot"><button class="sb-item sb-signin" data-act="show-gate">' + I('signIn') +
         '<span class="grow">' + L('เข้าสู่ระบบด้วยบัญชีบริษัท') + '</span></button></div>' : '';
 
-    return h + '<div class="sb-panel">' + p + signIn + '</div>';
+    /* UX#11 — แถบเดียว 240px แบบ Asana: งาน (หน้าแรก งานของฉัน กล่องแจ้งเตือน โปรเจกต์) / ภาพรวม / ความรู้ / ทีม
+     * แต่ละหมวดพับได้ (จำไว้ในเบราว์เซอร์) ตั้งค่า ถังขยะ ผู้ดูแลระบบ อยู่ล่างสุด · รางไอคอนโผล่เฉพาะตอนยุบแถบ */
+    var closed = {};
+    try { closed = JSON.parse(global.localStorage.getItem('orbit.sbGrpClosed') || '{}') || {}; } catch (e) { closed = {}; }
+    var SINGLE_LABEL = { work: '', strategy: 'ภาพรวม', knowledge: 'ความรู้', people: 'ทีม' };
+    var sp = '<div class="sb-panel-head sb-single-head"><button class="sb-single-brand" data-act="go" data-route="home" title="Orbit">' +
+      global.Icons.logoMark(24) + '<b>Orbit</b></button>' +
+      '<button class="sb-panel-hide" data-act="toggle-sidebar" title="' + esc(L('ซ่อนแถบเมนู')) + ' (Tab+O)">' + I('menu', 16) + '</button></div>';
+    ['work', 'strategy', 'knowledge', 'people'].forEach(function (g) {
+      var body = build(g), lbl = SINGLE_LABEL[g];
+      if (!lbl) { sp += '<div class="sb-grp sb-grp-top">' + body + '</div>'; return; }
+      var off = !!closed[g];
+      sp += '<div class="sb-grp' + (off ? ' closed' : '') + '" data-g="' + g + '"><button class="sb-grp-h" data-act="sb-grp-toggle" data-g="' + g +
+        '" aria-expanded="' + !off + '">' + I('chevronDown', 12) + '<span>' + esc(L(lbl)) + '</span></button><div class="sb-grp-b">' + body + '</div></div>';
+    });
+    sp += '<div class="sb-grp sb-grp-more">' + build('more') + '</div>';
+    sp += '<div class="sb-single-me">' + railAccount(me) + '<span class="grow">' + esc(me ? me.name : '') + '</span></div>';
+    return h + '<div class="sb-panel sb-single">' + sp + signIn + '</div>';
   }
 
   /** รูปตัวเองท้ายชั้นนอก กดแล้วเปิดเมนูบัญชีเหมือนแถวบัญชีเดิม */
@@ -564,7 +586,7 @@
     } else if (route.type === 'calendar') {
       h += '<div class="tb-title">' + I('calendar', 20) + ' ' + L('ปฏิทินรวม') + '</div>';
     } else if (route.type === 'pages') {
-      h += '<div class="tb-title">' + I('note', 20) + ' ' + L('หน้าเอกสาร') + '</div>';
+      h += '<div class="tb-title">' + I('note', 20) + ' ' + L('หน้า') + '</div>';
     } else if (route.type === 'projects') {
       h += '<div class="tb-title">' + I('grid', 20) + ' ' + L('โปรเจกต์ทั้งหมด') + '</div>';
     } else if (route.type === 'profile') {
@@ -614,6 +636,8 @@
         h += '<button class="btn btn-ghost nm4c" data-act="set-next-meeting" title="' + esc(L('ตั้งวันประชุมครั้งถัดไป…')) + '">' + I('calendar', 13) + '<span class="hide-sm"> ' + esc(L('ประชุมครั้งถัดไป {d}', { d: fmtDate(nmP.nextMeeting) })) + '</span></button>';
       }
       h += followBtn('project', route.id);            // Sprint 2B — ติดตามโปรเจกต์ (เดิมซ่อนอยู่ใน ⋯)
+      /* UX#13 — ปุ่ม "ปรับแต่ง" บนหัวโปรเจกต์ (แบบ Asana) เปิดหน้ากฎอัตโนมัติ */
+      if (S.canStructureProject(route.id)) h += '<button class="btn btn-ghost tb-customize" data-act="auto-open" data-id="' + esc(route.id) + '">' + I('bolt', 14) + ' <span>' + L('ปรับแต่ง') + '</span></button>';
       h += '<button class="btn btn-ghost" data-act="project-menu" data-id="' +
            esc(route.id) + '" title="' + L('เมนูโปรเจกต์') + '">' + I('more') + '</button>';
     } else if (route.type === 'mytasks') {
@@ -813,7 +837,7 @@
         I('grid', 13) + '<span>' + L('จัดกลุ่ม') + (opts.groupLabel ? ': ' + esc(opts.groupLabel) : '') + '</span></button>';
     }
     h += SEP + '<button class="vtb-btn" data-act="g-options" title="' + L('ตัวเลือก') + '">' +
-      I('settings', 14) + '<span>' + L('ตัวเลือก') + '</span></button>';
+      I('settings', 14) + '<span class="m2a-hide">' + L('ตัวเลือก') + '</span><span class="m2a-show">' + L('มุมมอง') + '</span></button>';
     /* Sprint 2A — มือถือซ่อนช่องติ๊กเลือกหลายงาน (กันกดพลาดกับวงกลมทำเสร็จ) เข้าโหมดเลือกจากปุ่มนี้หรือกดค้างที่แถว */
     if (kind === 'list' || kind === 'board') h += selectModeBtn();
 
@@ -831,12 +855,10 @@
     }
 
     /* แท็บที่บันทึกไว้แต่มีการแก้ค้าง — บันทึกทับหรือทิ้ง */
+    /* UX#5 — มุมมองที่ถูกปรับ (ตัวกรอง/เรียง/จัดกลุ่ม/คอลัมน์) — ปุ่มเดียว "บันทึกมุมมอง ▾" แบบ Asana */
     if (opts.dirty) {
-      h += '<span class="vtb-dirty">' +
-        (opts.canSave ? '<button class="btn btn-sm btn-primary" data-act="sv-update" data-id="' + esc(opts.dirty) +
-          '">' + L('บันทึกมุมมอง') + '</button>' : '') +
-        '<button class="btn btn-sm btn-ghost" data-act="sv-discard" data-id="' + esc(opts.dirty) + '">' +
-        L('ทิ้งการเปลี่ยนแปลง') + '</button></span>';
+      h += '<span class="vtb-dirty"><button class="btn btn-sm btn-primary" data-act="sv-menu" data-id="' + esc(opts.dirty) +
+        '" data-can="' + (opts.canSave ? '1' : '') + '">' + L('บันทึกมุมมอง') + ' ▾</button></span>';
     }
     h += '</div>';
     return h;
@@ -921,7 +943,7 @@
       var rollA = S.subRollup(t.id);
       h += '<span class="chip" title="' + (rollA.total ? Math.round(100 * rollA.done / rollA.total) + '%' : '') + '">' + I('subtask', 11) + ' ' + rollA.done + '/' + rollA.total + '</span>';
     }
-    if (t.attachments.length) h += '<span class="chip">' + I('paperclip', 11) + ' ' + t.attachments.length + '</span>';
+    if (t.attachments.length) h += '<span class="chip" title="' + esc(L('ไฟล์แนบ {n} ไฟล์', { n: t.attachments.length })) + '">' + I('paperclip', 11) + ' ' + t.attachments.length + '</span>';
     if (t.likes.length) h += '<span class="chip">' + I('heart', 11) + ' ' + t.likes.length + '</span>';
     /* แท็กกดแล้วไปหน้าแท็ก (#/tag/<ชื่อ>) */
     t.tags.forEach(function (tg) {
@@ -970,10 +992,10 @@
     if (opts.dots) h += '<span class="dot-slot">' + newDot(t) + '</span>';
     h += checkbox(t);
     if (S.taskShowsPriority(t)) {
-      h += '<span class="prio-bar" style="background:' + pr.color + '" title="' + L(pr.label) + '"></span>';
+      h += '<span class="prio-bar" style="background:' + pr.color + '" title="' + esc(L('ความสำคัญ: {p}', { p: L(pr.label) })) + '"></span>';
     }
     h += '<span class="nm">' + esc(t.name) + '</span>';
-    h += '<span class="meta">' + badges(t, opts) + avatar(u, 'sm') + '</span>';
+    h += '<span class="meta">' + badges(t, opts) + '<span class="asg-cell" data-act="edit-cell" data-cell="assignee" data-id="' + esc(t.id) + '" title="' + esc(L('ผู้รับผิดชอบ')) + '">' + avatar(u, 'sm') + '</span></span>';
     /* Sprint 2A — ปุ่ม ⋯ ท้ายแถว (งานของฉัน) ย้ายเซกชันได้โดยไม่ต้องลาก จอสัมผัสลากไม่สะดวก */
     if (opts.rowMenu) {
       h += '<button class="row-more" data-act="m2a-row-menu" data-id="' + esc(t.id) + '" title="' +
@@ -1230,11 +1252,11 @@
       : '<span class="sub-caret-sp"></span>';
     h += checkbox(t);
     if (S.taskShowsPriority(t)) {
-      h += '<span class="prio-bar" style="background:' + pr.color + '" title="' + L(pr.label) + '"></span>';
+      h += '<span class="prio-bar" style="background:' + pr.color + '" title="' + esc(L('ความสำคัญ: {p}', { p: L(pr.label) })) + '"></span>';
     }
     var lty = S.typeOf(t);
     h += '<span class="nm">' + (lty ? '<span class="ty-ic" title="' + esc(lty.name) + '">' + esc(lty.icon) + '</span> ' : '') +
-      (t.type === 'milestone' ? I('diamond', 11) + ' ' : '') +
+      /* UX#9 — วงกลมเป็นข้าวหลามตัดอยู่แล้ว ไม่ต้องใส่ ◇ ซ้ำหน้าชื่อ */
       esc(t.name) + '</span>' + approvalIcon(t);
     if (subs.length) {
       h += '<span class="cell-mini">' + I('subtask', 11) + ' ' +
@@ -1244,7 +1266,7 @@
       h += '<span class="cell-mini danger" title="' + L('รองานอื่นให้เสร็จก่อน') + '">' + I('blocked', 11) + '</span>';
     }
     if (t.recur) h += '<span class="cell-mini">' + I('repeat', 11) + '</span>';
-    if (t.attachments.length) h += '<span class="cell-mini">' + I('paperclip', 11) + '</span>';
+    if (t.attachments.length) h += '<span class="cell-mini" title="' + esc(L('ไฟล์แนบ {n} ไฟล์', { n: t.attachments.length })) + '">' + I('paperclip', 11) + '</span>';
     h += '</div>';
 
     cols.forEach(function (c) {
@@ -2430,6 +2452,8 @@
     } else if (cs && !ui.sv) {
       h += '<button class="btn btn-sm btn-ghost" data-act="pfv-save">' + I('plus', 13) + ' ' + L('บันทึกเป็นแท็บ') + '</button>';
     }
+    /* UX#12 — ขอรายงานสถานะจากเจ้าของโปรเจกต์ที่ยังไม่รายงานใน 7 วัน (แจ้งเตือนเข้ากล่องแจ้งเตือนของเขา) */
+    h += '<button class="btn btn-sm" data-act="pf-ask-status" data-pf="' + esc(f.id) + '" title="' + esc(L('แจ้งเจ้าของโปรเจกต์ที่ยังไม่รายงานสถานะใน 7 วัน')) + '">' + I('send', 13) + ' ' + L('ขอรายงานสถานะ') + '</button>';
     if (cs) h += '<button class="btn btn-sm" data-act="pf-newproj" data-pf="' + esc(f.id) + '">' + I('plus', 13) + ' ' + L('โปรเจกต์ใหม่') + '</button>';
     return h + '</div>';
   }
@@ -3412,15 +3436,16 @@
     h += '<h1 class="home-hi">' +
       esc(L('{greet}, {name}', { greet: greeting(), name: meUser ? meUser.name : '' })) + '</h1>';
     h += '<div class="home-stats">';
-    h += '<span class="hstat">' + I('checkCircle', 14) +
-      esc(L('{n} งานเสร็จสัปดาห์นี้', { n: stats.doneWeek })) + '</span>';
+    /* UX#16 — ชิปทุกอันกดไปหน้าที่กรองไว้แล้ว · ยังไม่มีงานเสร็จ = บอกเป็นประโยค ไม่ใช่ "0 งาน" */
+    h += '<button class="hstat hstat-btn" data-act="go" data-route="mytasks" data-mtf="done">' + I('checkCircle', 14) +
+      esc(stats.doneWeek ? L('{n} งานเสร็จสัปดาห์นี้', { n: stats.doneWeek }) : L('สัปดาห์นี้ยังไม่มีงานเสร็จ')) + '</button>';
     h += stats.overdue
-      ? '<span class="hstat warn">' + I('alert', 14) +
-        esc(L('{n} งานเลยกำหนด', { n: stats.overdue })) + '</span>'
-      : '<span class="hstat">' + I('calendar', 14) +
-        esc(L('{n} งานครบกำหนดใน 7 วัน', { n: stats.dueWeek })) + '</span>';
-    h += '<span class="hstat">' + I('users', 14) +
-      esc(L('{n} เพื่อนร่วมงาน', { n: stats.collaborators })) + '</span>';
+      ? '<button class="hstat hstat-btn warn" data-act="go" data-route="mytasks" data-mtf="overdue">' + I('alert', 14) +
+        esc(L('{n} งานเลยกำหนด', { n: stats.overdue })) + '</button>'
+      : '<button class="hstat hstat-btn" data-act="go" data-route="mytasks" data-mtf="week">' + I('calendar', 14) +
+        esc(L('{n} งานครบกำหนดใน 7 วัน', { n: stats.dueWeek })) + '</button>';
+    h += '<button class="hstat hstat-btn" data-act="go" data-route="teams">' + I('users', 14) +
+      esc(L('{n} เพื่อนร่วมงาน', { n: stats.collaborators })) + '</button>';
     h += '<button class="hstat hstat-btn' + (execOn ? ' on' : '') + '" data-act="home-exec" aria-pressed="' + execOn +
       '" title="' + esc(L('แสดงภาพรวมผู้บริหารไว้บนสุด ซ่อนงานส่วนตัวชั่วคราว (กดอีกครั้งเพื่อกลับ)')) + '">' +
       I('gauge', 14) + esc(L('มุมมองผู้บริหาร')) + '</button>';
@@ -4657,7 +4682,7 @@
       var href = d.kind === 'page' ? '#/page/' + d.id : '#/project/' + d.project.id + (d.kind === 'status' ? '/overview' : '/messages');
       h += '<a class="sdoc" href="' + esc(href) + '">' + I(d.kind === 'page' ? 'note' : d.kind === 'status' ? 'flag' : 'send', 15) +
         '<span class="nm">' + esc(d.title || (d.kind === 'status' ? L('อัปเดตสถานะ') : L('ไม่มีชื่อ'))) + '</span><span class="sub">' +
-        (d.kind === 'page' ? L('หน้าเอกสาร') : d.kind === 'status' ? L('รายงานสถานะ') : L('ข้อความโปรเจกต์')) + (d.project ? ' · ' + esc(d.project.name) : '') + '</span>' +
+        (d.kind === 'page' ? L('หน้า') : d.kind === 'status' ? L('รายงานสถานะ') : L('ข้อความโปรเจกต์')) + (d.project ? ' · ' + esc(d.project.name) : '') + '</span>' +
         (d.snip ? '<span class="snip">' + esc(d.snip) + '</span>' : '') + '</a>';
     });
     return h + '</div>';
@@ -5002,7 +5027,8 @@
     }
 
     // ชนิดงาน
-    h += '<div class="fld"><label>' + L('ชนิดงาน') + '</label><div class="val"><select class="inp" ' +
+    /* UX#6 — ชนิดงานเป็นชิปเล็กใต้ชื่อ (แบบ Asana) ไม่ใช่แถวฟิลด์บนสุด */
+    h += '<div class="dw-type-chip" title="' + esc(L('ชนิดงาน')) + '"><select class="inp" aria-label="' + esc(L('ชนิดงาน')) + '" ' +
       'data-act="edit-type">';
     /* 3b — ชนิดในตัว + ชนิดกำหนดเองของโปรเจกต์ที่งานอยู่ */
     var curType = t.ctype || t.type;
@@ -5010,7 +5036,7 @@
       h += '<option value="' + esc(x.id) + '"' + (curType === x.id ? ' selected' : '') + '>' +
         esc(x.icon) + ' ' + esc(x.custom ? x.label : L(x.label)) + '</option>';
     });
-    h += '</select></div></div>';
+    h += '</select></div>';
     var cty = S.typeOf(t);
     if (cty) {
       h += '<div class="fld"><label>' + L('สถานะ') + '</label><div class="val fld-inline">' + statusPill(t) +
@@ -5278,7 +5304,7 @@
     }
     if (hiddenFields) {
       h += '<button class="dw-morefields" data-act="dw-more-fields">' +
-        I('chevronDown', 13) + L('แสดงฟิลด์เพิ่มเติม ({n})', { n: hiddenFields }) + '</button>';
+        I('chevronDown', 13) + L('แสดงทุกช่อง ({n})', { n: hiddenFields }) + '</button>';
     } else if (more && t.followers.length <= 1) {
       h += '<button class="dw-morefields" data-act="dw-more-fields">' +
         I('chevronRight', 13) + L('ซ่อนฟิลด์ที่ไม่ได้ใช้') + '</button>';
@@ -5292,7 +5318,7 @@
       h += '<div class="rte-wrap rte-notes-wrap">' + global.RichText.toolbar(false) +
         '<div class="rte rte-notes" contenteditable="true" spellcheck="true" data-save="notes" data-key="n:' +
         esc(t.id) + '" data-id="' + esc(t.id) + '" data-placeholder="' +
-        esc(L('เพิ่มรายละเอียด… พิมพ์ @ เพื่ออ้างถึงคน งาน หรือโปรเจกต์')) + '">' +
+        esc(L('เพิ่มรายละเอียด ลิงก์ หรือไฟล์…')) + '">' +
         global.RichText.toHtml(t.notes, { editable: true }) + '</div></div>';
     } else {
       h += '<div class="rte rte-notes ro">' + (t.notes && t.notes.trim()
@@ -5660,7 +5686,7 @@
     var ck = 'c:' + t.id;
     if (S.can('comment', t.id)) {
       h += '<div class="dw-foot"><div class="comment-box">' + avatar(S.me()) +
-        composerHtml(ck, t.id, L('เขียนความเห็น… พิมพ์ @ เพื่ออ้างถึงคน งาน หรือโปรเจกต์ (Ctrl+Enter ส่ง)'),
+        composerHtml(ck, t.id, L('เขียนความเห็น… พิมพ์ @ชื่อ เพื่อแจ้งเพื่อน'),
           draft(ck), 'commentInput') +
         '<button class="btn btn-primary btn-sm" data-act="send-comment" data-id="' +
         esc(t.id) + '">' + L('ส่ง') + '</button></div></div>';
@@ -6017,9 +6043,9 @@
 
     var h = '<div class="admin">';
 
-    /* ความจริงที่ต้องบอกก่อน ไม่ให้เข้าใจผิดว่าตั้งบทบาทแล้วปลอดภัย */
-    h += '<div class="admin-note">' + I('shield', 16) +
-      '<div><b>' + L('บทบาทที่นี่ใช้จัดระเบียบ ไม่ใช่กำแพงความปลอดภัย') + '</b><br>' +
+    /* UX#17 — ข้อจริงเรื่องสิทธิ์ย้ายไปเป็นกล่องข้อมูลในหัวข้อ "สมาชิกและสิทธิ์" (เดิมเป็นแถบเตือนบนสุดของหน้า) */
+    var roleNote = '<div class="admin-note admin-note-info">' + I('shield', 16) +
+      '<div><b>' + L('วิธีตั้งสิทธิ์อ่านอย่างเดียวบน SharePoint') + '</b><br>' +
       L('Orbit ทำงานในเบราว์เซอร์ จึงบังคับสิทธิ์จริงไม่ได้ ' +
         'ถ้าต้องการให้ใครแก้ไม่ได้จริง ให้ตั้งสิทธิ์บนไซต์ SharePoint เป็น Read ' +
         'แล้ว Microsoft จะปฏิเสธการบันทึกให้เอง') + '</div></div>';
@@ -6058,6 +6084,7 @@
       '<button class="btn btn-sm btn-primary" data-act="add-user">' + I('plus', 13) + ' ' +
       L('เพิ่มสมาชิกใหม่') + '</button>' +
       '<button class="btn btn-sm" data-act="bulk-invite">' + I('upload', 13) + ' ' + L('เพิ่มหลายคน') + '</button></h3>';
+    h += roleNote;
 
     if (team) {
       h += '<div class="admin-demo">' + I('alert', 15) + '<div>' +
@@ -6093,7 +6120,7 @@
       h += '<div class="admin-tr' + (off ? ' is-off' : '') + '">';
 
       h += '<span class="admin-who">' + avatar(u) +
-        '<span><b>' + esc(u.name) + (isMe ? ' <i>' + L('(คุณ)') + '</i>' : '') +
+        '<span><b>' + esc(u.name) + (isMe ? ' <span class="pill-me">' + L('กำลังใช้งาน') + '</span>' : '') +
         (off ? '<span class="pill-off">' + L('ปิดใช้งาน') + '</span>' : '') +
         (u.sample ? '<span class="pill-off smp-pill">' + L('ตัวอย่าง') + '</span>' : '') + '</b>' +
         '<em>' + esc(u.email || '—') + authTag(u) + '</em>' +
@@ -6406,7 +6433,7 @@
     if (!p) return '';
     var list = S.dashWidgets(projectId);
     var canEdit = S.canEditDash(projectId);
-    var h = '<div class="dashb"><div class="dashb-bar"><b>' + L('แดชบอร์ด') + '</b><span class="dashb-n">' +
+    var h = '<div class="dashb"><div class="dashb-bar"><b>' + L('สรุปผล') + '</b><span class="dashb-n">' +
       esc(L('{n}/{max} วิดเจ็ต', { n: list.length, max: S.DASH_MAX })) + '</span><span class="grow"></span>' +
       (S.can('structure') && S.canInProject(projectId, 'edit') ? '<button class="btn btn-sm" data-act="update-status">' + L('อัปเดตสถานะ') + '</button>' : '') +
       (canEdit ? '<button class="btn btn-sm btn-primary" data-act="dash-add"' + (list.length >= S.DASH_MAX ? ' disabled' : '') + '>' +
@@ -6559,7 +6586,7 @@
     var list = scope ? S.projectPages(scope) : S.myPages().concat(S.visibleProjectPages());   // Sprint 3 — รายการหน้ารวมมีหน้าของโปรเจกต์ด้วย (ติดป้ายโปรเจกต์)
     var canNew = scope ? (S.can('write') && S.canInProject(scope, 'edit')) : S.isActive();
     if (!pageId && list.length) pageId = list[0].id;
-    var h = '<div class="pgv"><nav class="pgv-list"><div class="pgv-head"><b>' + (scope ? L('หน้าของโปรเจกต์') : L('หน้าเอกสาร')) + '</b>' +
+    var h = '<div class="pgv"><nav class="pgv-list"><div class="pgv-head"><b>' + (scope ? L('หน้าของโปรเจกต์') : L('หน้า')) + '</b>' +
       (canNew ? '<button class="btn btn-sm btn-primary" data-act="pg-new" data-project="' + esc(scope || '') + '">' + I('plus', 13) + ' ' +
         L('หน้าใหม่') + '</button>' : '') + '</div>';
     if (!list.length) h += '<div class="ovw-empty">' + (scope ? L('ยังไม่มีหน้า เก็บบรีฟ สรุปประชุม หรือคู่มือของโปรเจกต์ไว้ที่นี่')

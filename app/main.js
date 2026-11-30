@@ -929,7 +929,7 @@
       L('แท็บที่บันทึกไว้ {n}/{max}', { n: p.savedViews.length, max: S.SV_MAX }) + '</label>';
     if (!p.savedViews.length) {
       h += '<p class="opt-note" style="margin-top:0">' +
-        L('ตั้งตัวกรอง เรียง จัดกลุ่มให้ถูกใจ แล้วกด “บันทึกเป็นแท็บใหม่…” ถ้าต้องการแท็บแยก แท็บจะขึ้นต่อท้ายแท็บของโปรเจกต์ให้ทุกคนใช้') + '</p>';
+        L('ตั้งตัวกรอง เรียง จัดกลุ่มให้ถูกใจ แล้วกด “บันทึกมุมมอง ▾” → “บันทึกเป็นแท็บใหม่” แท็บจะขึ้นต่อท้ายแท็บของโปรเจกต์ให้ทุกคนใช้') + '</p>';
     } else {
       h += '<div class="opt-views">';
       p.savedViews.forEach(function (sv) {
@@ -945,16 +945,9 @@
   }
 
   function optFoot() {
-    var r = state.route, canDef = r.type === 'project' && S.SV_KINDS.indexOf(r.view) >= 0 && S.canStructureProject(r.id);
+    /* UX#5 — ไม่มีปุ่มบันทึกในแผงแล้ว เปลี่ยนแล้วมีผลทันที จะเก็บให้ทุกคน/เป็นแท็บใหม่ ใช้ปุ่ม “บันทึกมุมมอง ▾” บนแถบเครื่องมือ */
     return '<div class="opt-foot opt-foot-v">' +
-      '<p class="opt-note opt-foot-note">' + L('เปลี่ยนแล้วแสดงผลทันที') + '</p>' +
-      (canDef ? '<label class="opt-chk"><input type="checkbox" id="ovDefault"> ' + L('ใช้แบบนี้เป็นค่าเริ่มต้นของทุกคนในโปรเจกต์') + '</label>' : '') +
-      '<div class="opt-foot-btns">' +
-      '<button class="btn btn-ghost btn-sm" data-act="reset-view" title="' +
-      L('คืนตัวกรอง เรียง จัดกลุ่ม และคอลัมน์เป็นค่าเริ่มต้น') + '">' + L('รีเซ็ต') + '</button>' +
-      '<span class="grow"></span>' +
-      '<button class="btn btn-primary btn-sm" data-act="save-opts">' + L('บันทึก') + '</button></div>' +
-      (S.can('structure') ? '<button class="opt-link" data-act="save-view">' + L('บันทึกเป็นแท็บใหม่…') + '</button>' : '') +
+      '<p class="opt-note opt-foot-note">' + L('เปลี่ยนแล้วแสดงผลทันที · กด “บันทึกมุมมอง” บนแถบเครื่องมือเพื่อเก็บไว้ให้ทุกคน') + '</p>' +
       '</div>';
   }
 
@@ -1119,6 +1112,9 @@
       ex.groupLabel = tv.group !== 'section' && state.route.view !== 'board' ? groupLabelOf(tbp0, tv.group)
         : state.route.view === 'board' && tv.bGroup !== 'section' ? groupLabelOf(tbp0, tv.bGroup) : '';
       ex.dirty = dirtySv();
+      /* UX#5 — แท็บในตัวที่ต่างจากค่าเริ่มต้นของโปรเจกต์ ก็ขึ้นปุ่ม "บันทึกมุมมอง ▾" (แทนปุ่มบันทึกในแผงตัวเลือก) */
+      if (!ex.dirty && !state.route.sv && S.SV_KINDS.indexOf(state.route.view) >= 0 &&
+          JSON.stringify(S.viewDiff(S.clone(tv))) !== JSON.stringify(S.viewDiff(S.projectViewDefault(state.route.id, state.route.view)))) ex.dirty = '__base';
       ex.canSave = S.can('structure') && S.canInProject(state.route.id, 'edit');
       html += R.viewToolbar(state.route.id, tv, ex);
     }
@@ -1364,6 +1360,8 @@
   };
 
   function renderDrawer() {
+    /* UX#3 — จอ < 1440 เปิดแผงงาน = แถบข้ายยุบเหลือราง (ชั่วคราว ไม่จำ) ปิดแผงแล้วกลับมาเหมือนเดิม */
+    document.body.classList.toggle('sb-auto', !!(state.openTaskId && S.task(state.openTaskId)) && global.innerWidth < 1440);
     if (state.openTaskId && S.task(state.openTaskId)) {
       var keep = captureEditor();
       var body = $drawer.querySelector('.dw-body');
@@ -1473,14 +1471,9 @@
 
     if (kind === 'assignee') {
       if (popIsOpenFor(cell)) { closePops(); return; }
-      var ah = '<button data-act="cell-set-assignee" data-id="' + R.esc(tid) +
-        '" data-user="">' + R.avatar(null) + ' ' + L('ยังไม่มอบหมาย') + '</button>';
-      S.orgPeople().forEach(function (u) {
-        ah += '<button data-act="cell-set-assignee" data-id="' + R.esc(tid) +
-          '" data-user="' + R.esc(u.id) + '">' + R.avatar(u) + ' ' + R.esc(u.name) + '</button>';
-      });
-      cell.style.position = 'relative';
-      openPop(cell, ah);
+      if (!S.can('write', tid)) { openTask(tid); return; }      // แก้ไม่ได้ = ไม่มีตัวเลือกคน เปิดดูงานแทน
+      if (getComputedStyle(cell).position === 'static') cell.style.position = 'relative';
+      openAssigneePop(cell, tid, 'cell-set-assignee');
       return;
     }
 
@@ -2024,7 +2017,7 @@
     Object.keys(extra || {}).forEach(function (k) { attrs[k] = extra[k]; });
     attrs.name = q.name;
     if (q.dueOn) attrs.dueOn = q.dueOn;
-    if (projectId) { if (q.assigneeId) attrs.assigneeId = q.assigneeId; }
+    if (q.assigneeId) attrs.assigneeId = q.assigneeId;     // UX#1 — งานส่วนตัวก็ "@ชื่อ" มอบให้คนอื่นได้ (แบบ Asana)
     return { attrs: attrs, sectionId: projectId ? q.sectionId : null };
   }
   function quickHint(projectId) {
@@ -2035,18 +2028,23 @@
     box.className = "ask-quick";
     box.innerHTML = "<div class=\"ask-quick-tip\">" + R.esc(projectId
       ? L("พิมพ์ @ชื่อ #เซกชัน หรือวันที่ (พรุ่งนี้ ศุกร์ 5 ธ.ค.) ต่อท้ายชื่องานได้")
-      : L("พิมพ์วันที่ (พรุ่งนี้ ศุกร์ 5 ธ.ค.) ต่อท้ายชื่องานได้")) + "</div><div class=\"ask-quick-chips\"></div>";
+      : L("พิมพ์ @ชื่อ หรือวันที่ (พรุ่งนี้ ศุกร์ 5 ธ.ค.) ต่อท้ายชื่องานได้")) + "</div><div class=\"ask-quick-chips\"></div>";
     inp.parentNode.insertAdjacentElement("afterend", box);
     var chips = box.lastChild;
     inp.addEventListener("input", function () {
-      var v = inp.value.trim(), bits = [];
+      var v = inp.value.trim(), bits = [], q = { name: v }, warn = "";
       if (v) {
-        var q = S.quickAdd(v, projectId || null, !projectId);
-        if (projectId && q.assigneeId) { var qu = S.user(q.assigneeId); if (qu) bits.push(L("มอบให้ {who}", { who: qu.name })); }
+        q = S.quickAdd(v, projectId || null, !projectId);
+        if (q.assigneeId) { var qu = S.user(q.assigneeId); if (qu) bits.push(L("มอบให้ {who}", { who: qu.name })); }
         if (q.dueOn) bits.push(L("ส่ง {d}", { d: R.fmtDate(q.dueOn) }));
         if (projectId && q.sectionId) { var qs = S.section(projectId, q.sectionId); if (qs) bits.push(L("ใน {s}", { s: qs.name })); }
+        /* UX#1 — @ชื่อ ที่ไม่ตรงใคร: คง "@ชื่อ" ไว้ในชื่องาน และบอกตรง ๆ ว่างานจะเป็นของเรา */
+        var am = (" " + v).match(/\s@(\S+)/);
+        if (am && !q.assigneeId) warn = L("ไม่พบ “{n}” งานนี้จะเป็นของคุณ", { n: am[1] });
       }
-      chips.innerHTML = bits.map(function (b) { return "<span class=\"ask-quick-chip\">" + R.esc(b) + "</span>"; }).join("");
+      chips.innerHTML = (bits.length ? "<span class=\"ask-quick-line\">→ " + R.esc(q.name) + " · " + bits.map(R.esc).join(" · ") + "</span>" : "") +
+        (warn ? "<span class=\"ask-quick-warn\">" + R.esc(warn) + "</span>" : "");
+      inp.dispatchEvent(new CustomEvent("orbit:quickparse", { detail: { dueOn: v ? q.dueOn || null : null } }));
     });
   }
 
@@ -2233,6 +2231,41 @@
     var f = document.querySelector('.pop .pop-filter');
     if (f) setTimeout(function () { f.focus(); }, 0);
   }
+  /* เลือกผู้รับผิดชอบแบบ Asana — หัว "ผู้รับผิดชอบ" ✕ ปิด · ช่องค้นหา (ชื่อคนปัจจุบันถูกเลือกไว้ พิมพ์ทับได้) ⊗ = เลิกมอบหมาย
+   * รายชื่อคนในองค์กร (S.orgPeople: โหมดทีม = สมาชิกจริง) รูป ชื่อ อีเมล · พิมพ์กรองชื่อ/อีเมล · ลูกศรขึ้นลง + Enter
+   * ใช้ร่วมกันทั้งแผงงาน เซลล์ตาราง การ์ดบอร์ด แถว Gantt/งานของฉัน — บันทึกผ่านทางเดิม (ย้อนกลับได้ แจ้งเตือนตามเดิม) */
+  function openAssigneePop(anchor, tid, act) {
+    var t = S.task(tid), cur = t && S.user(t.assigneeId);
+    var row = function (u) {
+      return '<button class="asg-opt' + (cur && u && cur.id === u.id ? ' on' : '') + '" data-act="' + act + '" data-id="' + R.esc(tid) +
+        '" data-user="' + R.esc(u ? u.id : '') + '">' + R.avatar(u) + '<span class="asg-tx"><b>' + R.esc(u ? u.name : L('ยังไม่มอบหมาย')) +
+        '</b>' + (u && u.email ? '<em>' + R.esc(u.email) + '</em>' : '') + '</span></button>';
+    };
+    var h = '<div class="asg-head"><b>' + L('ผู้รับผิดชอบ') + '</b><button class="asg-x" data-act="asg-close" title="' + R.esc(L('ปิด')) + '">' + I('close', 13) + '</button></div>' +
+      '<div class="asg-search"><input class="pop-filter asg-q" type="search" autocomplete="off" placeholder="' + R.esc(L('ค้นหาชื่อหรืออีเมล')) +
+      '" aria-label="' + R.esc(L('ค้นหาชื่อหรืออีเมล')) + '" value="' + R.esc(cur ? cur.name : '') + '">' +
+      (cur ? '<button class="asg-clear" data-act="' + act + '" data-id="' + R.esc(tid) + '" data-user="" title="' + R.esc(L('เลิกมอบหมาย')) + '">' + I('close', 11) + '</button>' : '') +
+      '</div><div class="asg-list">' + S.orgPeople().map(row).join('') + '</div>';
+    if (act === 'set-assignee') {
+      h += '<div class="pop-sep"></div><button data-act="assign-copies" data-id="' + R.esc(tid) + '">' + I('users', 15) + ' ' + L('มอบสำเนาให้หลายคน…') + '</button>';
+    }
+    var pop = openPop(anchor, h);
+    if (pop) pop.classList.add('asg-pop');
+    var q = document.querySelector('.pop .asg-q');
+    if (q) { q.focus(); q.select(); }
+  }
+  /* ลูกศรขึ้นลงไล่รายชื่อที่ยังเห็น Enter ในช่องค้นหา = เลือกคนแรกที่ตรง */
+  document.addEventListener('keydown', function (e) {
+    var el = e.target, pop = el && el.closest && el.closest('.asg-pop');
+    if (!pop || ['ArrowDown', 'ArrowUp', 'Enter'].indexOf(e.key) < 0) return;
+    var vis = Array.prototype.filter.call(pop.querySelectorAll('.asg-list button'), function (b) { return b.style.display !== 'none'; });
+    if (!vis.length) return;
+    var i = vis.indexOf(el);
+    if (e.key === 'Enter') { if (el.classList.contains('asg-q')) { e.preventDefault(); e.stopPropagation(); vis[0].click(); } return; }
+    e.preventDefault();
+    var n = e.key === 'ArrowDown' ? (i < 0 ? 0 : Math.min(vis.length - 1, i + 1)) : (i <= 0 ? -1 : i - 1);
+    if (n < 0) pop.querySelector('.asg-q').focus(); else vis[n].focus();
+  }, true);
   document.addEventListener('input', function (e) {
     var el = e.target;
     if (!el || !el.classList || !el.classList.contains('pop-filter')) return;
@@ -3188,6 +3221,44 @@
   }
   try { if (global.localStorage.getItem('orbit.sbCollapsed') === '1') document.body.classList.add('sb-collapsed'); } catch (e) { /* ไม่เป็นไร */ }
 
+  /* UX#3 — ลากขอบขวาของแถบข้ายปรับความกว้าง 200–320px (แบบ Asana) จำไว้ในเบราว์เซอร์นี้ ดับเบิลคลิก = ค่าเริ่มต้น */
+  (function sbResize() {
+    var root = document.documentElement, sb = document.getElementById('sidebar');
+    function setW(w) { if (w) root.style.setProperty('--sb-user-w', w + 'px'); else root.style.removeProperty('--sb-user-w'); }
+    try { var w0 = +global.localStorage.getItem('orbit.sbW'); if (w0 >= 200 && w0 <= 320) setW(w0); } catch (e) { /* ไม่เป็นไร */ }
+    if (!sb) return;
+    function ensure() {
+      if (sb.querySelector(':scope > .sb-resize')) return;
+      var h = document.createElement('div');
+      h.className = 'sb-resize';
+      h.title = L('ลากเพื่อปรับความกว้าง');
+      sb.appendChild(h);
+    }
+    new MutationObserver(ensure).observe(sb, { childList: true });
+    ensure();
+    sb.addEventListener('dblclick', function (e) {
+      if (!e.target.classList.contains('sb-resize')) return;
+      setW(0);
+      try { global.localStorage.removeItem('orbit.sbW'); } catch (er) { /* ไม่เป็นไร */ }
+    });
+    sb.addEventListener('mousedown', function (e) {
+      var h = e.target;
+      if (!h.classList || !h.classList.contains('sb-resize')) return;
+      e.preventDefault();
+      var rail = sb.querySelector('.sb-rail'), off = sb.getBoundingClientRect().left + (rail ? rail.offsetWidth : 0), last = 0;
+      h.classList.add('drag');
+      function mv(ev) { last = Math.max(200, Math.min(320, Math.round(ev.clientX - off))); setW(last); }
+      function up() {
+        h.classList.remove('drag');
+        document.removeEventListener('mousemove', mv);
+        document.removeEventListener('mouseup', up);
+        if (last) { try { global.localStorage.setItem('orbit.sbW', String(last)); } catch (er) { /* ไม่เป็นไร */ } }
+      }
+      document.addEventListener('mousemove', mv);
+      document.addEventListener('mouseup', up);
+    });
+  })();
+
   /** เมนูปุ่ม + ท้ายหัวตาราง — เปิดปิดคอลัมน์ และเพิ่มฟิลด์ใหม่ */
   function colMenu() {
     var pid = state.route.id;
@@ -3716,22 +3787,26 @@
   };
   var ADD_TAB_ITEMS = {
     popular: [
-      ['list', 'รายการ', 'จัดงานในตารางที่ใช้ง่าย'], ['page', 'หน้าเอกสาร', 'เขียน แก้ และทำงานร่วมกัน'],
+      ['list', 'รายการ', 'จัดงานในตารางที่ใช้ง่าย'], ['page', 'หน้า', 'เขียน แก้ และทำงานร่วมกัน'],
       ['gantt', 'Gantt', 'ติดตามความเชื่อมโยงและแผนเดิม'], ['board', 'บอร์ด', 'ติดตามงานแบบคัมบัง'],
       ['calendar', 'ปฏิทิน', 'วางแผนรายสัปดาห์หรือรายเดือน'], ['timeline', 'ไทม์ไลน์', 'วางกำหนดการตามเวลา']
     ],
     other: [
-      ['workload', 'ภาระงาน', 'ดูว่าทีมยุ่งแค่ไหนจากงานและงานย่อย'], ['dashboard', 'แดชบอร์ด', 'ดูตัวชี้วัดและภาพรวมของโปรเจกต์'],
+      ['workload', 'ภาระงาน', 'ดูว่าทีมยุ่งแค่ไหนจากงานและงานย่อย'], ['dashboard', 'สรุปผล', 'ดูตัวชี้วัดและภาพรวมของโปรเจกต์'],
       ['knowledge', 'ความรู้', 'ดูหน้าเอกสาร การประชุม และไฟล์แนบ'], ['embed', 'ฝังเนื้อหา', 'ฝังเนื้อหาภายนอกที่อัปเดตตลอด'],
       ['timesheets', 'ไทม์ชีต', 'ติดตามเวลาที่ใช้กับงานในโปรเจกต์นี้']
     ]
   };
 
   function viewMenu(projectId) {
+    /* UX#4 — มุมมองที่เปิดเป็นแท็บอยู่แล้ว ติ๊ก ✓ “มีแล้ว” (หน้า/สื่อฝังเพิ่มได้หลายอัน ไม่ติ๊ก) */
+    var open = S.projectViews(projectId) || [];
     var item = function (x) {
-      return '<button class="at-item" data-act="tab-add" data-id="' + R.esc(projectId) + '" data-kind="' + x[0] + '">' +
+      var has = x[0] !== 'page' && x[0] !== 'embed' && open.indexOf(x[0]) >= 0;
+      return '<button class="at-item' + (has ? ' has' : '') + '" data-act="tab-add" data-id="' + R.esc(projectId) + '" data-kind="' + x[0] + '">' +
         '<svg class="at-ic" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">' + ATI[x[0]] + '</svg>' +
-        '<span class="at-tx"><b>' + R.esc(L(x[1])) + '</b><em>' + R.esc(L(x[2])) + '</em></span></button>';
+        '<span class="at-tx"><b>' + R.esc(L(x[1])) + (has ? ' <span class="at-has">✓ ' + R.esc(L('มีแล้ว')) + '</span>' : '') +
+        '</b><em>' + R.esc(L(x[2])) + '</em></span></button>';
     };
     return '<div class="at-hd">' + L('ยอดนิยม') + '</div><div class="at-grid">' + ADD_TAB_ITEMS.popular.map(item).join('') + '</div>' +
       '<div class="at-hd">' + (global.I18N.getLang() === 'en' ? 'Other' : 'อื่น ๆ') + '</div><div class="at-grid">' + ADD_TAB_ITEMS.other.map(item).join('') + '</div>';
@@ -4543,7 +4618,7 @@
 
   function openAuto(pid, opts) {
     opts = opts || {};
-    state.auto = { pid: pid, tab: opts.tab || 'list', sec: opts.sec || null, edit: null };
+    state.auto = { pid: pid, tab: opts.tab || (S.automations(pid).length ? 'list' : 'gallery'),   /* UX#13 — ยังไม่มีกฎ = เปิดที่เทมเพลตก่อน */ sec: opts.sec || null, edit: null };
     openModal(autoModalHtml(), true);
   }
 
@@ -4604,12 +4679,13 @@
     var canEdit = S.canEditAutos(pid);
     var all = S.automations(pid);
     var h = '<h2 class="au-h">' + I('bolt', 17) + ' ' + L('ระบบอัตโนมัติ') + ' — ' + esc(p.name) + '</h2>';
+    /* UX#13 — แท็บเทมเพลตมาก่อน (แบบ Asana) */
     h += '<div class="au-tabs">' +
+      '<button class="' + (st.tab === 'gallery' ? 'on' : '') + '" data-act="auto-tab" data-v="gallery">' + L('เทมเพลต') + '</button>' +
       '<button class="' + (st.tab === 'list' ? 'on' : '') + '" data-act="auto-tab" data-v="list">' +
-        L('รายการ') + ' <span>' + all.length + '</span></button>' +
+        L('กฎของโปรเจกต์') + ' <span>' + all.length + '</span></button>' +
       '<button class="' + (st.tab === 'runs' ? 'on' : '') + '" data-act="auto-tab" data-v="runs">' +
-        L('ประวัติการรัน') + ' <span>' + S.autoRuns(pid).length + '</span></button>' +
-      '<button class="' + (st.tab === 'gallery' ? 'on' : '') + '" data-act="auto-tab" data-v="gallery">' + L('เทมเพลต') + '</button></div>';
+        L('ประวัติการรัน') + ' <span>' + S.autoRuns(pid).length + '</span></button></div>';
     if (st.tab === 'gallery') {
       h += global.Auto2.galleryHtml(pid, canEdit);
     } else if (st.tab === 'runs') {
@@ -4655,7 +4731,8 @@
         h += '<p class="opt-note">' + L('คุณดูได้อย่างเดียว คนที่แก้โปรเจกต์ได้เป็นคนสร้างและแก้อัตโนมัติ แต่สิ่งที่คุณทำกับงาน (เช่น แสดงความเห็น) ยังปลุกอัตโนมัติได้ และกดรันอัตโนมัติแบบ “กดรันเอง” ได้จากเมนูของงาน') + '</p>';
       }
     }
-    h += '<p class="opt-note au-note">' + I('alert', 12) + ' ' + L(AU_TIME_NOTE) + '</p>';
+    /* UX#13 — เรื่องเทคนิคพับไว้ใต้หัวข้อเดียว ไม่ให้เป็นแถบเตือนตลอดเวลา */
+    h += '<details class="au-limits"><summary>' + L('ข้อจำกัดของระบบอัตโนมัติ') + '</summary><p class="opt-note au-note">' + L(AU_TIME_NOTE) + '</p></details>';
     h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
     return h;
   }
@@ -4744,6 +4821,20 @@
   }
 
   function auSel(act, options, cur, d) { return optSelect(act, options, cur == null ? '' : String(cur), d); }
+  /* UX#13 — ตัวเลือก "เมื่อ" แบ่งกลุ่มแบบ Asana: งาน · วันที่ · คน · อนุมัติ · ฟอร์ม/เวลา (ทริกเกอร์ใหม่ที่ไม่อยู่ในกลุ่ม ตกไปกลุ่มงาน) */
+  var TRIG_GROUPS = [    ['งาน', ['added', 'moved', 'movedout', 'completed', 'subsdone', 'unblocked', 'field', 'tagadd', 'tagdel', 'attachment', 'comment']],
+    ['วันที่', ['due', 'start', 'approaching', 'overdue']],
+    ['คน', ['assignee', 'follower']],
+    ['อนุมัติ', ['approval']],
+    ['ฟอร์ม/เวลา', ['form', 'scheduled', 'manual']]  ];
+  function trigSelect(cur) {
+    var all = S.AUTO_TRIGGERS, seen = {}, h = '<select class="opt-select" data-act="ae-trig">';
+    var opt = function (x) { seen[x.id] = 1; return '<option value="' + esc(x.id) + '"' + (cur === x.id ? ' selected' : '') + '>' + esc(L(x.label)) + '</option>'; };
+    TRIG_GROUPS.forEach(function (g, gi) {
+      var xs = all.filter(function (x) { return g[1].indexOf(x.id) >= 0; });
+      if (gi === 0) xs = xs.concat(all.filter(function (x) { return TRIG_GROUPS.every(function (gg) { return gg[1].indexOf(x.id) < 0; }); }));
+      if (xs.length) h += '<optgroup label="' + esc(L(g[0])) + '">' + xs.map(opt).join('') + '</optgroup>';    });
+    return h + '</select>';  }
   function auUsers(withNone) {
     return S.orgPeople()
       .map(function (u) { return [u.id, u.name + (S.isAway(u.id) ? ' · ' + L('ไม่อยู่') : '')]; });
@@ -5002,7 +5093,7 @@
     if (global.Auto2) h += global.Auto2.previewHtml(pid, a);   // QA-B — สรุปเป็นประโยค
 
     h += '<div class="au-block"><div class="au-bh">' + L('เมื่อ') + '</div><div class="flt-line">' +
-      auSel('ae-trig', S.AUTO_TRIGGERS.map(function (x) { return [x.id, L(x.label)]; }), a.trigger.type, '') + '</div>' +
+      trigSelect(a.trigger.type) + '</div>' +
       '<div class="au-params">' + autoTrigParams(pid, a.trigger) + (global.Auto2 ? global.Auto2.trigParams(pid, a.trigger) : '') + '</div>' +
       (td.time ? '<p class="opt-note au-hint">' + I('alert', 12) + ' ' + L(AU_TIME_NOTE) + '</p>' : '') +
       (a.trigger.type === 'manual' ? '<p class="opt-note au-hint">' + L('กดรันได้จากเมนู ⋯ ของงาน หรือเลือกได้ถึง 50 งานแล้วกด “เพิ่มเติม → รันอัตโนมัติ”') + '</p>' : '') +
@@ -5555,7 +5646,7 @@
     S.updateTask(id, { completed: !was });
     var now = S.task(id);
     if (now && now.completed !== was) {
-      toast(now.completed ? L('ทำเสร็จแล้ว') : L('เปิดงานใหม่แล้ว'), L('ย้อนกลับ'), 'undo');
+      toast(now.completed ? L('ทำเสร็จแล้ว') : L('เปิดงานใหม่แล้ว'), L('เลิกทำ'), 'undo'); if (now.completed) armToast(5000);   // UX#2 — แบบ Asana 5 วิ
     }
   }
 
@@ -8403,6 +8494,11 @@
           toast(L('ลบแท็บแล้ว'), L('ย้อนกลับ'), 'undo');
         }
         return true;
+      case 'pf-ask-status': {
+        var askN = S.pfRequestStatus(el.dataset.pf || rid);
+        toast(askN ? L('ส่งคำขอรายงานสถานะถึง {n} คนแล้ว', { n: askN }) : L('ไม่มีใครต้องขอ — ทุกโปรเจกต์รายงานแล้วใน 7 วัน หรือคุณเป็นเจ้าของเอง'));
+        return true;
+      }
       case 'pfv-save':
         askText(L('ชื่อแท็บมุมมอง'), L('มุมมองใหม่'), function (v) {
           if (!v) return;
@@ -9142,7 +9238,7 @@
     ]);
     /* 2b — แท็บมุมมองที่บันทึกไว้เป็นของทั้งโปรเจกต์ (แก้ได้เฉพาะคนที่แก้โครงสร้างได้)
      * ส่วนตัวกรอง เรียง จัดกลุ่ม คอลัมน์ การ์ด และปฏิทินเป็นมุมมองของแต่ละคน จำลง db.personal */
-    put('structure', ['sv-rename', 'sv-move', 'sv-update', 'sv-delete', 'tab-default',
+    put('structure', ['sv-rename', 'sv-move', 'sv-update', 'sv-save-base', 'sv-delete', 'tab-default',
       'tab-add', 'tab-embed-save', 'tab-rename', 'tab-dup', 'tab-move', 'tab-del',
       'dup-section', 'do-dup-section']);
     put('write', ['carry-over', 'slip-overdue', 'pg-move', 'set-next-meeting', 'new-meeting-page', 'carry-open', 'carry-open-go']);
@@ -9424,6 +9520,18 @@
         pageRoute('', id);
         break;
 
+      case 'sb-grp-toggle': {
+        /* UX#11 — พับ/กางหมวดในแถบข้าย (จำไว้ในเบราว์เซอร์นี้) ไม่วาดใหม่ทั้งแถบ */
+        var grp = el.closest('.sb-grp'), gk = el.dataset.g, gc = {};
+        if (!grp) break;
+        var gOff = !grp.classList.contains('closed');
+        grp.classList.toggle('closed', gOff);
+        el.setAttribute('aria-expanded', String(!gOff));
+        try { gc = JSON.parse(global.localStorage.getItem('orbit.sbGrpClosed') || '{}') || {}; } catch (er) { gc = {}; }
+        if (gOff) gc[gk] = 1; else delete gc[gk];
+        try { global.localStorage.setItem('orbit.sbGrpClosed', JSON.stringify(gc)); } catch (er) { /* ไม่มีที่เก็บก็ไม่จำ */ }
+        break;
+      }
       case 'go': {
         closeSidebar();
         state.navPick = null;     // Sprint 1A — เลือกหน้าแล้ว แถบซ้ายกลับไปตามหมวดของหน้านั้น (แม้เป็นหน้าเดิม)
@@ -9432,6 +9540,9 @@
         if (rt === 'portfolio') { goPortfolio(id); break; }
         if (rt === 'goal' || rt === 'team') { state.route = rt === 'goal' ? { type: 'goal', id: id } : { type: 'team', id: id, view: 'overview' }; clearSel(); renderAll(); break; }
         if (rt === 'profile') { goProfile(id); break; }
+        /* UX#16 — ชิปบนหน้าแรกพาไปงานของฉันที่กรองไว้แล้ว (เสร็จสัปดาห์นี้ / เลยกำหนด / ภายใน 7 วัน) */
+        var mtf = el.dataset.mtf;
+        if (rt === 'mytasks' && mtf) S.mtSetView(mtf === 'done' ? { show: 'done', due: 'any' } : { show: 'open', due: mtf });
         state.route = { type: rt };
         state.calOffset = 0;
         clearSel();
@@ -9671,6 +9782,7 @@
       }
 
       /* --- แก้ค่าในเซลล์ --- */
+      case 'asg-close': closePops(); break;
       case 'edit-cell':
         e.stopPropagation();
         editCell(el);
@@ -10469,6 +10581,25 @@
         closePops();
         S.moveSavedView(state.route.id, id, +el.dataset.d);
         break;
+      case 'sv-menu': {
+        if (popIsOpenFor(el)) { closePops(); break; }
+        var smCan = !!el.dataset.can, smBase = id === '__base';
+        openPop(el,
+          (smCan ? '<button data-act="' + (smBase ? 'sv-save-base' : 'sv-update') + '" data-id="' + R.esc(id) + '">' + I('users', 14) +
+            '<span class="grow">' + L('บันทึกให้ทุกคนในโปรเจกต์') + '</span></button>' : '') +
+          (S.can('structure') ? '<button data-act="save-view">' + I('plus', 14) + '<span class="grow">' + L('บันทึกเป็นแท็บใหม่') + '</span></button>' : '') +
+          '<div class="pop-sep"></div><button data-act="' + (smBase ? 'reset-view' : 'sv-discard') + '" data-id="' + R.esc(id) + '">' +
+          I('close', 14) + '<span class="grow">' + L('ล้างการเปลี่ยนแปลง') + '</span></button>');
+        break;
+      }
+      case 'sv-save-base': {
+        closePops();
+        if (!S.canStructureProject(state.route.id)) { toast(L('บันทึกไม่ได้')); break; }
+        S.setProjectViewDefault(state.route.id, state.route.view, viewFor(state.route.id));
+        refreshView();
+        toast(L('บันทึกแล้ว ทุกคนในโปรเจกต์จะเห็นแบบนี้'), L('ย้อนกลับ'), 'undo');
+        break;
+      }
       case 'sv-update': {
         closePops();
         var usv = S.savedView(state.route.id, id);
@@ -10861,17 +10992,8 @@
       /* --- pickers --- */
       case 'pick-assignee': {
         if (popIsOpenFor(el)) { closePops(); break; }
-        var ph = peopleFilterHtml() + '<button data-act="set-assignee" data-id="' + R.esc(state.openTaskId) +
-          '" data-user="">' + R.avatar(null) + ' ' + L('ยังไม่มอบหมาย') + '</button>';
-        S.orgPeople().forEach(function (u) {
-          ph += '<button data-act="set-assignee" data-id="' + R.esc(state.openTaskId) +
-            '" data-user="' + R.esc(u.id) + '">' + R.avatar(u) + ' ' + R.esc(u.name) + '</button>';
-        });
-        /* งานเดียวกันที่ทุกคนต้องทำคนละชิ้น เช่น "ส่งรายงานประจำเดือน" — Asana เรียกว่ามอบสำเนา */
-        ph += '<div class="pop-sep"></div><button data-act="assign-copies" data-id="' +
-          R.esc(state.openTaskId) + '">' + I('users', 15) + ' ' + L('มอบสำเนาให้หลายคน…') + '</button>';
-        openPop(el, ph);
-        focusPopFilter();
+        /* งานเดียวกันที่ทุกคนต้องทำคนละชิ้น เช่น "ส่งรายงานประจำเดือน" — Asana เรียกว่ามอบสำเนา (อยู่ท้ายตัวเลือก) */
+        openAssigneePop(el, state.openTaskId, 'set-assignee');
         break;
       }
       case 'set-assignee': {
@@ -15562,6 +15684,9 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     /* ลิงก์ตรงไปที่งาน #/task/t_xxx อ่านด้วย readHash ไม่ได้ จึงต้องดูจาก hash ดิบ
      * เป็นรูปแบบที่คนคัดลอกส่งกันมากที่สุด ห้ามโดนค่าเริ่มต้นเบียดตก */
     if ((global.location.hash || '').indexOf('#/task/') === 0) return true;
+    /* UX#15 — ลิงก์ที่ระบุหน้า (#/inbox #/mytasks …) = ไปหน้านั้นเสมอ หน้าเริ่มต้นใช้เฉพาะ URL ไม่มี hash หรือ #/home */
+    var hh = (global.location.hash || '').replace(/[?].*$/, '');
+    if (hh && hh !== '#' && hh !== '#/' && hh !== '#/home') return true;
     if (!parsed) return false;
     if (parsed.taskId) return true;
     return ['project', 'portfolio', 'search', 'profile', 'tag', 'form', 'team', 'goal'].concat(EXT.deep).indexOf(parsed.route.type) >= 0;

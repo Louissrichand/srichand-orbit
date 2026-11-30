@@ -220,7 +220,7 @@
     var colDefs = [
       { id: 'due',       w: 118, label: L('กำหนดส่ง') },
       { id: 'duration',  w: 84,  label: L('ระยะเวลา') },
-      { id: 'blockedBy', w: 170, label: L('รออะไรอยู่') },
+      { id: 'blockedBy', w: 210, label: L('รออะไรอยู่') },
       { id: 'blocking',  w: 170, label: L('บล็อกงานอะไร') }
     ].filter(function (c) { return cols[c.id]; });
     var tpl = '22px 1fr' + colDefs.map(function (c) { return ' ' + c.w + 'px'; }).join('');
@@ -241,17 +241,26 @@
 
     function depChips(list, showType, tid) {
       var out = '';
+      /* UX#7 — คอลัมน์ "รออะไรอยู่": รอหลายงาน = ชิปเดียว "รอ N งาน" (รายชื่อในป้ายลอย) รองานเดียว = "รอ: ชื่อ"
+       * ชนิดความเชื่อมโยงเป็นคำไทย และโชว์เฉพาะที่ไม่ใช่ จบ → เริ่ม (ค่าปกติ) */
+      var typeTh = function (ty) { var d = S.DEP_TYPES.filter(function (z) { return z.id === ty; })[0]; return d ? L(d.label) : ty; };
+      if (tid && list.length > 1) {
+        var allDone = list.every(function (x) { return (x.task || x).completed; });
+        return '<span class="g-depchip' + (allDone ? ' done' : '') + '" data-act="open-task" data-id="' + esc(tid) + '" title="' +
+          esc(list.map(function (x) { var b = x.task || x; return (b.completed ? '✓ ' : '• ') + b.name + (x.type && x.type !== 'FS' ? ' (' + typeTh(x.type) + ')' : ''); }).join('\n')) +
+          '">' + esc(L('รอ {n} งาน', { n: list.length })) + '</span>';
+      }
       list.forEach(function (x) {
         var b = x.task || x;
         if (!b) return;
         out += '<span class="g-depchip' + (b.completed ? ' done' : '') + '" data-act="' + (tid ? 'g-dep-pop' : 'open-task') +
           '" data-id="' + esc(tid || b.id) + '"' + (tid ? ' data-blocker="' + esc(b.id) + '"' : '') +
           ' title="' + esc(b.name + (x.type ? ' · ' + depTypeHint(x.type) : '')) + '">' +
-          (b.completed ? '✓ ' : '') + '<span class="g-depnm">' + esc(b.name) + '</span>' +
-          (showType && x.type ? '<span class="g-deptag"> · ' + esc(x.type) + '</span>' : '') +
+          (b.completed ? '✓ ' : '') + (tid ? esc(L('รอ:')) + ' ' : '') + '<span class="g-depnm">' + esc(b.name) + '</span>' +
+          (showType && x.type && x.type !== 'FS' ? '<span class="g-deptag"> · ' + esc(typeTh(x.type)) + '</span>' : '') +
           '</span>';
       });
-      return out || '<span class="g-muted">—</span>';
+      return out;   // UX#8 — ช่องว่างปล่อยว่าง ไม่ใส่ "—"
     }
 
     rows.forEach(function (r, i) {
@@ -288,7 +297,8 @@
         '<span class="g-c-name"' + (r.depth ? ' style="padding-left:16px"' : '') + '>' +
         R.checkbox(t) +
         '<span class="g-nm">' + (t.type === 'milestone' ? I('diamond', 10) + ' ' : '') + esc(t.name) + '</span>' +
-        R.avatar(S.user(t.assigneeId), 'sm') + '</span>';
+        /* เจ้าของคำขอ — กดรูปผู้รับผิดชอบ = เลือกคน (แบบ Asana) ไม่ใช่เปิดงาน */
+        '<span class="asg-cell" data-act="edit-cell" data-cell="assignee" data-id="' + esc(t.id) + '" title="' + esc(L('ผู้รับผิดชอบ')) + '">' + R.avatar(S.user(t.assigneeId), 'sm') + '</span></span>';
 
       colDefs.forEach(function (c) {
         if (c.id === 'due') {

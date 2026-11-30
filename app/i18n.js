@@ -9,6 +9,10 @@
   'use strict';
 
   var EN = {
+    // UX review (Nov 2026)
+    'ไม่พบ “{n}” งานนี้จะเป็นของคุณ': 'No one named “{n}” — this task will be yours',
+    'พิมพ์ @ชื่อ หรือวันที่ (พรุ่งนี้ ศุกร์ 5 ธ.ค.) ต่อท้ายชื่องานได้': 'Add @name or a date (tomorrow, Fri, 5 Dec) after the task name',
+    'เลิกทำ': 'Undo', 'จันทร์': 'Mon', 'ลากเพื่อปรับความกว้าง': 'Drag to resize', 'มีแล้ว': 'Added', 'บันทึกให้ทุกคนในโปรเจกต์': 'Save for everyone in the project', 'บันทึกเป็นแท็บใหม่': 'Save as new tab', 'ตั้งตัวกรอง เรียง จัดกลุ่มให้ถูกใจ แล้วกด “บันทึกมุมมอง ▾” → “บันทึกเป็นแท็บใหม่” แท็บจะขึ้นต่อท้ายแท็บของโปรเจกต์ให้ทุกคนใช้': 'Set filters, sort and grouping, then use “Save view ▾” → “Save as new tab”. The tab is added to the project for everyone', 'ล้างการเปลี่ยนแปลง': 'Clear changes', 'แสดงทุกช่อง ({n})': 'Show all fields ({n})', 'รอ {n} งาน': 'Waiting on {n} tasks', 'รอ:': 'Waiting on:', 'ความสำคัญ: {p}': 'Priority: {p}', 'ไฟล์แนบ {n} ไฟล์': '{n} attachments', 'รอเริ่ม': 'Not started', 'สัปดาห์นี้ยังไม่มีงานเสร็จ': 'No tasks completed this week yet', 'กำลังใช้งาน': 'You', 'ข้อจำกัดของระบบอัตโนมัติ': 'Automation limits', 'วันที่': 'Dates', 'คน': 'People', 'อนุมัติ': 'Approvals', 'ฟอร์ม/เวลา': 'Forms & time', 'ปรับแต่ง': 'Customize', 'กฎของโปรเจกต์': 'Project rules', 'ขอรายงานสถานะ': 'Request status', 'แจ้งเจ้าของโปรเจกต์ที่ยังไม่รายงานสถานะใน 7 วัน': 'Notify owners who haven’t posted a status in 7 days', 'ส่งคำขอรายงานสถานะถึง {n} คนแล้ว': 'Status request sent to {n} people', 'ไม่มีใครต้องขอ — ทุกโปรเจกต์รายงานแล้วใน 7 วัน หรือคุณเป็นเจ้าของเอง': 'No one to ask — every project posted a status in the last 7 days, or you own it', '{who} ขอรายงานสถานะโปรเจกต์ {p}': '{who} asked for a status update on {p}', 'BD ไตรมาสนี้': 'BD this quarter', 'ภาพรวม': 'Overview', 'ค้นหาชื่อหรืออีเมล': 'Search name or email', 'เลิกมอบหมาย': 'Unassign', 'วิธีตั้งสิทธิ์อ่านอย่างเดียวบน SharePoint': 'How to set read-only access in SharePoint', 'เพิ่มรายละเอียด ลิงก์ หรือไฟล์…': 'Add details, links or files…', 'เขียนความเห็น… พิมพ์ @ชื่อ เพื่อแจ้งเพื่อน': 'Write a comment… type @name to notify someone', 'บันทึกแล้ว ทุกคนในโปรเจกต์จะเห็นแบบนี้': 'Saved — everyone in the project will see this', 'เปลี่ยนแล้วแสดงผลทันที · กด “บันทึกมุมมอง” บนแถบเครื่องมือเพื่อเก็บไว้ให้ทุกคน': 'Changes apply right away · use “Save view” in the toolbar to keep them for everyone',
     // Leftovers 2
     'รองานอื่นอยู่': 'Waiting on another task', 'งานที่รออยู่ปลดล็อกแล้ว: {t}': 'Unblocked — the task you were waiting on: {t}',
     'เพิ่มงานที่ต้องรอ': 'Add a blocking task', 'เรียงตามความสำคัญ': 'Sort by priority', 'เปลี่ยนความสำคัญ': 'Change priority',
@@ -555,7 +559,7 @@
 
     'ดาวน์โหลดสำรอง': 'Download backup', 'กู้คืนจากไฟล์': 'Restore from file',
     'คัดลอกข้อมูล': 'Copy data', 'รออยู่:': 'Waiting on:',
-    'ลากเพื่อปรับความกว้าง': 'Drag to resize',
+    'ลากเพื่อปรับความกว้าง': 'Drag to resize', 'มีแล้ว': 'Added', 'บันทึกให้ทุกคนในโปรเจกต์': 'Save for everyone in the project', 'บันทึกเป็นแท็บใหม่': 'Save as new tab', 'ตั้งตัวกรอง เรียง จัดกลุ่มให้ถูกใจ แล้วกด “บันทึกมุมมอง ▾” → “บันทึกเป็นแท็บใหม่” แท็บจะขึ้นต่อท้ายแท็บของโปรเจกต์ให้ทุกคนใช้': 'Set filters, sort and grouping, then use “Save view ▾” → “Save as new tab”. The tab is added to the project for everyone', 'ล้างการเปลี่ยนแปลง': 'Clear changes', 'แสดงทุกช่อง ({n})': 'Show all fields ({n})', 'รอ {n} งาน': 'Waiting on {n} tasks', 'รอ:': 'Waiting on:', 'ความสำคัญ: {p}': 'Priority: {p}', 'ไฟล์แนบ {n} ไฟล์': '{n} attachments', 'รอเริ่ม': 'Not started', 'สัปดาห์นี้ยังไม่มีงานเสร็จ': 'No tasks completed this week yet', 'กำลังใช้งาน': 'You', 'ข้อจำกัดของระบบอัตโนมัติ': 'Automation limits', 'วันที่': 'Dates', 'คน': 'People', 'อนุมัติ': 'Approvals', 'ฟอร์ม/เวลา': 'Forms & time', 'ปรับแต่ง': 'Customize', 'กฎของโปรเจกต์': 'Project rules', 'ขอรายงานสถานะ': 'Request status', 'แจ้งเจ้าของโปรเจกต์ที่ยังไม่รายงานสถานะใน 7 วัน': 'Notify owners who haven’t posted a status in 7 days', 'ส่งคำขอรายงานสถานะถึง {n} คนแล้ว': 'Status request sent to {n} people', 'ไม่มีใครต้องขอ — ทุกโปรเจกต์รายงานแล้วใน 7 วัน หรือคุณเป็นเจ้าของเอง': 'No one to ask — every project posted a status in the last 7 days, or you own it', '{who} ขอรายงานสถานะโปรเจกต์ {p}': '{who} asked for a status update on {p}', 'BD ไตรมาสนี้': 'BD this quarter', 'ภาพรวม': 'Overview', 'ค้นหาชื่อหรืออีเมล': 'Search name or email', 'เลิกมอบหมาย': 'Unassign', 'วิธีตั้งสิทธิ์อ่านอย่างเดียวบน SharePoint': 'How to set read-only access in SharePoint', 'เพิ่มรายละเอียด ลิงก์ หรือไฟล์…': 'Add details, links or files…', 'เขียนความเห็น… พิมพ์ @ชื่อ เพื่อแจ้งเพื่อน': 'Write a comment… type @name to notify someone', 'บันทึกแล้ว ทุกคนในโปรเจกต์จะเห็นแบบนี้': 'Saved — everyone in the project will see this', 'เปลี่ยนแล้วแสดงผลทันที · กด “บันทึกมุมมอง” บนแถบเครื่องมือเพื่อเก็บไว้ให้ทุกคน': 'Changes apply right away · use “Save view” in the toolbar to keep them for everyone', 'หน้า': 'Pages',
     'คืนความกว้างคอลัมน์เดิม': 'Reset column widths',
     'คืนความกว้างคอลัมน์เดิมแล้ว': 'Column widths reset',
     'สลับทิศการเรียง': 'Flip sort direction',
@@ -1202,7 +1206,7 @@
     'ย่อกลับ': 'Collapse',
 
     /* --- ภาพรวมโปรเจกต์ --- */
-    'ภาพรวม': 'Overview',
+    'ภาพรวม': 'Overview', 'ค้นหาชื่อหรืออีเมล': 'Search name or email', 'เลิกมอบหมาย': 'Unassign',
     'คำอธิบาย สมาชิก และประวัติการรายงานสถานะ': 'Description, members and status history',
     'โปรเจกต์นี้คืออะไร': 'What this project is',
     'ยังไม่มีคำอธิบาย': 'No description yet.',
@@ -1634,7 +1638,7 @@
     'ตั้งตัวกรอง เรียง จัดกลุ่มให้ถูกใจ แล้วกด “บันทึกเป็นแท็บใหม่” แท็บจะขึ้นต่อท้ายแท็บของโปรเจกต์ให้ทุกคนใช้':
       'Set up filters, sorting and grouping, then press “Save as new tab” — it appears after the project tabs for everyone.',
     'คืนตัวกรอง เรียง จัดกลุ่ม และคอลัมน์เป็นค่าเริ่มต้น': 'Reset filters, sorting, grouping and columns to default',
-    'รีเซ็ต': 'Reset', 'บันทึกทับแท็บนี้': 'Save to this tab', 'บันทึกเป็นแท็บใหม่': 'Save as new tab',
+    'รีเซ็ต': 'Reset', 'บันทึกทับแท็บนี้': 'Save to this tab', 'บันทึกเป็นแท็บใหม่': 'Save as new tab', 'ตั้งตัวกรอง เรียง จัดกลุ่มให้ถูกใจ แล้วกด “บันทึกมุมมอง ▾” → “บันทึกเป็นแท็บใหม่” แท็บจะขึ้นต่อท้ายแท็บของโปรเจกต์ให้ทุกคนใช้': 'Set filters, sort and grouping, then use “Save view ▾” → “Save as new tab”. The tab is added to the project for everyone',
     'ยังไม่มีตัวเลือกให้เลือก': 'Nothing to choose yet', 'พิมพ์คำ': 'Type a word',
     'วันที่ทำเสร็จ': 'Completed on', 'แก้ไขล่าสุด': 'Last modified', 'สร้างโดย': 'Created by',
     'ไม่แบ่งแถว': 'No rows', 'เซกชันของโปรเจกต์': 'Project sections',
