@@ -190,17 +190,81 @@
     }
     var qa = null;              // { pid, sec, due: { dueOn } } ของหน้าต่างสร้างงานที่เปิดอยู่
 
+    /* 38 leftovers — เลือกโปรเจกต์/เซกชันในแผ่นสร้างงาน
+     * ค่าเริ่ม = โปรเจกต์ที่เปิดอยู่ → โปรเจกต์ที่ใช้สร้างครั้งล่าสุดจากแผ่นนี้ (ค่าของผู้ใช้) → งานส่วนตัว */
+    function qaProjects() {
+      return S.visibleProjects(me()).filter(function (p) { return S.canCreateTask(p.id); });
+    }
+    function qaWhereHtml() {
+      var p = qa.pid ? S.project(qa.pid) : null;
+      var sec = p && qa.sec ? S.section(p.id, qa.sec) : null;
+      return '<div class="m2a-qa-where">' +
+        '<button type="button" class="m2a-qa-pick" data-act="m2a-qa-proj" aria-expanded="false">' + esc(L('ในโปรเจกต์:')) +
+        ' <b>' + esc(p ? p.name : L('ไม่มีโปรเจกต์ (งานส่วนตัว)')) + '</b> ' + I('chevronDown', 12) + '</button>' +
+        (p && p.sections.length ? '<button type="button" class="m2a-qa-pick" data-act="m2a-qa-sec" aria-expanded="false">' +
+          esc(L('เซกชัน:')) + ' <b>' + esc(sec ? sec.name : '—') + '</b> ' + I('chevronDown', 12) + '</button>' : '') +
+        '</div><div class="m2a-qa-list" hidden></div>' +
+        (p ? '' : '<p class="prj-note m2a-qa-note">' + esc(L('เพิ่มในงานของฉัน — เป็นงานส่วนตัว เห็นเฉพาะคุณจนกว่าจะเพิ่มเข้าโปรเจกต์')) + '</p>');
+    }
+    /* วาดส่วนเลือกใหม่ และให้ช่องพิมพ์เร็ว/วางหลายบรรทัดใช้โปรเจกต์ที่เลือกใหม่ */
+    function qaRefresh() {
+      var box = document.querySelector('#modal .m2a-qa-wrap');
+      if (!box || !qa) return;
+      box.innerHTML = qaWhereHtml();
+      var pc = qa.pc;
+      delete pc.mtSection; delete pc.extra; delete pc.projectId; delete pc.sectionId;
+      if (qa.pid) { pc.projectId = qa.pid; pc.sectionId = qa.sec; } else { pc.mtSection = S.MT_RECENT; pc.extra = qa.due; }
+      var old = document.getElementById('askQuickHint');
+      if (old) old.parentNode.removeChild(old);
+      api.quickHint(qa.pid);
+      var ai = document.getElementById('askInput');
+      if (ai) ai.dispatchEvent(new Event('input'));
+    }
+    function qaList(kind) {
+      var box = document.querySelector('#modal .m2a-qa-list');
+      if (!box || !qa) return;
+      if (!box.hidden && box.dataset.kind === kind) { box.hidden = true; return; }
+      box.dataset.kind = kind;
+      var items = [];
+      if (kind === 'proj') {
+        items.push({ v: '', label: L('ไม่มีโปรเจกต์ (งานส่วนตัว)'), on: !qa.pid });
+        qaProjects().forEach(function (p) { items.push({ v: p.id, label: p.name, color: p.color, on: p.id === qa.pid }); });
+      } else {
+        (S.project(qa.pid).sections || []).forEach(function (s) { items.push({ v: s.id, label: s.name || '—', on: s.id === qa.sec }); });
+      }
+      var h = items.length > 8 ? '<input class="inp m2a-qa-find" type="search" placeholder="' + esc(L('ค้นหา')) +
+        '" aria-label="' + esc(L('ค้นหา')) + '">' : '';
+      h += '<div class="m2a-qa-opts" role="listbox">' + items.map(function (it) {
+        return '<button type="button" role="option" class="m2a-qa-opt' + (it.on ? ' on' : '') + '" data-act="m2a-qa-set" data-k="' + kind +
+          '" data-v="' + esc(it.v) + '" data-n="' + esc(String(it.label).toLowerCase()) + '" aria-selected="' + it.on + '">' +
+          (it.color ? '<span class="swatch" style="background:' + esc(it.color) + '"></span>' : '') +
+          '<span>' + esc(it.label) + '</span></button>';
+      }).join('') + '</div>';
+      box.innerHTML = h;
+      box.hidden = false;
+      var f = box.querySelector('.m2a-qa-find');
+      if (f) f.addEventListener('input', function () {
+        var q = f.value.trim().toLowerCase();
+        Array.prototype.forEach.call(box.querySelectorAll('.m2a-qa-opt'), function (b) {
+          b.hidden = !!q && b.dataset.n.indexOf(q) < 0;
+        });
+      });
+    }
+
     function quickAdd() {
       var r = state.route || {};
-      /* อยู่ในโปรเจกต์ที่เพิ่มงานได้ = เพิ่มเข้าโปรเจกต์นั้น (คอลัมน์แรก) ที่อื่น = งานส่วนตัวในงานของฉัน */
+      /* อยู่ในโปรเจกต์ที่เพิ่มงานได้ = เพิ่มเข้าโปรเจกต์นั้น ที่อื่น = โปรเจกต์ล่าสุดที่เลือกจากแผ่นนี้ หรืองานส่วนตัว */
       var p = r.type === 'project' && S.project(r.id) && S.canCreateTask(r.id) ? S.project(r.id) : null;
+      if (!p) {
+        var lastId = S.pref('m2aQaProject');
+        if (lastId && S.project(lastId) && !S.project(lastId).archived && S.canCreateTask(lastId)) p = S.project(lastId);
+      }
       if (!p && !S.canCreateTask(null)) { api.denyToast(); return; }
       var sec = p && p.sections[0] ? p.sections[0].id : null;
-      /* อ็อบเจกต์เดียวกับ pasteCtx.extra — วางหลายบรรทัดในงานของฉันแล้วได้กำหนดส่งที่เลือกไว้ด้วย */
+      /* อ็อบเจกต์เดียวกับ pasteCtx.extra — วางหลายบรรทัดในงานของฉันแล้วได้กำหนดส่งที่เลือกไว้ */
       var due = { dueOn: null };
-      qa = { pid: p ? p.id : null, sec: sec, due: due };
-      var where = p ? L('เพิ่มในโปรเจกต์ {p}', { p: p.name + (p.sections[0] ? ' · ' + p.sections[0].name : '') })
-        : L('เพิ่มในงานของฉัน — เป็นงานส่วนตัว เห็นเฉพาะคุณจนกว่าจะเพิ่มเข้าโปรเจกต์');
+      var pc = p ? { projectId: p.id, sectionId: sec } : { mtSection: S.MT_RECENT, extra: due };
+      qa = { pid: p ? p.id : null, sec: sec, due: due, pc: pc };
       api.askText(L('สร้างงาน'), '', function (v) {
         var ctx = qa;
         qa = null;
@@ -212,10 +276,12 @@
           ? S.createTask(qz.attrs, ctx.pid, ctx.pid ? (qz.sectionId || ctx.sec) : null)
           : S.mtCreateTasks([qz.attrs.name], S.MT_RECENT, qz.attrs.dueOn ? { dueOn: qz.attrs.dueOn } : null)[0];
         if (!made) return;              // ด่านสร้างงานปฏิเสธ (ขึ้นข้อความแล้ว)
+        S.setPref('m2aQaProject', ctx.pid || '');
         lastNew = made.id;
         toast(L('สร้างงานแล้ว'), L('เปิดงาน'), 'm2a-open-new');
-      }, { ok: L('เพิ่มงาน'), placeholder: L('ชื่องาน'), note: where,
-           pasteCtx: p ? { projectId: p.id, sectionId: sec } : { mtSection: S.MT_RECENT, extra: due } });
+      }, { ok: L('เพิ่มงาน'), placeholder: L('ชื่องาน'), pasteCtx: pc });
+      var mh = document.querySelector('#modal h2');
+      if (mh) mh.insertAdjacentHTML('afterend', '<div class="m2a-qa-wrap">' + qaWhereHtml() + '</div>');
       /* ปุ่มกำหนดส่งใต้ช่องชื่อ — ไม่บังคับ เลือกได้ทีหลังในแผงงาน */
       api.quickHint(p ? p.id : null);
       var field = document.querySelector('#modal .field');
@@ -480,6 +546,20 @@
 
       switch (act) {
         case 'm2a-quick-add': quickAdd(); return true;
+        case 'm2a-qa-proj': if (qa) qaList('proj'); return true;
+        case 'm2a-qa-sec': if (qa && qa.pid) qaList('sec'); return true;
+        case 'm2a-qa-set': {
+          if (!qa) return true;
+          if (el.dataset.k === 'proj') {
+            var np = el.dataset.v ? S.project(el.dataset.v) : null;
+            qa.pid = np ? np.id : null;
+            qa.sec = np && np.sections[0] ? np.sections[0].id : null;
+          } else qa.sec = el.dataset.v;
+          qaRefresh();
+          var ai2 = document.getElementById('askInput');
+          if (ai2) ai2.focus();
+          return true;
+        }
         case 'm2a-qa-due': {
           if (!qa) return true;
           qa.due.dueOn = dueOf(el.dataset.v);

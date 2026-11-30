@@ -1308,7 +1308,6 @@
      * จะเจอบันทึกอัตโนมัติกองหนึ่งทุกครั้งที่เปิดงาน แทนที่จะเจอสิ่งที่ทีมคุยกันไว้ */
     state.actTab = 'comments';
     state.actAll = false;
-    state.dwMore = false;      // เปิดงานใหม่เริ่มที่มุมมองสั้นเสมอ
     state.openThreads = {};
     state.editStory = null;
   }
@@ -11202,12 +11201,6 @@
         renderDrawer();
         break;
       }
-      case 'dw-pmore':
-        var fom = JSON.parse(JSON.stringify(S.pref('dwFldOpen') || {}));
-        fom[projectId] = !fom[projectId];
-        S.setPref('dwFldOpen', fom);
-        renderDrawer();
-        break;
       case 'dw-fsearch': {
         state.dwFS = !state.dwFS;
         if (!state.dwFS) state.dwFQ = '';
@@ -11223,7 +11216,7 @@
         break;
 
       case 'dw-more-fields':
-        state.dwMore = !state.dwMore;
+        S.setPref('dwAllFields', !S.pref('dwAllFields'));
         renderDrawer();
         break;
 

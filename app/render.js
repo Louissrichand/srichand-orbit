@@ -5118,7 +5118,8 @@
      * ซ่อนไว้ก่อน แต่โผล่เองทันทีที่มีค่าจริง เพราะตอนนั้นมันไม่ใช่ช่องว่างแล้ว
      * ไม่ได้ตัดทิ้ง เพราะยังต้องตั้งงานประจำและคุมคนที่จะได้รับแจ้งเตือนได้อยู่
      */
-    var more = !!(opts && opts.moreFields);
+    var more = !!S.pref('dwAllFields');   /* ปุ่มเดียวคุมทุกบล็อก จำต่อผู้ใช้ */
+    var hiddenTotal = 0;
     /* เวลาเริ่มกับเวลาส่งโผล่คู่กัน — งานที่มีเวลาส่งมักมีเวลาเริ่ม (ประชุม ถ่ายทำ ไลฟ์) */
 
     /* แถวเดียวแบบ Asana: วงกลมปฏิทิน + ช่วงวันที่ + ✕ ล้างทั้งคู่ — กดแล้วเปิดตัวเลือกช่วงวันที่ (เวลา/ทำซ้ำอยู่ท้ายตัวเลือก) */
@@ -5199,8 +5200,8 @@
           });
           if (!rows.some(function (r) { return r.core; })) rows.slice(0, 3).forEach(function (r) { r.core = true; });
           var nHidden = rows.filter(function (r) { return !r.core; }).length;
-          var openMap = S.pref('dwFldOpen') || {};
-          var showAll = !!openMap[pid] || !nHidden || fsOn;
+          hiddenTotal += nHidden;
+          var showAll = more || !nHidden || fsOn;
           if (!rows.length) {
             h += '<div class="dw-pnone">' + esc(L('โปรเจกต์นี้ยังไม่มีฟิลด์')) + '</div>';
           } else {
@@ -5211,12 +5212,6 @@
                 '<div class="dw-pv">' + r.html + '</div></div>';
             });
             h += '</div>';
-            if (nHidden) {
-              h += '<button class="dw-pmore" data-act="dw-pmore" data-project="' + esc(pid) + '" title="' +
-                esc(L('แสดงช่องที่มีค่า ตั้งเป็นสำคัญ ต้องกรอกก่อนเสร็จ หรือเป็นความสำคัญ ที่เหลือซ่อนไว้ก่อน')) + '">' +
-                (showAll ? esc(L('ซ่อนช่องที่ว่าง')) : esc(L('แสดงอีก {n} ช่อง', { n: nHidden }))) +
-                ' <span class="dw-tip" aria-hidden="true">ⓘ</span></button>';
-            }
           }
         }
         h += '</div>';
@@ -5298,16 +5293,16 @@
 
     /* ปุ่มกางฟิลด์ที่ซ่อนไว้ นับให้ด้วยว่ามีกี่อัน
      * ถ้าไม่มีอะไรถูกซ่อนก็ไม่ต้องมีปุ่ม จะได้ไม่มีปุ่มที่กดแล้วไม่มีอะไรเปลี่ยน */
-    var hiddenFields = 0;
+    var hiddenFields = hiddenTotal;
     if (!more) {
       if (t.followers.length <= 1) hiddenFields++;
     }
-    if (hiddenFields) {
+    if (hiddenFields && !more) {
       h += '<button class="dw-morefields" data-act="dw-more-fields">' +
         I('chevronDown', 13) + L('แสดงทุกช่อง ({n})', { n: hiddenFields }) + '</button>';
-    } else if (more && t.followers.length <= 1) {
+    } else if (more && (hiddenTotal || t.followers.length <= 1)) {
       h += '<button class="dw-morefields" data-act="dw-more-fields">' +
-        I('chevronRight', 13) + L('ซ่อนฟิลด์ที่ไม่ได้ใช้') + '</button>';
+        I('chevronRight', 13) + L('ซ่อนช่องที่ว่าง') + '</button>';
     }
 
     // รายละเอียด
