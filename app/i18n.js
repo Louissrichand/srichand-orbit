@@ -3190,11 +3190,11 @@
     'แชร์': 'Share', 'แชร์…': 'Share…', 'แชร์ {p}': 'Share {p}', 'แชร์โปรเจกต์': 'Share project',
     '{lvl} (จำกัดโดยบทบาท)': '{lvl} (limited by role)',
     'บทบาทในองค์กรของ {name} คือ ‘{role}’ จึงแก้ไขไม่ได้ แม้จะให้สิทธิ์ ‘{lvl}’ ในโปรเจกต์ เปลี่ยนบทบาทได้ที่ จัดการองค์กร':
-      '{name}’s organization role is ‘{role}’, so they can’t edit even with ‘{lvl}’ access in this project. Change the role in Organization settings.',
+      '{name}’s organization role is ‘{role}’, so they can’t edit even with ‘{lvl}’ access in this project. Change the role in Admin console.',
     'บทบาทในองค์กรของ {name} คือ ‘{role}’ จึงจัดการโปรเจกต์ไม่ได้ แม้จะให้สิทธิ์ ‘{lvl}’ ในโปรเจกต์ เปลี่ยนบทบาทได้ที่ จัดการองค์กร':
-      '{name}’s organization role is ‘{role}’, so they can’t manage the project even with ‘{lvl}’ access. Change the role in Organization settings.',
+      '{name}’s organization role is ‘{role}’, so they can’t manage the project even with ‘{lvl}’ access. Change the role in Admin console.',
     'บทบาทในองค์กรของ {name} คือ ‘{role}’ จึงให้ระดับนี้ไม่ได้ เปลี่ยนบทบาทได้ที่ จัดการองค์กร':
-      '{name}’s organization role is ‘{role}’, so this level isn’t available. Change the role in Organization settings.',
+      '{name}’s organization role is ‘{role}’, so this level isn’t available. Change the role in Admin console.',
     'เอาออก': 'Remove', 'เพิ่มอีก…': 'Add more…', 'เชิญด้วยชื่อหรืออีเมล': 'Invite by name or email',
     'ทุกคนเป็นสมาชิกแล้ว': 'Everyone is already a member', 'เกินบทบาทในองค์กร': 'above their organization role',
     'เชิญ': 'Invite', '{names} จะได้ ‘{lvl}’ ตามบทบาทในองค์กร': '{names} will get ‘{lvl}’ because of their organization role',
@@ -3215,7 +3215,7 @@
     'เปลี่ยนเป็นโปรเจกต์ปิด · เพิ่มคนที่ทำงานอยู่ {n} คนเป็นสมาชิก': 'Made private · added {n} people working here as members',
     'เชิญเข้าโปรเจกต์': 'Invite to project',
     /* D โดเมนอีเมล */
-    'จัดการองค์กร': 'Organization settings', 'สิทธิ์และความปลอดภัย': 'Permissions & security',
+    /* 'จัดการองค์กร' และ 'สิทธิ์และความปลอดภัย' อยู่ใน EN แล้ว (Admin console) */
     'โดเมนอีเมลของบริษัท': 'Company email domains', 'คนนอกโดเมนเข้ามาเป็นบุคคลภายนอก': 'People outside these domains join as guests',
     'ใช้กับคนที่เข้าระบบครั้งแรกเท่านั้น คนที่อยู่แล้วไม่เปลี่ยน': 'Applies to first sign-in only; existing people don’t change',
     'ยังไม่ได้ตั้ง — ทุกคนที่เข้าระบบครั้งแรกเป็นสมาชิก': 'Not set — everyone signing in for the first time becomes a member',
