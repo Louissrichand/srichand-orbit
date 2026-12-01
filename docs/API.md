@@ -435,6 +435,28 @@
 11. `automations` (`trigger_json/paths_json/else_json`) → `automation_runs` → `automation_fired`
 12. `notifications` (รวม `parts_json`, `snooze_until`) → `user_project_notify` `user_portfolio_follow` → `user_personal` `my_task_*`
 13. `audit_log` เก่า (ถ้าต้องการ) — ใส่ตามเวลาเดิม ไม่ทับของใหม่
+14. **ถังขยะ (`db.trash`, ตรวจรอบ 2 D20)** — ของในถังที่อายุไม่เกิน 30 วันนำเข้าเป็นแถวที่ลบแบบซ่อน
+    (`deleted_at` = `deletedAt`, `deleted_by` = `deletedBy`): ห่อ `task` → `tasks`/`task_projects`/`stories`/`task_field_values` ของห่อนั้น ·
+    ห่อ `project` → `projects` + งานในห่อ + `links` (หมุดทีม เป้าหมาย รายงาน ฟิลด์อ้างอิง) · `field` → `custom_fields.deleted_at` ·
+    `comment` → `stories` ที่ลบแล้ว — ทำหลังขั้น 1–13 เพราะอ้างถึงทุกตาราง เกิน 30 วันข้ามไป
+15. `removed_users` — `{id}` = ผู้ใช้ตัวอย่าง (ข้ามตามหลักการข้อ 2) · `{kind:'removed'}` = คนที่ผู้ดูแลลบ นำเข้าเป็น `kind='removed'` (API ปฏิเสธ oid นี้)
+
+**ขั้นที่ 0 (ตรวจรอบ 2 D12/D20)** — ก่อนแปลงแถว รัน `migrate()` (ซึ่งเรียก `repairIntegrity()`) แล้ว `integrityIssues()` ต้องว่าง
+และรวมผู้ใช้ที่อีเมลซ้ำ (ไม่สนตัวพิมพ์) ก่อนใส่ `users` — `ux_users_email` ปฏิเสธอีเมลซ้ำ (ต้องใช้ collation แบบ CI)
+
+**จุดที่รูปข้อมูลของแอปไม่ตรงกับ schema (ตรวจรอบ 2 D20)**
+
+- `notifications.storyId` คือรหัสความเห็นในแอป → แปลงผ่าน `id_map` เป็น `stories.id` (BIGINT) หลังขั้น 7 (`story_id` แก้เป็น BIGINT แล้ว)
+- ฟิลด์จากคลัง (`fieldLib`) ในแอปใช้รหัสเดียวกันทุกโปรเจกต์ (`lib: true`) แต่ `custom_fields.id` เป็นคีย์หลักต่อโปรเจกต์ →
+  สร้าง `library_fields` หนึ่งแถว แล้ว `custom_fields` หนึ่งแถวต่อโปรเจกต์ (id = UUID v5 ของ `fieldId|projectId`, `library_field_id` ชี้คลัง)
+  ค่าใน `task_field_values` ใส่ให้ทุกโปรเจกต์ที่งานนั้นอยู่และใช้ฟิลด์นั้น (ค่าเดียวกัน) — API ที่แก้ค่าฟิลด์คลังต้องเขียนทุกแถวพร้อมกัน
+- ค่าฟิลด์ select/multi ในแอปเก็บ **ชื่อ** ตัวเลือก ไม่ใช่รหัส → จับคู่กับ `custom_field_options.label` ของฟิลด์นั้นแบบตรงตัว
+  ชื่อที่ไม่พบ (ตัวเลือกถูกเปลี่ยนชื่อ/ลบไปแล้ว) สร้างตัวเลือกใหม่ที่ซ่อนไว้แล้วจดลงรายงาน ไม่ทิ้งค่าเงียบ ๆ
+- `task.createdAt` / `completedAt` ในแอปเป็น **วันที่ท้องถิ่น** (`YYYY-MM-DD`, เวลาไทย) ไม่มีเวลา →
+  แปลงเป็น `YYYY-MM-DDT00:00:00+07:00` แล้วค่อยเป็น UTC (= 17:00 ของวันก่อน) ถ้าแปลงเป็น `00:00Z` ตรง ๆ วันจะเลื่อนเมื่อแสดงกลับเป็นเวลาไทย
+- ข้อความ Markdown ฝังรหัสเดิม (`@[ชื่อ](u_…)`, `[งาน](t_…)`, `#/task/t_…`) ใน `notes` ความเห็น หน้าเอกสาร และข้อความโปรเจกต์ →
+  เขียนรหัสใหม่ผ่าน `id_map` ด้วย regex `(u|t|p|pf|g)_[A-Za-z0-9_-]+` เฉพาะในวงเล็บลิงก์และ `#/` เส้นทาง · แอปเดาชนิดจากคำนำหน้ารหัส
+  (`refItem`) API ต้องคืนชนิดมาด้วยแทนการเดา
 
 **ข้อควรระวังเรื่องรูปแบบ**: วันที่แบบ `YYYY-MM-DD` → `DATE` · เวลา ISO → `DATETIME2(0)` UTC · ข้อความที่เป็น JSON ในแอป (`config_json` ฯลฯ) ตรวจ `ISJSON` ก่อนใส่ ·
 รูปโปรไฟล์ data URI → อัปโหลดไป Blob แล้วเก็บ URL ใน `users.photo_url` · ค่ากึ่งโครงสร้าง (`user.prefs`) → `users`/`user_settings.prefs_json`
