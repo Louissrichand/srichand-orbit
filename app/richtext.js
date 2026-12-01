@@ -77,7 +77,7 @@
   function inline(raw, editable) {
     var toks = [];
     function ph(html) { toks.push(html); return '\u0001' + (toks.length - 1) + '\u0002'; }
-    var s = String(raw == null ? '' : raw);
+    var s = String(raw == null ? '' : raw).replace(/[\u0001\u0002]/g, '');   // ตัวคั่นภายใน ห้ามให้ข้อความผู้ใช้ปลอมขึ้นมาเอง
 
     s = s.replace(/`([^`\n]+)`/g, function (m, c) { return ph('<code>' + esc(c) + '</code>'); });
     s = s.replace(REF_RE, function (m, label, id) { return ph(refHtml(label, id, editable)); });
