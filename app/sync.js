@@ -231,6 +231,7 @@
     clearTimeout(bgTimer); bgTimer = null;
 
     var sent = rev, json = S.snapshotJSON();
+    if (!checkUpload(json)) { pushing = false; set('error', { error: INVALID_MSG }); return Promise.resolve(false); }
     inflight = C.push(json).then(function () {
       return pushed(sent, json);
     }, function (e) {
@@ -244,6 +245,7 @@
   function pushed(sent, json) {
     pushing = false;
     setBase(json, C.eTag);
+    if (S.saveBackup) S.saveBackup(json, C.eTag);      // ข้อ 10 — เก็บรุ่นที่ส่งแล้วไว้ในเครื่อง 5 รุ่น
     if (rev === sent) {
       state.dirty = false;
       state.bgDirty = false;
@@ -257,6 +259,17 @@
     }
     if (queued) { queued = false; return doPush(); }
     return true;
+  }
+
+  /* ข้อ 10 — ตรวจเอกสารก่อนส่งขึ้น ไม่ผ่าน = ไม่ส่ง งานยังอยู่ในเครื่อง ขึ้นข้อความ และจดลงบันทึกในเครื่อง */
+  var INVALID_MSG = 'ข้อมูลในเครื่องไม่ผ่านการตรวจความถูกต้อง จึงยังไม่ส่งขึ้นส่วนกลาง งานยังอยู่ในเครื่องนี้ กรุณาแจ้งผู้ดูแลระบบ';
+  function checkUpload(json) {
+    if (!S.validateUpload) return true;
+    var v = S.validateUpload(json, base);
+    if (v.ok) { state.invalid = null; return true; }
+    state.invalid = v.errors;
+    S.logSyncProblem('upload-blocked', v.errors);
+    return false;
   }
 
   function pushFailed(e) {
@@ -285,6 +298,7 @@
       if (tooNew(res.db)) { pushing = false; markOutdated(); return false; }
       mergeRemote(res);
       var sent = rev, json = S.snapshotJSON();
+      if (!checkUpload(json)) { pushing = false; set('error', { error: INVALID_MSG }); return false; }
       return C.push(json).then(function () {
         return pushed(sent, json);
       }, function (e) {
@@ -336,8 +350,10 @@
     if (!me || me.sample) { set('conflict', { error: SAMPLE_MSG }); return Promise.resolve(false); }
     set('syncing');
     var json = S.snapshotJSON();
+    if (!checkUpload(json)) { set('conflict', { error: INVALID_MSG }); return Promise.resolve(false); }
     return C.forcePush(json).then(function () {
       setBase(json, C.eTag);
+      if (S.saveBackup) S.saveBackup(json, C.eTag);
       state.dirty = false;
       state.bgDirty = false;
       clearPending();
@@ -410,5 +426,71 @@
     _busy: function () { return pushing || !!pushTimer; },      // ชุดทดสอบ dev/sync-tests.js
     _base: function () { return base; }
   };
+
+
+  /* ---------- ข้อ 10 — หน้าผู้ดูแล: รายการสำรองอัตโนมัติ (5 รุ่นที่ส่งขึ้นล่าสุดในเครื่องนี้) ----------
+   * เสียบผ่าน OrbitExt (แบบเดียวกับ ui4b.js) ไม่ต้องแก้ main.js/render.js
+   * ปุ่มเพิ่มต่อท้ายแถวปุ่มของหัวข้อ "ที่เก็บข้อมูล" เฉพาะผู้ดูแล */
+  global.OrbitExt = global.OrbitExt || [];
+  global.OrbitExt.push(function (api) {
+    var L = global.I18N.t, esc = api.esc;
+    api.needs('manage', ['backup-list', 'backup-restore']);
+    function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(2) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+    function when(iso) {
+      try { return new Date(iso).toLocaleString(global.I18N.getLang() === 'en' ? 'en-GB' : 'th-TH'); } catch (e) { return iso; }
+    }
+    api.after(function ($view) {
+      if (!$view || !S.isAdmin()) return;
+      var acts = $view.querySelector('.admin .admin-sec .admin-acts');
+      if (!acts || acts.querySelector('[data-act="backup-list"]')) return;
+      var b = document.createElement('button');
+      b.className = 'btn';
+      b.setAttribute('data-act', 'backup-list');
+      b.textContent = L('สำรองอัตโนมัติในเครื่องนี้');
+      acts.appendChild(b);
+    });
+    function listHtml(list) {
+      var h = '<h2>' + esc(L('สำรองอัตโนมัติในเครื่องนี้')) + '</h2><p class="prj-note">' +
+        esc(L('เก็บข้อมูลที่ส่งขึ้นส่วนกลางสำเร็จ 5 รุ่นล่าสุด (ห่างกันอย่างน้อย 1 นาที) ไว้ในเบราว์เซอร์นี้เท่านั้น ' +
+          'กู้คืนแล้วเป็นการแก้ครั้งหนึ่ง กดย้อนกลับได้ และจะส่งขึ้นส่วนกลางตามปกติ')) + '</p>';
+      if (!list.length) h += '<div class="ovw-empty">' + esc(L('ยังไม่มีสำรอง จะเริ่มเก็บหลังส่งข้อมูลขึ้นส่วนกลางครั้งแรก')) + '</div>';
+      list.forEach(function (x) {
+        h += '<div class="admin-row bk-row">' +
+          '<span class="grow">' + esc(when(x.at)) + ' · ' + esc(kb(x.bytes)) + ' · ' +
+          esc(L('{n} งาน', { n: x.tasks })) + '</span>' +
+          '<button class="btn btn-sm" data-act="backup-restore" data-v="' + x.i + '">' + esc(L('กู้คืนรุ่นนี้')) + '</button></div>';
+      });
+      var log = S.syncLog ? S.syncLog() : [];
+      if (log.length) {
+        h += '<p class="prj-note">' + esc(L('บันทึกการส่งที่ถูกระงับในเครื่องนี้')) + '</p><ul class="prj-note">';
+        log.slice(-5).reverse().forEach(function (r) {
+          h += '<li>' + esc(when(r.at)) + ' · ' + esc(r.kind) + ' · ' + esc(JSON.stringify(r.detail).slice(0, 160)) + '</li>';
+        });
+        h += '</ul>';
+      }
+      return h + '<div class="modal-acts"><button class="btn" data-act="close-modal">' + esc(L('ปิด')) + '</button></div>';
+    }
+    api.act(function (act, el) {
+      if (act === 'backup-list') {
+        S.listBackups().then(function (list) { api.openModal(listHtml(list)); },
+          function (e) { api.toast((e && e.message) || L('เปิดรายการสำรองไม่สำเร็จ')); });
+        return true;
+      }
+      if (act === 'backup-restore') {
+        var i = parseInt(el.dataset.v, 10);
+        api.askConfirm(L('กู้คืนข้อมูลจากสำรองรุ่นนี้?'),
+          L('ข้อมูลทั้งองค์กรจะกลับไปเป็นรุ่นนั้น งานที่ทำหลังจากนั้นจะหายไปจากไฟล์กลาง (กดย้อนกลับได้ก่อนรับข้อมูลใหม่จากเพื่อนร่วมทีม)'),
+          function () {
+            S.restoreBackup(i).then(function (ok) {
+              api.closeModal();
+              api.renderAll();
+              api.toast(ok ? L('กู้คืนจากสำรองแล้ว') : L('กู้คืนไม่สำเร็จ สำรองรุ่นนี้อ่านไม่ได้'));
+            }, function (e) { api.toast((e && e.message) || L('กู้คืนไม่สำเร็จ')); });
+          }, { ok: L('กู้คืน') });
+        return true;
+      }
+      return false;
+    });
+  });
 
 })(window);

@@ -1222,10 +1222,208 @@
     var out = r.doc;
     out.version = Math.max(local.version || 0, remote.version || 0);
     delete out.currentUserId;              // D1 — ตัวตนเป็นของเครื่อง replaceDb ใส่คืนเอง
+    lastMergeInfo.repaired = repairRefs(out);
     return out;
   }
   /** ผ่านตัวเติมค่าเริ่มต้นชุดเดียวกับตอนโหลด เพื่อให้สามรุ่นมีรูปเดียวกันก่อนเทียบ */
   function normalizeDoc(obj) { return migrate(stripLocal(clone(obj))); }
+
+  /* ====================== ข้อ 10 — ตรวจก่อนส่งขึ้น และสำรองรุ่นที่ส่งแล้ว ======================
+   *
+   * ไฟล์กลางคือข้อมูลของทั้งองค์กรก้อนเดียว ส่งก้อนที่เสียขึ้นไปครั้งเดียวทุกเครื่องก็ได้ของเสียตาม
+   * ก่อนส่งจึงตรวจแบบเร็ว: ชุดข้อมูลหลักครบ รหัสไม่ซ้ำ สมาชิกภาพของงานชี้โปรเจกต์/เซกชันที่มีอยู่จริง
+   * ขนาดสมเหตุสมผล และไม่หดผิดปกติเมื่อเทียบกับรุ่นที่ซิงก์ล่าสุด (เช่นข้อมูลตัวอย่างกำลังจะทับข้อมูลจริง)
+   * ปัญหาที่มีอยู่แล้วในรุ่นที่ซิงก์ล่าสุดไม่นับ (ข้อมูลเก่าอาจมีเศษค้าง ไม่ควรทำให้ทั้งทีมส่งงานไม่ได้)
+   * ไม่ผ่าน = ไม่ส่ง เก็บของไว้ในเครื่อง ขึ้นข้อความ และจดลงบันทึกในเครื่อง (orbit.sync.log) */
+  var REQ_COLLS = ['users', 'projects', 'tasks', 'memberships', 'stories', 'notifications'];
+  var DOC_MAX_BYTES = 25 * 1024 * 1024;
+
+  /** ซ่อมการอ้างอิงที่การรวมสองฝั่งอาจทิ้งไว้ (เช่นเราเพิ่มงานในเซกชันที่เพื่อนเพิ่งลบ) คืนจำนวนที่ซ่อม */
+  function repairRefs(d) {
+    var n = 0;
+    if (!d || !Array.isArray(d.tasks) || !Array.isArray(d.projects)) return 0;
+    var tasks = {}, projs = {};
+    d.tasks.forEach(function (t) { tasks[t.id] = t; });
+    d.projects.forEach(function (p) { projs[p.id] = p; });
+    if (Array.isArray(d.memberships)) {
+      d.memberships = d.memberships.filter(function (m) {
+        if (!m || !tasks[m.taskId] || !projs[m.projectId]) { n++; return false; }
+        var secs = projs[m.projectId].sections || [];
+        if (m.sectionId && !secs.some(function (s) { return s.id === m.sectionId; })) {
+          m.sectionId = secs.length ? secs[0].id : null;     // เซกชันถูกลบ — ไปเซกชันแรกของโปรเจกต์
+          n++;
+        }
+        return true;
+      });
+    }
+    d.tasks.forEach(function (t) {
+      if (t.parentId && !tasks[t.parentId]) { t.parentId = null; n++; }
+    });
+    return n;
+  }
+
+  /** ปัญหาความถูกต้องของเอกสาร (รายการข้อความสั้น ๆ ไว้เทียบกับรุ่นตั้งต้น) */
+  function integrityIssues(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return ['doc:not-object'];
+    var out = [];
+    REQ_COLLS.forEach(function (c) { if (!Array.isArray(d[c])) out.push('missing:' + c); });
+    if (out.length) return out;
+    function dups(name, arr) {
+      var seen = {};
+      arr.forEach(function (x) {
+        var k = x && x.id;
+        if (k == null) { out.push('noid:' + name); return; }
+        if (seen[k]) out.push('dup:' + name + ':' + k);
+        seen[k] = true;
+      });
+      return seen;
+    }
+    var users = dups('users', d.users), projs = dups('projects', d.projects), tasks = dups('tasks', d.tasks);
+    dups('memberships', d.memberships);
+    dups('stories', d.stories);
+    var secOf = {};
+    d.projects.forEach(function (p) {
+      var s = {};
+      (p.sections || []).forEach(function (x) {
+        if (x && s[x.id]) out.push('dup:section:' + p.id + ':' + x.id);
+        if (x) s[x.id] = true;
+      });
+      secOf[p.id] = s;
+    });
+    d.memberships.forEach(function (m) {
+      if (!m) return;
+      if (!tasks[m.taskId]) out.push('orphan:membership-task:' + m.id);
+      if (!projs[m.projectId]) out.push('orphan:membership-project:' + m.id);
+      else if (m.sectionId && !secOf[m.projectId][m.sectionId]) out.push('orphan:membership-section:' + m.id);
+    });
+    d.tasks.forEach(function (t) { if (t.parentId && !tasks[t.parentId]) out.push('orphan:parent:' + t.id); });
+    if (!Object.keys(users).length && (d.tasks.length || d.projects.length)) out.push('empty:users');
+    return out;
+  }
+
+  /**
+   * ตรวจเอกสารที่จะส่งขึ้น เทียบกับรุ่นที่ซิงก์ล่าสุด (baseJson ไม่มีก็ได้)
+   * คืน { ok, errors: [ข้อความสั้น], issues: [ปัญหาที่เพิ่งเกิดใหม่] }
+   */
+  function validateUpload(json, baseJson) {
+    var errors = [], d, b = null;
+    if (typeof json !== 'string' || !json.length) return { ok: false, errors: ['empty'], issues: [] };
+    if (json.length > DOC_MAX_BYTES) errors.push('size:' + json.length);
+    try { d = JSON.parse(json); } catch (e) { return { ok: false, errors: ['parse'], issues: [] }; }
+    try { b = baseJson ? JSON.parse(baseJson) : null; } catch (e) { b = null; }
+    var had = {};
+    if (b) integrityIssues(b).forEach(function (x) { had[x] = true; });
+    var issues = integrityIssues(d).filter(function (x) { return !had[x]; });
+    issues.forEach(function (x) { if (errors.length < 20) errors.push(x); });
+    if (b && Array.isArray(b.users) && Array.isArray(d.users) && Array.isArray(b.tasks) && Array.isArray(d.tasks)) {
+      if (b.users.length && !d.users.length) errors.push('shrink:users');
+      if (b.projects && b.projects.length && d.projects && !d.projects.length) errors.push('shrink:projects');
+      if (b.tasks.length >= 50 && d.tasks.length < b.tasks.length * 0.2) errors.push('shrink:tasks ' + b.tasks.length + '→' + d.tasks.length);
+      /* D6 — ข้อมูลตัวอย่างกำลังจะทับข้อมูลจริง: รุ่นที่ซิงก์มีคนจริง แต่ของที่จะส่งมีแต่คนตัวอย่าง */
+      var real = function (u) { return u && !u.sample; };
+      if (b.users.some(real) && d.users.length && !d.users.some(real)) errors.push('sample-data');
+    }
+    return { ok: !errors.length, errors: errors, issues: issues };
+  }
+
+  /** บันทึกในเครื่องเมื่อการตรวจไม่ผ่าน (ไม่ขึ้นไฟล์กลาง) เก็บ 30 รายการล่าสุด */
+  var SYNC_LOG = 'orbit.sync.log';
+  function logSyncProblem(kind, detail) {
+    var row = { at: new Date().toISOString(), kind: kind, detail: detail };
+    console.error('Orbit: ' + kind, detail);
+    try {
+      var list = JSON.parse(global.localStorage.getItem(SYNC_LOG) || '[]');
+      list.push(row);
+      global.localStorage.setItem(SYNC_LOG, JSON.stringify(list.slice(-30)));
+    } catch (e) { /* ที่เก็บเต็ม — มีในคอนโซลแล้ว */ }
+    return row;
+  }
+  function syncLog() {
+    try { return JSON.parse(global.localStorage.getItem(SYNC_LOG) || '[]'); } catch (e) { return []; }
+  }
+
+  /* ---------- สำรองรุ่นที่ส่งขึ้นแล้ว 5 รุ่นล่าสุด (ในเครื่องนี้) ----------
+   * IndexedDB: รายการย่อที่ 'backups' และเนื้อแต่ละรุ่นที่ 'bk:<id>' (ไม่ต้องเขียนทุกรุ่นซ้ำทุกครั้ง)
+   * ไม่มี IndexedDB: localStorage คีย์เดียว จำกัดรวมไม่เกิน ~1.5 ล้านตัวอักษร (ที่เหลือเป็นของข้อมูลหลัก)
+   * ส่งถี่ ๆ ภายใน 1 นาทีใช้ช่องเดิม (5 รุ่นจะได้ไม่ใช่ 5 วินาทีล่าสุด) */
+  var BACKUP_KEEP = 5, BACKUP_LS_MAX = 1500000, BACKUP_GAP_MS = 60000;
+  function backupMeta(json, tag) {
+    var tasks = 0;
+    try { tasks = db && Array.isArray(db.tasks) ? db.tasks.length : 0; } catch (e) { tasks = 0; }   // เอกสารที่ส่ง = db ตอนนี้
+    return { id: uid('bk'), at: new Date().toISOString(), eTag: tag || null, bytes: json.length, tasks: tasks };
+  }
+  function readLsBackups() {
+    try { var l = JSON.parse(global.localStorage.getItem(BACKUP_LS) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+  }
+  function saveBackup(json, tag, noCoalesce) {      // noCoalesce — ไม่รวมกับรุ่นที่ห่างไม่ถึง 1 นาที (ใช้ในชุดทดสอบ)
+    if (typeof json !== 'string' || !json) return Promise.resolve(false);
+    var rec = backupMeta(json, tag);
+    if (!kv.available()) {
+      var list = readLsBackups();
+      if (!noCoalesce && list[0] && Date.now() - Date.parse(list[0].at) < BACKUP_GAP_MS) list.shift();
+      rec.json = json;
+      list.unshift(rec);
+      list = list.slice(0, BACKUP_KEEP);
+      var total = 0;
+      list = list.filter(function (x) { total += x.json.length; return total <= BACKUP_LS_MAX; });
+      try { global.localStorage.setItem(BACKUP_LS, JSON.stringify(list)); } catch (e) { return Promise.resolve(false); }
+      return Promise.resolve(true);
+    }
+    return kv.get('backups').then(function (list) {
+      list = Array.isArray(list) ? list : [];
+      var drop = [];
+      if (!noCoalesce && list[0] && Date.now() - Date.parse(list[0].at) < BACKUP_GAP_MS) drop.push(list.shift());
+      list.unshift(rec);
+      drop = drop.concat(list.slice(BACKUP_KEEP));
+      list = list.slice(0, BACKUP_KEEP);
+      return kv.set('bk:' + rec.id, json).then(function () {
+        drop.forEach(function (x) { kv.del('bk:' + x.id); });
+        return kv.set('backups', list);
+      }).then(function () { return true; });
+    }).catch(function () { return false; });
+  }
+  function clearBackups() {
+    try { global.localStorage.removeItem(BACKUP_LS); } catch (e) { /* ไม่เป็นไร */ }
+    return kv.get('backups').then(function (list) {
+      (Array.isArray(list) ? list : []).forEach(function (x) { kv.del('bk:' + x.id); });
+      return kv.del('backups');
+    });
+  }
+  /** รายการสำรอง (ผู้ดูแลเท่านั้น) — ใหม่สุดก่อน [{ i, at, eTag, bytes, tasks }] */
+  function listBackups() {
+    if (!adminOnly()) return Promise.reject(new Error(L('เฉพาะผู้ดูแลระบบเท่านั้น')));
+    var meta = function (l) {
+      return l.map(function (x, i) { return { i: i, at: x.at, eTag: x.eTag, bytes: x.bytes, tasks: x.tasks }; });
+    };
+    if (!kv.available()) return Promise.resolve(meta(readLsBackups()));
+    return kv.get('backups').then(function (l) { return meta(Array.isArray(l) ? l : []); });
+  }
+  /**
+   * กู้คืนรุ่นที่ i (ผู้ดูแลเท่านั้น) — เป็นการแก้ในเครื่องหนึ่งครั้ง (ย้อนกลับได้) โหมดทีมจะส่งขึ้นตามปกติ
+   * และผ่านการรวม/ตรวจก่อนส่งเหมือนการแก้อื่น ๆ คืน Promise<boolean>
+   */
+  function restoreBackup(i) {
+    if (!adminOnly()) return Promise.reject(new Error(L('เฉพาะผู้ดูแลระบบเท่านั้น')));
+    var get = !kv.available()
+      ? Promise.resolve((readLsBackups()[i] || {}).json || null)
+      : kv.get('backups').then(function (l) {
+          var x = Array.isArray(l) ? l[i] : null;
+          return x ? kv.get('bk:' + x.id) : null;
+        });
+    return get.then(function (json) {
+      if (!json) return false;
+      var parsed = JSON.parse(json);
+      if (integrityIssues(parsed).some(function (x) { return /^(missing|doc):/.test(x); })) return false;
+      snapshot('กู้คืนจากสำรองอัตโนมัติ');
+      var meB = db.currentUserId;
+      db = migrate(stripLocal(parsed));
+      db.currentUserId = chooseMe(db, meB, null);
+      dropIndex();
+      audit('system.restore', null, 'กู้คืนจากสำรองอัตโนมัติ รุ่นที่ {n}', { n: i + 1 });
+      commit();
+      return true;
+    });
+  }
 
   /* ล้างสำเนาในเครื่องทิ้ง ใช้ตอนออกจากระบบในโหมดทีม
    *
@@ -1241,8 +1439,7 @@
      * (ไม่งั้นล็อกอินกลับมาแล้วข้อมูลตัวอย่างกลายเป็น "งานค้างของฉัน") และสำเนาไฟล์กลางในเครื่องเป็นข้อมูลองค์กร ต้องล้างด้วย */
     try { global.localStorage.removeItem('orbit.sync.pending'); } catch (e) { /* ไม่เป็นไร */ }
     kv.del('base');
-    kv.del('backups');
-    try { global.localStorage.removeItem(BACKUP_LS); } catch (e) { /* ไม่เป็นไร */ }
+    clearBackups();
     suppressRemote = true;
     db = migrate(seed());
     dropIndex();
@@ -14123,6 +14320,9 @@
     setIdentity: setIdentity, identity: function () { return identity; }, merge3: merge3, kv: kv,
     lastEditAt: function () { return lastEditAt; }, lastMerge: function () { return lastMergeInfo; },
     bgCall: function (fn) { return bgWrap(fn)(); },
+    validateUpload: validateUpload, integrityIssues: integrityIssues, repairRefs: repairRefs,
+    saveBackup: saveBackup, listBackups: listBackups, restoreBackup: restoreBackup,
+    logSyncProblem: logSyncProblem, syncLog: syncLog,
     wipeLocal: wipeLocal,
     onChange: onChange, commit: commit,
     snapshot: snapshot, undo: undo, canUndo: canUndo, redo: redo, canRedo: canRedo, undoLabel: undoLabel,

@@ -406,6 +406,100 @@
     check('team mode: test switch refused', S.setCurrentUser('u_nan') === false);
   });
 
+  /* ---------- ข้อ 10 ตรวจก่อนส่ง ---------- */
+  add('validate', async function () {
+    await fresh();
+    var before = FC.item.text;
+    // รหัสงานซ้ำ
+    var dupe = JSON.parse(JSON.stringify(S.db.tasks[0]));
+    S.db.tasks.push(dupe);
+    S.updateTask(S.db.tasks[1].id, { name: 'แก้ตอนข้อมูลเสีย' });
+    await settle();
+    check('corrupt doc (dup id) not pushed', FC.item.text === before);
+    check('status error + reason kept', Y.state.status === 'error' && (Y.state.invalid || []).some(function (x) { return /^dup:tasks:/.test(x); }), Y.state.invalid);
+    check('problem logged locally', S.syncLog().some(function (r) { return r.kind === 'upload-blocked'; }));
+    check('local work kept', S.db.tasks[1].name === 'แก้ตอนข้อมูลเสีย');
+    // แก้ข้อมูลให้ถูกแล้วส่งได้
+    S.db.tasks.pop();
+    S.updateTask(S.db.tasks[1].id, { name: 'ข้อมูลกลับมาถูก' });
+    await settle();
+    check('fixed doc pushes again', taskIn(FC.doc(), S.db.tasks[1].id).name === 'ข้อมูลกลับมาถูก' && Y.state.status === 'synced', Y.state.status);
+    // สมาชิกภาพชี้โปรเจกต์ที่ไม่มี
+    S.db.memberships.push({ id: 'm_bad', taskId: S.db.tasks[0].id, projectId: 'p_nope', sectionId: null, position: 0 });
+    S.updateTask(S.db.tasks[2].id, { name: 'อ้างอิงเสีย' });
+    await settle();
+    check('orphan membership blocked', !taskIn(FC.doc(), S.db.tasks[2].id) || taskIn(FC.doc(), S.db.tasks[2].id).name !== 'อ้างอิงเสีย');
+    S.db.memberships.pop();
+    // ข้อมูลตัวอย่างจะทับข้อมูลจริง
+    S.db.users.forEach(function (u) { u.sample = true; });
+    S.updateTask(S.db.tasks[2].id, { name: 'ตัวอย่างทับ' });
+    await settle();
+    check('sample data over real org blocked', (Y.state.invalid || []).indexOf('sample-data') >= 0, Y.state.invalid);
+  });
+
+  add('validate-legacy', async function () {
+    // ไฟล์กลางมีเศษเก่าอยู่แล้ว (สมาชิกภาพชี้เซกชันที่ถูกลบ) — ต้องไม่ทำให้ส่งไม่ได้
+    var d = orgDoc();
+    d.memberships[0].sectionId = 's_deleted_long_ago';
+    await fresh({ doc: d });
+    S.updateTask(S.db.tasks[3].id, { name: 'ส่งได้แม้มีเศษเก่า' });
+    await settle();
+    check('pre-existing issue does not block', Y.state.status === 'synced' && taskIn(FC.doc(), S.db.tasks[3].id).name === 'ส่งได้แม้มีเศษเก่า', Y.state.invalid);
+  });
+
+  add('merge-repair', async function () {
+    // เราเพิ่มงานในเซกชันที่เพื่อนเพิ่งลบ → รวมแล้วงานย้ายไปเซกชันแรก ไม่ค้างอ้างอิงเสีย และส่งผ่านการตรวจ
+    await fresh();
+    var p = S.db.projects[0], s2 = p.sections[1].id;
+    var t = S.createTask({ name: 'งานในเซกชันที่ถูกลบ' }, p.id, s2);
+    FC.onPut = function () {
+      FC.remoteEdit(function (d) {
+        var pp = d.projects.filter(function (x) { return x.id === p.id; })[0];
+        pp.sections = pp.sections.filter(function (s) { return s.id !== s2; });
+        d.memberships = d.memberships.filter(function (m) { return m.sectionId !== s2; });
+      });
+    };
+    await settle(); await wait(50); await settle();
+    var doc = FC.doc();
+    var m = doc.memberships.filter(function (x) { return x.taskId === t.id; })[0];
+    check('merged + pushed', Y.state.status === 'synced', Y.state.status + ' ' + JSON.stringify(Y.state.invalid));
+    check('my task kept, moved to an existing section', !!m && doc.projects[0].sections.some(function (s) { return s.id === m.sectionId; }));
+  });
+
+  /* ---------- ข้อ 10 สำรอง 5 รุ่นล่าสุด + กู้คืน (ผู้ดูแล) ---------- */
+  add('backups', async function () {
+    await fresh();
+    var t0 = S.db.tasks[0].id;
+    for (var i = 1; i <= 7; i++) await S.saveBackup(JSON.stringify(Object.assign(S.localDoc ? S.localDoc() : JSON.parse(S.snapshotJSON()), { mark: i })), '"bk' + i + '"', true);
+    var list = await S.listBackups();
+    check('keeps last 5', list.length === 5, list.length);
+    check('newest first', list[0].eTag === '"bk7"' && list[4].eTag === '"bk3"');
+    S.updateTask(t0, { name: 'หลังสำรอง' });
+    await settle();
+    var list2 = await S.listBackups();
+    check('push within 1 min coalesces into newest slot', list2.length === 5);
+    // กู้คืนรุ่นก่อนแก้ (รุ่นที่ 2 ในรายการ = bk7 ก่อนการแก้)
+    var ok = await S.restoreBackup(1);
+    check('restore ok', ok === true);
+    check('restored content', S.task(t0).name !== 'หลังสำรอง');
+    await settle();
+    check('restore pushed to cloud (team mode)', taskIn(FC.doc(), t0).name !== 'หลังสำรอง' && Y.state.status === 'synced', Y.state.status);
+    check('restore undoable', S.canUndo());
+    // สมาชิกธรรมดาดู/กู้ไม่ได้
+    var meU = S.db.users.filter(function (u) { return u.id === 'u_me'; })[0];
+    meU.role = 'member';
+    var rej = 0;
+    try { await S.listBackups(); } catch (e) { rej++; }
+    try { await S.restoreBackup(0); } catch (e) { rej++; }
+    check('member cannot list/restore', rej === 2);
+    meU.role = 'admin';
+    // ออกจากระบบล้างสำรอง
+    S.wipeLocal();
+    await wait(50);
+    var raw = await S.kv.get('backups');
+    check('sign-out wipes backups', !raw || !raw.length);
+  });
+
   async function run(ids) {
     results.length = 0;
     ids = ids || order;
