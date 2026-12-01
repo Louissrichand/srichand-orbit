@@ -6324,10 +6324,11 @@
     h += kv(L('ขนาดไฟล์ข้อมูล'), fmtSize(S.snapshotJSON().length));
     h += kv(L('ในไฟล์ข้อมูล'), L('{p} โปรเจกต์ · {t} งาน · {u} สมาชิก', { p: db.projects.length, t: db.tasks.length, u: db.users.length }));
     /* QA — เดิมตั้งค่านับไฟล์แนบทั้งหมด (1 ไฟล์ · 0.0 MB) ส่วนหน้าผู้ดูแลนับเฉพาะที่ฝัง (0 ไฟล์) ตอนนี้ใช้ตัวนับเดียวและบอกให้ชัดว่าแยกอะไร */
+    h += '</div><div class="admin-grid">';         // แถวที่สอง (auto-fit ยืดเต็มแถว ไม่เหลือช่องว่างสีเทา)
     var fs = S.fileStats();
-    h += kv(L('ไฟล์แนบในงาน'), fs.total
-      ? L('{n} ไฟล์ — ฝังในไฟล์ข้อมูล {e} ({s}) · เป็นลิงก์/บนไดรฟ์ {l}', { n: fs.total, e: fs.embedded, s: fmtSize(fs.embeddedBytes), l: fs.linked })
-      : L('ยังไม่มี'));
+    h += kv(L('ไฟล์แนบในงาน'), !fs.total ? L('ยังไม่มี')
+      : fs.embedded ? L('{n} ไฟล์ — ฝังในไฟล์ข้อมูล {e} ไฟล์ ({s}) · เป็นลิงก์/บนไดรฟ์ {l} ไฟล์', { n: fs.total, e: fs.embedded, s: fmtSize(fs.embeddedBytes), l: fs.linked })
+      : L('{n} ไฟล์ — เป็นลิงก์/บนไดรฟ์ทั้งหมด ไม่มีไฟล์ฝังในไฟล์ข้อมูล', { n: fs.total }));
     var phN = db.users.filter(function (u) { return !!u.photo; }).length;
     if (phN) h += kv(L('รูปประจำตัว'), L('{n} คนใส่รูปแล้ว · รวม {kb} KB', { n: phN, kb: Math.round(S.photoTotalBytes() / 1024) }));
     h += '</div>';
