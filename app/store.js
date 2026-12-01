@@ -5376,6 +5376,24 @@
     });
     dropIndex();
     relinkRefs(b.links);            // D13
+    /* ตรวจรอบ 2 D14 — ของที่กู้กลับมาอาจชี้ไปหาสิ่งที่ไม่มีแล้ว (คนถูกลบ งานที่ต้องรอถูกลบถาวร)
+     * และงานที่โปรเจกต์ถูกลบถาวรจะไม่อยู่ที่ไหนเลย — ไม่มีใครหาเจอ ให้ไปลง "งานของฉัน" ของคนที่กู้ */
+    var liveU = {}, liveT = {}, inProj = {};
+    db.users.forEach(function (u) { liveU[u.id] = true; });
+    db.tasks.forEach(function (t) { liveT[t.id] = true; });
+    db.memberships.forEach(function (m) { inProj[m.taskId] = true; });
+    db.tasks.forEach(function (t) {
+      if (!back[t.id]) return;
+      if (t.assigneeId && !liveU[t.assigneeId]) { t.assigneeId = null; t.assignedAt = null; t.assignedBy = null; }
+      t.followers = (t.followers || []).filter(function (u) { return liveU[u]; });
+      t.likes = (t.likes || []).filter(function (u) { return liveU[u]; });
+      if (t.approvers) { t.approvers = t.approvers.filter(function (u) { return liveU[u]; }); if (t.approvers.length < 2) t.approvers = null; }
+      t.dependsOn = (t.dependsOn || []).filter(function (x) { return x && liveT[x.id] && x.id !== t.id; });
+      if (!t.parentId && !inProj[t.id] && !t.assigneeId && db.currentUserId) {
+        t.assigneeId = db.currentUserId;
+        stampAssign(t);
+      }
+    });
     return back;
   }
 

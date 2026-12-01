@@ -148,3 +148,28 @@ test('D13: ลบเซกชันปิดอัตโนมัติที่
   eq(S.deleteSection('p_nope', 's_x'), false);
   eq(S.deleteSection('p_launch', 's_nope'), false);
 });
+
+/* ---------- D14 กู้คืนแล้วไม่ชี้ไปหาสิ่งที่ไม่มี ---------- */
+test('D14: กู้งานหลังโปรเจกต์ถูกลบถาวรและผู้รับผิดชอบถูกลบ — ไปลงงานของคนที่กู้ ไม่มีอ้างอิงค้าง', function () {
+  var only = S.tasksInProject('p_ops').filter(function (x) {
+    return S.db.memberships.filter(function (m) { return m.taskId === x.task.id; }).length === 1 && !x.task.parentId;
+  })[0].task;
+  var other = S.tasksInProject('p_launch')[0].task.id;
+  only.assigneeId = 'u_tor';
+  only.followers = ['u_tor', 'u_me'];
+  only.dependsOn = [{ id: other, type: 'FS' }];
+  S.deleteTask(only.id);
+  var tItem = S.db.trash.filter(function (x) { return x.data && x.data.tasks && x.data.tasks.some(function (t) { return t.id === only.id; }); })[0];
+  ok(S.removeUser('u_tor'));
+  S.deleteProject('p_ops');
+  var pItem = S.db.trash.filter(function (x) { return x.kind === 'project' && x.data.project.id === 'p_ops'; })[0];
+  S.purgeTrash(pItem.id);
+  S.deleteTask(other);
+  var oItem = S.db.trash.filter(function (x) { return x.data && x.data.tasks && x.data.tasks.some(function (t) { return t.id === other; }); })[0];
+  S.purgeTrash(oItem.id);
+  ok(S.restoreTrash(tItem.id).ok, 'กู้ได้');
+  var t = S.task(only.id);
+  eq(t.assigneeId, 'u_me', 'ไม่มีที่อยู่ = ไปลงงานของคนที่กู้');
+  eq(t.followers, ['u_me']);
+  eq(t.dependsOn, [], 'งานที่ต้องรอถูกลบถาวรแล้ว');
+});
