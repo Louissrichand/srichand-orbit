@@ -19,11 +19,13 @@
     status: 'idle',     // idle | loading | syncing | synced | offline | conflict | error
     lastSync: null,
     error: null,
-    dirty: false
+    dirty: false,
+    bgDirty: false     // D4 — มีแค่งานเบื้องหลังส่วนตัวค้าง (ส่งแบบรวบ)
   };
 
   var listeners = [];
   var pushTimer = null;
+  var bgTimer = null;        // D4 — ส่งงานเบื้องหลังที่ค้างนาน
   var pollTimer = null;
   var pushing = false;
   var queued = false;
@@ -47,8 +49,29 @@
     if (tooNew(res.db)) { markOutdated(); return false; }
     S.replaceDb(res.db);
     C.useETag(res.meta && res.meta.eTag);
-    base = S.snapshotJSON();
+    setBase(S.snapshotJSON(), res.meta && res.meta.eTag);
     return true;
+  }
+
+  /* ฐานของการรวมเก็บใน IndexedDB ด้วย รีโหลดกลางคัน (เช่นเข้าสู่ระบบหมดอายุ) แล้วยังรวมแบบสามทางได้
+   * ไม่มีฐาน = รวมสองทางด้วยเวลาแก้ไขรายรายการ (_m) และป้ายลบ (deletedIds) แทนการถามผู้ใช้ */
+  function setBase(json, tag) {
+    base = json;
+    if (S.kv) S.kv.set('base', { eTag: tag || null, json: json });
+  }
+  function baseDoc() { try { return base ? JSON.parse(base) : null; } catch (e) { return null; } }
+
+  /** รวมไฟล์กลางรุ่นนี้เข้ากับของในเครื่อง (ยังต้องส่งขึ้นต่อ) แล้วรับ eTag ในจังหวะเดียวกัน */
+  function mergeRemote(res) {
+    var remote = S.normalizeDoc(res.db);
+    var rj = JSON.stringify(remote);
+    var at = res.meta && Date.parse(res.meta.lastModifiedDateTime);
+    var merged = S.mergeDocs(baseDoc(), JSON.parse(S.snapshotJSON()), remote,
+      { mineAt: S.lastEditAt ? S.lastEditAt() : 0, theirsAt: at || 0 });
+    S.replaceDb(merged);
+    C.useETag(res.meta && res.meta.eTag);
+    setBase(rj, res.meta && res.meta.eTag);
+    state.lastMerge = Date.now();
   }
 
   function onChange(fn) { listeners.push(fn); }
@@ -79,65 +102,79 @@
     try { global.localStorage.removeItem(PENDING); } catch (e) { /* ไม่เป็นไร */ }
   }
 
-  /** เริ่มโหมดทีม: ดึงของกลางมาก่อน ถ้ายังไม่มีไฟล์ก็สร้างจากของในเครื่อง */
+  /** เริ่มโหมดทีม: ดึงของกลางมาก่อน ถ้ายังไม่มีไฟล์ก็สร้างฐานข้อมูลองค์กรเปล่า */
   function start() {
     state.mode = 'team';
+    state.dirty = false;                // ของค้างจริงจดไว้ใน PENDING (รอดข้ามการรีโหลด)
+    state.bgDirty = false;
+    base = null;
     set('loading');
     var pend = readPending();
     var me = A.profile();
     // งานค้างของคนอื่นในเครื่องเดียวกัน (สลับบัญชี) ไม่เอามาปน
     if (pend && me && pend.who && pend.who !== me.id) { clearPending(); pend = null; }
-    var conflictAtStart = false;
+    /* D1 — ตัวตนมาจากบัญชีที่ล็อกอิน ตั้งไว้ก่อนรับไฟล์กลาง ไฟล์กลางจะได้ไม่มีทางเปลี่ยนว่าเราเป็นใคร */
+    if (me && S.setIdentity) S.setIdentity(me.id);
+    var conflictAtStart = false, pushAfter = false;
 
-    return C.load().then(function (res) {
-      if (res && res.db) {
-        if (tooNew(res.db)) { conflictAtStart = 'outdated'; return null; }
-        if (pend) {
-          /* มีงานค้างส่งจากรอบก่อน (เช่น เข้าสู่ระบบหมดอายุกลางคัน)
-           * ไฟล์กลางยังเป็นรุ่นเดิม = ไม่มีใครแก้ระหว่างนั้น ส่งของเราขึ้นได้เลย
-           * มีคนแก้แล้ว = ไม่ตัดสินใจแทน เก็บของเราไว้ในเครื่อง แล้วให้เลือกแบบข้อมูลชนกัน */
-          C.useETag(res.meta.eTag);
-          if (pend.base && res.meta.eTag === pend.base) {
-            var pj = S.snapshotJSON();
-            return C.push(pj).then(function () { base = pj; clearPending(); });
+    return (S.kv ? S.kv.get('base') : Promise.resolve(null)).then(function (saved) {
+      return C.load().then(function (res) {
+        if (res && res.db) {
+          if (tooNew(res.db)) { conflictAtStart = 'outdated'; return null; }
+          if (pend) {
+            /* มีงานค้างส่งจากรอบก่อน (เช่น เข้าสู่ระบบหมดอายุกลางคัน)
+             * ไฟล์กลางยังเป็นรุ่นเดิม = ไม่มีใครแก้ระหว่างนั้น ส่งของเราขึ้นได้เลย
+             * มีคนแก้แล้ว = รวมกับของเราแบบสามทาง (ฐานจาก IndexedDB ถ้าตรงกับรุ่นที่จดไว้ ไม่งั้นรวมสองทาง) แล้วส่ง
+             * เดิมกรณีหลังขึ้นหน้าต่างข้อมูลชนกันทุกครั้ง ทั้งที่ส่วนใหญ่รวมกันได้ */
+            state.dirty = true;
+            pushAfter = true;
+            if (saved && saved.json && saved.eTag && saved.eTag === pend.base) base = saved.json;
+            if (pend.base && res.meta.eTag === pend.base) {
+              C.useETag(res.meta.eTag);
+              if (!base) base = JSON.stringify(S.normalizeDoc(res.db));
+              return null;
+            }
+            mergeRemote(res);
+            return null;
           }
-          conflictAtStart = true;
+          applyRemote(res);
           return null;
         }
-        applyRemote(res);
-        return null;
-      }
-      /* ยังไม่เคยมีไฟล์กลาง — ตั้งต้นด้วยฐานข้อมูลองค์กรเปล่า ไม่ยกข้อมูลตัวอย่างในเครื่องขึ้นไป
-       * (เดิมยกของในเครื่องขึ้นไป ทำให้คน/โปรเจกต์ตัวอย่างไปปนอยู่ในรายชื่อจริงของทีม)
-       * ใส่เฉพาะคนที่ล็อกอินอยู่ตอนนี้ แล้วค่อยส่งขึ้นไป */
-      S.replaceDb(S.emptyOrgDb());
-      if (me) S.adoptIdentity(me);
-      var ej = S.snapshotJSON();
-      return C.push(ej).then(function () { base = ej; clearPending(); });
+        /* ยังไม่เคยมีไฟล์กลาง — ตั้งต้นด้วยฐานข้อมูลองค์กรเปล่า ไม่ยกข้อมูลตัวอย่างในเครื่องขึ้นไป
+         * (เดิมยกของในเครื่องขึ้นไป ทำให้คน/โปรเจกต์ตัวอย่างไปปนอยู่ในรายชื่อจริงของทีม)
+         * ใส่เฉพาะคนที่ล็อกอินอยู่ตอนนี้ แล้วค่อยส่งขึ้นไป */
+        S.replaceDb(S.emptyOrgDb());
+        if (me) S.adoptIdentity(me);
+        var ej = S.snapshotJSON();
+        return C.push(ej).then(function () { setBase(ej, C.eTag); clearPending(); });
+      });
     }).then(function () {
-      var p = A.profile();
-      if (p) S.adoptIdentity(p);        // ทำให้คนที่ล็อกอินเป็นสมาชิกจริง
       S.setRemoteSave(schedulePush);
+      var p = A.profile();
+      if (p) {
+        /* ทำให้คนที่ล็อกอินเป็นสมาชิกจริง — ต้องเสียบตัวส่งก่อน (เดิมเรียกก่อน คนใหม่จึงไม่ถูกส่งขึ้นจนกว่าจะแก้อะไรสักอย่าง
+         * ระหว่างนั้นรับไฟล์กลางมาทับแล้วตัวเองหายจากรายชื่อ) คนเดิมแค่ประทับเวลาเข้าใช้ รวบไปกับการส่งครั้งถัดไป */
+        if (S.user(p.id) && S.bgCall) S.bgCall(function () { S.adoptIdentity(p); });
+        else S.adoptIdentity(p);
+      }
       if (conflictAtStart === 'outdated') {
         state.dirty = !!pend;
         markOutdated();
         return true;
       }
-      if (conflictAtStart) {
-        state.dirty = true;
-        set('conflict', { error: null });
-        startPolling();
-        return true;
-      }
-      state.dirty = false;
-      set('synced', { lastSync: Date.now(), error: null });
       startPolling();
+      if (pushAfter) {
+        clearTimeout(pushTimer);
+        return doPush().then(function () { return true; });
+      }
+      if (!state.dirty) set('synced', { lastSync: Date.now(), error: null });
       return true;
     }).catch(function (e) {
       // เข้าที่เก็บกลางไม่ได้ ต้องไม่ทำเหมือนกำลังซิงก์อยู่ ไม่งั้นผู้ใช้เข้าใจผิดว่างานถูกเก็บแล้ว
       var msg = describe(e);
       state.mode = 'local';
       S.setRemoteSave(null);
+      clearInterval(pollTimer);
       set('error', { error: msg });
       // ส่งต่อเป็นข้อความที่คนอ่านรู้เรื่อง ไม่ใช่ 'Graph 403'
       var wrapped = new Error(msg);
@@ -156,17 +193,29 @@
     return e.message || String(e);
   }
 
-  /** หน่วงไว้ก่อนส่ง เพื่อไม่ให้พิมพ์ทีละตัวแล้วยิงขึ้นทุกครั้ง */
-  function schedulePush() {
+  /** หน่วงไว้ก่อนส่ง เพื่อไม่ให้พิมพ์ทีละตัวแล้วยิงขึ้นทุกครั้ง
+   *  opts.bg = งานเบื้องหลังส่วนตัว (D4) — ไม่ส่งทันที รวบไปกับการแก้จริงครั้งถัดไป หรือส่งเองเมื่อค้างนาน
+   *  (เดิมเปิดดูงาน เปลี่ยนมุมมอง หรือตัวจับเวลาเตือนทำงาน ก็ส่งไฟล์ทั้งก้อน ทำให้เกิด 412 ตลอดเวลาเมื่อใช้หลายคน) */
+  function schedulePush(opts) {
     if (state.mode !== 'team') return;
     rev++;
-    state.dirty = true;
     markPending();
+    if (opts && opts.bg) {
+      state.bgDirty = true;
+      if (!bgTimer && !pushTimer) {
+        bgTimer = setTimeout(function () {
+          bgTimer = null;
+          if (state.mode === 'team' && !pushTimer && (state.status === 'synced' || state.status === 'syncing')) doPush();
+        }, cfg.bgPushMs || 120000);
+      }
+      return;
+    }
+    state.dirty = true;
     if (state.outdated) { emit(); return; }               // D5 — ไม่ส่งจนกว่าจะโหลดแอปรุ่นใหม่
     if (state.status === 'expired') { emit(); return; }   // รอเข้าสู่ระบบใหม่ งานเก็บในเครื่องไว้แล้ว
     if (state.status !== 'conflict') set('syncing');
     clearTimeout(pushTimer);
-    pushTimer = setTimeout(doPush, cfg.pushDelayMs || 1500);
+    pushTimer = setTimeout(function () { pushTimer = null; doPush(); }, cfg.pushDelayMs || 1500);
   }
 
   /* ส่งขึ้นจริง คืนสัญญาที่ได้ true เมื่อสำเร็จ false เมื่อไม่สำเร็จ
@@ -179,6 +228,7 @@
     if (state.status === 'conflict' || state.outdated) return Promise.resolve(false);
     if (pushing) { queued = true; return inflight || Promise.resolve(true); }
     pushing = true;
+    clearTimeout(bgTimer); bgTimer = null;
 
     var sent = rev, json = S.snapshotJSON();
     inflight = C.push(json).then(function () {
@@ -193,9 +243,10 @@
   /** ส่งสำเร็จ — json คือสิ่งที่อยู่บนไฟล์กลางตอนนี้ */
   function pushed(sent, json) {
     pushing = false;
-    base = json;
+    setBase(json, C.eTag);
     if (rev === sent) {
       state.dirty = false;
+      state.bgDirty = false;
       clearPending();
       set('synced', { lastSync: Date.now(), error: null });
     } else {
@@ -225,18 +276,14 @@
 
   /* ตรวจเทคนิค D4 — ได้ 412 = มีเพื่อนส่งขึ้นไปก่อน ไม่ถามผู้ใช้ให้เลือกทิ้งงานของใคร
    * โหลดรุ่นล่าสุด รวมกับงานในเครื่องทีละรายการ (Store.mergeDocs) แล้วส่งใหม่ ลองได้ MERGE_TRIES ครั้ง
-   * ไม่มีฐานให้เทียบ หรือชนซ้ำเกินจำนวนครั้ง จึงค่อยกลับไปถามแบบเดิม */
+   * ไม่มีฐาน (เช่นรีโหลดแล้ว IndexedDB ใช้ไม่ได้) ก็ยังรวมได้แบบสองทางด้วย _m/deletedIds
+   * ชนซ้ำเกินจำนวนครั้งจึงค่อยกลับไปถามแบบเดิม */
   function mergeAndPush(tries) {
-    if (!base || tries >= MERGE_TRIES) return pushFailed({ conflict: true });
+    if (tries >= MERGE_TRIES) return pushFailed({ conflict: true });
     return C.load().then(function (res) {
       if (!res || !res.db) return pushFailed(new Error('ไม่พบไฟล์ข้อมูลกลาง'));
       if (tooNew(res.db)) { pushing = false; markOutdated(); return false; }
-      var remote = S.normalizeDoc(res.db);
-      var merged = S.mergeDocs(JSON.parse(base), JSON.parse(S.snapshotJSON()), remote);
-      S.replaceDb(merged);
-      C.useETag(res.meta.eTag);
-      base = JSON.stringify(remote);
-      state.lastMerge = Date.now();
+      mergeRemote(res);
       var sent = rev, json = S.snapshotJSON();
       return C.push(json).then(function () {
         return pushed(sent, json);
@@ -244,28 +291,38 @@
         if (e && e.conflict) return mergeAndPush(tries + 1);
         return pushFailed(e);
       });
-    }).catch(pushFailed);
+    }).catch(function (e) {
+      console.error('Orbit: รวมข้อมูลไม่สำเร็จ', e);
+      return pushFailed(e && e.conflict ? e : { conflict: true });
+    });
   }
 
   function startPolling() {
     clearInterval(pollTimer);
-    pollTimer = setInterval(function () {
-      if (state.mode !== 'team' || state.outdated) return;
-      if (state.dirty || pushing || state.status === 'conflict' || state.status === 'expired') return;
-      var r0 = rev;
-      C.remoteChanged().then(function (changed) {
-        if (!changed) return;
-        return C.load().then(function (res) {
-          /* D2 — ใช้ข้อมูลชุดนี้เฉพาะเมื่อไม่มีใครแก้อะไรในเครื่องระหว่างโหลด ไม่งั้นรอรอบหน้า (eTag เดิมยังอยู่ จึงจะเจอ 412 แล้วรวมงานให้) */
-          if (res && res.db && !state.dirty && !pushing && rev === r0) {
-            if (applyRemote(res)) set('synced', { lastSync: Date.now() });
-          }
-        });
-      }).catch(function (e) {
-        // หมดอายุต้องบอก ไม่งั้นคนนึกว่ายังเห็นงานล่าสุดของเพื่อนอยู่ อย่างอื่นรอรอบหน้า
-        if (e && e.authExpired) set('expired', { error: describe(e) });
+    pollTimer = setInterval(pollOnce, cfg.pollMs || 15000);
+  }
+
+  /** ถามหางานใหม่หนึ่งรอบ (ตัวจับเวลาเรียก และชุดทดสอบเรียกตรงได้) */
+  function pollOnce() {
+    if (state.mode !== 'team' || state.outdated) return Promise.resolve();
+    if (state.dirty || pushing || state.status === 'conflict' || state.status === 'expired') return Promise.resolve();
+    var r0 = rev;
+    return C.remoteChanged().then(function (changed) {
+      if (!changed) return;
+      return C.load().then(function (res) {
+        if (!res || !res.db || pushing) return;
+        if (tooNew(res.db)) { markOutdated(); return; }
+        /* D2 — แก้งานระหว่างโหลด: ไม่ใช้ข้อมูลชุดนี้ รอรอบหน้า (eTag เดิมยังอยู่ จึงจะเจอ 412 แล้วรวมงานให้) */
+        if (state.dirty || rev !== r0) return;
+        /* D4 — มีงานเบื้องหลังส่วนตัวค้าง (ยังไม่ได้ส่ง) รวมแทนการทับ ไม่งั้นของพวกนั้นหาย */
+        if (state.bgDirty) mergeRemote(res);
+        else applyRemote(res);
+        set('synced', { lastSync: Date.now() });
       });
-    }, cfg.pollMs || 15000);
+    }).catch(function (e) {
+      // หมดอายุต้องบอก ไม่งั้นคนนึกว่ายังเห็นงานล่าสุดของเพื่อนอยู่ อย่างอื่นรอรอบหน้า
+      if (e && e.authExpired) set('expired', { error: describe(e) });
+    });
   }
 
   /* ---------- ทางออกเมื่อข้อมูลชนกัน ---------- */
@@ -280,8 +337,9 @@
     set('syncing');
     var json = S.snapshotJSON();
     return C.forcePush(json).then(function () {
-      base = json;
+      setBase(json, C.eTag);
       state.dirty = false;
+      state.bgDirty = false;
       clearPending();
       set('synced', { lastSync: Date.now(), error: null });
       return true;
@@ -294,18 +352,29 @@
     return C.load().then(function (res) {
       if (res && res.db && !applyRemote(res)) return;
       state.dirty = false;
+      state.bgDirty = false;
       clearPending();
       set('synced', { lastSync: Date.now(), error: null });
     }).catch(function (e) { set('error', { error: describe(e) }); });
   }
 
-  /** ดึงของกลางเดี๋ยวนี้ (ปุ่มซิงก์เอง) */
+  /** ดึงของกลางเดี๋ยวนี้ (ปุ่มซิงก์เอง)
+   *  เดิมรับทับแล้วตั้ง dirty = false เสมอ — ถ้าผู้ใช้แก้อะไรระหว่างดาวน์โหลด งานนั้นหายเงียบ ๆ
+   *  ตอนนี้ถ้ามีของค้าง (แก้ระหว่างดึง หรืองานเบื้องหลัง) รวมแล้วส่งต่อ */
   function pullNow() {
     if (state.mode !== 'team') return Promise.resolve();
+    var r0 = rev;
     set('loading');
     return C.load().then(function (res) {
-      if (res && res.db && !applyRemote(res)) return;
-      state.dirty = false;
+      if (!res || !res.db) { set('synced', { lastSync: Date.now(), error: null }); return; }
+      if (tooNew(res.db)) { markOutdated(); return; }
+      if (state.dirty || state.bgDirty || rev !== r0) {
+        state.dirty = true;
+        mergeRemote(res);
+        set('syncing');
+        return doPush();
+      }
+      applyRemote(res);
       clearPending();
       set('synced', { lastSync: Date.now(), error: null });
     }).catch(function (e) { set('error', { error: describe(e) }); });
@@ -313,12 +382,16 @@
 
   /** หยุดซิงก์ — forget = ออกจากระบบ ล้างงานค้างส่งและฐานทิ้งด้วย (D6) */
   function stop(forget) {
-    clearTimeout(pushTimer);
+    clearTimeout(pushTimer); pushTimer = null;
+    clearTimeout(bgTimer); bgTimer = null;
     clearInterval(pollTimer);
     S.setRemoteSave(null);
     state.mode = 'local';
     state.outdated = false;
-    if (forget) { clearPending(); base = null; state.dirty = false; }
+    if (forget) {
+      clearPending(); base = null; state.dirty = false; state.bgDirty = false;
+      if (S.kv) S.kv.del('base');
+    }
     set('idle');
   }
 
@@ -331,9 +404,11 @@
 
   global.OrbitSync = {
     state: state, onChange: onChange, start: start, stop: stop,
-    pullNow: pullNow,
+    pullNow: pullNow, pollOnce: pollOnce,
     resolveKeepMine: resolveKeepMine, resolveTakeTheirs: resolveTakeTheirs,
-    flush: function () { clearTimeout(pushTimer); return doPush(); }
+    flush: function () { clearTimeout(pushTimer); pushTimer = null; return doPush(); },
+    _busy: function () { return pushing || !!pushTimer; },      // ชุดทดสอบ dev/sync-tests.js
+    _base: function () { return base; }
   };
 
 })(window);

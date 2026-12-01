@@ -488,7 +488,28 @@
       });
       d.version = 2;
     }
-    if (!('lang' in (d.settings || {}))) d.settings.lang = null;
+    /* ตรวจข้อมูล — ไฟล์ที่แก้ด้วยมือ นำเข้า หรือได้จากการรวมสองรุ่น อาจขาดช่องที่โค้ดถือว่ามีเสมอ
+     * (เดิม version >= 2 แต่ไม่มี settings ทำให้ migrate พังทั้งแอป และ task.tags ไม่เคยถูกเติม) */
+    if (!d.settings || typeof d.settings !== 'object' || Array.isArray(d.settings)) d.settings = { theme: 'auto', lang: null };
+    if (!Array.isArray(d.projects)) d.projects = [];
+    if (!Array.isArray(d.tasks)) d.tasks = [];
+    ['users', 'memberships', 'stories', 'fieldValues', 'notifications', 'taskTemplates'].forEach(function (k) {
+      if (!Array.isArray(d[k])) d[k] = [];
+    });
+    d.projects = d.projects.filter(function (p) { return p && typeof p === 'object' && p.id; });
+    d.tasks = d.tasks.filter(function (t) { return t && typeof t === 'object' && t.id; });
+    d.users = d.users.filter(function (u) { return u && typeof u === 'object' && u.id; });
+    d.projects.forEach(function (p) {
+      if (!Array.isArray(p.sections)) p.sections = [];
+      if (!Array.isArray(p.fields)) p.fields = [];
+      if (!Array.isArray(p.savedViews)) p.savedViews = [];
+    });
+    d.tasks.forEach(function (t) {
+      ['tags', 'followers', 'likes', 'dependsOn', 'attachments', 'time'].forEach(function (k) {
+        if (!Array.isArray(t[k])) t[k] = [];
+      });
+    });
+    if (!('lang' in d.settings)) d.settings.lang = null;
     d.projects.forEach(function (p) { p.colWidths = p.colWidths || {}; });
     if (d.version < 4) {
       d.projects.forEach(function (p) {
@@ -808,105 +829,403 @@
   var remoteSave = null;
   var suppressRemote = false;
 
-  function setRemoteSave(fn) { remoteSave = fn; }
+  function setRemoteSave(fn) {
+    remoteSave = fn;
+    if (fn && !shadow) buildShadow();      // D4 — เริ่มจับว่ารายการไหนเปลี่ยน (ประทับ _m / ป้ายลบ)
+    if (!fn) shadow = null;
+  }
+
+  /* D4 — งานเบื้องหลังส่วนตัว (เปิดดูแล้ว มุมมองที่จำไว้ เตือนที่ยิงแล้ว ปลุกรายการเลื่อนเตือน …)
+   * เดิมทุกครั้งที่เกิดก็ส่งไฟล์ทั้งก้อนขึ้นไปทันที ทำให้ชนกันบ่อย (412) ทั้งที่ไม่มีใครแก้งานจริง
+   * ตอนนี้บันทึกลงเครื่องทันที แต่บอกตัวซิงก์ว่าเป็นงานเบื้องหลัง ให้รวบไปส่งพร้อมการแก้จริงครั้งถัดไป
+   * หรือส่งเองเมื่อค้างนาน ไฟล์กลางที่เข้ามาระหว่างนั้นจะถูกรวม ไม่ทับของเบื้องหลังทิ้ง */
+  var bgDepth = 0;
+  function bgWrap(fn) {
+    return function () {
+      bgDepth++;
+      try { return fn.apply(this, arguments); } finally { bgDepth--; }
+    };
+  }
+
+  /* ---------- ตัวตนของคนที่ใช้เครื่องนี้ (D1) ----------
+   * เดิม currentUserId อยู่ในไฟล์กลาง ดึงไฟล์ลงมาทีไรแอปก็กลายเป็น "คนที่บันทึกล่าสุด"
+   * ตอนนี้ตัวตนมาจากบัญชีที่ล็อกอิน (adoptIdentity / setIdentity) เก็บในหน่วยความจำของเครื่องนี้
+   * db.currentUserId ยังอยู่ในหน่วยความจำให้หน้าจอใช้ แต่ไม่ถูกส่งขึ้น (snapshotJSON ตัดออก) และไม่ถูกรับจากไฟล์กลาง
+   * โหมดเครื่องเดียว (ไม่มีบัญชี) ใช้ "ฉัน" ของเครื่องตามเดิม และสลับผู้ใช้ทดสอบได้ */
+  var identity = null;
+
+  function setIdentity(id) {
+    identity = id || null;
+    if (db && identity) db.currentUserId = identity;
+  }
+
+  /** คนที่ควรเป็น "ฉัน" หลังเปลี่ยนข้อมูลทั้งก้อน — บัญชีที่ล็อกอินก่อนเสมอ ไม่งั้นคนเดิมของเครื่อง */
+  function chooseMe(d, prev, incoming) {
+    if (identity) return identity;
+    var has = function (id) { return !!id && (d.users || []).some(function (u) { return u.id === id; }); };
+    if (has(prev)) return prev;
+    if (has(incoming)) return incoming;
+    return (d.users && d.users[0]) ? d.users[0].id : null;
+  }
+
+  /** ตัดช่องที่เป็นของเครื่องนี้ออกจากเอกสาร (ไม่แก้ก้อนต้นฉบับ) */
+  function stripLocal(obj) {
+    if (!obj || typeof obj !== 'object') return obj;
+    var o = {};
+    Object.keys(obj).forEach(function (k) { if (k !== 'currentUserId') o[k] = obj[k]; });
+    return o;
+  }
 
   /** แทนข้อมูลทั้งก้อนด้วยของจากส่วนกลาง โดยไม่ส่งกลับขึ้นไปอีก */
   function replaceDb(obj) {
     autoQueue.length = 0;
     /* ตรวจเทคนิค D1 — ตัวตนเป็นของเครื่องนี้ ไม่ใช่ของไฟล์กลาง
-     * ไฟล์กลางมี currentUserId ของคนที่ส่งขึ้นล่าสุดติดมา ถ้ารับมาตรง ๆ เครื่องนี้จะกลายเป็นคนนั้น
-     * (ได้สิทธิ์ของเขา เห็นกล่องแจ้งเตือนของเขา และความเห็นต่อจากนี้ลงชื่อเขา) จึงคืนค่าของเครื่องนี้ทุกครั้ง */
+     * ตัด currentUserId ก่อน migrate ด้วย (migrate ตั้งผู้ดูแลจาก currentUserId ถ้าไฟล์ไม่มีผู้ดูแล
+     * ถ้าไม่ตัด เครื่องที่รับจะยกคนที่ส่งล่าสุดเป็นผู้ดูแล) */
     var me0 = db && db.currentUserId;
+    var incoming = obj && obj.currentUserId;
     suppressRemote = true;
-    db = migrate(obj);
-    if (me0) db.currentUserId = me0;
-    /* ตรวจเทคนิค D3 — จุดย้อนกลับเป็นสำเนาทั้งก้อนของก่อนรับข้อมูลชุดนี้
-     * กดย้อนกลับหลังจากนี้จะลบงานของเพื่อนที่เพิ่งเข้ามาทิ้งแล้วส่งทับขึ้นไป จึงล้างประวัติทิ้ง */
-    undoStack.length = 0;
-    redoStack.length = 0;
-    lastUndo = null;
+    db = migrate(stripLocal(obj));
+    db.currentUserId = chooseMe(db, me0, incoming);
     dropIndex();
     commit();
     suppressRemote = false;
+    buildShadow();          // D4 — รุ่นที่รับมาคือจุดเริ่มเทียบใหม่
+    /* ตรวจเทคนิค D3 — จุดย้อนกลับเป็นสำเนาทั้งก้อนของก่อนรับข้อมูลชุดนี้
+     * กดย้อนกลับหลังจากนี้จะลบงานของเพื่อนที่เพิ่งเข้ามาทิ้งแล้วส่งทับขึ้นไป จึงล้างประวัติทิ้ง และบอกผู้ใช้ */
+    dropUndoHistory();
     // บอกชั้นหน้าจอให้วาดใหม่ ไม่งั้นจอค้างอยู่ที่ข้อมูลชุดเก่า
     try { window.dispatchEvent(new CustomEvent('orbit:replaced')); } catch (e) {}
   }
 
-  function snapshotJSON() { return JSON.stringify(db); }
-
-  /* ---------- ตรวจเทคนิค D4 — รวมการแก้ของสองเครื่องเมื่อชนกัน (three-way merge) ----------
-   *
-   * base   = ไฟล์กลางรุ่นที่เครื่องนี้ต่อยอดมา
-   * local  = ข้อมูลในเครื่องตอนนี้ (มีงานที่ยังไม่ได้ส่ง)
-   * remote = ไฟล์กลางรุ่นล่าสุด (มีงานของเพื่อนที่ส่งขึ้นไปก่อน)
-   *
-   * เทียบทีละรายการตามรหัส (งาน ความเห็น สมาชิกภาพ โปรเจกต์ ฯลฯ ล้วนเป็นอาร์เรย์ที่มี id)
-   * ฝั่งไหนไม่ได้แตะ = เอาของอีกฝั่ง แตะทั้งคู่ = รวมทีละช่อง ช่องเดียวกันแก้ทั้งคู่ = เครื่องนี้ชนะ
-   * ลบฝั่งหนึ่งแต่อีกฝั่งแก้ = เก็บไว้ (ไม่ทิ้งงานที่มีคนเพิ่งแก้) อาร์เรย์ของค่าล้วน (followers, tags) รวมแบบเซต */
-  function sameJSON(a, b) {
-    if (a === b) return true;
-    if (a === undefined || b === undefined) return false;
-    return JSON.stringify(a) === JSON.stringify(b);
+  function dropUndoHistory() {
+    var had = undoStack.length + redoStack.length;
+    undoStack.length = 0;
+    redoStack.length = 0;
+    lastUndo = null;
+    if (!had) return 0;
+    try { global.dispatchEvent(new CustomEvent('orbit:undo-dropped', { detail: { n: had } })); } catch (e) { /* เบราว์เซอร์เก่า */ }
+    setTimeout(function () {
+      if (global.Orbit && global.Orbit.toast) global.Orbit.toast(L('รับงานล่าสุดจากเพื่อนร่วมทีมแล้ว ประวัติย้อนกลับก่อนหน้านี้ถูกล้าง'));
+    }, 0);
+    return had;
   }
-  function isPlainObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
-  function mergeKey(x) {
-    if (!isPlainObj(x)) return null;
-    if (typeof x.id === 'string' || typeof x.id === 'number') return 'i:' + x.id;
-    if (x.taskId && x.fieldId) return 'f:' + x.taskId + '|' + x.fieldId;          // fieldValues ไม่มี id
+
+  /** ข้อมูลรูปที่ส่งขึ้นส่วนกลาง — ไม่มีตัวตนของเครื่องนี้ติดไป (D1) */
+  function snapshotJSON() { return JSON.stringify(stripLocal(db)); }
+
+  /* ====================== D4 — รวมข้อมูลแบบสามทาง (three-way merge) ======================
+   *
+   * ไฟล์กลางเป็นเอกสารก้อนเดียว เมื่อสองคนแก้พร้อมกัน (412 หรือไฟล์ใหม่มาถึงตอนเรามีของค้างส่ง)
+   * แอปรวม base (รุ่นที่ซิงก์ล่าสุด) + mine (ของในเครื่อง) + theirs (ไฟล์กลางล่าสุด) เองในระดับรายการ
+   *   - อาร์เรย์ของรายการที่มีรหัส (tasks, projects, sections, users, stories, notifications, pages …) รวมตามรหัส
+   *     ฝั่งไหนแก้ฝั่งเดียว เอาฝั่งนั้น · แก้ทั้งสองฝั่ง รวมทีละช่อง · ช่องเดียวกันชนกัน เอาฝั่งที่แก้ใหม่กว่า (_m)
+   *     เพิ่มใหม่ เอาทั้งคู่ · ลบ เคารพการลบ ยกเว้นอีกฝั่งแก้รายการนั้นหลังเวลาที่ลบ (deletedIds)
+   *   - อ็อบเจกต์ (settings, personal, autoFired …) รวมทีละคีย์ · รายการค่าธรรมดา (followers, tags) รวมแบบเซต
+   *
+   * ไม่ต้องแก้ทุกฟังก์ชันที่เขียนข้อมูล: ตอน commit ในโหมดทีม เทียบแต่ละรายการกับสำเนาเงา (shadow)
+   * รายการที่เปลี่ยนได้ _m = เวลาตอนนี้ รายการที่หายไปได้ป้ายหลุมศพ deletedIds['ชุด/รหัส'] = เวลา
+   * ทั้งสองช่องไม่บังคับ ข้อมูลเก่าที่ไม่มี = ถือว่าเก่ากว่า (ไม่ต้องเพิ่ม SCHEMA) */
+  var TOMB_DAYS = 60, TOMB_MAX = 5000;
+  var NO_TOMB = { audit: true };       // ตัดตามเพดานเป็นเรื่องปกติ ไม่ต้องจำว่าลบ
+  var shadow = null;                   // { ชุด: { รหัส: JSON } } ของ commit ล่าสุด
+  var lastEditAt = 0;                  // เวลาที่ผู้ใช้เครื่องนี้แก้ล่าสุด (ใช้ตัดสินเมื่อรายการไม่มี _m)
+
+  function plainObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+
+  /** รหัสของรายการในอาร์เรย์ — ไม่มีรหัส = null (รวมแบบเซต) */
+  function entKey(e) {
+    if (!plainObj(e)) return null;
+    if (e.id != null && e.id !== '') return String(e.id);
+    if (e.taskId && e.fieldId) return 'fv:' + e.taskId + '|' + e.fieldId;            // fieldValues
+    if (e.projectId && e.userId && !e.taskId) return 'pm:' + e.projectId + '|' + e.userId;   // projectMembers
     return null;
   }
-  function isPrim(x) { return x === null || (typeof x !== 'object' && typeof x !== 'function'); }
-  function merge3(b, l, r) {
-    if (sameJSON(l, b)) return r;
-    if (sameJSON(r, b) || sameJSON(l, r)) return l;
-    if (Array.isArray(l) && Array.isArray(r)) return mergeArr(Array.isArray(b) ? b : [], l, r);
-    if (isPlainObj(l) && isPlainObj(r)) return mergeObj(isPlainObj(b) ? b : {}, l, r);
-    return l;
+  function keyedArr(a) {
+    if (!Array.isArray(a)) return false;
+    for (var i = 0; i < a.length; i++) if (entKey(a[i]) == null) return false;
+    return true;
   }
-  function mergeObj(b, l, r) {
-    var out = {}, keys = {};
-    [b, l, r].forEach(function (o) { Object.keys(o).forEach(function (k) { keys[k] = 1; }); });
-    Object.keys(keys).forEach(function (k) {
-      var v = merge3(b[k], l[k], r[k]);
-      if (v !== undefined) out[k] = v;
-    });
-    return out;
-  }
-  function mergeArr(b, l, r) {
-    var all = b.concat(l, r);
-    if (all.length && all.every(isPrim)) {              // เซตของค่าล้วน
-      var inB = function (x) { return b.indexOf(x) >= 0; };
-      var out0 = r.filter(function (x) { return !(inB(x) && l.indexOf(x) < 0); });
-      l.forEach(function (x) { if (!inB(x) && out0.indexOf(x) < 0) out0.push(x); });
-      return out0;
+  function deq(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    var aa = Array.isArray(a);
+    if (aa !== Array.isArray(b)) return false;
+    if (aa) {
+      if (a.length !== b.length) return false;
+      for (var i = 0; i < a.length; i++) if (!deq(a[i], b[i])) return false;
+      return true;
     }
-    if (!all.length || !all.every(function (x) { return mergeKey(x) !== null; })) return l;   // ไม่มีรหัสให้เทียบ — เครื่องนี้ชนะทั้งก้อน
-    var idx = function (arr) { var m = {}; arr.forEach(function (x) { m[mergeKey(x)] = x; }); return m; };
-    var bm = idx(b), lm = idx(l), out = [], seen = {};
-    r.forEach(function (x) {
-      var k = mergeKey(x);
-      if (seen[k]) return;
-      seen[k] = 1;
-      if (k in lm) out.push(merge3(bm[k], lm[k], x));
-      else if (!(k in bm) || !sameJSON(x, bm[k])) out.push(x);   // เพื่อนเพิ่มใหม่ หรือเพื่อนแก้สิ่งที่เครื่องนี้ลบ
-    });
-    l.forEach(function (x) {
-      var k = mergeKey(x);
-      if (seen[k]) return;
-      seen[k] = 1;
-      if (!(k in bm) || !sameJSON(x, bm[k])) out.push(x);        // เครื่องนี้เพิ่มใหม่ หรือแก้สิ่งที่เพื่อนลบ
-    });
-    return out;
+    var ka = Object.keys(a), kb = Object.keys(b);
+    if (ka.length !== kb.length) return false;
+    for (var j = 0; j < ka.length; j++) {
+      if (!Object.prototype.hasOwnProperty.call(b, ka[j]) || !deq(a[ka[j]], b[ka[j]])) return false;
+    }
+    return true;
   }
-  /** รวมสามรุ่นของทั้งฐานข้อมูล คืนก้อนใหม่ (ไม่แตะข้อมูลปัจจุบัน) */
-  function mergeDocs(base, local, remote) {
-    var out = mergeObj(base || {}, local, remote);
-    out.currentUserId = local.currentUserId;
+
+  function trackedColls(d) {
+    return Object.keys(d).filter(function (k) { return Array.isArray(d[k]); });
+  }
+  function buildShadow() {
+    shadow = {};
+    if (!db) return;
+    trackedColls(db).forEach(function (c) {
+      var m = shadow[c] = {};
+      db[c].forEach(function (e) { var k = entKey(e); if (k != null) m[k] = JSON.stringify(e); });
+    });
+  }
+  function pruneTombs(t) {
+    var cut = Date.now() - TOMB_DAYS * 86400000;
+    var keys = Object.keys(t).filter(function (k) {
+      if (typeof t[k] !== 'number' || t[k] < cut) { delete t[k]; return false; }
+      return true;
+    });
+    if (keys.length > TOMB_MAX) {
+      keys.sort(function (a, b) { return t[a] - t[b]; });
+      keys.slice(0, keys.length - TOMB_MAX).forEach(function (k) { delete t[k]; });
+    }
+    return t;
+  }
+  /** ประทับ _m ให้รายการที่เปลี่ยน และป้ายหลุมศพให้รายการที่หายไป ตั้งแต่ commit ก่อน */
+  function stampChanges() {
+    if (!shadow) { buildShadow(); return; }
+    var now = Date.now();
+    if (!plainObj(db.deletedIds)) db.deletedIds = {};
+    var tomb = db.deletedIds;
+    var colls = trackedColls(db);
+    Object.keys(shadow).forEach(function (c) { if (colls.indexOf(c) < 0) colls.push(c); });
+    colls.forEach(function (c) {
+      var old = shadow[c] || {}, next = {};
+      (Array.isArray(db[c]) ? db[c] : []).forEach(function (e) {
+        var k = entKey(e);
+        if (k == null) return;
+        var s = JSON.stringify(e);
+        if (old[k] !== s) {
+          e._m = now;
+          s = JSON.stringify(e);
+          if (tomb[c + '/' + k]) delete tomb[c + '/' + k];      // กลับมาแล้ว (เช่นย้อนกลับการลบ)
+        }
+        next[k] = s;
+      });
+      if (!NO_TOMB[c]) Object.keys(old).forEach(function (k) { if (!(k in next)) tomb[c + '/' + k] = now; });
+      shadow[c] = next;
+    });
+    pruneTombs(tomb);
+  }
+
+  /**
+   * รวมสามทาง คืน { doc, conflicts: [path] } ไม่แตะเอกสารที่ส่งเข้ามา
+   * base = null ได้ (ไม่รู้รุ่นตั้งต้น) — กลายเป็นรวมสองทาง ใช้ _m กับ deletedIds ตัดสิน
+   * opts.mineAt / theirsAt — เวลาของทั้งเอกสาร ใช้เมื่อรายการไม่มี _m
+   */
+  function merge3(base, mine, theirs, opts) {
+    opts = opts || {};
+    base = base ? clone(base) : null;
+    mine = clone(mine);
+    theirs = clone(theirs);
+    var conflicts = [];
+    var tombM = plainObj(mine.deletedIds) ? mine.deletedIds : {};
+    var tombT = plainObj(theirs.deletedIds) ? theirs.deletedIds : {};
+    var root = { mT: opts.mineAt || 0, tT: opts.theirsAt || 0 };
+    function has(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+    function ctxFor(m, t, ctx) {
+      return {
+        mT: plainObj(m) && typeof m._m === 'number' ? m._m : ctx.mT,
+        tT: plainObj(t) && typeof t._m === 'number' ? t._m : ctx.tT
+      };
+    }
+    function pick(m, t, ctx, path) {
+      conflicts.push(path);
+      return ctx.tT > ctx.mT ? t : m;
+    }
+    function val(b, m, t, ctx, path) {
+      if (deq(m, t)) return m;
+      if (b !== undefined) {
+        if (deq(b, m)) return t;
+        if (deq(b, t)) return m;
+      }
+      if (Array.isArray(m) && Array.isArray(t)) {
+        var bb = Array.isArray(b) ? b : null;
+        if (keyedArr(m) && keyedArr(t) && (m.length || t.length)) return byId(bb && keyedArr(bb) ? bb : null, m, t, ctx, path, null);
+        return asSet(bb, m, t);
+      }
+      if (plainObj(m) && plainObj(t)) return obj(plainObj(b) ? b : null, m, t, ctx, path);
+      return pick(m, t, ctx, path);
+    }
+    function obj(b, m, t, ctx, path) {
+      var o = {}, c = ctxFor(m, t, ctx);
+      var keys = Object.keys(m);
+      Object.keys(t).forEach(function (k) { if (!has(m, k)) keys.push(k); });
+      keys.forEach(function (k) {
+        var inM = has(m, k), inT = has(t, k), inB = has(b, k);
+        if (inM && inT) {
+          if (k === '_m') { o[k] = Math.max(+m[k] || 0, +t[k] || 0); return; }
+          o[k] = val(inB ? b[k] : undefined, m[k], t[k], c, path + '.' + k);
+        } else if (inM) {
+          if (inB && deq(b[k], m[k])) return;          // อีกฝั่งลบคีย์นี้ และเราไม่ได้แก้
+          o[k] = m[k];
+        } else {
+          if (inB && deq(b[k], t[k])) return;
+          o[k] = t[k];
+        }
+      });
+      return o;
+    }
+    function asSet(b, m, t) {
+      var key = function (x) { return x && typeof x === 'object' ? 'j' + JSON.stringify(x) : typeof x + ':' + String(x); };
+      var B = null, M = {}, T = {}, out = [], seen = {};
+      if (b) { B = {}; b.forEach(function (x) { B[key(x)] = true; }); }
+      m.forEach(function (x) { M[key(x)] = true; });
+      t.forEach(function (x) { T[key(x)] = true; });
+      m.forEach(function (x) {
+        var k = key(x);
+        if (seen[k]) return;
+        if (T[k] || !B || !B[k]) { out.push(x); seen[k] = true; }   // ทั้งคู่มี หรือเราเพิ่มเอง
+      });
+      t.forEach(function (x) {
+        var k = key(x);
+        if (seen[k] || M[k]) return;
+        if (!B || !B[k]) { out.push(x); seen[k] = true; }            // อีกฝั่งเพิ่ม
+      });
+      return out;
+    }
+    function byId(b, m, t, ctx, path, coll) {
+      var idx = function (a) { var o = {}; a.forEach(function (e) { o[entKey(e)] = e; }); return o; };
+      var B = b ? idx(b) : null, M = idx(m), T = idx(t);
+      var tm = coll ? tombM : {}, tt = coll ? tombT : {};
+      var mk = m.map(entKey), tk = t.map(entKey);
+      /* ลำดับ: ถ้าเราไม่ได้จัดลำดับใหม่ ใช้ลำดับของอีกฝั่ง (เขาอาจจัดใหม่) แล้วต่อท้ายด้วยของที่เราเพิ่ม */
+      var reordered = true;
+      if (B) {
+        var bk = b.map(entKey).filter(function (k) { return k in M; });
+        var mk2 = mk.filter(function (k) { return k in B; });
+        reordered = bk.join('\u0001') !== mk2.join('\u0001');
+      }
+      var first = (B && !reordered) ? tk : mk, second = first === tk ? mk : tk;
+      var keys = [], seen = {};
+      first.concat(second).forEach(function (k) { if (!seen[k]) { seen[k] = true; keys.push(k); } });
+      var out = [];
+      keys.forEach(function (k) {
+        var inM = k in M, inT = k in T, inB = !!B && (k in B);
+        var tkey = coll ? coll + '/' + k : null;
+        if (inM && inT) {
+          out.push(val(inB ? B[k] : undefined, M[k], T[k], ctxFor(M[k], T[k], ctx), path + '[' + k + ']'));
+          return;
+        }
+        var e = inM ? M[k] : T[k];
+        var mineSide = inM;
+        var otherTomb = mineSide ? (tkey && tt[tkey]) : (tkey && tm[tkey]);
+        var myTime = plainObj(e) && typeof e._m === 'number' ? e._m : (mineSide ? ctx.mT : ctx.tT);
+        if (inB) {
+          /* อีกฝั่งลบไปแล้ว — ถ้าฝั่งนี้ไม่ได้แก้ เคารพการลบ ถ้าแก้หลังเวลาที่ลบ เก็บไว้ */
+          if (deq(B[k], e)) return;
+          var delAt = otherTomb || (mineSide ? ctx.tT : ctx.mT);
+          if (myTime > delAt) { out.push(e); conflicts.push(path + '[' + k + '] kept-after-delete'); }
+          else conflicts.push(path + '[' + k + '] delete-wins');
+          return;
+        }
+        /* เพิ่มใหม่ฝั่งเดียว (หรือไม่รู้รุ่นตั้งต้น) — ทิ้งเฉพาะเมื่ออีกฝั่งมีป้ายลบที่ใหม่กว่า */
+        if (otherTomb && otherTomb >= (plainObj(e) && typeof e._m === 'number' ? e._m : 0)) return;
+        out.push(e);
+      });
+      return out;
+    }
+
+    var out = {};
+    var keys = Object.keys(mine);
+    Object.keys(theirs).forEach(function (k) { if (!has(mine, k)) keys.push(k); });
+    keys.forEach(function (k) {
+      if (k === 'currentUserId') return;
+      if (k === 'deletedIds') return;
+      var inM = has(mine, k), inT = has(theirs, k);
+      if (!inT) { out[k] = mine[k]; return; }
+      if (!inM) { out[k] = theirs[k]; return; }
+      var b = base && has(base, k) ? base[k] : undefined;
+      var m = mine[k], t = theirs[k];
+      if (Array.isArray(m) && Array.isArray(t) && keyedArr(m) && keyedArr(t)) {
+        if (deq(m, t)) { out[k] = m; return; }
+        if (b !== undefined && deq(b, m)) { out[k] = t; return; }
+        if (b !== undefined && deq(b, t)) { out[k] = m; return; }
+        out[k] = byId(Array.isArray(b) && keyedArr(b) ? b : null, m, t, root, k, k);
+        return;
+      }
+      out[k] = val(b, m, t, root, k);
+    });
+    /* ป้ายลบ: รวมทั้งสองฝั่ง (เวลาล่าสุด) แล้วเอาป้ายของรายการที่ยังอยู่ออก */
+    var tomb = {};
+    [tombM, tombT].forEach(function (src) {
+      Object.keys(src).forEach(function (k) { if (typeof src[k] === 'number') tomb[k] = Math.max(tomb[k] || 0, src[k]); });
+    });
+    Object.keys(tomb).forEach(function (k) {
+      var i = k.indexOf('/'), c = k.slice(0, i), id = k.slice(i + 1);
+      if (Array.isArray(out[c]) && out[c].some(function (e) { return entKey(e) === id; })) delete tomb[k];
+    });
+    out.deletedIds = pruneTombs(tomb);
+    return { doc: out, conflicts: conflicts };
+  }
+
+  /** เตรียมไฟล์กลางที่รับมาให้อยู่ในรูปเดียวกับของในเครื่อง (ไม่แตะ db) */
+  function prepareRemote(raw) { return migrate(stripLocal(clone(raw))); }
+  /** สำเนาของในเครื่องในรูปที่ส่งขึ้น (ไม่มีตัวตนของเครื่อง) */
+  function localDoc() { return JSON.parse(snapshotJSON()); }
+
+  /* ---------- ที่เก็บเล็ก ๆ ใน IndexedDB (รุ่นตั้งต้นของการรวม และสำเนาสำรอง) ----------
+   * localStorage เต็มง่าย (ข้อมูลหลักก็อยู่ที่นั่นแล้ว) จึงใช้ IndexedDB ถ้ามี ไม่มีก็ใช้หน่วยความจำ */
+  var BACKUP_LS = 'orbit.backups';     // สำรองในเครื่องเมื่อไม่มี IndexedDB (ข้อ 10)
+  var kv = (function () {
+    var opening = null, mem = {};
+    function open() {
+      if (opening) return opening;
+      opening = new Promise(function (res, rej) {
+        if (!global.indexedDB) { rej(new Error('no indexedDB')); return; }
+        var r;
+        try { r = global.indexedDB.open('orbit-sync', 1); } catch (e) { rej(e); return; }
+        r.onupgradeneeded = function () { r.result.createObjectStore('kv'); };
+        r.onsuccess = function () { res(r.result); };
+        r.onerror = function () { rej(r.error); };
+      });
+      opening.catch(function () { opening = null; });
+      return opening;
+    }
+    function tx(mode, fn) {
+      return open().then(function (d) {
+        return new Promise(function (res, rej) {
+          var q = fn(d.transaction('kv', mode).objectStore('kv'));
+          q.onsuccess = function () { res(q.result); };
+          q.onerror = function () { rej(q.error); };
+        });
+      });
+    }
+    return {
+      available: function () { return !!global.indexedDB; },
+      get: function (k) {
+        return tx('readonly', function (s) { return s.get(k); }).catch(function () { return mem[k]; });
+      },
+      set: function (k, v) {
+        return tx('readwrite', function (s) { return s.put(v, k); }).catch(function () { mem[k] = v; return false; });
+      },
+      del: function (k) {
+        delete mem[k];
+        return tx('readwrite', function (s) { return s.delete(k); }).catch(function () { return false; });
+      }
+    };
+  })();
+
+  /** รวมสามรุ่นของทั้งฐานข้อมูล คืนก้อนใหม่ (ไม่แตะข้อมูลปัจจุบัน) — API เดิมของ #42 ใช้ merge3 ข้างบน
+   *  opts.mineAt / theirsAt เวลาของทั้งเอกสาร (ใช้เมื่อรายการไม่มี _m) · ผลการรวมล่าสุดอยู่ที่ lastMergeInfo */
+  var lastMergeInfo = null;
+  function mergeDocs(base, local, remote, opts) {
+    var r = merge3(base, local, remote, opts || { mineAt: lastEditAt });
+    lastMergeInfo = { at: Date.now(), conflicts: r.conflicts };
+    if (r.conflicts.length) console.info('Orbit: รวมข้อมูลกับส่วนกลาง จุดที่แก้ชนกัน', r.conflicts);
+    var out = r.doc;
     out.version = Math.max(local.version || 0, remote.version || 0);
+    delete out.currentUserId;              // D1 — ตัวตนเป็นของเครื่อง replaceDb ใส่คืนเอง
     return out;
   }
   /** ผ่านตัวเติมค่าเริ่มต้นชุดเดียวกับตอนโหลด เพื่อให้สามรุ่นมีรูปเดียวกันก่อนเทียบ */
-  function normalizeDoc(obj) { return migrate(clone(obj)); }
+  function normalizeDoc(obj) { return migrate(stripLocal(clone(obj))); }
 
   /* ล้างสำเนาในเครื่องทิ้ง ใช้ตอนออกจากระบบในโหมดทีม
    *
@@ -916,6 +1235,14 @@
   function wipeLocal() {
     undoStack.length = 0;
     redoStack.length = 0;
+    identity = null;
+    shadow = null;
+    /* D6 — งานค้างส่งของบัญชีเดิมต้องไม่ติดอยู่กับข้อมูลตัวอย่างที่กำลังจะเขียนลงเครื่อง
+     * (ไม่งั้นล็อกอินกลับมาแล้วข้อมูลตัวอย่างกลายเป็น "งานค้างของฉัน") และสำเนาไฟล์กลางในเครื่องเป็นข้อมูลองค์กร ต้องล้างด้วย */
+    try { global.localStorage.removeItem('orbit.sync.pending'); } catch (e) { /* ไม่เป็นไร */ }
+    kv.del('base');
+    kv.del('backups');
+    try { global.localStorage.removeItem(BACKUP_LS); } catch (e) { /* ไม่เป็นไร */ }
     suppressRemote = true;
     db = migrate(seed());
     dropIndex();
@@ -934,6 +1261,7 @@
   function saveError_() { return saveError; }
 
   function persist() {
+    if (remoteSave && !suppressRemote && db) { stampChanges(); lastEditAt = Date.now(); }   // D4
     try {
       storage.set(JSON.stringify(db));
       saveError = null;
@@ -947,7 +1275,7 @@
         bytes: JSON.stringify(db).length
       };
     }
-    if (remoteSave && !suppressRemote) remoteSave();
+    if (remoteSave && !suppressRemote) remoteSave(bgDepth > 0 ? { bg: true } : undefined);
   }
 
   var listeners = [];
@@ -6417,7 +6745,15 @@
     return true;
   }
 
-  function setCurrentUser(id) { db.currentUserId = id; commit(); }
+  /* สลับผู้ใช้ (ทดสอบ) — ใช้ได้เฉพาะโหมดเครื่องเดียว
+   * โหมดทีมตัวตนมาจากบัญชีที่ล็อกอินเท่านั้น (D1) จะสลับเป็นคนอื่นจากคอนโซลไม่ได้ */
+  function setCurrentUser(id) {
+    if (identity || isTeamMode()) return false;
+    if (!user(id)) return false;
+    db.currentUserId = id;
+    commit();
+    return true;
+  }
 
   /** รับตัวตนจากบัญชีบริษัท เพิ่มถ้ายังไม่มี แล้วตั้งเป็นผู้ใช้ปัจจุบัน */
   function adoptIdentity(p) {
@@ -6441,6 +6777,7 @@
     }
     var _first = !u.lastSeenAt;
     u.lastSeenAt = new Date().toISOString();
+    identity = u.id;                   // D1 — ตัวตนของเครื่องนี้ ไม่ถูกไฟล์กลางเขียนทับ
     db.currentUserId = u.id;
     u.authBy = "microsoft";
     /* ผู้ทำกับเป้าหมายเป็นคนเดียวกัน จึงไม่ต้องใส่ชื่อซ้ำ */
@@ -11129,7 +11466,9 @@
       if (x.private && x.owner !== db.currentUserId && !incPages.some(function (y) { return y.id === x.id; })) incPages.push(x);
     });
     parsed.pages = incPages;
-    db = migrate(parsed);
+    var meI = db.currentUserId;
+    db = migrate(stripLocal(parsed));
+    db.currentUserId = chooseMe(db, meI, parsed.currentUserId);   // D1 — ไฟล์ที่นำเข้าไม่เปลี่ยนว่าเราเป็นใคร
     dropIndex();
     commit();
   }
@@ -13760,6 +14099,9 @@
     storageKind: storage.kind,
     setRemoteSave: setRemoteSave, replaceDb: replaceDb, snapshotJSON: snapshotJSON,
     SCHEMA: SCHEMA, mergeDocs: mergeDocs, normalizeDoc: normalizeDoc,
+    setIdentity: setIdentity, identity: function () { return identity; }, merge3: merge3, kv: kv,
+    lastEditAt: function () { return lastEditAt; }, lastMerge: function () { return lastMergeInfo; },
+    bgCall: function (fn) { return bgWrap(fn)(); },
     wipeLocal: wipeLocal,
     onChange: onChange, commit: commit,
     snapshot: snapshot, undo: undo, canUndo: canUndo, redo: redo, canRedo: canRedo, undoLabel: undoLabel,
@@ -15990,5 +16332,12 @@
   };
   Object.keys(X4C).forEach(function (k) { global.Store[k] = X4C[k]; });
 
+
+  /* ---------- D4 — งานเบื้องหลังส่วนตัวไม่ส่งไฟล์ขึ้นทันที (ดู bgWrap) ----------
+   * ห่อเฉพาะทางเข้าจากหน้าจอ/ตัวจับเวลา ฟังก์ชันภายในที่เรียกกันเองไม่เปลี่ยน */
+  ['mtMarkSeen', 'mtSetView', 'setProjView', 'setPfView', 'setCalPrefs', 'wakeSnoozed', 'runReminders',
+   'runStaleCheck', 'checkDueReminders', 'checkStatusReminders', 'checkGoalReminders'].forEach(function (k) {
+    if (typeof global.Store[k] === 'function') global.Store[k] = bgWrap(global.Store[k]);
+  });
 
 })(window);
