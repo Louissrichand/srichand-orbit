@@ -455,6 +455,16 @@
     'มอบหมายให้ตัวเองแล้ว': 'Assigned to you',
     'โหมดทดลอง — ข้อมูลจะหายเมื่อรีเฟรช กด “ดาวน์โหลดสำรอง” เพื่อเก็บงานไว้':
       'Trial mode — data is lost on reload. Use “Download backup” to keep your work.',
+    'Orbit เปิดอยู่ในอีกแท็บหนึ่งด้วย ใช้แท็บเดียวเพื่อไม่ให้งานที่แก้ชนกัน':
+      'Orbit is also open in another tab. Use one tab so your edits don’t collide.',
+    'วันหยุดราชการ': 'Public holidays',
+    'บรรทัดละวัน เช่น 2028-01-03 ชดเชยวันขึ้นปีใหม่ (ปี พ.ศ. ได้) ใช้ข้ามวันตอนเลื่อนงานที่รออยู่ และนับวันทำงาน ลบทั้งหมดแล้วบันทึก = กลับไปใช้วันหยุดตั้งต้นปี 2026–2027':
+      'One day per line, e.g. 2028-01-03 New Year substitution day (Buddhist-era years work too). Used to skip days when shifting dependent tasks and when counting workdays. Clear everything and save to go back to the built-in 2026–2027 holidays.',
+    'บันทึกวันหยุด': 'Save holidays',
+    'บันทึกวันหยุดแล้ว {n} วัน': 'Saved {n} holidays',
+    'อ่านบรรทัดนี้ไม่ออก: {l}': 'Could not read this line: {l}',
+    'วันหยุด': 'Holiday',
+    'ได้รวมรายชื่อที่เพิ่มไว้ล่วงหน้าเข้ากับบัญชีที่ล็อกอิน': 'merged a pre-added member into their signed-in account',
 
     /* --- คีย์ลัด --- */
     'ไปที่ช่องค้นหา': 'Jump to search',
@@ -2691,6 +2701,7 @@
     'ย้ายจากเซกชัน {a} ไป {c} (โปรเจกต์ {p})': 'moved it from {a} to {c} (project {p})',
     'ภาษาเริ่มต้นขององค์กร': 'Organization default language', 'ตั้งภาษาเริ่มต้นขององค์กรแล้ว': 'Organization default language set',
     'ได้ตั้งภาษาเริ่มต้นขององค์กรเป็น': 'set the organization default language to',
+    'ได้ตั้งวันหยุด (จำนวนวัน)': 'set the public holidays (number of days)',
     'เปลี่ยน {f} จาก {a} เป็น {b}': 'changed {f} from {a} to {b}', 'ล้างค่า {f} (เดิม {a})': 'cleared {f} (was {a})',
     'โปรเจกต์ใหม่เริ่มต้นที่': 'New projects start as', 'ปิด (เฉพาะคนที่เชิญ)': 'Private (invited only)', 'ตั้งค่าเริ่มต้นแล้ว': 'Default set',
     'ได้ตั้งความเป็นส่วนตัวเริ่มต้นของโปรเจกต์ใหม่เป็น': 'set the default privacy of new projects to',

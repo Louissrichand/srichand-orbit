@@ -6347,6 +6347,11 @@
       if (S.isAdmin()) {      // Sprint 3 — ค่าเริ่มต้นความเป็นส่วนตัวของโปรเจกต์ใหม่ (ผู้ดูแลระบบ)
         h += '<label class="opt-lbl">' + L('โปรเจกต์ใหม่เริ่มต้นที่') + '</label>' +
           segmented('set-org-privacy', [['org', L('เปิดให้ทั้งองค์กร')], ['private', L('ปิด (เฉพาะคนที่เชิญ)')]], (S.db.settings && S.db.settings.orgPrivacy) || 'org');
+        /* ตรวจเทคนิค B1 — วันหยุดราชการที่ใช้เลื่อนงานที่รออยู่และนับวันทำงาน ผู้ดูแลเพิ่มปีถัดไปเองได้ */
+        h += '<label class="opt-lbl" for="setHolidays">' + L('วันหยุดราชการ') + '</label>' +
+          '<p class="opt-note" style="margin-top:0">' + esc(L('บรรทัดละวัน เช่น 2028-01-03 ชดเชยวันขึ้นปีใหม่ (ปี พ.ศ. ได้) ใช้ข้ามวันตอนเลื่อนงานที่รออยู่ และนับวันทำงาน ลบทั้งหมดแล้วบันทึก = กลับไปใช้วันหยุดตั้งต้นปี 2026–2027')) + '</p>' +
+          '<textarea id="setHolidays" class="inp" rows="6" style="width:100%;font-family:var(--mono, monospace)">' + esc(S.holidaysText()) + '</textarea>' +
+          '<div class="modal-acts" style="justify-content:flex-start"><button class="btn btn-sm" data-act="save-holidays">' + L('บันทึกวันหยุด') + '</button></div>';
       }
       h += '<div class="opt-sep"></div>';
       h += '<label class="opt-lbl">' + L('หน้าที่เปิดเมื่อเข้าแอป') + '</label>' +
@@ -13667,6 +13672,12 @@
       case 'set-org-lang':
         if (S.setOrgLang(el.dataset.v)) { toast(L('ตั้งภาษาเริ่มต้นขององค์กรแล้ว')); openModal(settingsModal(state.setTab), true); }
         break;
+      case 'save-holidays': {          // ตรวจเทคนิค B1
+        var hol = S.setHolidays((document.getElementById('setHolidays') || {}).value || '');
+        if (hol && hol.ok) { toast(L('บันทึกวันหยุดแล้ว {n} วัน', { n: hol.n })); openModal(settingsModal(state.setTab), true); }
+        else if (hol && hol.bad && hol.bad.length) toast(L('อ่านบรรทัดนี้ไม่ออก: {l}', { l: hol.bad[0] }));
+        break;
+      }
       case 'set-lang':
         S.setPref('lang', el.dataset.v);
         global.I18N.setLang(el.dataset.v);
@@ -15822,6 +15833,32 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       toast(L('โหมดทดลอง — ข้อมูลจะหายเมื่อรีเฟรช กด “ดาวน์โหลดสำรอง” เพื่อเก็บงานไว้'));
     }, 700);
   }
+
+  /* ตรวจเทคนิค D16 — เปิด Orbit สองแท็บในเบราว์เซอร์เดียวกัน
+   * ทั้งสองแท็บเขียนสำเนาในเครื่องชุดเดียวกันทับกัน และส่งขึ้นส่วนกลางแข่งกัน จึงเตือนทั้งสองแท็บให้ใช้แท็บเดียว
+   * ใช้ BroadcastChannel (ไม่มี = เบราว์เซอร์เก่า ข้ามไป) ไม่ปิดแท็บให้เอง เพราะผู้ใช้อาจกำลังพิมพ์อยู่ */
+  (function () {
+    if (typeof global.BroadcastChannel !== 'function') return;
+    var me = Math.random().toString(36).slice(2), ch, $w = null;
+    try { ch = new global.BroadcastChannel('orbit-tabs'); } catch (e) { return; }
+    function warn() {
+      if ($w) return;
+      $w = document.createElement('div');
+      $w.className = 'tab-warn';
+      $w.setAttribute('role', 'alert');
+      $w.innerHTML = '<span>' + esc(L('Orbit เปิดอยู่ในอีกแท็บหนึ่งด้วย ใช้แท็บเดียวเพื่อไม่ให้งานที่แก้ชนกัน')) + '</span>' +
+        '<button class="btn btn-sm" type="button">' + esc(L('เข้าใจแล้ว')) + '</button>';
+      $w.querySelector('button').addEventListener('click', function () { $w.hidden = true; });
+      document.body.appendChild($w);
+    }
+    ch.onmessage = function (ev) {
+      var m = ev && ev.data;
+      if (!m || m.id === me) return;
+      if (m.t === 'hello') ch.postMessage({ t: 'here', id: me });
+      if (m.t === 'hello' || m.t === 'here') warn();
+    };
+    ch.postMessage({ t: 'hello', id: me });
+  })();
 
 
   /* QA-A — ปุ่มไอคอนล้วนที่มี title แต่ไม่มี aria-label: คัดลอกข้อความ title เป็น aria-label ให้โปรแกรมอ่านจอ
