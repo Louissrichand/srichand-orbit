@@ -666,6 +666,19 @@
         '">' + I('close', 16) + '</button>') + '</div>';
   }
 
+  /* UX ตรวจซ้ำ #2 — บนมือถือปุ่ม "บันทึกมุมมอง ▾" ล้นแถบเครื่องมือ ย้ายมาไว้บนสุดของแผ่น "⚙ มุมมอง" (เห็นเฉพาะจอเล็ก)
+   * อ่านสถานะจากปุ่มบนแถบเครื่องมือที่วาดไว้แล้ว — ใช้กติกาเดียวกันว่ามุมมองเปลี่ยนหรือยัง */
+  function optSaveBlock() {
+    var b = document.querySelector('.vtb [data-act="sv-menu"]');
+    if (!b) return '';
+    var sid = b.dataset.id, base = sid === '__base', can = !!b.dataset.can;
+    return '<div class="opt-save-m"><div class="opt-lbl">' + L('มุมมองนี้มีการเปลี่ยนแปลง') + '</div>' +
+      (can ? '<button class="btn btn-sm btn-primary" data-act="' + (base ? 'sv-save-base' : 'sv-update') + '" data-id="' + R.esc(sid) + '">' +
+        L('บันทึกให้ทุกคนในโปรเจกต์') + '</button>' : '') +
+      (S.can('structure') ? '<button class="btn btn-sm" data-act="save-view">' + L('บันทึกเป็นแท็บใหม่') + '</button>' : '') +
+      '<button class="btn btn-sm btn-ghost" data-act="' + (base ? 'reset-view' : 'sv-discard') + '" data-id="' + R.esc(sid) + '">' +
+      L('ล้างการเปลี่ยนแปลง') + '</button></div>';
+  }
   function optPanelHtml() {
     var id = state.route.id;
     var p = S.project(id);
@@ -865,7 +878,7 @@
     var curSv = state.route.sv ? S.savedView(id, state.route.sv) : null;
 
     h += optHead(curSv ? curSv.name : vname);
-    h += '<div class="opt-body">';
+    h += '<div class="opt-body">' + optSaveBlock();
     h += '<div class="opt-namerow">' +
       '<div><label class="opt-lbl">' + L('ไอคอน') + '</label>' +
       '<input class="opt-icon" id="gvIcon" maxlength="2" value="' + esc(curSv ? curSv.icon : (state.viewIcon || '📊')) + '"></div>' +
@@ -3828,7 +3841,8 @@
     /* UX#4 — มุมมองที่เปิดเป็นแท็บอยู่แล้ว ติ๊ก ✓ “มีแล้ว” (หน้า/สื่อฝังเพิ่มได้หลายอัน ไม่ติ๊ก) */
     var open = S.projectViews(projectId) || [];
     var item = function (x) {
-      var has = x[0] !== 'page' && x[0] !== 'embed' && open.indexOf(x[0]) >= 0;
+      var pgTab = ((S.project(projectId) || {}).pages || []).some(function (g) { return g.tab; });
+      var has = x[0] === 'page' ? (pgTab || open.indexOf('pages') >= 0) : x[0] !== 'embed' && open.indexOf(x[0]) >= 0;   // UX ตรวจซ้ำ #3 — มีแท็บหน้าอยู่แล้วก็ติ๊ก
       return '<button class="at-item' + (has ? ' has' : '') + '" data-act="tab-add" data-id="' + R.esc(projectId) + '" data-kind="' + x[0] + '">' +
         '<svg class="at-ic" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">' + ATI[x[0]] + '</svg>' +
         '<span class="at-tx"><b>' + R.esc(L(x[1])) + (has ? ' <span class="at-has">✓ ' + R.esc(L('มีแล้ว')) + '</span>' : '') +

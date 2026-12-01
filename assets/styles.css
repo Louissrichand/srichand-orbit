@@ -6474,4 +6474,20 @@ body.sb-collapsed .sidebar:has(.sb-single) .sb-rail, body.sb-auto .sidebar:has(.
   .cz-panel { z-index: 70; }
   .cz-ico { width: 36px; height: 36px; }
   .cz-grip { display: none; }
+/* UX ตรวจซ้ำ #1 — ช่องพิมพ์เริ่มเป็น <div><br></div> ไม่ใช่ว่างจริง :empty จึงไม่ติด — ถือว่าว่างด้วย แล้ววางป้ายทับบรรทัดแรก */
+.rte:has(> div:only-child > br:only-child), .rte:has(> br:only-child) { position: relative; }
+.rte:has(> div:only-child > br:only-child)::before, .rte:has(> br:only-child)::before {
+  content: attr(data-placeholder); color: var(--fg-faint); pointer-events: none;
+  position: absolute; left: 0; top: 0; right: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rte-notes:has(> div:only-child > br:only-child)::before, .rte-notes:has(> br:only-child)::before { left: 10px; top: 8px; right: 10px; }
+.rte-compose:has(> div:only-child > br:only-child)::before, .rte-compose:has(> br:only-child)::before { left: 10px; top: 7px; right: 10px; }
+/* UX ตรวจซ้ำ #2 — มือถือ: ซ่อน "บันทึกมุมมอง ▾" บนแถบ (ล้นจอ) จุดฟ้าบน "⚙ มุมมอง" + ปุ่มบันทึกอยู่บนสุดของแผ่นล่าง */
+.opt-save-m { display: none; }
+@media (max-width: 700px) {
+  .vtb .vtb-dirty { display: none; }
+  .vtb [data-act="g-options"].has-dirty { position: relative; }
+  .vtb [data-act="g-options"].has-dirty::after { content: ""; position: absolute; inset: 3px 3px auto auto; top: 3px; right: 3px; left: auto; bottom: auto; width: 8px; height: 8px; min-width: 0; min-height: 0; max-height: 8px; padding: 0; transform: none; opacity: 1; box-shadow: none; border-radius: 50%; background: var(--accent); }
+  .opt-save-m { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 12px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .opt-save-m .opt-lbl { width: 100%; margin: 0; }
 }
