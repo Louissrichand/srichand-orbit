@@ -456,40 +456,6 @@
     return h + '</div></div>';
   }
 
-  /* ====================== ผู้ดูแลระบบ ====================== */
-  function adminExt() {
-    var users = S.orgPeople();
-    var h = '<section class="admin-sec" id="adminCapacity"><h3>' + L('ความจุงานและช่วงไม่อยู่') + '</h3>' +
-      '<p class="prj-note">' + L('ความจุต่อวันทำงาน ใช้ในหน้าภาระงาน แต่ละคนแก้ของตัวเองได้ ผู้ดูแลแก้ให้ทุกคนได้') + '</p>' +
-      '<div class="cap-table"><div class="cap-row head"><span class="grow">' + L('คน') + '</span><span>' + L('ชม./วัน') + '</span><span>' + L('งาน/วัน') + '</span><span>' +
-      L('พอยต์/วัน') + '</span><span>' + L('ช่วงไม่อยู่') + '</span></div>';
-    users.forEach(function (u) {
-      var c = S.capacityOf(u.id), aw = S.awayRanges(u.id).filter(function (r) { return r.to >= S.today(); }).length;
-      var inp = function (k) {
-        return '<span><input class="opt-select cap-in" type="number" min="0" max="1000" step="0.5" data-act="cap-set" aria-label="' + esc(L({ h: 'ชม./วัน', count: 'งาน/วัน', pt: 'พอยต์/วัน' }[k]) + ' · ' + u.name) + '" data-uid="' + esc(u.id) + '" data-k="' + k + '" value="' + c[k] + '"></span>';
-      };
-      h += '<div class="cap-row">' + '<span class="grow">' + avatar(u, 'sm') + ' ' + esc(u.name) + '</span>' + inp('h') + inp('count') + inp('pt') +
-        '<span><button class="btn btn-sm" data-act="set-away" data-uid="' + esc(u.id) + '">' + (aw ? esc(L('{n} ช่วง', { n: aw })) : L('ตั้ง')) + '</button></span></div>';
-    });
-    h += '</div></section>';
-
-    var st = S.db.settings || {};
-    h += '<section class="admin-sec" id="adminTimesheets"><h3>' + L('ไทม์ชีต') + '</h3>';
-    h += '<div class="gf-list"><b>' + L('หมวดของเวลา') + '</b>' + S.timeCats().map(function (c, i) {
-      return '<span class="chip">' + esc(L(c)) + '<button data-act="tscat-del" data-i="' + i + '" title="' + L('ลบ') + '">✕</button></span>';
-    }).join('') + '<button class="btn btn-sm" data-act="tscat-add">' + I('plus', 13) + ' ' + L('เพิ่มหมวด') + '</button></div>';
-    h += '<div class="gf-list"><b>' + L('ผู้ตรวจไทม์ชีตเพิ่มเติม') + '</b>' + (st.tsReviewers || []).map(function (uid) {
-      var u = S.user(uid);
-      return u ? '<span class="chip">' + avatar(u, 'sm') + esc(u.name) + '<button data-act="tsrev-del" data-uid="' + esc(uid) + '" title="' + L('เอาออก') + '">✕</button></span>' : '';
-    }).join('') + '<select class="opt-select" data-act="tsrev-add"><option value="">' + L('+ เพิ่มผู้ตรวจ…') + '</option>' +
-      users.filter(function (u) { return (st.tsReviewers || []).indexOf(u.id) < 0; }).map(function (u) { return '<option value="' + esc(u.id) + '">' + esc(u.name) + '</option>'; }).join('') +
-      '</select></div>';
-    h += '<p class="prj-note">' + L('ผู้ดูแลระบบและผู้ดูแลโปรเจกต์ของงานที่ลงเวลาตรวจได้อยู่แล้ว รายชื่อนี้คือคนที่ตรวจได้ทุกไทม์ชีตเพิ่มเติม') + '</p>';
-    h += '<button class="btn btn-sm" data-act="ts-export-range">' + I('download', 13) + ' ' + L('ส่งออกรายการเวลาทั้งองค์กร (CSV)') + '</button></section>';
-    if (R.adminExt2) h += R.adminExt2();
-    return h;
-  }
-
   /* ====================== 4b ส่วนที่ 2 — สื่อฝัง ไฟล์แนบ ====================== */
   function fmtBytes(b) {
     if (!b) return '0 KB';
@@ -549,24 +515,26 @@
     });
     return h + '</tbody></table></section></div></div>';
   }
-  /** ส่วน "ไฟล์แนบ" ในหน้าผู้ดูแล — สถานะที่เก็บไฟล์ + เครื่องมือย้ายไฟล์ที่ฝังอยู่ในไฟล์ข้อมูลขึ้นไดรฟ์ */
-  function adminExt2() {
+  /** จัดการองค์กร → ข้อมูลและสำรอง: สถานะที่เก็บไฟล์ + เครื่องมือย้ายไฟล์ที่ฝังอยู่ในไฟล์ข้อมูลขึ้นไดรฟ์ (ต่อท้ายตัวนับไฟล์แนบ)
+   *  นับทุกที่ที่ฝังได้ (งาน ทรัพยากร ประกาศ รูปในหน้าเอกสาร ถังขยะ) — มากกว่าตัวนับไฟล์แนบในงานได้ */
+  function adminFilesTool() {
     var F = global.OrbitFiles, st = F ? F.status() : { mode: 'local', reason: 'local' };
     var blobs = S.inlineBlobs(), total = 0, inTrash = 0;
     blobs.forEach(function (b) { total += b.url.length; if (b.path[0] === 'trash') inTrash++; });
-    var h = '<section class="admin-sec" id="adminFiles"><h3>' + L('ไฟล์แนบ') + '</h3>';
+    var ready = st.mode === 'graph' && !st.reason && blobs.length;
+    var h = '<div class="adm-files" id="adminFiles">';
     h += '<div class="att-state ' + (st.mode === 'graph' ? (st.reason ? 'warn' : 'ok') : 'local') + '">' + I(st.mode === 'graph' ? (st.reason ? 'cloudOff' : 'cloudCheck') : 'cloud', 15) + '<span>' +
       esc(st.mode === 'graph'
         ? (st.reason === 'offline' ? L('ออฟไลน์อยู่ — อัปโหลดหรือดาวน์โหลดไฟล์ไม่ได้จนกว่าจะต่อเน็ต')
           : L('ไฟล์ใหม่เก็บบน SharePoint/OneDrive ในโฟลเดอร์ {f}/attachments ไฟล์ละไม่เกิน 100 MB', { f: F.baseFolder() }) + (st.fake ? ' · ' + L('(ทดสอบด้วย Graph จำลอง)') : ''))
         : st.reason === 'signed-out' ? L('ยังไม่ได้เข้าสู่ระบบบัญชีบริษัท — ไฟล์ยังเก็บในไฟล์ข้อมูล ไม่เกิน 2 MB')
         : L('โหมดเครื่องเดียว — ไฟล์เก็บในไฟล์ข้อมูล ไม่เกิน 2 MB ต่อไฟล์')) + '</span></div>';
-    h += '<div class="kv"><span class="k">' + L('ไฟล์ที่ยังฝังในไฟล์ข้อมูล') + '</span><span class="v">' +
-      esc(L('{n} ไฟล์ · ประมาณ {s}', { n: blobs.length, s: fmtBytes(total) })) + (inTrash ? ' · ' + esc(L('อยู่ในถังขยะ {n}', { n: inTrash })) : '') + '</span></div>';
-    h += '<button class="btn btn-sm' + (st.mode === 'graph' && !st.reason && blobs.length ? ' btn-primary' : '') + '" data-act="files-migrate"' +
-      (st.mode === 'graph' && !st.reason && blobs.length ? '' : ' disabled') + '>' + I('upload', 13) + ' ' + L('ย้ายไฟล์แนบออกจากไฟล์ข้อมูล') + '</button>';
+    h += '<div class="admin-acts"><button class="btn' + (ready ? ' btn-primary' : '') + '" data-act="files-migrate"' + (ready ? '' : ' disabled') + '>' +
+      I('upload', 14) + ' ' + L('ย้ายไฟล์แนบออกจากไฟล์ข้อมูล') + '</button><span class="prj-note">' +
+      esc(L('ไฟล์ที่ยังฝังในไฟล์ข้อมูล') + ': ' + L('{n} ไฟล์ · ประมาณ {s}', { n: blobs.length, s: fmtBytes(total) })) +
+      (inTrash ? ' · ' + esc(L('อยู่ในถังขยะ {n}', { n: inTrash })) : '') + '</span></div>';
     if (st.mode !== 'graph') h += '<p class="prj-note">' + L('ใช้ได้เมื่อเข้าสู่ระบบโหมดทีมแล้ว ไฟล์จะถูกอัปขึ้นไดรฟ์ แล้วในข้อมูลเหลือแค่ลิงก์ (ย้อนกลับได้)') + '</p>';
-    return h + '</section>';
+    return h + '</div>';
   }
   /** แถบบอกสถานะที่เก็บไฟล์ในหน้าต่างแนบไฟล์ */
   function attStateHtml() {
@@ -580,8 +548,8 @@
   }
 
   var X = {
-    embedView: embedView, adminExt2: adminExt2, attStateHtml: attStateHtml, fmtBytes4b: fmtBytes,
-    topbarExt: topbarExt, topbarActsExt: topbarActsExt, adminExt: adminExt,
+    embedView: embedView, adminFilesTool: adminFilesTool, attStateHtml: attStateHtml, fmtBytes4b: fmtBytes,
+    topbarExt: topbarExt, topbarActsExt: topbarActsExt,
     workloadView: workloadView, projectTimeView: projectTimeView, awayModal: awayModal, timesheetsView: timesheetsView,
     reportsView: reportsView, reportView: reportView, rpSpec: rpSpec, rpXOptions: rpXOptions, rpYOptions: rpYOptions,
     tsGridHtml: tsGridHtml, wlSeg: seg, wlSel: sel, pill: pill,

@@ -6450,6 +6450,8 @@
     var phN = db.users.filter(function (u) { return !!u.photo; }).length;
     if (phN) h += kv(L('รูปประจำตัว'), L('{n} คนใส่รูปแล้ว · รวม {kb} KB', { n: phN, kb: Math.round(S.photoTotalBytes() / 1024) }));
     h += '</div>';
+    /* เครื่องมือย้ายไฟล์ที่ฝังในไฟล์ข้อมูลขึ้นไดรฟ์ (เดิมอยู่ในส่วนไฟล์แนบของหน้าผู้ดูแลแบบเก่า) */
+    if (global.Render.adminFilesTool) h += global.Render.adminFilesTool();
     if (S.storageKind === 'memory') {
       h += '<div class="admin-demo">' + I('alert', 15) + '<div><b>' + L('โหมดทดลอง') + '</b> ' +
         esc(L('เบราว์เซอร์นี้ไม่อนุญาตให้เก็บข้อมูล ข้อมูลจะหายเมื่อรีเฟรชหน้า กด “ดาวน์โหลดสำรอง” ก่อนปิดหน้า')) + '</div></div>';
