@@ -8630,7 +8630,9 @@
         } else {
           var nt = S.createTeam(attrs);
           closeModal();
-          if (nt) { goTeam(nt.id); toast(L('สร้างทีมแล้ว'), L('ย้อนกลับ'), 'undo'); } else denyToast();
+          /* สร้างจาก จัดการองค์กร (แท็บทีม/เลือกหลายคน) = อยู่หน้าเดิม (#/admin/…) ไม่พาไปหน้าทีม */
+          if (nt && state.route.type === 'admin') { renderAll(); toast(L('สร้างทีมแล้ว'), L('ย้อนกลับ'), 'undo'); }
+          else if (nt) { goTeam(nt.id); toast(L('สร้างทีมแล้ว'), L('ย้อนกลับ'), 'undo'); } else denyToast();
         }
         return true;
       }
