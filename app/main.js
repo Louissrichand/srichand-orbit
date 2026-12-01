@@ -13963,12 +13963,41 @@
       case 'adm-bulk-role-set': {
         closePops();
         var brIds = admSelected().filter(function (x) { return x !== S.db.currentUserId; });
-        var brSelf = admSelected().length !== brIds.length, brN = 0, brRole = el.dataset.role;
-        S.batch('เปลี่ยนบทบาทหลายคน', null, function () {
-          brIds.forEach(function (x) { var u = S.user(x); if (u && u.role !== brRole && S.setRole(x, brRole)) brN++; });
+        var brSelf = admSelected().length !== brIds.length, brRole = el.dataset.role;
+        var brRun = function (ids, after) {
+          var brN = 0;
+          S.batch('เปลี่ยนบทบาทหลายคน', null, function () {
+            ids.forEach(function (x) { var u = S.user(x); if (u && u.role !== brRole && S.setRole(x, brRole)) brN++; });
+          });
+          renderAll();
+          toast(L('เปลี่ยนบทบาท {n} คนเป็น {r}', { n: brN, r: R.roleLabel(brRole) }) + (brSelf ? ' · ' + L('ข้ามบัญชีของคุณเอง') : '') +
+            (after ? ' · ' + after : ''), brN ? L('ย้อนกลับ') : null, brN ? 'undo' : null);
+        };
+        /* เหมือนการเปลี่ยนทีละคน — เป็นผู้ชมทั้งที่ยังมีงานค้าง งานจะติดอยู่กับคนที่ติ๊กเสร็จไม่ได้ ถามครั้งเดียวรวมทุกคน */
+        var brBusy = brRole !== 'viewer' ? [] : brIds.filter(function (x) {
+          var u = S.user(x);
+          return u && u.role !== 'viewer' && S.openTasksOf(x).length;
         });
-        renderAll();
-        toast(L('เปลี่ยนบทบาท {n} คนเป็น {r}', { n: brN, r: R.roleLabel(brRole) }) + (brSelf ? ' · ' + L('ข้ามบัญชีของคุณเอง') : ''), brN ? L('ย้อนกลับ') : null, brN ? 'undo' : null);
+        if (!brBusy.length) { brRun(brIds); break; }
+        var brFree = brIds.filter(function (x) { return brBusy.indexOf(x) < 0; });
+        var brTasks = brBusy.reduce(function (a, x) { return a + S.openTasksOf(x).length; }, 0);
+        var brNames = brBusy.map(function (x) { return S.user(x).name; });
+        var brCh = [];
+        if (brBusy.length === 1) {
+          brCh.push({ label: L('โอนงานของ {name} ก่อน แล้วเปลี่ยนบทบาท', { name: brNames[0] }), primary: true, run: function () {
+            if (brFree.length) brRun(brFree);
+            state.hoGuests = false;
+            openModal(handoverModal(brBusy[0], false, { role: 'viewer' }));
+          } });
+        } else if (brFree.length) {
+          brCh.push({ label: L('เปลี่ยนเฉพาะคนที่ไม่มีงานค้าง ({n} คน)', { n: brFree.length }), primary: true, run: function () {
+            brRun(brFree, L('โอนงานของคนที่เหลือได้จากเมนู ⋯ ของแต่ละคน'));
+          } });
+        }
+        brCh.push({ label: L('เปลี่ยนทั้งหมดโดยไม่โอนงาน'), primary: !brCh.length, run: function () { brRun(brIds); } });
+        askChoice(L('เปลี่ยน {n} คนเป็นผู้ชม?', { n: brIds.length }),
+          L('{names} มีงานที่ยังไม่เสร็จรวม {n} งาน บทบาทผู้ชมติ๊กเสร็จหรือแก้งานเหล่านี้ไม่ได้อีก',
+            { names: brNames.slice(0, 6).join(', ') + (brNames.length > 6 ? ' …' : ''), n: brTasks }), brCh);
         break;
       }
       case 'adm-bulk-team': {

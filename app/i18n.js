@@ -2651,6 +2651,12 @@
     '{name} มีงานที่ยังไม่เสร็จ {n} งาน บทบาทดูอย่างเดียวติ๊กเสร็จหรือแก้งานเหล่านี้ไม่ได้อีก': '{name} has [n|{n} open task|{n} open tasks]. As view only, they can no longer complete or edit them',
     'โอนงานก่อน แล้วเปลี่ยนบทบาท': 'Hand over tasks, then change role',
     'เปลี่ยนบทบาทโดยไม่โอนงาน': 'Change role without handing over',
+    'โอนงานของ {name} ก่อน แล้วเปลี่ยนบทบาท': 'Hand over {name}’s tasks first, then change roles',
+    'เปลี่ยนเฉพาะคนที่ไม่มีงานค้าง ({n} คน)': 'Change only people with no open tasks ({n})',
+    'โอนงานของคนที่เหลือได้จากเมนู ⋯ ของแต่ละคน': 'Hand over the others’ tasks from each person’s ⋯ menu',
+    'เปลี่ยนทั้งหมดโดยไม่โอนงาน': 'Change everyone without handing over',
+    'เปลี่ยน {n} คนเป็นผู้ชม?': 'Make {n} people viewers?',
+    '{names} มีงานที่ยังไม่เสร็จรวม {n} งาน บทบาทผู้ชมติ๊กเสร็จหรือแก้งานเหล่านี้ไม่ได้อีก': '{names} have {n} open tasks in total. Viewers can’t complete or edit them.',
     'รูปแบบอีเมลไม่ถูกต้อง': 'That email address doesn’t look right',
     'อีเมลนี้มีอยู่แล้วในรายชื่อ ({name})': 'This email is already in the list ({name})',
     /* ออกจากระบบในโหมดเครื่องเดียว */
