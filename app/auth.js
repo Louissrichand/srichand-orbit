@@ -72,17 +72,22 @@
     return app.initialize()
       .then(function () { purgeLegacyCache(); return app.handleRedirectPromise(); })
       .then(function (result) {
+        var multi = false;
         if (result && result.account) account = result.account;
         else {
+          /* ตรวจรอบ 2 (P5) — เดิมหยิบ getAllAccounts()[0] ซึ่งเป็นบัญชีไหนก็ได้ที่ค้างในแคช (เครื่องใช้ร่วมกันแล้วเข้าผิดคน)
+           * ใช้บัญชีที่ MSAL จำว่า active ก่อน ถ้าไม่มีและมีบัญชีเดียวก็ใช้อันนั้น
+           * ถ้ามีหลายบัญชีและไม่รู้ว่าอันไหน ไม่เดา ให้คนเลือกบัญชีเองตอนกดเข้าสู่ระบบ (signIn ใช้ select_account) */
           var all = app.getAllAccounts();
           if (all.length) account = pickAccount(all);
+          if (!account && all.length > 1) multi = true;
         }
-        if (account) return account;
+        if (account || multi) return account;
         return silentSso();
       })
       .then(function () {
         if (account) { app.setActiveAccount(account); rememberHint(account); }
-        else purgeLocal(true);   // ไม่มีบัญชี (เพิ่งออกจากระบบ) = เก็บกวาดโทเคนที่ตกค้าง
+        else if (!multi) purgeLocal(true);   // ไม่มีบัญชี (เพิ่งออกจากระบบ) = เก็บกวาดโทเคนที่ตกค้าง
         ready = true;
         return !!account;
       })
@@ -99,11 +104,15 @@
   function rememberHint(acc) {
     try { if (acc && acc.username) global.localStorage.setItem(HINT, acc.username); } catch (e) { /* ไม่มีที่เก็บ */ }
   }
-  /* มีหลายบัญชีในแคชของแท็บ: เลือกบัญชีที่ตรงกับที่จำไว้ ไม่ใช่ตัวแรกเสมอ */
+  /* P5 + S5 — เลือกบัญชีจากแคช: บัญชี active ของ MSAL → อีเมลที่จำไว้ → มีบัญชีเดียวใช้อันนั้น
+   * หลายบัญชีและไม่รู้ว่าอันไหน = ไม่เดา (คืน null) ให้คนเลือกเองตอนกดเข้าสู่ระบบ */
   function pickAccount(all) {
+    var act = app.getActiveAccount && app.getActiveAccount();
+    if (act && all.some(function (a) { return a.homeAccountId === act.homeAccountId; })) return act;
     var hint = readHint().toLowerCase();
     var hit = hint && all.filter(function (a) { return String(a.username || '').toLowerCase() === hint; })[0];
-    return hit || all[0];
+    if (hit) return hit;
+    return all.length === 1 ? all[0] : null;
   }
 
   /** S5 — แท็บใหม่ไม่มีโทเคน: ขอเงียบ ๆ จาก Microsoft ด้วยบัญชีที่เคยเข้า (ไม่มี hint = ไม่ลอง ให้คนกดเข้าสู่ระบบเอง) */

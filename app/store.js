@@ -992,6 +992,7 @@
     undoStack.length = 0;
     redoStack.length = 0;
     lastUndo = null;
+    lastPieces = null;
     if (!had) return 0;
     try { global.dispatchEvent(new CustomEvent('orbit:undo-dropped', { detail: { n: had } })); } catch (e) { /* เบราว์เซอร์เก่า */ }
     setTimeout(function () {
@@ -1663,8 +1664,16 @@
   var saveError = null;
   function saveError_() { return saveError; }
 
-  function persist() {
-    if (remoteSave && !suppressRemote && db) { stampChanges(); lastEditAt = Date.now(); }   // D4
+  /* ตรวจรอบ 2 (P4/P1) — เขียนลงเครื่องแบบรวบ: แก้รัว ๆ (พิมพ์ชื่อ ติ๊กหลายงาน) เดิมแปลงทั้งไฟล์เป็น JSON แล้วเขียน
+   * localStorage ทุกครั้ง (1.6 MB ≈ 25–60 ms ต่อครั้ง) ตอนนี้รอ 300 ms แล้วเขียนครั้งเดียวด้วยข้อมูลล่าสุด
+   * และบังคับเขียนทันทีเมื่อหน้ากำลังปิด/ซ่อน (pagehide, visibilitychange, beforeunload) งานจึงไม่หายตอนรีเฟรช
+   * ส่วนการส่งขึ้นส่วนกลางและตัวจดงานค้างส่งไม่ถูกหน่วง */
+  var PERSIST_DELAY = 300;
+  var persistTimer = null, persistDirty = false;
+  function writeLocal() {
+    persistTimer = null;
+    if (!persistDirty || !db) return;
+    persistDirty = false;
     try {
       storage.set(JSON.stringify(db));
       saveError = null;
@@ -1678,6 +1687,28 @@
         bytes: JSON.stringify(db).length
       };
     }
+  }
+  /** เขียนที่ค้างอยู่ลงเครื่องเดี๋ยวนี้ (ก่อนปิดหน้า/ก่อนอ่านจากที่เก็บ) */
+  function flushPersist() {
+    if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; }
+    writeLocal();
+  }
+  try {
+    if (global.addEventListener) {
+      global.addEventListener('pagehide', flushPersist);
+      global.addEventListener('beforeunload', flushPersist);
+    }
+    if (global.document && global.document.addEventListener) {
+      global.document.addEventListener('visibilitychange', function () {
+        if (global.document.visibilityState === 'hidden') flushPersist();
+      });
+    }
+  } catch (e) { /* สภาพแวดล้อมจำลอง */ }
+
+  function persist() {
+    if (remoteSave && !suppressRemote && db) { stampChanges(); lastEditAt = Date.now(); }   // D4
+    persistDirty = true;
+    if (!persistTimer) persistTimer = setTimeout(writeLocal, PERSIST_DELAY);
     if (remoteSave && !suppressRemote) remoteSave(bgDepth > 0 ? { bg: true } : undefined);
   }
 
@@ -1719,9 +1750,13 @@
     if (db && !suppressRemote && assignIds()) dropIndex();
     /* Pre-pilot A — งานเสร็จแล้ว (ทำเสร็จเอง หรือผลอนุมัติปิดงาน) การแจ้ง "เลยกำหนดแล้ว" ของงานนั้นไม่ค้างในกล่องแจ้งเตือน */
     if (db && !suppressRemote && db.notifications) {
+      /* ตรวจรอบ 2 (P7) — เดิม filter งานทั้งหมดต่อการแจ้งเตือนหนึ่งรายการ (O(แจ้งเตือน × งาน))
+       * ตอนนี้ดัชนีสร้างครั้งเดียวต่อ commit และสร้างเฉพาะเมื่อมีการแจ้ง "เลยกำหนด" ที่ยังไม่อ่านจริง */
+      var ixT = null;
       db.notifications.forEach(function (n) {
         if (n.kind === 'overdue' && !n.read && n.taskId) {
-          var ot = db.tasks.filter(function (x) { return x.id === n.taskId; })[0];
+          if (!ixT) ixT = index().task;
+          var ot = ixT[n.taskId];
           if (ot && ot.completed) n.read = true;
         }
       });
@@ -1915,10 +1950,46 @@
 
   /* label คือคีย์คำแปล ไม่ใช่ประโยคสำเร็จรูป — เก็บ params แยกไว้
    * เพื่อให้ข้อความ "ย้อนกลับแล้ว: …" แปลตามภาษาที่คนอ่านตั้งไว้ ไม่ใช่ภาษาตอนที่กด */
+  /* ตรวจรอบ 2 (P1 หน่วยความจำ) — เดิมจุดย้อนกลับแต่ละจุดเป็นสตริง JSON ของทั้งก้อน 25 ชุด
+   * (2,000 งาน ≈ 1.6 MB ต่อชุด) แก้ 30 ครั้งหน่วยความจำจึงพุ่ง 53 → 165 MB
+   * ตอนนี้เก็บเป็นชิ้น: คีย์ระดับบนทีละคีย์ และอาร์เรย์ของวัตถุที่มี id (tasks, stories ฯลฯ) แยกเป็นสตริงต่อรายการ
+   * รายการที่ไม่เปลี่ยนจากจุดก่อนหน้าใช้สตริงเดียวกันร่วมกัน จุดย้อนกลับหนึ่งจุดจึงกินเพิ่มเฉพาะส่วนที่ถูกแก้
+   * ผลตอนย้อนกลับเหมือนเดิมทุกประการ (ต่อชิ้นกลับเป็น JSON ก้อนเดียวแล้ว parse) */
+  var lastPieces = null;
+  function encodeDb(d) {
+    var prev = lastPieces, keys = Object.keys(d), vals = [], pm = {}, flat = {};
+    keys.forEach(function (k) {
+      var v = d[k];
+      if (Array.isArray(v) && v.length > 20 && v.every(function (x) { return x && typeof x === 'object' && typeof x.id === 'string'; })) {
+        var old = prev && prev.maps[k], m = {};
+        vals.push(v.map(function (x) {
+          var str = JSON.stringify(x), o = old && old[x.id];
+          if (o === str) str = o;                 // เนื้อหาเท่าเดิม ใช้สตริงเดิมร่วมกัน
+          m[x.id] = str;
+          return str;
+        }));
+        pm[k] = m;
+      } else {
+        var sv = JSON.stringify(v);
+        if (prev && prev.flat[k] === sv) sv = prev.flat[k];
+        flat[k] = sv;
+        vals.push(sv);
+      }
+    });
+    lastPieces = { maps: pm, flat: flat };
+    return { keys: keys, vals: vals };
+  }
+  function decodeDb(e) {
+    return JSON.parse('{' + e.keys.map(function (k, i) {
+      var v = e.vals[i];
+      return JSON.stringify(k) + ':' + (typeof v === 'string' ? v : '[' + v.join(',') + ']');
+    }).join(',') + '}');
+  }
+  var UNDO_MAX = 25;
   function snapshot(label, params) {
     if (batchDepth) return;            // ชุดคำสั่งเดียวกันย้อนกลับได้ในครั้งเดียว
-    undoStack.push({ label: label, params: params || null, data: JSON.stringify(db) });
-    if (undoStack.length > 25) undoStack.shift();
+    undoStack.push({ label: label, params: params || null, data: encodeDb(db) });
+    while (undoStack.length > UNDO_MAX) undoStack.shift();
     redoStack.length = 0;              // QA-A — ทำอะไรใหม่หลังย้อนกลับ = ล้างประวัติทำซ้ำ
   }
 
@@ -1926,9 +1997,9 @@
     var s = undoStack.pop();
     if (!s) return null;
     autoQueue.length = 0;
-    redoStack.push({ label: s.label, params: s.params, data: JSON.stringify(db) });   // QA-A
+    redoStack.push({ label: s.label, params: s.params, data: encodeDb(db) });   // QA-A
     var me0 = db.currentUserId;                // D1 — ย้อนกลับไม่เปลี่ยนตัวคน
-    db = JSON.parse(s.data);
+    db = decodeDb(s.data);
     if (me0) db.currentUserId = me0;
     dropIndex();
     commit();
@@ -1942,9 +2013,9 @@
     var s = redoStack.pop();
     if (!s) return null;
     autoQueue.length = 0;
-    undoStack.push({ label: s.label, params: s.params, data: JSON.stringify(db) });
+    undoStack.push({ label: s.label, params: s.params, data: encodeDb(db) });
     var me0 = db.currentUserId;                // D1
-    db = JSON.parse(s.data);
+    db = decodeDb(s.data);
     if (me0) db.currentUserId = me0;
     dropIndex();
     commit();
@@ -14818,6 +14889,7 @@
     onChange: onChange, commit: commit,
     snapshot: snapshot, undo: undo, canUndo: canUndo, redo: redo, canRedo: canRedo, undoLabel: undoLabel,
     saveError: saveError_,
+    flushPersist: flushPersist,
 
     uid: uid, today: today, addDays: addDays, addMonths: addMonths,
     iso: iso, clone: clone, daysBetween: daysBetween,

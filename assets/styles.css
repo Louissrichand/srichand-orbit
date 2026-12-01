@@ -1396,7 +1396,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .th-add .pop { left: auto; right: 0; min-width: 210px; }
 
 /* ตารางไม่ต้องยืดเต็มจอ คอลัมน์เกาะกันอยู่ซ้าย */
-.tbl { width: max-content; min-width: 0; }
+.tbl { width: var(--tblw, max-content); min-width: 0; }
 
 /* ความกว้างคอลัมน์ชื่องาน — ปรับตามขนาดจอโดยไม่ต้องวาดใหม่ */
 .tbl { --nameW: 400px; }

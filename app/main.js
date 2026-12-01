@@ -431,6 +431,112 @@
     });
   }
 
+  /* ---------- ตรวจรอบ 2 (P6): คีย์บอร์ดเข้าถึงหัวคอลัมน์และเซลล์ที่แก้ได้ ----------
+   * หัวคอลัมน์เรียง (th-sortable) เซลล์แก้ไข (td-edit) และยอดรวมท้ายคอลัมน์ (td-foot) เป็น div ที่รับแค่เมาส์
+   * ใส่ role="button" + tabindex + ชื่อให้โปรแกรมอ่านหน้าจอ และให้ Enter/Space ทำงานเหมือนคลิก
+   * หัวคอลัมน์ Tab ถึงเสมอ ส่วนเซลล์ในตารางหลายพันแถว Tab ถึงเฉพาะแถวที่เคอร์เซอร์คีย์บอร์ดอยู่ (j/k) ไม่งั้นต้องกด Tab หลายพันครั้ง */
+  var A11Y_SEL = '.th-sortable[data-act], .td-edit[data-act], .td-foot[data-act]';
+  function enhanceA11y(root) {
+    if (!root || !root.querySelectorAll) return;
+    var list = root.querySelectorAll(A11Y_SEL);
+    if (root.matches && root.matches(A11Y_SEL)) list = [root];
+    Array.prototype.forEach.call(list, function (el) {
+      if (el.getAttribute('role')) return;
+      el.setAttribute('role', 'button');
+      var head = el.classList.contains('th-sortable');
+      var inCur = !!(el.closest && el.closest('.tr.cursor'));
+      el.setAttribute('tabindex', head || inCur ? '0' : '-1');
+      if (!el.getAttribute('aria-label')) {
+        var nm = (el.getAttribute('title') || el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!nm) nm = L('แก้ไข');
+        el.setAttribute('aria-label', nm.slice(0, 80));
+      }
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var t = e.target;
+    if (!t || !t.getAttribute || t.getAttribute('role') !== 'button' || !t.hasAttribute('data-act')) return;
+    if (t.matches('button, a, input, textarea, select') || t.isContentEditable) return;
+    e.preventDefault();
+    t.click();
+  }, true);
+
+  /* ---------- ตรวจรอบ 2 (P1): วาดมุมมองรายการแบบเปลี่ยนเฉพาะแถว ----------
+   *
+   * เดิมทุกการแก้ไขวาดตารางใหม่ทั้งก้อน (2,000 งาน ≈ 40,000 องค์ประกอบ) แม้แก้ชื่องานเดียว
+   * ตอนนี้ยังสร้างสตริง HTML ทั้งหน้าเหมือนเดิม (ถูก: ~25 ms) แต่เทียบกับของรอบก่อนแถวต่อแถว
+   * แล้วสลับเฉพาะแถวที่เปลี่ยน ส่วนอื่นของหน้าไม่ถูกแตะ — ผลลัพธ์บนจอเหมือนวาดใหม่ทั้งหมดทุกประการ
+   * ถ้าโครงสร้างอื่นเปลี่ยน (หัวตาราง จำนวนแถว ยอดรวม ส่วนหัวกลุ่ม ฯลฯ) หรือมีแถวเปลี่ยนมากเกินไป
+   * หรือเนื้อ DOM ไม่ตรงกับที่จำไว้ จะถอยกลับไปวาดใหม่ทั้งหน้าเหมือนเดิม */
+  var ROW_END = '<div class="td td-add"></div></div>';
+  var ROW_MAX_PATCH = 60;
+  var rowCache = null;          // { key, text[], rows[], first }
+  function splitRows(html) {
+    var text = [], rows = [], pos = 0;
+    for (;;) {
+      var i = html.indexOf('<div class="tr', pos);
+      while (i >= 0 && html.charAt(i + 14) !== '"' && html.charAt(i + 14) !== ' ') i = html.indexOf('<div class="tr', i + 14);
+      if (i < 0) break;
+      var e = html.indexOf(ROW_END, i);
+      if (e < 0) break;
+      e += ROW_END.length;
+      text.push(html.slice(pos, i));
+      rows.push(html.slice(i, e));
+      pos = e;
+    }
+    text.push(html.slice(pos));
+    return { text: text, rows: rows };
+  }
+  function rowClassOf(rowHtml) {
+    var m = rowHtml.match(/^<div class="([^"]*)"/);
+    return m ? m[1] : null;
+  }
+  /** วาดมุมมองรายการ — คืน true ถ้าสลับเฉพาะแถวสำเร็จ */
+  function paintListView(html, key) {
+    var sp = splitRows(html);
+    var c = rowCache;
+    var els = null;
+    var ok = c && c.key === key && c.first && c.first === $view.firstElementChild &&
+      sp.rows.length === c.rows.length && sp.text.length === c.text.length;
+    if (ok) {
+      els = $view.querySelectorAll('.tr');
+      ok = els.length === sp.rows.length;
+    }
+    if (ok) for (var t = 0; t < sp.text.length; t++) if (sp.text[t] !== c.text[t]) { ok = false; break; }
+    var diff = [];
+    if (ok) {
+      var dirty = {};
+      Array.prototype.forEach.call($view.querySelectorAll('.pop, input, textarea, select, [contenteditable]'), function (n) {
+        var r = n.closest('.tr');   // ตัวที่ไม่ได้อยู่ในแถวข้ามไป
+        for (var k = 0; k < els.length && r; k++) if (els[k] === r) { dirty[k] = true; break; }
+      });
+      for (var i = 0; i < sp.rows.length && ok; i++) {
+        if (sp.rows[i] !== c.rows[i] || dirty[i] || els[i].className !== rowClassOf(sp.rows[i])) {
+          diff.push(i);
+          if (diff.length > ROW_MAX_PATCH) ok = false;
+        }
+      }
+    }
+    if (!ok) {
+      $view.innerHTML = html;
+      dropDeniedAffordances($view);
+      enhanceA11y($view);
+      rowCache = { key: key, text: sp.text, rows: sp.rows, first: $view.firstElementChild };
+      return false;
+    }
+    var tpl = document.createElement("template");
+    diff.forEach(function (i) {
+      tpl.innerHTML = sp.rows[i];
+      var ne = tpl.content.firstElementChild;
+      els[i].parentNode.replaceChild(ne, els[i]);
+      dropDeniedAffordances(ne);
+      enhanceA11y(ne);
+    });
+    rowCache = { key: key, text: sp.text, rows: sp.rows, first: c.first };
+    return true;
+  }
+
   /* กล่องกันพัง — วาดส่วนไหนพัง โชว์การ์ด "ส่วนนี้มีปัญหา" พร้อมปุ่มลองใหม่ ส่วนที่เหลือของแอปยังใช้ได้ */
   function renderViewBody() {
     return global.OrbitGuard.guard('view', renderViewBodyRaw, function () {
@@ -440,7 +546,7 @@
 
   function renderViewBodyRaw() {
     var r = state.route;
-    var body = '';
+    var body = '', listKey = null;
     if (r.type !== 'home') state.home.edit = false;   /* Pre-pilot B — ออกจากหน้าแรกแล้วปิดโหมดปรับแต่ง */
 
     /* สมุดโน้ตบนหน้าแรกบันทึกระหว่างพิมพ์ การบันทึกทำให้หน้าวาดใหม่
@@ -473,7 +579,7 @@
       else if (r.view === 'messages') body = R.messagesView(r.id, { files: state.msgFiles });
       else if (r.view === 'pages') body = R.pagesView(r.id, r.page, pageUi());
       else if (EXT.projViews[r.view]) body = EXT.projViews[r.view](r.id, r);       // 4b — ภาระงาน สื่อฝัง
-      else body = R.listView(r.id, v, state.sel, { subOpen: state.subOpen, cursor: state.cursor });
+      else { body = R.listView(r.id, v, state.sel, { subOpen: state.subOpen, cursor: state.cursor }); listKey = 'p/' + r.id + '/' + (r.view || '') + '/' + (r.sv || ''); }
     } else if ((r.type === 'portfolio' || r.type === 'portfolios') && !global.OrbitFlags.on('portfolios')) {
       body = global.OrbitFlags.offCard('portfolios');
     } else if (r.type === 'portfolio') {
@@ -549,8 +655,13 @@
       return { key: ae.dataset.key, html: ae.innerHTML, off: global.RichText.caretOffsets(ae) };
     })();
     persistView();
-    $view.innerHTML = body + R.bulkbar(state.sel);
-    dropDeniedAffordances($view);
+    if (listKey) paintListView(body + R.bulkbar(state.sel), listKey);
+    else {
+      rowCache = null;
+      $view.innerHTML = body + R.bulkbar(state.sel);
+      dropDeniedAffordances($view);
+      enhanceA11y($view);
+    }
     if (keepNote) {
       var nn = $view.querySelector('.hnote');
       if (nn) {
@@ -13574,6 +13685,7 @@
           if (global.OrbitSync) global.OrbitSync.stop(true);     // ตรวจเทคนิค D6 — ล้างงานค้างส่งด้วย
           S.wipeLocal();
           if (global.OrbitPhotos) global.OrbitPhotos.clear();
+          setTeamCache(null);
           setLocalOnly(false);
           renderAll();
           global.OrbitAuth.signOut();
@@ -15489,6 +15601,25 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     } catch (e) { /* โหมดส่วนตัวเขียนไม่ได้ ไม่เป็นไร */ }
   }
 
+  /* ตรวจรอบ 2 (P5) — จดว่าสำเนาข้อมูลองค์กรในเครื่องนี้เป็นของใคร
+   * ล็อกอินเป็นคนอื่น หรือไม่มีใครล็อกอินแล้ว = ล้างสำเนาของคนก่อนทิ้ง (เครื่องใช้ร่วมกัน ปิดแท็บโดยไม่ออกจากระบบ) */
+  var TEAM_CACHE = 'orbit.teamCache';
+  function teamCacheOwner() { try { return localStorage.getItem(TEAM_CACHE); } catch (e) { return null; } }
+  function setTeamCache(id) {
+    try { if (id) localStorage.setItem(TEAM_CACHE, id); else localStorage.removeItem(TEAM_CACHE); } catch (e) { /* ไม่มีที่เก็บ */ }
+  }
+  function hasPendingSync() { try { return !!localStorage.getItem('orbit.sync.pending'); } catch (e) { return false; } }
+  function dropTeamCache() {
+    S.wipeLocal();
+    if (global.OrbitPhotos) global.OrbitPhotos.clear();
+    setTeamCache(null);
+  }
+  /** โหมดทีมที่ยังไม่รู้ว่าใครล็อกอิน — ยังไม่วาดข้อมูลในแคช */
+  function gatedBoot() {
+    if (/^(localhost|127.0.0.1)$/.test(global.location.hostname) && /[?&]demo=1/.test(global.location.search)) return false;
+    return !!R.teamReady() && !localOnly();
+  }
+
   function showGate() {
     if (!$gate) return;
     delete $gate.dataset.kind;          // Sprint 1B — ตอนนี้เป็นหน้าเข้าสู่ระบบ ไม่ใช่หน้าบัญชีถูกปิดแล้ว
@@ -15523,6 +15654,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       }
 
       if (!signedIn) {
+        if (!localOnly() && teamCacheOwner() && !hasPendingSync()) dropTeamCache();   // P5 — ไม่มีใครล็อกอิน ล้างสำเนาของคนก่อน
         if (localOnly()) hideGate();
         else showGate();
         renderAll();
@@ -15530,7 +15662,11 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       }
 
       setLocalOnly(false);
+      var meNow = global.OrbitAuth.profile();
+      var cacheOwner = teamCacheOwner();
+      if (cacheOwner && meNow && cacheOwner !== meNow.id && !hasPendingSync()) dropTeamCache();   // P5 — คนล็อกอินไม่ใช่เจ้าของสำเนา
       return global.OrbitSync.start().then(function () {
+        setTeamCache(meNow ? meNow.id : null);
         hideGate();
         renderAll();
         toast(L('เชื่อมกับข้อมูลส่วนกลางของบริษัทแล้ว'));
@@ -15792,8 +15928,9 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       state.route = { type: 'report', id: lm[2] };
     }
   }
-  renderAll();
-  noticeNewInbox();          // จำจำนวนที่ยังไม่อ่านตอนเปิดแอปไว้เป็นฐาน ไม่เด้งของเก่า
+  /* ตรวจรอบ 2 (P5) — โหมดทีมที่ยังไม่ได้ตรวจว่าใครล็อกอิน: ไม่วาดข้อมูลองค์กรจากแคชใต้ประตูล็อกอิน
+   * (เดิมวาดก่อนแล้วค่อยปิดทับ ข้อมูลของคนก่อนหน้าจึงอยู่ใน DOM) bootAccount วาดเองเมื่อรู้ผลแล้ว */
+  if (!gatedBoot()) { renderAll(); noticeNewInbox(); }   // จำจำนวนที่ยังไม่อ่านตอนเปิดแอปไว้เป็นฐาน ไม่เด้งของเก่า
   bootAccount();
 
   /* เตือนกำหนดส่ง — ตอนเปิดแอปและทุกชั่วโมงที่เปิดค้างไว้ (ไม่มีเซิร์ฟเวอร์คอยปลุก)
