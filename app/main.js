@@ -14209,13 +14209,20 @@
         if (!canSwitchTo(id)) { toast(L('สลับไปบัญชีที่มีสิทธิ์สูงกว่าตัวเองไม่ได้')); break; }
         /* จำไว้ว่าเริ่มจากใคร จะได้มีทางกลับเสมอ
          * ไม่งั้นผู้ดูแลที่สลับลงไปดูมุมของสมาชิก จะติดอยู่ข้างล่างและกลับขึ้นมาไม่ได้ */
-        if (!viewAsOrigin()) setViewAsOrigin(S.db.currentUserId);
-        if (id === viewAsOrigin()) setViewAsOrigin(null);
+        var suNew = !viewAsOrigin();
+        if (suNew) setViewAsOrigin(S.db.currentUserId);
+        /* ชั้นข้อมูลอ่านต้นทางจาก sessionStorage หลังรีโหลด — ล้างต้นทางหลังสลับสำเร็จเท่านั้น
+         * (เดิมล้างก่อน ชั้นข้อมูลจึงไม่รู้ว่ากำลังกลับบัญชีเดิม ปฏิเสธ แต่หน้าจอยังขึ้น "สลับเป็น … แล้ว") */
         /* มุมมองที่ทำงานอยู่เป็นของแต่ละคน — ล้างของคนเดิมทิ้งก่อน แล้วโหลดของคนใหม่ตอนวาด */
         state.views = {};
         state.svWork = {};
         state.cursor = null;
-        S.setCurrentUser(id);
+        if (!S.setCurrentUser(id)) {
+          if (suNew) setViewAsOrigin(null);
+          toast(L('สลับไปบัญชีที่มีสิทธิ์สูงกว่าตัวเองไม่ได้'));
+          break;
+        }
+        if (id === viewAsOrigin()) setViewAsOrigin(null);
         closeModal();
         toast(L('สลับเป็น') + ' ' + S.user(id).name + ' ' + L('แล้ว'));
         break;
