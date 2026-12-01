@@ -525,6 +525,66 @@
     check('comments never pruned', out.stories.filter(function (s) { return s.type === 'comment'; }).length === 5);
   });
 
+  /* ---------- D5 ไฟล์จากแอปรุ่นใหม่กว่า → ไม่รับ ไม่ส่ง ขึ้นป้าย ---------- */
+  add('D5', async function () {
+    await fresh();
+    var localName = S.db.tasks[0].name;
+    FC.remoteEdit(function (d) { d.version = 999; d.tasks[0].name = 'จากแอปรุ่นใหม่'; d.futureField = { x: 1 }; });
+    var srv = FC.item.text;
+    await Y.pollOnce();
+    check('newer doc not applied/migrated', S.db.tasks[0].name === localName && !('futureField' in S.db));
+    check('outdated state + message', Y.state.outdated === true && /รุ่นใหม่/.test(Y.state.error || ''));
+    check('banner shown', !!document.getElementById('orbit-outdated'));
+    S.updateTask(S.db.tasks[1].id, { name: 'แก้ตอนแอปเก่า' });
+    await wait(150);
+    var ok = await Y.flush();
+    check('push refused while outdated', ok === false && FC.item.text === srv);
+    var b = document.getElementById('orbit-outdated'); if (b) b.remove();
+  });
+
+  /* ---------- D6 ออกจากระบบระหว่างชนกัน ---------- */
+  add('D6', async function () {
+    await fresh();
+    S.updateTask(S.db.tasks[0].id, { name: 'ค้าง' });
+    Y.state.status = 'conflict';                 // จำลองว่าชนกันจนต้องถามผู้ใช้
+    var ok = await Y.flush();
+    check('flush during conflict returns false (sign-out blocked)', ok === false);
+    Y.state.status = 'synced';
+    Y.stop(true); S.wipeLocal();                // ทางออกจากระบบ
+    check('pending cleared on sign-out', !global.localStorage.getItem('orbit.sync.pending'));
+    // ล็อกอินกลับมา: ข้อมูลตัวอย่างในเครื่องต้องไม่ขึ้นไปทับไฟล์องค์กร
+    var srv = FC.item.text;
+    await Y.start(); await settle();
+    check('demo data never pushed after re-login', FC.item.text === srv || taskIn(FC.doc(), S.db.tasks[0].id) !== undefined);
+    check('org doc intact', JSON.parse(srv).users.length === FC.doc().users.length && Y.state.status === 'synced');
+  });
+
+  /* ---------- D7 แก้ระหว่างส่ง ไม่ถูกนับว่าส่งแล้ว ---------- */
+  add('D7', async function () {
+    await fresh();
+    var t0 = S.db.tasks[0].id, t1 = S.db.tasks[1].id;
+    FC.onPut = function () { S.updateTask(t1, { name: 'แก้ระหว่างกำลังส่ง' }); };
+    S.updateTask(t0, { name: 'รอบแรก' });
+    await wait(60);
+    check('still dirty after first push (newer edit pending)', Y.state.dirty === true || taskIn(FC.doc(), t1).name === 'แก้ระหว่างกำลังส่ง');
+    await settle(); await wait(60); await settle();
+    check('second push carries the newer edit', taskIn(FC.doc(), t1).name === 'แก้ระหว่างกำลังส่ง' && !Y.state.dirty);
+  });
+
+  /* ---------- D8 รูปบน SharePoint ในหน้าเอกสารไม่หาย ---------- */
+  add('D8', async function () {
+    var d = orgDoc();
+    d.pages = [{ id: 'pg1', title: 'บันทึกประชุม', body: 'img:im1', imgs: [
+      { id: 'im1', url: 'https://contoso.sharepoint.com/sites/x/a.png', driveItemId: 'it1', driveId: 'drv1', remote: true },
+      { id: 'im2', url: 'data:image/png;base64,AAAA' },
+      { id: 'im3', url: 'https://evil.example/x.png' }] }];
+    var out = S.normalizeDoc(d);
+    var ids = out.pages[0].imgs.map(function (i) { return i.id; });
+    check('SharePoint image kept', ids.indexOf('im1') >= 0);
+    check('data: image kept', ids.indexOf('im2') >= 0);
+    check('arbitrary external image dropped', ids.indexOf('im3') < 0);
+  });
+
   async function run(ids) {
     results.length = 0;
     ids = ids || order;

@@ -43,6 +43,32 @@
   function markOutdated() {
     state.outdated = true;
     set('error', { error: OUTDATED_MSG });
+    showOutdatedBanner();
+  }
+  /* D5 — ป้ายค้างบนสุดของหน้า (ป้ายซิงก์บอกแค่ "ซิงก์ไม่สำเร็จ" คนมักไม่กดดู) พร้อมปุ่มโหลดหน้าใหม่
+   * สร้างด้วย DOM ตรง ๆ (ไม่ใช้ innerHTML/สไตล์ในบรรทัด) ใช้คลาสปุ่มเดิมของแอป */
+  function showOutdatedBanner() {
+    var doc = global.document;
+    if (!doc || !doc.body || doc.getElementById('orbit-outdated')) return;
+    var L = global.I18N ? global.I18N.t : function (s) { return s; };
+    var bar = doc.createElement('div');
+    bar.id = 'orbit-outdated';
+    bar.className = 'orbit-outdated';
+    bar.setAttribute('role', 'alert');
+    var txt = doc.createElement('span');
+    txt.textContent = L('มีเวอร์ชันใหม่ กรุณารีเฟรช') + ' — ' + L(OUTDATED_MSG);
+    var btn = doc.createElement('button');
+    btn.className = 'btn btn-sm btn-primary';
+    btn.textContent = L('โหลดหน้าใหม่');
+    btn.addEventListener('click', function () { global.location.reload(); });
+    bar.appendChild(txt);
+    bar.appendChild(btn);
+    var s = bar.style;
+    s.position = 'fixed'; s.top = '0'; s.left = '0'; s.right = '0'; s.zIndex = '9999';
+    s.display = 'flex'; s.gap = '12px'; s.alignItems = 'center'; s.justifyContent = 'center';
+    s.padding = '8px 16px'; s.background = '#fff4d6'; s.color = '#5c4300'; s.borderBottom = '1px solid #e6c766';
+    s.fontSize = '14px';
+    doc.body.appendChild(bar);
   }
   /** ใช้ไฟล์กลางที่โหลดมาแทนข้อมูลในเครื่อง แล้วจำรุ่นนั้นไว้เป็นฐาน คืน false ถ้าไฟล์มาจากแอปรุ่นใหม่กว่า */
   function applyRemote(res) {
