@@ -15675,7 +15675,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
    * แล้วได้เครื่องมือชุดเดียวกับที่ main.js ใช้ (หน้าต่าง ถามผู้ใช้ ตารางสิทธิ์ เส้นทาง) ผ่าน api ด้านล่าง
    * main.js จึงไม่ต้องโตขึ้นอีกทุกครั้งที่มีหน้าใหม่ */
   var EXT_API = {
-    state: state, S: S, R: R, L: L, I: I, esc: esc,
+    state: state, S: S, R: R, L: L, I: I, esc: esc, viewFor: viewFor,
     renderAll: renderAll, renderViewBody: renderViewBody, renderTopbar: renderTopbar, refreshView: refreshView,
     openModal: openModal, closeModal: closeModal, toast: toast,
     quickParse: quickParse, quickHint: quickHint,
