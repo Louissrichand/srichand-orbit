@@ -4639,7 +4639,7 @@
     var st = state.auto;
     if (!st || !st.pid) return '';
     if (st.pid === '@me') return mtAutoModal();
-    return st.edit ? autoEditModal() : autoListModal();
+    return (st.edit ? '' : custTabs('rules', st.pid)) + (st.edit ? autoEditModal() : autoListModal());   // UX ตรวจซ้ำ #5
   }
 
   /** โปรเจกต์ปลายทางของ "เพิ่มเข้าโปรเจกต์อื่น" ที่เปิดให้ทั้งองค์กร — เฉพาะเมื่อกฎอยู่ในโปรเจกต์ปิด */
@@ -5760,9 +5760,38 @@
   }
 
   /** จัดการฟิลด์ของโปรเจกต์ — แก้ไข ยกขึ้นคลัง เอาออก เพิ่มใหม่ หรือหยิบจากคลัง */
+  /* UX ตรวจซ้ำ #5 — "ปรับแต่ง" บนหัวโปรเจกต์ = แผงเดียวมีแท็บ ฟิลด์ · เซกชัน · กฎอัตโนมัติ (แบบ Asana Customize)
+   * ใช้หน้าจัดการฟิลด์และหน้ากฎอัตโนมัติเดิม แท็บโผล่เฉพาะตอนเปิดจากปุ่มปรับแต่ง (state.custPid) */
+  function custTabs(active, pid) {
+    if (!state.custPid || state.custPid !== pid) return '';
+    var tab = function (k, lbl, icon) {
+      return '<button class="' + (k === active ? 'on' : '') + '" data-act="cust-tab" data-v="' + k + '" data-id="' + R.esc(pid) + '">' +
+        I(icon, 14) + ' ' + L(lbl) + '</button>';
+    };
+    return '<div class="cust-head"><b>' + L('ปรับแต่ง') + '</b><div class="cust-tabs" role="tablist">' + tab('fields', 'ฟิลด์', 'tag') +
+      tab('sections', 'เซกชัน', 'menu') + tab('rules', 'กฎอัตโนมัติ', 'bolt') + '</div></div>';
+  }
+  function custSectionsModal(pid) {
+    var p = S.project(pid);
+    if (!p) return '';
+    var h = custTabs('sections', pid) + '<h2>' + L('เซกชันของ') + ' ' + R.esc(p.name) + '</h2>' +
+      '<p class="opt-note">' + L('เซกชันคือกลุ่มในรายการและคอลัมน์บนบอร์ด') + '</p><div class="cust-secs">';
+    p.sections.forEach(function (s, i) {
+      h += '<div class="cust-sec"><span class="grow">' + R.esc(s.name) + '</span>' +
+        '<button class="btn btn-sm btn-ghost" data-act="cs-move" data-section="' + R.esc(s.id) + '" data-delta="-1" title="' + R.esc(L('เลื่อนขึ้น')) + '"' + (i ? '' : ' disabled') + '>' + I('arrowUp', 13) + '</button>' +
+        '<button class="btn btn-sm btn-ghost" data-act="cs-move" data-section="' + R.esc(s.id) + '" data-delta="1" title="' + R.esc(L('เลื่อนลง')) + '"' + (i < p.sections.length - 1 ? '' : ' disabled') + '>' + I('arrowDown', 13) + '</button>' +
+        '<button class="btn btn-sm btn-ghost" data-act="cs-rename" data-section="' + R.esc(s.id) + '" title="' + R.esc(L('เปลี่ยนชื่อ')) + '">' + I('pencil', 13) + '</button>' +
+        '<button class="btn btn-sm btn-ghost btn-danger" data-act="cs-del" data-section="' + R.esc(s.id) + '" title="' + R.esc(L('ลบ')) + '"' + (p.sections.length > 1 ? '' : ' disabled') + '>' + I('trash', 13) + '</button></div>';
+    });
+    h += '</div><div class="opt-acts"><button class="btn btn-sm btn-primary" data-act="cs-add">' + I('plus', 13) + ' ' + L('เพิ่มเซกชัน') + '</button></div>' +
+      '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
+    return h;
+  }
+  function custBack(pid) { setTimeout(function () { openModal(custSectionsModal(pid), true); }, 0); }
+
   function fieldsModal(projectId) {
     var p = S.project(projectId);
-    var h = '<h2>' + L('ฟิลด์ของ') + ' ' + R.esc(p.name) + '</h2>';
+    var h = custTabs('fields', projectId) + '<h2>' + L('ฟิลด์ของ') + ' ' + R.esc(p.name) + '</h2>';   // UX ตรวจซ้ำ #5
     /* ความสำคัญเป็นฟิลด์ของโปรเจกต์ (แบบ Asana) — เปิดแล้วโผล่ในบล็อกโปรเจกต์ของแผงงาน คอลัมน์รายการ และตัวกรอง */
     h += '<label class="chk fld-prio-opt"><input type="checkbox" data-act="proj-use-prio" data-id="' + R.esc(projectId) +
       '" data-project="' + R.esc(projectId) + '"' + (S.projectUsesPriority(p) ? ' checked' : '') + '> ' +
@@ -9251,7 +9280,7 @@
     ]);
     /* 2b — แท็บมุมมองที่บันทึกไว้เป็นของทั้งโปรเจกต์ (แก้ได้เฉพาะคนที่แก้โครงสร้างได้)
      * ส่วนตัวกรอง เรียง จัดกลุ่ม คอลัมน์ การ์ด และปฏิทินเป็นมุมมองของแต่ละคน จำลง db.personal */
-    put('structure', ['sv-rename', 'sv-move', 'sv-update', 'sv-save-base', 'sv-delete', 'tab-default',
+    put('structure', ['cs-add', 'cs-rename', 'cs-del', 'cs-move', 'sv-rename', 'sv-move', 'sv-update', 'sv-save-base', 'sv-delete', 'tab-default',
       'tab-add', 'tab-embed-save', 'tab-rename', 'tab-dup', 'tab-move', 'tab-del',
       'dup-section', 'do-dup-section']);
     put('write', ['carry-over', 'slip-overdue', 'pg-move', 'set-next-meeting', 'new-meeting-page', 'carry-open', 'carry-open-go']);
@@ -12577,7 +12606,43 @@
       }
 
       /* --- fields --- */
-      case 'manage-fields': closePops(); openModal(fieldsModal(id)); break;     // เปิดจากเมนูโปรเจกต์ — ปิดเมนูก่อน
+      case 'manage-fields': closePops(); state.custPid = null; openModal(fieldsModal(id)); break;     // เปิดจากเมนูโปรเจกต์ — ปิดเมนูก่อน
+      /* UX ตรวจซ้ำ #5 — แผงปรับแต่ง ฟิลด์ · เซกชัน · กฎอัตโนมัติ */
+      case 'customize-open':
+        closePops();
+        state.custPid = id;
+        openAuto(id);
+        break;
+      case 'cust-tab': {
+        var ctPid = id || state.custPid, ctV = el.dataset.v;
+        state.custPid = ctPid;
+        if (ctV === 'fields') openModal(fieldsModal(ctPid), true);
+        else if (ctV === 'sections') openModal(custSectionsModal(ctPid), true);
+        else openAuto(ctPid);
+        break;
+      }
+      case 'cs-add': {
+        var csaP = state.custPid;
+        askText(L('ชื่อเซกชันใหม่'), '', function (v) { if (v) S.addSection(csaP, v); custBack(csaP); });
+        break;
+      }
+      case 'cs-rename': {
+        var csrP = state.custPid, csrS = el.dataset.section, csrC = S.section(csrP, csrS);
+        askText(L('เปลี่ยนชื่อเซกชัน'), csrC ? csrC.name : '', function (v) { if (v) S.renameSection(csrP, csrS, v); custBack(csrP); });
+        break;
+      }
+      case 'cs-del': {
+        var csdP = state.custPid, csdS = el.dataset.section;
+        askConfirm(L('ลบเซกชันนี้?'), L('งานข้างในจะย้ายไปเซกชันแรก'), function () {
+          if (!S.deleteSection(csdP, csdS)) toast(L('ต้องเหลืออย่างน้อย 1 เซกชัน'));
+          custBack(csdP);
+        }, { ok: L('ลบเซกชันนี้') });
+        break;
+      }
+      case 'cs-move':
+        S.moveSection(state.custPid, el.dataset.section, parseInt(el.dataset.delta, 10));
+        openModal(custSectionsModal(state.custPid), true);
+        break;
       case 'reset-cols':
         S.resetColWidths(id);
         closeModal();
@@ -12605,7 +12670,7 @@
 
       /* --- 3a อัตโนมัติ --- */
       case 'auto-open':
-        closePops();
+        closePops(); state.custPid = null;
         if (optOpen()) closeOpts();
         openAuto(id || state.route.id);
         break;

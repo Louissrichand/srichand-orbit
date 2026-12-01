@@ -6428,3 +6428,13 @@ body.sb-collapsed .sidebar:has(.sb-single) .sb-rail, body.sb-auto .sidebar:has(.
   .opt-save-m { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 12px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
   .opt-save-m .opt-lbl { width: 100%; margin: 0; }
 }
+/* UX ตรวจซ้ำ #5 — แผงปรับแต่ง (ฟิลด์ · เซกชัน · กฎอัตโนมัติ) */
+.cust-head { display: flex; align-items: center; gap: 16px; margin: -4px 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.cust-head b { font-size: 16px; }
+.cust-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.cust-tabs button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 15px; font-size: 13px; color: var(--fg-soft); }
+.cust-tabs button:hover { background: var(--bg-sunk); }
+.cust-tabs button.on { background: var(--accent-bg); color: var(--accent-dk, var(--accent)); font-weight: 600; }
+.cust-secs { display: flex; flex-direction: column; gap: 2px; margin: 8px 0; }
+.cust-sec { display: flex; align-items: center; gap: 2px; padding: 4px 4px 4px 10px; border: 1px solid var(--line); border-radius: 6px; }
+.cust-sec .grow { flex: 1; min-width: 0; }
