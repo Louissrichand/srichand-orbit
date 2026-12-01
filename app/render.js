@@ -21,6 +21,12 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  /* ลิงก์ที่ผู้ใช้ใส่ รับเฉพาะ http(s) mailto blob data (ไฟล์แนบ) ที่เหลือ เช่น javascript: ตกเป็น # */
+  function href(u) {
+    u = String(u == null ? "" : u).trim();
+    return esc(/^(https?:\/\/|mailto:|blob:|data:)/i.test(u) ? u : "#");
+  }
+
   function initials(name) {
     var n = (name || '?').trim();
     var parts = n.split(/\s+/);
@@ -3287,7 +3293,7 @@
       I('plus', 12) + ' ' + L('เพิ่มลิงก์') + '</button>' : '') + '</h3>';
     if (!t.resources.length) h += '<div class="ovw-empty">' + L('ลิงก์เอกสาร คู่มือ หรือไดรฟ์ที่ทีมใช้ร่วมกัน') + '</div>';
     t.resources.forEach(function (r) {
-      h += '<div class="kr-row">' + I('link', 14) + '<a class="grow" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.name) + '</a>' +
+      h += '<div class="kr-row">' + I('link', 14) + '<a class="grow" href="' + href(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.name) + '</a>' +
         (member || manage ? '<button class="icon-btn" data-act="team-res-del" data-id="' + esc(tid) + '" data-r="' + esc(r.id) + '" title="' +
           L('เอาออก') + '">' + I('close', 13) + '</button>' : '') + '</div>';
     });
@@ -4244,7 +4250,7 @@
       h += '<div class="filesv-row">' + I('paperclip', 14) +
         '<span class="grow">' +
         (r.att.url
-          ? '<a href="' + esc(r.att.url) + '" target="_blank" rel="noopener noreferrer">' +
+          ? '<a href="' + href(r.att.url) + '" target="_blank" rel="noopener noreferrer">' +
             esc(r.att.name) + '</a>' + remoteBtns(r.att)
           : '<b>' + esc(r.att.name) + '</b>') +
         '<em>' + (by ? esc(by.name) + ' · ' : '') +
@@ -5478,8 +5484,8 @@
       var inline = /^data:/.test(a.url || '');
       h += '<div class="att-row">' + I('paperclip', 14) + '<span class="nm">' +
         (a.url
-          ? '<a href="' + esc(a.url) + '"' +
-            (inline ? ' download="' + esc(a.name) + '"' : ' target="_blank" rel="noopener"') +
+          ? '<a href="' + href(a.url) + '"' +
+            (inline ? ' download="' + esc(a.name) + '"' : ' target="_blank" rel="noopener noreferrer"') +
             '>' + esc(a.name) + '</a>' + remoteBtns(a)
           : esc(a.name)) + '</span>' +
         (a.size ? '<span class="att-size">' + esc(fmtBytes(a.size)) + '</span>' : '') +
@@ -6297,7 +6303,7 @@
 
   function fileLink(a) {
     var inl = /^data:/.test(a.url || '');
-    return '<a href="' + esc(a.url) + '"' + (inl ? ' download="' + esc(a.name) + '"' : ' target="_blank" rel="noopener noreferrer"') +
+    return '<a href="' + href(a.url) + '"' + (inl ? ' download="' + esc(a.name) + '"' : ' target="_blank" rel="noopener noreferrer"') +
       '>' + esc(a.name) + '</a>' + remoteBtns(a);
   }
   /** 4b — ไฟล์บน SharePoint/OneDrive: ปุ่มดาวน์โหลดผ่าน Graph (ลิงก์ชื่อไฟล์เปิดในไดรฟ์) */
@@ -6706,7 +6712,7 @@
     adminView: adminView, roleLabel: roleLabel, authTag: authTag,
     teamReady: teamReady, syncChip: syncChip, syncMenu: syncMenu, disabledScreen: disabledScreen,
     accountBlock: accountBlock, accountMenu: accountMenu, gateScreen: gateScreen,
-    esc: esc, avatar: avatar, initials: initials,
+    esc: esc, href: href, avatar: avatar, initials: initials,
     fmtDate: fmtDate, fmtWhen: fmtWhen, fmtExact: fmtExact, whenTag: whenTag,
     yearTag: yearTag, dateParams: dateParams, labelParams: labelParams, localizeIso: localizeIso, notifText: notifText,   // Sprint 1C
     prio: prio, taskType: taskType, approvalState: approvalState,

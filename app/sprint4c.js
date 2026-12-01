@@ -65,6 +65,7 @@
     if (global.XLSX) { ok(global.XLSX); return; }
     var s = document.createElement('script');
     s.src = XLSX_URL; s.async = true;
+    s.integrity = 'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw'; s.crossOrigin = 'anonymous';
     s.onload = function () { global.XLSX ? ok(global.XLSX) : fail(); };
     s.onerror = function () { s.remove(); fail(); };
     document.head.appendChild(s);

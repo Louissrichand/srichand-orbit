@@ -33,6 +33,8 @@ function InlineFonts($css, $base) {
 }
 
 $html = ReadUtf8 (Join-Path $base 'index.html')
+# ความปลอดภัย — ไฟล์รวมต้องมีสคริปต์ inline จึงตัด CSP ของ index.html ออก (CSP ใช้กับเว็บที่ deploy เท่านั้น)
+$html = [regex]::Replace($html, '<meta http-equiv="Content-Security-Policy"[^>]*>\r?\n?', '')
 $css  = ReadUtf8 (Join-Path $base 'assets/styles.css')
 $css  = InlineFonts $css $base
 

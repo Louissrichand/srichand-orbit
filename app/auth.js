@@ -73,6 +73,7 @@
           if (all.length) account = all[0];
         }
         if (account) app.setActiveAccount(account);
+        else purgeLocal(true);   // ไม่มีบัญชี (เพิ่งออกจากระบบ) = เก็บกวาดโทเคนที่ตกค้าง
         ready = true;
         return !!account;
       })
@@ -90,8 +91,23 @@
     return app.loginRedirect({ scopes: SCOPES, prompt: 'select_account' });
   }
 
+  /** ล้างของที่เหลือในเครื่องหลังออกจากระบบ: ร่างความเห็น ตัวบอกงานค้างส่ง รูปโปรไฟล์ ชื่อบัญชีที่จำไว้ (alsoMsal=true ล้างเฉพาะโทเคน MSAL ที่ตกค้าง)
+   *  ไม่แตะค่ากำหนดหน้าจอ (ภาษา ความกว้างแถบข้าง) และไม่แตะแคชของ service worker เพราะเก็บเฉพาะไฟล์ของแอป ไม่เก็บข้อมูลองค์กรหรือคำตอบจาก Graph/SharePoint */
+  function purgeLocal(alsoMsal) {
+    try {
+      if (!alsoMsal) ['orbit.drafts', 'orbit.sync.pending', 'orbit.msphoto.v1', 'orbit.auth.hint'].forEach(function (k) { global.localStorage.removeItem(k); });
+      if (!alsoMsal) global.sessionStorage.removeItem('orbit.viewAs');
+      if (alsoMsal) {
+        Object.keys(global.localStorage).forEach(function (k) {
+          if (/^msal\./i.test(k) || k.indexOf('login.windows.net') >= 0 || k.indexOf('login.microsoftonline.com') >= 0) global.localStorage.removeItem(k);
+        });
+      }
+    } catch (e) { /* ไม่มีที่เก็บ */ }
+  }
+
   function signOut() {
     if (!app || !account) return Promise.resolve();
+    purgeLocal(false);
     return app.logoutRedirect({ account: account, postLogoutRedirectUri: redirectUri() });
   }
 
@@ -159,7 +175,7 @@
     signIn: signIn,
     reauth: reauth,
     needsSignIn: needsSignIn,
-    signOut: signOut,
+    signOut: signOut, purgeLocal: purgeLocal,
     token: token,
     profile: profile,
     isSignedIn: function () { return !!account; },
