@@ -529,7 +529,7 @@
           : L('ไฟล์ใหม่เก็บบน SharePoint/OneDrive ในโฟลเดอร์ {f}/attachments ไฟล์ละไม่เกิน 100 MB', { f: F.baseFolder() }) + (st.fake ? ' · ' + L('(ทดสอบด้วย Graph จำลอง)') : ''))
         : st.reason === 'signed-out' ? L('ยังไม่ได้เข้าสู่ระบบบัญชีบริษัท — ไฟล์ยังเก็บในไฟล์ข้อมูล ไม่เกิน 2 MB')
         : L('โหมดเครื่องเดียว — ไฟล์เก็บในไฟล์ข้อมูล ไม่เกิน 2 MB ต่อไฟล์')) + '</span></div>';
-    h += '<div class="admin-acts"><button class="btn' + (ready ? ' btn-primary' : '') + '" data-act="files-migrate"' + (ready ? '' : ' disabled') + '>' +
+    h += '<div class="adm-files-acts"><button class="btn' + (ready ? ' btn-primary' : '') + '" data-act="files-migrate"' + (ready ? '' : ' disabled') + '>' +
       I('upload', 14) + ' ' + L('ย้ายไฟล์แนบออกจากไฟล์ข้อมูล') + '</button><span class="prj-note">' +
       esc(L('ไฟล์ที่ยังฝังในไฟล์ข้อมูล') + ': ' + L('{n} ไฟล์ · ประมาณ {s}', { n: blobs.length, s: fmtBytes(total) })) +
       (inTrash ? ' · ' + esc(L('อยู่ในถังขยะ {n}', { n: inTrash })) : '') + '</span></div>';
