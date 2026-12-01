@@ -1641,6 +1641,7 @@
     undoStack.length = 0;
     redoStack.length = 0;
     identity = null;
+    viewAsFrom = null;
     shadow = null;
     /* D6 — งานค้างส่งของบัญชีเดิมต้องไม่ติดอยู่กับข้อมูลตัวอย่างที่กำลังจะเขียนลงเครื่อง
      * (ไม่งั้นล็อกอินกลับมาแล้วข้อมูลตัวอย่างกลายเป็น "งานค้างของฉัน") และสำเนาไฟล์กลางในเครื่องเป็นข้อมูลองค์กร ต้องล้างด้วย */
@@ -1722,6 +1723,7 @@
   var autoQueue = [];          // 3a — เหตุการณ์ที่รอให้อัตโนมัติตรวจ (ดู autoFire / drainAuto)
   var autoDraining = false;
   var autoCtx = null;          // อัตโนมัติที่กำลังรันอยู่ { depth, a, p, t, ev } — null = คนกดเอง
+  var internalDepth = 0;       // ตรวจความปลอดภัย M2 — ทางภายในที่ตรวจสิทธิ์ของตัวเองมาแล้ว (ไม่ใช่พารามิเตอร์ที่คอนโซลส่งเองได้)
   function batch(label, params, fn) {
     snapshot(label, params);
     batchDepth++;
@@ -1784,9 +1786,9 @@
    * @param detail       คีย์คำแปล ไม่ใช่ประโยคสำเร็จรูป จะได้อ่านได้ทั้งสองภาษา
    * @param detailParams ค่าแทนที่ในคีย์
    */
-  function audit(action, target, detail, detailParams) {
+  function audit(action, target, detail, detailParams, ref) {
     if (!db.audit) db.audit = [];
-    db.audit.push({
+    var row = {
       id: uid('a'),
       at: new Date().toISOString(),
       actorId: db.currentUserId,
@@ -1794,7 +1796,11 @@
       target: target || null,               // ชื่อหรือรหัสของสิ่งที่ถูกกระทำ
       detail: detail || null,
       detailParams: detailParams || null
-    });
+    };
+    /* H3 — รหัสของสิ่งที่ถูกกระทำ (ช่องไม่บังคับ) ตัวตรวจการเปลี่ยนสิทธิ์จากไฟล์กลางใช้จับคู่กับการเปลี่ยนจริง
+     * ผู้ใช้ = รหัสคน · โปรเจกต์ = รหัสโปรเจกต์ · สมาชิกโปรเจกต์ 'pm:โปรเจกต์|คน' · สมาชิกทีม 'tm:ทีม|คน' */
+    if (ref) row.ref = String(ref);
+    db.audit.push(row);
     if (db.audit.length > AUDIT_MAX) {
       db.audit = db.audit.slice(-AUDIT_MAX);
     }
@@ -5227,6 +5233,9 @@
   function updateTask(id, patch, opts) {
     var t = task(id);
     if (!t) return null;
+    /* ตรวจความปลอดภัย M2 — เดิมแก้งานในโปรเจกต์ปิดที่ตัวเองมองไม่เห็นได้ (เช่นเปลี่ยนชื่อจากคอนโซล)
+     * อัตโนมัติ (autoCtx) และทางภายในที่ตรวจสิทธิ์มาแล้ว (internalDepth) ไม่ผ่านด่านนี้ */
+    if (!autoCtx && !internalDepth && (!isActive() || !canSeeTask(id))) { denied('write'); return null; }
     if (patch && patch.completed && !t.completed && !autoCtx && t.type !== 'approval') {
       var reqMiss = missingRequiredFields(id);
       if (reqMiss.length) { denied('required:' + reqMiss.join(', ')); return null; }
@@ -6687,12 +6696,42 @@
     return p;
   }
 
+  /* ตรวจความปลอดภัย M2 — เดิมรับทุกช่อง (visibility locked owner teams …) โดยไม่ตรวจสิทธิ์เลย
+   * ตอนนี้รับเฉพาะช่องรายละเอียดทั่วไป ต้องแก้โครงสร้าง (structure) และแก้โปรเจกต์นั้นได้
+   * ช่องสิทธิ์ส่งต่อไปฟังก์ชันที่มีด่านของมันเอง ช่องอื่นไม่รับ */
+  var PROJECT_PATCH_KEYS = ['name', 'description', 'icon', 'color', 'startOn', 'dueOn', 'defaultView', 'depShift', 'workDays', 'status'];
   function updateProject(id, patch) {
     var p = project(id);
-    if (!p) return null;
-    Object.keys(patch).forEach(function (k) { p[k] = patch[k]; });
-    commit();
+    if (!p || !patch) return null;
+    var plain = {}, any = false;
+    PROJECT_PATCH_KEYS.forEach(function (k) {
+      if (k in patch && !deq(p[k], patch[k])) { plain[k] = patch[k]; any = true; }
+    });
+    if (any) {
+      if (!can('structure') || !canInProject(id, 'edit')) { denied('structure'); return null; }
+      Object.keys(plain).forEach(function (k) { p[k] = plain[k]; });
+      commit();
+    }
+    if ('owner' in patch && (patch.owner || null) !== (p.owner || null)) setProjectOwner(id, patch.owner);
+    if ('visibility' in patch && patch.visibility !== p.visibility) setProjectVisibility(id, patch.visibility);
+    if ('locked' in patch && !!patch.locked !== !!p.locked) setProjectLocked(id, patch.locked);
+    /* teams ต้องผ่าน shareProjectWithTeam ทีละทีม (ตรวจระดับสิทธิ์ที่ให้) — ไม่รับทั้งก้อนจากที่นี่ */
     return p;
+  }
+
+  /** H2 — เปลี่ยนเจ้าของโปรเจกต์: เจ้าของได้สิทธิ์แก้โครงสร้างและตอบคำขอสิทธิ์ จึงต้องแก้โครงสร้างโปรเจกต์ได้ (หรือเป็นผู้ดูแลระบบ) และลงบันทึก */
+  function setProjectOwner(id, ownerId, quiet) {
+    var p = project(id);
+    ownerId = ownerId || null;
+    if (!p || (ownerId && !user(ownerId))) return false;
+    if (!can('manage') && !canStructureProject(id)) { denied('structure'); return false; }
+    if ((p.owner || null) === ownerId) return true;
+    if (!quiet) snapshot('เปลี่ยนเจ้าของโปรเจกต์');
+    var from = p.owner ? user(p.owner) : null, to = ownerId ? user(ownerId) : null;
+    p.owner = ownerId;
+    audit('project.owner', p.name, '{from} → {to}', { from: from ? from.name : '—', to: to ? to.name : '—' }, id);
+    if (!quiet) commit();
+    return true;
   }
 
   /**
@@ -7399,7 +7438,7 @@
       return !(r && r.kind === 'removed' && (r.id === id || (em && String(r.email || '').toLowerCase() === em)));
     });
     db.users.push(u);
-    audit("user.add", u.name, '{email} · บทบาท {role}', { email: u.email, role: u.role });
+    audit("user.add", u.name, '{email} · บทบาท {role}', { email: u.email, role: u.role }, u.id);
     commit();
     return u;
   }
@@ -7409,7 +7448,7 @@
     if (id === db.currentUserId) return false;
     var u = user(id);
     if (!u) return false;
-    if (u.role === 'admin' && adminCount() <= 1) return false;   // ต้องเหลือผู้ดูแลไว้เสมอ
+    if (lastActiveAdmin(u)) return false;   // ต้องเหลือผู้ดูแลไว้เสมอ
     snapshot('ลบสมาชิก');
     /* ตรวจรอบ 2 D10 — เดิมล้างแค่ผู้รับผิดชอบ ผู้ติดตาม ไลก์ การแจ้งเตือน และข้อมูลส่วนตัว
      * สิทธิ์ในโปรเจกต์ (projectMembers) สมาชิกทีม ผู้อนุมัติ เจ้าของ ฯลฯ ยังค้าง และล็อกอินกลับมาด้วยรหัสเดิม (u_+oid) ได้สิทธิ์คืนทันที
@@ -7418,16 +7457,33 @@
     db.removedUsers = (db.removedUsers || []).filter(function (r) { return r && r.id !== id; });
     db.removedUsers.push({ id: id, kind: 'removed', name: u.name || '', email: u.email || '', at: new Date().toISOString(), by: db.currentUserId });
     db.users = db.users.filter(function (x) { return x.id !== id; });
-    audit("user.remove", u.name, u.email);
+    audit("user.remove", u.name, u.email, null, id);
     commit();
     return true;
   }
 
   /* สลับผู้ใช้ (ทดสอบ) — ใช้ได้เฉพาะโหมดเครื่องเดียว
    * โหมดทีมตัวตนมาจากบัญชีที่ล็อกอินเท่านั้น (D1) จะสลับเป็นคนอื่นจากคอนโซลไม่ได้ */
+  /* ตรวจความปลอดภัย M2 — ใช้ได้เฉพาะโหมดเครื่องเดียว/เดโม: ไม่มีตัวตนจากบัญชี ไม่ใช่โหมดทีม และไม่ได้ล็อกอินค้างอยู่
+   * (ช่วงก่อนตัวซิงก์เริ่มก็ยังนับว่าล็อกอินแล้ว) และตามกติกา "ดูในมุมของคนอื่น" เดียวกับหน้าจอ:
+   * สลับไปบัญชีที่บทบาทสูงกว่าตัวเองไม่ได้ ยกเว้นกลับบัญชีต้นทาง (จำไว้ในหน่วยความจำ + sessionStorage ที่หน้าจอใช้) */
+  var ROLE_RANK = { viewer: 1, guest: 2, member: 3, admin: 4 };
+  var viewAsFrom = null;
+  function viewAsOrigin() {
+    if (viewAsFrom) return viewAsFrom;
+    try { return global.sessionStorage ? global.sessionStorage.getItem('orbit.viewAs') : null; } catch (e) { return null; }
+  }
+  function signedIn() {
+    try { return !!(global.OrbitAuth && global.OrbitAuth.profile && global.OrbitAuth.profile()); } catch (e) { return false; }
+  }
   function setCurrentUser(id) {
-    if (identity || isTeamMode()) return false;
+    if (identity || isTeamMode() || signedIn()) return false;
     if (!user(id)) return false;
+    var cur = db.currentUserId, origin = viewAsOrigin();
+    var rk = function (u) { var x = user(u); return x && x.active !== false ? (ROLE_RANK[x.role || 'member'] || 0) : 0; };
+    if (id !== origin && rk(id) > rk(cur)) return false;
+    if (!viewAsFrom) viewAsFrom = origin || cur;
+    if (id === viewAsFrom) viewAsFrom = null;
     db.currentUserId = id;
     commit();
     return true;
@@ -7468,7 +7524,7 @@
     }) : [];
     placeholders.forEach(function (ph) {
       rekeyUser(ph.id, p.id);
-      audit('user.merge', p.name || p.email, ph.id + ' → ' + p.id);
+      audit('user.merge', p.name || p.email, ph.id + ' → ' + p.id, null, p.id);
     });
     var u = user(p.id);
     if (!u) {
@@ -7493,7 +7549,7 @@
     db.currentUserId = u.id;
     u.authBy = "microsoft";
     /* ผู้ทำกับเป้าหมายเป็นคนเดียวกัน จึงไม่ต้องใส่ชื่อซ้ำ */
-    audit(_first ? "auth.first-login" : "auth.login", null, u.email);
+    audit(_first ? "auth.first-login" : "auth.login", null, u.email, null, u.id);
     commit();
     return u;
   }
@@ -7568,7 +7624,16 @@
 
     var best = m ? m.access : ((p.visibility === 'private' || u.role === 'guest') ? null : 'edit');
     if (ta && (!best || (ACCESS_RANK[ta] || 0) > (ACCESS_RANK[best] || 0))) best = ta;
+    /* ตรวจความปลอดภัย M1 — บุคคลภายนอกไม่มี 'structure' จึงเป็นผู้ดูแลโปรเจกต์ไม่ได้ เพดานคือ "แก้ไขได้"
+     * เดิมถูกตั้งเป็นผู้ดูแลโปรเจกต์แล้วเปิดโปรเจกต์ปิดให้ทั้งองค์กร/เพิ่มคน/ตอบคำขอสิทธิ์ได้ */
+    if (u.role === 'guest' && best === 'admin') best = 'edit';
     return best;
+  }
+
+  /** เพดานสิทธิ์รายโปรเจกต์ตามบทบาทองค์กร (หน้าจอใช้ซ่อนระดับที่ให้ไม่ได้) */
+  function accessCap(userId) {
+    var r = role(userId);
+    return r === 'viewer' ? 'view' : r === 'guest' ? 'edit' : 'admin';
   }
 
   /** โปรเจกต์ที่คนนี้เห็นได้ ใช้แทน activeProjects ทุกที่ที่แสดงรายการ */
@@ -7596,10 +7661,10 @@
     p.visibility = visibility === 'private' ? 'private' : 'org';
     /* ปิดโปรเจกต์แล้วต้องมีสมาชิกอย่างน้อยหนึ่งคน ไม่งั้นจะไม่มีใครเข้าได้อีก */
     if (p.visibility === 'private' && !projectMembers(projectId).length) {
-      setProjectMember(projectId, db.currentUserId, 'admin', true);
+      setMemberRaw(projectId, db.currentUserId, 'admin');
     }
     audit('project.visibility', p.name,
-      p.visibility === 'private' ? 'เปลี่ยนเป็นโปรเจกต์ปิด' : 'เปลี่ยนเป็นเปิดให้ทั้งองค์กร');
+      p.visibility === 'private' ? 'เปลี่ยนเป็นโปรเจกต์ปิด' : 'เปลี่ยนเป็นเปิดให้ทั้งองค์กร', null, projectId);
     commit();
     return true;
   }
@@ -7630,34 +7695,51 @@
   function setProjectLocked(projectId, locked) {
     var p = project(projectId);
     if (!p) return false;
+    /* ตรวจความปลอดภัย M2 — เดิมไม่มีด่านเลย ใครเรียกจากคอนโซลก็ปลดล็อกได้ (ตรงกับ NEEDS 'toggle-lock' = manage) */
+    if (!adminOnly()) return false;
     snapshot(locked ? 'ล็อกโปรเจกต์' : 'ปลดล็อกโปรเจกต์');
     p.locked = !!locked;
-    audit(locked ? 'project.lock' : 'project.unlock', p.name);
+    audit(locked ? 'project.lock' : 'project.unlock', p.name, null, null, projectId);
     commit();
     return true;
   }
 
-  function setProjectMember(projectId, userId, access, quiet) {
+  /* ทางภายในที่ตรวจสิทธิ์ของตัวเองมาแล้ว (ตอบคำขอ ถามก่อนมอบงาน โอนงาน สร้างโปรเจกต์) — ไม่ snapshot/commit/audit
+   * ตรวจความปลอดภัย M2 — เดิมเป็นพารามิเตอร์ quiet ของ Store.setProjectMember ที่ส่งออกไป เรียกจากคอนโซลข้ามด่านได้ */
+  function setMemberRaw(projectId, userId, access) {
     if (!ACCESS_RANK[access]) return false;
-    /* quiet = ทางภายในที่ตรวจสิทธิ์ของตัวเองมาแล้ว (ตอบคำขอ ถามก่อนมอบงาน โอนงาน สร้างโปรเจกต์)
-     * ทางจากหน้าต่างสมาชิกต้องผ่านด่าน canAddMembers ที่ชั้นข้อมูลด้วย ไม่พึ่งปุ่มบนจออย่างเดียว */
-    if (!quiet && !canAddMembers(projectId)) return false;
+    if (access === 'admin' && role(userId) === 'guest') access = 'edit';     // M1 — เพดานของบุคคลภายนอก
     db.projectMembers = db.projectMembers || [];
     var m = db.projectMembers.filter(function (x) {
       return x.projectId === projectId && x.userId === userId;
     })[0];
+    if (m) m.access = access;
+    else db.projectMembers.push({ projectId: projectId, userId: userId, access: access });
+    dropIndex();
+    return true;
+  }
+
+  /** ผู้ดูแลโปรเจกต์คนสุดท้ายของโปรเจกต์ปิด — ถอด/ลดสิทธิ์แล้วจะไม่มีใครจัดการสมาชิกได้ */
+  function lastProjectAdmin(projectId, userId) {
+    var p = project(projectId);
+    if (!p || p.visibility !== 'private') return false;
+    var list = projectMembers(projectId);
+    var me0 = list.filter(function (m) { return m.userId === userId; })[0];
+    if (!me0 || me0.access !== 'admin') return false;
+    return !list.some(function (m) { return m.userId !== userId && m.access === 'admin'; });
+  }
+
+  /** ตั้งสิทธิ์ในโปรเจกต์จากหน้าต่างสมาชิก — ต้องผ่านด่าน canAddMembers ที่ชั้นข้อมูล ไม่พึ่งปุ่มบนจออย่างเดียว */
+  function setProjectMember(projectId, userId, access) {
+    if (!ACCESS_RANK[access] || !user(userId)) return false;
+    if (!canAddMembers(projectId)) return false;
+    if (access !== 'admin' && lastProjectAdmin(projectId, userId)) return false;     // L3
     var p = project(projectId), u = user(userId);
-    if (!quiet) snapshot('ตั้งสิทธิ์ในโปรเจกต์');
-    if (m) {
-      m.access = access;
-    } else {
-      db.projectMembers.push({ projectId: projectId, userId: userId, access: access });
-    }
-    if (!quiet) {
-      audit('project.member', (p ? p.name : projectId),
-        (u ? u.name : userId) + ' → ' + access);
-      commit();
-    }
+    snapshot('ตั้งสิทธิ์ในโปรเจกต์');
+    setMemberRaw(projectId, userId, access);
+    audit('project.member', (p ? p.name : projectId),
+      (u ? u.name : userId) + ' → ' + (u.role === 'guest' && access === 'admin' ? 'edit' : access), null, 'pm:' + projectId + '|' + userId);
+    commit();
     return true;
   }
 
@@ -7667,12 +7749,7 @@
     var list = projectMembers(projectId);
     var target = list.filter(function (m) { return m.userId === userId; })[0];
     if (!target || !canAddMembers(projectId)) return false;
-    if (target.access === 'admin' && p && p.visibility === 'private') {
-      var others = list.filter(function (m) {
-        return m.userId !== userId && m.access === 'admin';
-      });
-      if (!others.length) return false;
-    }
+    if (lastProjectAdmin(projectId, userId)) return false;
     snapshot('ถอดสมาชิกออกจากโปรเจกต์');
     db.projectMembers = db.projectMembers.filter(function (m) {
       return !(m.projectId === projectId && m.userId === userId);
@@ -7682,7 +7759,7 @@
     dropIndex();
     if (p && p.roles && p.roles[userId] && !projectAccess(projectId, userId)) delete p.roles[userId];
     var u = user(userId);
-    audit('project.member-remove', (p ? p.name : projectId), u ? u.name : userId);
+    audit('project.member-remove', (p ? p.name : projectId), u ? u.name : userId, null, 'pm:' + projectId + '|' + userId);
     commit();
     return true;
   }
@@ -7982,8 +8059,8 @@
       var p = r.projects[0];
       if (!p || !canAddMembers(p.id) || !ACCESS_RANK[access]) return false;
       r.users.forEach(function (u) {
-        setProjectMember(p.id, u.id, access, true);
-        audit('project.member', p.name, u.name + ' → ' + access);
+        setMemberRaw(p.id, u.id, access);
+        audit('project.member', p.name, u.name + ' → ' + access, null, 'pm:' + p.id + '|' + u.id);
       });
       return true;
     }
@@ -8019,10 +8096,15 @@
     return false;
   }
 
-  function isAdmin(userId) { return role(userId) === 'admin'; }
+  /* ตรวจความปลอดภัย L1 — ผู้ดูแลที่ถูกปิดบัญชีต้องไม่ผ่านด่านผู้ดูแล (เดิมดูแค่บทบาท เรียกจากคอนโซลได้) */
+  function isAdmin(userId) { return role(userId) === 'admin' && isActive(userId); }
 
   function adminCount() {
     return db.users.filter(function (u) { return u.role === "admin" && u.active !== false; }).length;
+  }
+  /** L2 — คนนี้เป็นผู้ดูแลที่ใช้งานอยู่คนสุดท้ายไหม (ผู้ดูแลที่ปิดบัญชีแล้วไม่นับ ลด/ลบได้เสมอ) */
+  function lastActiveAdmin(u) {
+    return !!u && u.role === 'admin' && u.active !== false && adminCount() <= 1;
   }
 
   /** เปลี่ยนบทบาท — ห้ามเหลือศูนย์ผู้ดูแล ไม่งั้นไม่มีใครเข้าหน้าผู้ดูแลได้อีก */
@@ -8128,10 +8210,10 @@
     if (!adminOnly()) return false;      // ข้อ 9 — เดิมสมาชิกเรียกจากคอนโซลตั้งตัวเองเป็นผู้ดูแลได้
     var u = user(userId);
     if (!u || !ROLE_CAPS[newRole]) return false;
-    if (u.role === 'admin' && newRole !== 'admin' && adminCount() <= 1) return false;
+    if (newRole !== 'admin' && lastActiveAdmin(u)) return false;   // L2
     snapshot('เปลี่ยนบทบาท');
     u.role = newRole;
-    audit("user.role", u.name, 'เปลี่ยนเป็น {v}', { v: newRole });
+    audit("user.role", u.name, 'เปลี่ยนเป็น {v}', { v: newRole }, u.id);
     commit();
     return true;
   }
@@ -8145,10 +8227,10 @@
     var u = user(userId);
     if (!u) return false;
     if (userId === db.currentUserId) return false;                     // ห้ามปิดตัวเอง
-    if (u.role === 'admin' && !active && adminCount() <= 1) return false;
+    if (!active && lastActiveAdmin(u)) return false;
     snapshot(active ? 'เปิดใช้งานบัญชี' : 'ปิดใช้งานบัญชี');
     u.active = !!active;
-    audit(active ? 'user.enable' : 'user.disable', u.name, u.email);
+    audit(active ? 'user.enable' : 'user.disable', u.name, u.email, null, u.id);
     commit();
     return true;
   }
@@ -8230,9 +8312,9 @@
     list.forEach(function (p) {
       if (p.owner === fromId) p.owner = toId;
       var wasAdmin = projectMembers(p.id).some(function (m) { return m.userId === fromId && m.access === 'admin'; });
-      if (wasAdmin || p.visibility === 'private') setProjectMember(p.id, toId, 'admin', true);
+      if (wasAdmin || p.visibility === 'private') setMemberRaw(p.id, toId, 'admin');
     });
-    audit('user.handover', from.name, 'โอนความเป็นเจ้าของ/ผู้ดูแล {n} โปรเจกต์ให้ {who}', { n: list.length, who: to.name });
+    audit('user.handover', from.name, 'โอนความเป็นเจ้าของ/ผู้ดูแล {n} โปรเจกต์ให้ {who}', { n: list.length, who: to.name }, toId);
     commit();
     return list.length;
   }
@@ -9606,9 +9688,20 @@
     return null;
   }
 
+  /* ตรวจความปลอดภัย H2 — เดิมเจ้าของตอบได้เสมอ แม้บัญชีถูกปิดหรือโปรเจกต์ถูกล็อก (ล็อก = ผู้ดูแลระบบเท่านั้นที่เพิ่มคนได้)
+   * ตอนนี้: ผู้ดูแลระบบ · หรือคนที่ยังใช้งานอยู่ มีบทบาทที่แก้โครงสร้างได้ เป็นผู้ดูแลโปรเจกต์หรือเจ้าของ และโปรเจกต์ไม่ได้ล็อก */
   function canAnswerAccess(projectId) {
     var p = project(projectId);
-    return !!p && (can('manage') || canInProject(projectId, 'admin') || p.owner === db.currentUserId);
+    if (!p || !isActive()) return false;
+    if (can('manage')) return true;
+    if (p.locked || !can('structure')) return false;
+    return canInProject(projectId, 'admin') || p.owner === db.currentUserId;
+  }
+  /** ระดับสูงสุดที่คนตอบคำขอให้ได้ — ผู้ดูแลระบบ/ผู้ดูแลโปรเจกต์ให้ได้ทุกระดับ เจ้าของที่ไม่ใช่ผู้ดูแลโปรเจกต์ให้ได้ไม่เกินสิทธิ์ของตัวเอง */
+  function grantCap(projectId) {
+    if (can('manage') || canInProject(projectId, 'admin')) return 'admin';
+    var a = projectAccess(projectId);
+    return a === 'admin' ? 'admin' : (a || 'view');
   }
 
   /** ตอบคำขอ — grant = เพิ่มเป็นสมาชิกสิทธิ์ access (ค่าเริ่มต้นแก้ไขได้) แล้วปิดงานคำขอ */
@@ -9616,14 +9709,15 @@
     var p = project(projectId);
     var r = pendingRequest(projectId, userId);
     if (!p || !r || !canAnswerAccess(projectId)) return false;
+    if (grant && (ACCESS_RANK[ACCESS_RANK[access] ? access : 'edit'] || 0) > (ACCESS_RANK[grantCap(projectId)] || 0)) return false;   // H2
     batch(grant ? 'ให้สิทธิ์เข้าโปรเจกต์' : 'ปฏิเสธคำขอเข้าโปรเจกต์', null, function () {
       if (grant) {
-        setProjectMember(projectId, userId, ACCESS_RANK[access] ? access : 'edit', true);
-        audit('project.member', p.name, (user(userId) || {}).name + ' → ' + (access || 'edit'));
+        setMemberRaw(projectId, userId, ACCESS_RANK[access] ? access : 'edit');
+        audit('project.member', p.name, (user(userId) || {}).name + ' → ' + (access || 'edit'), null, 'pm:' + projectId + '|' + userId);
       }
       p.accessRequests = p.accessRequests.filter(function (x) { return x !== r; });
       var t = task(r.taskId);
-      if (t && !t.completed) updateTask(t.id, { completed: true }, { quiet: true });
+      if (t && !t.completed) { internalDepth++; try { updateTask(t.id, { completed: true }, { quiet: true }); } finally { internalDepth--; } }
       if (t) log(t.id, grant ? 'ให้สิทธิ์เข้าโปรเจกต์แล้ว' : 'ปฏิเสธคำขอเข้าโปรเจกต์');
       /* Sprint 2B — ข้อความต่อท้ายชื่อคนตอบ ("สมชาย ให้สิทธิ์คุณเข้าโปรเจกต์ X แล้ว")
        * เดิม "สมชาย คุณได้รับสิทธิ์เข้าโปรเจกต์ X" มีประธานสองตัว อ่านแล้วงงว่าใครทำอะไร */
@@ -9652,7 +9746,7 @@
       var people = [owner, db.currentUserId].concat(t.followers || []);
       people.forEach(function (u, k) {
         if (!user(u) || people.indexOf(u) !== k) return;
-        setProjectMember(p.id, u, u === owner || u === db.currentUserId ? 'admin' : 'edit', true);
+        setMemberRaw(p.id, u, u === owner || u === db.currentUserId ? 'admin' : 'edit');
       });
       var pos = 1;
       subtasks(taskId).slice().forEach(function (s) {
@@ -13787,16 +13881,31 @@
     return true;
   }
   function teamAdminsOf(t) { return t.members.filter(function (m) { return m.role === 'admin'; }).map(function (m) { return m.u; }); }
+  /* ตรวจความปลอดภัย H1 — เพิ่มคนเข้าทีม = ให้สิทธิ์ทุกโปรเจกต์ที่แชร์ให้ทีมนั้น
+   * โปรเจกต์ปิด/ล็อกที่แชร์ให้ทีม (หรือแชร์ด้วยสิทธิ์ผู้ดูแล) ผู้ดูแลทีมเพิ่มคนได้เฉพาะเมื่อเพิ่มสมาชิกโปรเจกต์นั้นเองได้
+   * คืนรายการโปรเจกต์ที่กันไว้ (ว่าง = เพิ่มได้) หน้าจอใช้บอกเหตุผล */
+  function teamAddBlockers(tid) {
+    if (can('manage')) return [];
+    var out = [];
+    db.projects.forEach(function (p) {
+      var s = (p.teams || []).filter(function (x) { return x.id === tid; })[0];
+      if (!s) return;
+      var gated = p.visibility === 'private' || p.locked || s.access === 'admin';
+      if (gated && (s.access === 'admin' || !canAddMembers(p.id))) out.push(p);
+    });
+    return out;
+  }
   function addTeamMember(tid, userId, roleId) {
     var t = team(tid);
     if (!t || !user(userId) || !canManageTeam(tid)) return false;
-    snapshot('เพิ่มสมาชิกทีม');
     var m = t.members.filter(function (x) { return x.u === userId; })[0];
+    if (!m && teamAddBlockers(tid).length) { denied('manage'); return false; }
+    snapshot('เพิ่มสมาชิกทีม');
     if (m) m.role = roleId === 'admin' ? 'admin' : 'member';
     else t.members.push({ u: userId, role: roleId === 'admin' ? 'admin' : 'member' });
     t.requests = t.requests.filter(function (r) { return r.u !== userId; });
     notifyOnly(null, [userId], 'เพิ่มคุณเข้าทีม {p}', 'activity', { p: t.name }, false, { route: 'team:' + tid });
-    audit('team.member', t.name, (user(userId) || {}).name);
+    audit('team.member', t.name, (user(userId) || {}).name, null, 'tm:' + tid + '|' + userId);
     commit();
     return true;
   }
@@ -13809,6 +13918,7 @@
     if (m.role === 'admin' && roleId !== 'admin' && teamAdminsOf(t).length <= 1) return false;
     snapshot('เปลี่ยนบทบาทในทีม');
     m.role = roleId === 'admin' ? 'admin' : 'member';
+    audit('team.role', t.name, '{who} → {v}', { who: (user(userId) || {}).name || userId, v: m.role }, 'tm:' + tid + '|' + userId);   // L5
     commit();
     return true;
   }
@@ -13822,7 +13932,7 @@
     if (m.role === 'admin' && teamAdminsOf(t).length <= 1) return false;
     snapshot(self ? 'ออกจากทีม' : 'ถอดสมาชิกออกจากทีม');
     t.members = t.members.filter(function (x) { return x.u !== userId; });
-    audit('team.member-remove', t.name, (user(userId) || {}).name);
+    audit('team.member-remove', t.name, (user(userId) || {}).name, null, 'tm:' + tid + '|' + userId);
     commit();
     return true;
   }
@@ -13834,7 +13944,7 @@
     if (t.privacy === 'public') {
       snapshot('เข้าร่วมทีม');
       t.members.push({ u: db.currentUserId, role: 'member' });
-      audit('team.join', t.name);
+      audit('team.join', t.name, null, null, 'tm:' + tid + '|' + db.currentUserId);
       commit();
       return 'joined';
     }
@@ -13852,9 +13962,11 @@
     var t = team(tid);
     if (!t || !canManageTeam(tid)) return false;
     if (!t.requests.some(function (r) { return r.u === userId; })) return false;
+    if (ok && !t.members.some(function (m) { return m.u === userId; }) && teamAddBlockers(tid).length) { denied('manage'); return false; }   // H1
     snapshot(ok ? 'อนุมัติเข้าทีม' : 'ปฏิเสธคำขอเข้าทีม');
     t.requests = t.requests.filter(function (r) { return r.u !== userId; });
     if (ok && !t.members.some(function (m) { return m.u === userId; })) t.members.push({ u: userId, role: 'member' });
+    audit('team.request', t.name, ok ? 'อนุมัติให้ {who} เข้าทีม' : 'ปฏิเสธคำขอของ {who}', { who: (user(userId) || {}).name || userId }, 'tm:' + tid + '|' + userId);   // L5
     notifyOnly(null, [userId], ok ? 'อนุมัติให้คุณเข้าทีม {p}' : 'ปฏิเสธคำขอเข้าทีม {p}', 'activity', { p: t.name }, false, { route: 'team:' + tid });
     commit();
     return true;
@@ -13891,14 +14003,30 @@
     return true;
   }
   /** แชร์โปรเจกต์ให้ทีม (access = null ถอดออก) — ต้องแก้โครงสร้างโปรเจกต์นั้นได้ */
+  /* ตรวจความปลอดภัย H1 — เดิมแค่ "แก้ไขได้" ก็แชร์ได้ สมาชิกสร้างทีมของตัวเอง แชร์โปรเจกต์ปิดที่ล็อกให้ทีมด้วยสิทธิ์ admin
+   * ได้เป็นผู้ดูแลโปรเจกต์แล้วเพิ่มใครก็ได้ ตอนนี้: ต้องเพิ่มสมาชิกโปรเจกต์นั้นได้ (เคารพการล็อก) และให้ "ผู้ดูแล" ผ่านทีมได้เฉพาะผู้ดูแลระบบ
+   * (ผู้ดูแลโปรเจกต์ให้ได้ถึง "แก้ไขได้") ทีมที่ได้ admin อยู่แล้วถอด/ลดได้เฉพาะผู้ดูแลระบบเช่นกัน */
+  function canShareWithTeam(pid, access) {
+    var p = project(pid);
+    if (!p || !can('structure')) return false;
+    if (can('manage')) return true;
+    if (access && (ACCESS_RANK[access] || 0) >= ACCESS_RANK.admin) return false;
+    if (canAddMembers(pid)) return true;
+    /* เจ้าของโปรเจกต์ (เช่นตอนสร้างโปรเจกต์แล้วเลือกทีม) แชร์ได้ไม่เกินสิทธิ์ของตัวเอง และโปรเจกต์ต้องไม่ล็อก */
+    return !p.locked && p.owner === db.currentUserId &&
+      (!access || (ACCESS_RANK[access] || 0) <= (ACCESS_RANK[projectAccess(pid)] || 0));
+  }
   function shareProjectWithTeam(pid, tid, access) {
     var p = project(pid), t = team(tid);
-    if (!p || !t || !can('structure') || !canInProject(pid, 'edit')) return false;
+    if (!p || !t) return false;
     if (access && !ACCESS_RANK[access]) return false;
+    if (!canShareWithTeam(pid, access)) return false;
+    var cur = (p.teams || []).filter(function (s) { return s.id === tid; })[0];
+    if (cur && cur.access === 'admin' && !can('manage')) return false;
     snapshot(access ? 'แชร์โปรเจกต์ให้ทีม' : 'เลิกแชร์โปรเจกต์ให้ทีม');
     p.teams = (p.teams || []).filter(function (s) { return s.id !== tid; });
     if (access) p.teams.push({ id: tid, access: access });
-    audit('project.team', p.name, t.name + ' → ' + (access || '—'));
+    audit('project.team', p.name, t.name + ' → ' + (access || '—'), null, pid + '|' + tid);
     if (access) {
       notifyOnly(null, t.members.map(function (m) { return m.u; }), 'แชร์โปรเจกต์ {p} ให้ทีมของคุณ', 'activity',
         { p: p.name }, false, { projectId: pid, route: 'p-overview' });
@@ -14375,7 +14503,13 @@
       if (op === 'remove') {
         if (isPf) { if (f.portfolioIds) f.portfolioIds = f.portfolioIds.filter(function (x) { return x !== id; }); }
         else f.projectIds = f.projectIds.filter(function (x) { return x !== id; });
-      } else if (op === 'owner') { if (!isPf && !canInProject(id, 'edit')) return; o.owner = val || null; }   /* PF QA: ผู้ดูอย่างเดียวห้ามเปลี่ยนเจ้าของ/ความสำคัญผ่านแถบทำพร้อมกัน */
+      } else if (op === 'owner') {
+        /* PF QA: ผู้ดูอย่างเดียวห้ามเปลี่ยนเจ้าของ/ความสำคัญผ่านแถบทำพร้อมกัน
+         * ตรวจความปลอดภัย H2 — เจ้าของโปรเจกต์ได้สิทธิ์แก้โครงสร้างและตอบคำขอสิทธิ์ เดิมแค่ "แก้ไขได้" ก็ตั้งตัวเองเป็นเจ้าของได้
+         * ตอนนี้ผ่าน setProjectOwner (ต้องแก้โครงสร้างโปรเจกต์ได้ หรือเป็นผู้ดูแลระบบ + ลงบันทึก) */
+        if (isPf) o.owner = val || null;
+        else if (!setProjectOwner(id, val || null, true)) return;
+      }
       else if (op === 'priority') { if (!isPf && !canInProject(id, 'edit')) return; o.priority = PRIORITIES.some(function (x) { return x.id === val; }) && val !== 'none' ? val : null; }
       else if (op === 'status') {
         if (!PROJECT_STATES.some(function (x) { return x.id === val; })) return;
@@ -15000,6 +15134,9 @@
     setProjectVisibility: setProjectVisibility, setProjectLocked: setProjectLocked,
     setProjectMember: setProjectMember, removeProjectMember: removeProjectMember,
     isAdmin: isAdmin, setRole: setRole, can: can, role: role, adminCount: adminCount,
+    isLastActiveAdmin: function (id) { return lastActiveAdmin(user(id)); }, reindex: dropIndex,
+    accessCap: accessCap, accessGrantCap: grantCap, setProjectOwner: function (id, o) { return setProjectOwner(id, o); },
+    canShareWithTeam: canShareWithTeam, teamAddBlockers: teamAddBlockers, isLastProjectAdmin: lastProjectAdmin,
     openTasksOf: openTasksOf, handoverTasks: handoverTasks,
     projectRolesOf: projectRolesOf, handoverProjects: handoverProjects, emailProblem: emailProblem,   // Sprint 1B
     NOTIFY_KINDS: NOTIFY_KINDS, pref: pref, setPref: setPref, setNotifyPref: setNotifyPref,
