@@ -1588,6 +1588,10 @@ body.gated { overflow: hidden; }
 .kv .v.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; font-weight: 500; }
 
 .admin-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+/* ข้อมูลและสำรอง — เครื่องมือย้ายไฟล์แนบ (คลาสแยกจาก .admin-acts ที่ sync.js ต่อปุ่มสำรองอัตโนมัติไว้) */
+.adm-files { margin-top: 10px; }
+.adm-files-acts { display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.adm-files-acts .prj-note { margin: 0; }
 
 .admin-tbl { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .admin-tr {
@@ -6759,3 +6763,20 @@ body.sb-collapsed .sidebar:has(.sb-single) .sb-rail, body.sb-auto .sidebar:has(.
 .adm-access .adm-set:not(.adm-pol-row) { display: block; }
 .adm-access .adm-set .opt-lbl { display: block; margin: 0 0 6px; font-weight: 600; font-size: 13.5px; color: var(--fg); }
 @media (max-width: 600px) { .adm-dom, .adm-access .opt-select, .adm-dom-row .btn { min-height: 44px; } .adm-pol-row .opt-select { flex: 1 1 100%; } }
+
+/* QA 375px — จุดกดที่ยังเล็กกว่า 44px บนจอมือถือ (ปุ่มเปิดแถบข้าง แท็บจัดการองค์กร ชิปกรองบันทึก ปุ่มในแถวทีม หน้าต่างแชร์)
+ * ใช้ min-width/min-height เฉพาะ ≤600px สัดส่วนบนเดสก์ท็อปไม่เปลี่ยน */
+@media (max-width: 600px) {
+  .tb-row .menu-btn { min-width: 44px; min-height: 44px; }
+  .tb-tabs .tb-tab[data-act="admin-tab"] { min-width: 44px; justify-content: center; }
+  .audit-filter .chip { min-width: 44px; min-height: 44px; justify-content: center; }
+  .admin-rm .icon-btn { min-width: 44px; min-height: 44px; }
+  .sh-modal .sh-q { min-height: 44px; }
+  .sh-modal .sh-chip button { min-width: 44px; min-height: 44px; margin: -8px -6px -8px 0; }
+  .adm-tools .adm-search, #admQ { min-height: 44px; }
+  .admin .btn-sm { min-width: 44px; min-height: 44px; justify-content: center; }
+  .sh-modal .sh-inv-row .btn, .sh-modal .sh-inv-row .sh-level, .sh-modal .opt-select { min-height: 44px; }
+  .sh-modal .sh-inv-row .btn { min-width: 64px; justify-content: center; }
+  .sh-modal .pa-row .icon-btn { min-width: 44px; min-height: 44px; }
+  .sh-modal .pa-row .acc-pill { min-height: 44px; }
+}
