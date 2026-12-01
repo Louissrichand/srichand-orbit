@@ -7122,6 +7122,7 @@
     var sm = chk.summary;
     var body = L('จะแทนข้อมูลทั้งหมดในระบบด้วยข้อมูลชุดนี้: ผู้ใช้ {u} คน · โปรเจกต์ {p} · งาน {t} (ตอนนี้มี {cu} · {cp} · {ct}) แนะนำให้ดาวน์โหลดสำรองของตอนนี้ไว้ก่อน',
       { u: sm.users, p: sm.projects, t: sm.tasks, cu: sm.now.users, cp: sm.now.projects, ct: sm.now.tasks });
+    if (sm.dropped) body += ' — ' + L('ข้ามรายการที่ว่างหรือเสีย {n} รายการ', { n: sm.dropped });
     if (chk.warnings.length) body += ' — ' + L('ข้อควรระวัง:') + ' ' + chk.warnings.join(', ');
     askConfirm(L('กู้คืนข้อมูลจากสำรองนี้?'), body, function () {
       try {

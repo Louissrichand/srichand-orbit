@@ -261,3 +261,15 @@ test('QA-1: สมาชิกตรวจ/กู้คืนข้อมูล�
   eq(S.previewImport(text).ok, false);
   throws(function () { S.importJSON(text); });
 });
+
+test('QA-1: สรุปก่อนกู้คืนนับหลังทำความสะอาด (แถวว่าง/เสียไม่นับ และบอกจำนวนที่ข้าม)', function () {
+  var d = JSON.parse(S.exportJSON ? S.exportJSON() : S.snapshotJSON());
+  var n0 = d.tasks.length;
+  d.tasks.push(null, 'x');
+  var chk = S.previewImport(JSON.stringify(d));
+  ok(chk.ok, chk.errors.join(','));
+  eq(chk.summary.tasks, n0);
+  eq(chk.summary.dropped, 2);
+  S.importJSON(JSON.stringify(d));
+  eq(S.db.tasks.length, chk.summary.tasks, 'ตัวเลขในหน้ายืนยันตรงกับที่กู้จริง');
+});

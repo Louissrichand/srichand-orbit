@@ -12852,15 +12852,19 @@
     if (!mine) out.errors.push(L('ข้อมูลนี้ไม่มีบัญชีของคุณ กู้คืนแล้วคุณจะเข้าระบบไม่ได้'));
     else if (mine.role !== 'admin' || mine.active === false) out.errors.push(L('บัญชีของคุณในข้อมูลนี้ไม่ใช่ผู้ดูแลระบบที่ใช้งานอยู่ กู้คืนแล้วคุณจะเสียสิทธิ์ผู้ดูแล'));
     if (out.errors.length) return out;
-    var v;
-    try { v = validateUpload(JSON.stringify(migrate(stripLocal(clone(parsed)))), snapshotJSON()); }
+    var v, norm;
+    try { norm = migrate(stripLocal(clone(parsed))); v = validateUpload(JSON.stringify(norm), snapshotJSON()); }
     catch (e) { out.errors.push(L('ไฟล์ไม่ถูกรูปแบบ')); return out; }
     v.errors.forEach(function (x) {
       if (/^(shrink:|sample-data)/.test(x)) out.warnings.push(x);
       else out.errors.push(L('ข้อมูลไม่ผ่านการตรวจความถูกต้อง') + ' (' + x + ')');
     });
+    /* นับหลังทำความสะอาด (ตัวเดียวกับที่ importJSON ใช้จริง) — เดิมนับจากข้อความดิบ บอก งาน 5 แล้วกู้ได้ 3 (แถวว่าง/เสียถูกตัด) */
+    var cnt = function (d, k) { return Array.isArray(d[k]) ? d[k].length : 0; };
     out.summary = {
-      users: users.length, projects: parsed.projects.length, tasks: parsed.tasks.length,
+      users: cnt(norm, 'users'), projects: cnt(norm, 'projects'), tasks: cnt(norm, 'tasks'),
+      dropped: Math.max(0, parsed.users.length - cnt(norm, 'users')) + Math.max(0, parsed.projects.length - cnt(norm, 'projects')) +
+        Math.max(0, parsed.tasks.length - cnt(norm, 'tasks')),
       now: { users: db.users.length, projects: db.projects.length, tasks: db.tasks.length }
     };
     out.ok = !out.errors.length;

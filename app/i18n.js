@@ -10,6 +10,7 @@
 
   var EN = {
     // จัดการองค์กร — การแจ้งเตือนเรื่องสิทธิ์
+    'ข้ามรายการที่ว่างหรือเสีย {n} รายการ': 'skipping {n} empty or invalid item(s)',
     'การเปลี่ยนสิทธิ์': 'Permission changes', 'ข้อมูลตัวอย่าง': 'Sample data', 'ผู้ใช้ที่ไม่อยู่ในรายชื่อ': 'a user no longer in the list',
     'เลิกแชร์': 'not shared', 'ทุกคนที่แก้โครงสร้างได้': 'Everyone who can edit project structure',
     'ย้อนการเปลี่ยนสิทธิ์แล้ว': 'Permission change reverted', 'รับทราบแล้ว': 'Acknowledged',
