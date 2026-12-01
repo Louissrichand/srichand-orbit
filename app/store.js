@@ -1348,10 +1348,18 @@
     function bUser(id) { var u = B.users[id]; return u && u.active !== false ? u : null; }
     function bAdmin(id) { var u = bUser(id); return !!u && u.role === 'admin'; }
     function bStruct(id) { var u = bUser(id); return !!u && (u.role === 'admin' || u.role === 'member' || !u.role); }
+    /* ผู้ดูแลโปรเจกต์ในรุ่นตั้งต้น — ตรงกับ computeAccess: เป็นสมาชิกระดับผู้ดูแล หรืออยู่ในทีมที่ได้รับแชร์ระดับผู้ดูแล
+     * (ต้องมี 'structure' — บุคคลภายนอก/ผู้ชมไม่นับ) */
     function bProjAdmin(pid, id) {
       if (bAdmin(id)) return true;
+      if (!bStruct(id)) return false;
       var m = B.pm[pid + '|' + id];
-      return bStruct(id) && !!m && m.access === 'admin';
+      if (m && m.access === 'admin') return true;
+      var p = B.projects[pid];
+      return !!p && (p.teams || []).some(function (s) {
+        var t = s && s.access === 'admin' && B.teams[s.id];
+        return !!t && (t.members || []).some(function (tm) { return tm && tm.u === id; });
+      });
     }
     function bOwner(pid, id) { var p = B.projects[pid]; return !!p && p.owner === id && bStruct(id); }
     function bTeamAdmin(tid, id) {

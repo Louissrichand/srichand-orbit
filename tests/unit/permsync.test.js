@@ -212,3 +212,31 @@ test('H3: ซิงก์ครั้งแรกจากข้อมูลต�
   var g4 = S.guardRemote(psBase(), psClone(remote), { localIsOrg: false });
   ok(ids(g4.doc).indexOf('a_demo_local') < 0);
 });
+
+test('H3: ผู้ดูแลโปรเจกต์ผ่านทีม (ทีมได้แชร์ระดับผู้ดูแล) เชิญคน เปลี่ยนเป็นส่วนตัว เปลี่ยนเจ้าของ แชร์ทีม — ไม่ขึ้นการแจ้งเตือนสิทธิ์', function () {
+  var t = S.createTeam({ name: 'BD' });
+  ok(t && S.addTeamMember(t.id, 'u_nan', 'member'));
+  var t2 = S.createTeam({ name: 'Ops' });
+  ok(S.shareProjectWithTeam('p_launch', t.id, 'admin'));
+  var base = S.normalizeDoc(S.db);
+  S.db.currentUserId = 'u_nan'; S.reindex();
+  eq(S.projectAccess('p_launch'), 'admin');
+  ok(S.inviteToProject('p_launch', ['u_ploy'], 'edit'), 'เชิญได้');
+  ok(S.setProjectVisibility('p_launch', 'private'), 'เปลี่ยนเป็นส่วนตัวได้');
+  ok(S.setProjectOwner('p_launch', 'u_nan'), 'เปลี่ยนเจ้าของได้');
+  ok(S.shareProjectWithTeam('p_launch', t2.id, 'edit'), 'แชร์ทีมได้');
+  var al = S.detectPermChanges(base, S.normalizeDoc(S.db)).map(function (a) { return a.kind + ' ' + a.ref; });
+  eq(al, []);
+  /* ผู้ชมในทีมเดียวกันไม่นับเป็นผู้ดูแลโปรเจกต์ (เหมือน computeAccess) */
+  var base2 = S.normalizeDoc(S.db);
+  base2.users.filter(function (u) { return u.id === 'u_tor'; })[0].role = 'viewer';
+  base2.teams.filter(function (x) { return x.id === t.id; })[0].members.push({ u: 'u_tor', role: 'member' });
+  var r2 = JSON.parse(JSON.stringify(base2));
+  r2.users.filter(function (u) { return u.id === 'u_tor'; })[0].role = 'viewer';
+  r2.projectMembers = r2.projectMembers.filter(function (m) { return !(m.projectId === 'p_launch' && m.userId === 'u_tor'); });
+  r2.projectMembers.push({ projectId: 'p_launch', userId: 'u_tor', access: 'admin' });
+  r2.audit.push({ id: 'a_fake_v', at: new Date().toISOString(), actorId: 'u_tor', action: 'project.member', target: 'x', ref: 'pm:p_launch|u_tor' });
+  var k2 = S.detectPermChanges(base2, r2).map(function (a) { return a.kind; });
+  eq(k2.length, 1);
+  ok(/^pm./.test(k2[0]), k2[0]);
+});
