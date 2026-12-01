@@ -67,13 +67,20 @@
     return app.initialize()
       .then(function () { return app.handleRedirectPromise(); })
       .then(function (result) {
+        var multi = false;
         if (result && result.account) account = result.account;
         else {
+          /* ตรวจรอบ 2 (P5) — เดิมหยิบ getAllAccounts()[0] ซึ่งเป็นบัญชีไหนก็ได้ที่ค้างในแคช (เครื่องใช้ร่วมกันแล้วเข้าผิดคน)
+           * ใช้บัญชีที่ MSAL จำว่า active ก่อน ถ้าไม่มีและมีบัญชีเดียวก็ใช้อันนั้น
+           * ถ้ามีหลายบัญชีและไม่รู้ว่าอันไหน ไม่เดา ให้คนเลือกบัญชีเองตอนกดเข้าสู่ระบบ (signIn ใช้ select_account) */
           var all = app.getAllAccounts();
-          if (all.length) account = all[0];
+          var act = app.getActiveAccount && app.getActiveAccount();
+          if (act && all.some(function (a) { return a.homeAccountId === act.homeAccountId; })) account = act;
+          else if (all.length === 1) account = all[0];
+          else if (all.length > 1) multi = true;
         }
         if (account) app.setActiveAccount(account);
-        else purgeLocal(true);   // ไม่มีบัญชี (เพิ่งออกจากระบบ) = เก็บกวาดโทเคนที่ตกค้าง
+        else if (!multi) purgeLocal(true);   // ไม่มีบัญชี (เพิ่งออกจากระบบ) = เก็บกวาดโทเคนที่ตกค้าง
         ready = true;
         return !!account;
       })
