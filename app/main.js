@@ -6964,22 +6964,33 @@
       var f = inp.files[0];
       if (!f) return;
       var fr = new FileReader();
-      fr.onload = function () {
-        try {
-          S.importJSON(fr.result);
-          closeModal();
-          state.route = { type: 'home' };
-          state.openTaskId = null;
-          clearSel();
-          renderAll();
-          toast(L('กู้คืนข้อมูลสำเร็จ'));
-        } catch (e) {
-          toast(L('ไฟล์ไม่ถูกต้อง:') + ' ' + e.message);
-        }
-      };
+      fr.onload = function () { confirmRestore(fr.result, L('ไฟล์ไม่ถูกต้อง:')); };
       fr.readAsText(f);
     });
     inp.click();
+  }
+
+  /* QA-1 — กู้คืนจากไฟล์/วางข้อความ: ตรวจก่อน (ต้องยังมีผู้ดูแล คนที่กดต้องยังเป็นผู้ดูแล ข้อมูลผ่านการตรวจ)
+   * แล้วถามยืนยันพร้อมสรุปจำนวน เหมือนปุ่มล้างข้อมูล — เดิมกู้ทันทีโดยไม่ถาม */
+  function confirmRestore(text, badPrefix) {
+    var chk = S.previewImport(text);
+    if (!chk.ok) { toast(badPrefix + ' ' + chk.errors.join(' · ')); return; }
+    var sm = chk.summary;
+    var body = L('จะแทนข้อมูลทั้งหมดในระบบด้วยข้อมูลชุดนี้: ผู้ใช้ {u} คน · โปรเจกต์ {p} · งาน {t} (ตอนนี้มี {cu} · {cp} · {ct}) แนะนำให้ดาวน์โหลดสำรองของตอนนี้ไว้ก่อน',
+      { u: sm.users, p: sm.projects, t: sm.tasks, cu: sm.now.users, cp: sm.now.projects, ct: sm.now.tasks });
+    if (chk.warnings.length) body += ' — ' + L('ข้อควรระวัง:') + ' ' + chk.warnings.join(', ');
+    askConfirm(L('กู้คืนข้อมูลจากสำรองนี้?'), body, function () {
+      try {
+        S.importJSON(text);
+        state.route = { type: 'home' };
+        state.openTaskId = null;
+        clearSel();
+        renderAll();
+        toast(L('กู้คืนข้อมูลสำเร็จ'));
+      } catch (e) {
+        toast(badPrefix + ' ' + e.message);
+      }
+    }, { ok: L('แทนข้อมูลทั้งหมด') });
   }
 
   function copyText(text, okMsg) {
@@ -13769,6 +13780,15 @@
         closePops();
         var srU = S.user(id), srRole = el.dataset.role, srId = id;
         var srOpen = S.openTasksOf(id).length;
+        /* QA-3 — ผู้ดูแลลดสิทธิ์ตัวเอง เดิมเกิดทันทีและกลับมาเองไม่ได้ ถามก่อน */
+        if (srU && srId === S.db.currentUserId && srU.role === 'admin' && srRole !== 'admin') {
+          askConfirm(L('ลดสิทธิ์ผู้ดูแลของตัวเอง?'),
+            L('คุณจะเสียสิทธิ์ผู้ดูแลระบบทันที (จัดการสมาชิก สิทธิ์ สำรองข้อมูล) และตั้งกลับเองไม่ได้ ต้องให้ผู้ดูแลคนอื่นตั้งให้ใหม่'), function () {
+              if (!S.setRole(srId, srRole)) toast(L('ต้องมีผู้ดูแลอย่างน้อยหนึ่งคน'));
+              renderAll();
+            }, { ok: L('ลดสิทธิ์ตัวเอง') });
+          break;
+        }
         /* Sprint 1B — เปลี่ยนเป็นดูอย่างเดียวทั้งที่ยังมีงานค้าง = งานติดอยู่กับคนที่ติ๊กเสร็จไม่ได้แล้ว
          * ถามก่อน บอกจำนวนงาน และให้เลือกโอนงานไปพร้อมกันได้เลย */
         if (srU && srRole === 'viewer' && srU.role !== 'viewer' && srOpen) {
@@ -14043,17 +14063,7 @@
       case 'do-paste-import': {
         var pb = document.getElementById('pasteBox');
         if (!pb.value.trim()) { toast(L('ยังไม่ได้วางข้อมูล')); break; }
-        try {
-          S.importJSON(pb.value);
-          closeModal();
-          state.route = { type: 'home' };
-          state.openTaskId = null;
-          clearSel();
-          renderAll();
-          toast(L('กู้คืนข้อมูลสำเร็จ'));
-        } catch (err2) {
-          toast(L('ข้อมูลไม่ถูกต้อง:') + ' ' + err2.message);
-        }
+        confirmRestore(pb.value, L('ข้อมูลไม่ถูกต้อง:'));
         break;
       }
       case 'reset':
