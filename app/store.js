@@ -276,7 +276,7 @@
     var pLaunch = {
       id: 'p_launch', name: L('เปิดตัวสินค้าใหม่'), color: '#796eff', icon: '🚀',
       description: L('ตัวอย่างแผนเปิดตัวสินค้า ทั้งช่องทางออนไลน์และออฟไลน์'),
-      archived: false, defaultView: 'list', views: ['overview', 'list', 'board', 'timeline', 'calendar'],   // UX ตรวจซ้ำ #3 — แท็บตั้งต้น 5 อันเหมือนโปรเจกต์ใหม่
+      archived: false, defaultView: 'list', owner: 'u_me', dueOn: addDays(today(), 21), views: ['overview', 'list', 'board', 'timeline', 'calendar'],   // UX ตรวจซ้ำ #3 — แท็บตั้งต้น 5 อันเหมือนโปรเจกต์ใหม่
       sections: [
         { id: 's_l1', name: 'รอเริ่ม' },
         { id: 's_l2', name: L('กำลังทำ') },
@@ -310,7 +310,7 @@
     var pContent = {
       id: 'p_content', name: 'Content Calendar', color: '#14aaf5', icon: '📅',
       description: L('คอนเทนต์รายเดือนทุกช่องทาง'),
-      archived: false, defaultView: 'list', views: ['overview', 'list', 'board', 'timeline', 'calendar'],   // UX ตรวจซ้ำ #3 — แท็บตั้งต้น 5 อันเหมือนโปรเจกต์ใหม่
+      archived: false, defaultView: 'list', owner: 'u_ploy', dueOn: addDays(today(), 45), views: ['overview', 'list', 'board', 'timeline', 'calendar'],   // UX ตรวจซ้ำ #3 — แท็บตั้งต้น 5 อันเหมือนโปรเจกต์ใหม่
       sections: [
         { id: 's_c1', name: L('ไอเดีย') },
         { id: 's_c2', name: L('เขียนบท') },
@@ -327,7 +327,7 @@
     var pOps = {
       id: 'p_ops', name: 'IT & Operations', color: '#37c5ab', icon: '⚙️',
       description: L('งานระบบภายใน'),
-      archived: false, defaultView: 'list', views: ['overview', 'list', 'board', 'timeline', 'calendar'],   // UX ตรวจซ้ำ #3 — แท็บตั้งต้น 5 อันเหมือนโปรเจกต์ใหม่
+      archived: false, defaultView: 'list', owner: 'u_tor', dueOn: addDays(today(), 10), views: ['overview', 'list', 'board', 'timeline', 'calendar'],   // UX ตรวจซ้ำ #3 — แท็บตั้งต้น 5 อันเหมือนโปรเจกต์ใหม่
       sections: [
         { id: 's_o1', name: L('ค้างอยู่') },
         { id: 's_o2', name: L('กำลังทำ') },
