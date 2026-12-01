@@ -7694,14 +7694,15 @@
    * ซึ่ง Microsoft เป็นคนตรวจให้ ไม่ใช่โค้ดชุดนี้
    */
   var ROLES = [
-    { id: 'admin',   label: 'ผู้ดูแล',
-      desc: 'จัดการสมาชิก สิทธิ์ และโปรเจกต์ได้ทั้งหมด' },
+    /* จัดการองค์กร — ชื่อและคำอธิบายตามที่เจ้าของระบบเลือก (บทบาทในองค์กร = เพดาน สิทธิ์ในโปรเจกต์ไม่เกินนี้) */
+    { id: 'admin',   label: 'ผู้ดูแลระบบ',
+      desc: 'จัดการสมาชิก ทีม และเห็นทุกโปรเจกต์ รวมโปรเจกต์ส่วนตัว' },
     { id: 'member',  label: 'สมาชิก',
-      desc: 'สร้างและแก้ไขงานได้ทุกงาน' },
+      desc: 'สร้างโปรเจกต์ได้ ทำงานได้ตามสิทธิ์ที่ได้ในแต่ละโปรเจกต์' },
     { id: 'guest',   label: 'บุคคลภายนอก',
-      desc: 'เห็นเฉพาะโปรเจกต์ที่ถูกเชิญ สร้างโปรเจกต์เองไม่ได้' },
-    { id: 'viewer',  label: 'ดูอย่างเดียว',
-      desc: 'เปิดดูได้ทุกอย่าง แก้และแสดงความเห็นไม่ได้' }
+      desc: 'เห็นเฉพาะโปรเจกต์ที่ถูกเชิญ สร้างโปรเจกต์ไม่ได้' },
+    { id: 'viewer',  label: 'ผู้ชม',
+      desc: 'เปิดดูโปรเจกต์ที่เข้าถึงได้ แก้และแสดงความเห็นไม่ได้ แม้ถูกเชิญด้วยสิทธิ์แก้ไข' }
   ];
 
   /* บทบาทองค์กรเป็น "เพดาน" ไม่ใช่ค่าเริ่มต้น สิทธิ์รายโปรเจกต์ยกให้เกินเพดานไม่ได้
@@ -15152,7 +15153,7 @@
     snapshot('ตั้งสิทธิ์ปรับแต่งพอร์ตโฟลิโอ');
     db.settings = db.settings || {};
     db.settings.pfAdminOnly = !!v;
-    audit('settings.pfAdminOnly', v ? 'เฉพาะแอดมิน' : 'ทุกคนที่แก้โครงสร้างได้');
+    audit('settings.pfAdminOnly', v ? 'เฉพาะผู้ดูแลระบบ' : 'ทุกคนที่แก้โครงสร้างได้');
     commit();
     return true;
   }
@@ -17102,9 +17103,9 @@
   /* ---------- Sprint 4c - เพิ่มสมาชิกหลายคนพร้อมกัน (อีเมลทีละบรรทัด / CSV) ----------
    * rows [{email, name, team}] -> { added:[], dup:[], bad:[] } ใช้ addUser/emailProblem ชุดเดิม ย้อนกลับได้ทีเดียว */
   function bulkAddUsers(rows, role) {
-    var out = { added: [], dup: [], bad: [], teamsCreated: [] };
+    var out = { added: [], dup: [], bad: [], teamsCreated: [], managers: 0, managerMissing: [] };
     if (!isAdmin()) { denied('members'); return out; }
-    var seen = {};
+    var seen = {}, wantMgr = [];
     batch('เพิ่มสมาชิกหลายคน', null, function () {
       (rows || []).forEach(function (r) {
         var em = String(r.email || '').trim(), key = em.toLowerCase();
@@ -17114,9 +17115,11 @@
         if (seen[key]) { out.dup.push(em); return; }
         seen[key] = 1;
         var nm = String(r.name || '').trim() || em.split('@')[0];
-        var u = addUser({ name: nm, email: em, role: role || 'member' });
+        /* จัดการองค์กร — แต่ละบรรทัดระบุบทบาท/อีเมลหัวหน้าเองได้ (ไม่ระบุ = บทบาทที่เลือกในหน้าต่าง) */
+        var u = addUser({ name: nm, email: em, role: (r.role && ROLE_CAPS[r.role] ? r.role : null) || role || 'member' });
         if (!u) { out.bad.push(em); return; }
         out.added.push(u);
+        if (r.managerEmail) wantMgr.push({ u: u, em: String(r.managerEmail).trim().toLowerCase() });
         var tn = String(r.team || '').trim().toLowerCase();
         if (tn) {
           var tm = (db.teams || []).filter(function (x) { return String(x.name || '').trim().toLowerCase() === tn; })[0];
@@ -17126,6 +17129,14 @@
           }
           if (tm) addTeamMember(tm.id, u.id, 'member');
         }
+      });
+      /* หัวหน้าหาหลังเพิ่มครบ หัวหน้าที่อยู่ในไฟล์เดียวกันจึงใช้ได้ */
+      wantMgr.forEach(function (x) {
+        var m = db.users.filter(function (y) { return String(y.email || '').trim().toLowerCase() === x.em; })[0];
+        if (!m || m.id === x.u.id) { out.managerMissing.push(x.em); return; }
+        x.u.managerId = m.id;
+        audit('user.manager', x.u.name, m.name);
+        out.managers++;
       });
     });
     return out;
@@ -17137,6 +17148,139 @@
     runReminders: runReminders
   };
   Object.keys(X4C).forEach(function (k) { global.Store[k] = X4C[k]; });
+
+  /* ---------- จัดการองค์กร (หน้าผู้ดูแลระบบ) — ตัวช่วยของแท็บสมาชิก/ข้อมูล ----------
+   * อ่านอย่างเดียวหรือเรียกฟังก์ชันเดิม (addUser, csvCell) ไม่แตะด่านสิทธิ์ */
+
+  /** ตัวย่อชื่อบนวงกลม — ตัดสัญลักษณ์ทิ้ง (ชื่อขึ้นต้นด้วย < เคยขึ้น "<S") ชื่อสองคำ = ตัวแรกของคำแรก+คำสุดท้าย
+   *  คำเดียว = สองตัวแรก ตัวแรกใหญ่ ตัวที่สองเล็ก (So) ภาษาไทยข้ามสระหน้า (เ แ โ ใ ไ) ไปใช้พยัญชนะ */
+  var INIT_LEAD = /^[เ-ไ]/;
+  var INIT_HEAD = /^(\p{L}\p{M}*|\p{N})/u;
+  function initials(name) {
+    var n = String(name == null ? '' : name).trim();
+    if (n.indexOf('@') > 0 && !/\s/.test(n)) n = n.split('@')[0];          // ชื่อที่เป็นอีเมล ใช้ส่วนหน้า @
+    var parts = n.replace(/[^\p{L}\p{M}\p{N}\s]+/gu, ' ').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
+    var head = function (p) {
+      var q = p.replace(INIT_LEAD, '') || p;
+      return (INIT_HEAD.exec(q) || [q.charAt(0)])[0];
+    };
+    if (parts.length > 1) return (head(parts[0]) + head(parts[parts.length - 1])).toUpperCase();
+    var q = parts[0].replace(INIT_LEAD, '') || parts[0];
+    var a = head(q), b = (INIT_HEAD.exec(q.slice(a.length)) || [''])[0];
+    return a.toUpperCase() + b.toLowerCase();
+  }
+
+  /** ป้ายบทบาท (ไทย) จากรหัส — ใช้ใน CSV และบันทึกการทำงาน */
+  function roleLabelOf(id) {
+    var r = ROLES.filter(function (x) { return x.id === id; })[0];
+    return r ? r.label : String(id || '');
+  }
+  /** อ่านบทบาทจากข้อความที่คนพิมพ์ (ไทยหรืออังกฤษ ชื่อเก่าก็รับ) ไม่รู้จัก = null */
+  var ROLE_WORDS = {
+    admin: 'admin', administrator: 'admin', 'ผู้ดูแลระบบ': 'admin', 'ผู้ดูแล': 'admin', 'แอดมิน': 'admin',
+    member: 'member', 'สมาชิก': 'member',
+    guest: 'guest', external: 'guest', 'บุคคลภายนอก': 'guest',
+    viewer: 'viewer', 'read-only': 'viewer', readonly: 'viewer', 'ผู้ชม': 'viewer', 'ดูอย่างเดียว': 'viewer'
+  };
+  function roleFromText(s) {
+    var k = String(s == null ? '' : s).trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(ROLE_WORDS, k) ? ROLE_WORDS[k] : null;
+  }
+
+  /** สถานะของสมาชิก: off = ปิดบัญชีแล้ว · never = ยังไม่เคยเข้าใช้ · active = ใช้งาน */
+  function memberStatus(u) {
+    u = typeof u === 'string' ? user(u) : u;
+    if (!u) return null;
+    if (u.active === false) return 'off';
+    return u.lastSeenAt ? 'active' : 'never';
+  }
+  /** กรองรายชื่อในแท็บสมาชิก f = { q, role, status } (status active = ยังไม่ปิด รวมคนที่ยังไม่เคยเข้าใช้) */
+  function filterMembers(f) {
+    f = f || {};
+    var q = String(f.q || '').trim().toLowerCase();
+    return db.users.filter(function (u) {
+      if (q && (String(u.name || '') + ' ' + String(u.email || '')).toLowerCase().indexOf(q) < 0) return false;
+      if (f.role && u.role !== f.role) return false;
+      var st = memberStatus(u);
+      if (f.status === 'active' && st === 'off') return false;
+      if (f.status === 'off' && st !== 'off') return false;
+      if (f.status === 'never' && st !== 'never') return false;
+      return true;
+    });
+  }
+
+  /** ส่งออกรายชื่อสมาชิกเป็น CSV (ผู้ดูแลระบบเท่านั้น) — BOM ให้ Excel อ่านไทยถูก, กันสูตร Excel ด้วย csvCell */
+  function membersCsv() {
+    if (!adminOnly()) return '';
+    var T = global.I18N && global.I18N.t ? global.I18N.t : function (s) { return s; };
+    var lines = [['ชื่อ', 'อีเมล', 'บทบาท', 'หัวหน้า', 'ทีม', 'เข้าใช้ล่าสุด', 'สถานะ'].map(function (x) { return csvCell(T(x)); }).join(',')];
+    var ST = { off: 'ปิดแล้ว', never: 'ยังไม่เคยเข้าใช้', active: 'ใช้งาน' };
+    db.users.forEach(function (u) {
+      var m = u.managerId ? user(u.managerId) : null;
+      lines.push([
+        u.name || '', u.email || '', T(roleLabelOf(u.role || 'member')), m ? m.name || '' : '',
+        myTeams(u.id).map(function (t) { return t.name; }).join('; '),
+        u.lastSeenAt || '', T(ST[memberStatus(u)])
+      ].map(csvCell).join(','));
+    });
+    return '﻿' + lines.join('\r\n');
+  }
+
+  /** อ่านข้อความเพิ่มหลายคน: บรรทัดละคน "อีเมล, ชื่อ, ทีม, บทบาท, อีเมลหัวหน้า" (คั่นด้วย , ; หรือแท็บ)
+   *  isCsv = มาจากไฟล์ CSV (รองรับเครื่องหมายคำพูด) · คืน { rows, badRole:[{line,text}], newTeams:[ชื่อ] } */
+  function parseBulkMembers(text, defRole, isCsv) {
+    var out = { rows: [], badRole: [], newTeams: [] };
+    var raw = isCsv ? parseCsv(String(text || '')) : String(text || '').split(/\r?\n/).map(function (l) { return l.split(/[,\t;]/); });
+    var have = {}, seenNew = {};
+    (db.teams || []).forEach(function (t) { have[String(t.name || '').trim().toLowerCase()] = true; });
+    raw.forEach(function (r, i) {
+      var c = (r || []).map(function (x) { return String(x == null ? '' : x).trim(); });
+      if (!c[0]) return;
+      if (c[0].indexOf('@') < 0 && /^(e-?mail|อีเมล)$/i.test(c[0])) return;        // แถวหัวตาราง
+      var role = defRole || 'member';
+      if (c[3]) {
+        var rr = roleFromText(c[3]);
+        if (rr) role = rr; else out.badRole.push({ line: i + 1, text: c[3] });
+      }
+      out.rows.push({ email: c[0], name: c[1] || '', team: c[2] || '', role: role, managerEmail: c[4] || '' });
+      var tk = (c[2] || '').toLowerCase();
+      if (tk && !have[tk] && !seenNew[tk]) { seenNew[tk] = true; out.newTeams.push(c[2]); }
+    });
+    return out;
+  }
+
+  /** คนที่ผู้ดูแลลบออกจากองค์กร (ใหม่สุดก่อน) */
+  function removedMembers() {
+    return (db.removedUsers || []).filter(function (r) { return r && r.kind === 'removed'; }).slice()
+      .sort(function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')); });
+  }
+  /** เพิ่มคนที่ถูกลบกลับ (รหัสเดิม — ประวัติและชื่อในความเห็นกลับมาเชื่อมกัน) บทบาทสมาชิก */
+  function restoreRemovedUser(id) {
+    var r = removedMembers().filter(function (x) { return x.id === id; })[0];
+    if (!r) return null;
+    return addUser({ id: r.id, name: r.name || String(r.email || '').split('@')[0] || '?', email: r.email || '', role: 'member' });
+  }
+
+  /** นับไฟล์แนบในงาน แยกที่ฝังอยู่ในไฟล์ข้อมูล (data:) กับที่เป็นลิงก์/อยู่บนไดรฟ์ — ตัวเลขเดียวที่หน้าข้อมูลและสำรองใช้ */
+  function fileStats() {
+    var o = { total: 0, embedded: 0, linked: 0, embeddedBytes: 0 };
+    db.tasks.forEach(function (t) {
+      (t.attachments || []).forEach(function (a) {
+        o.total++;
+        if (a && typeof a.url === 'string' && a.url.indexOf('data:') === 0) { o.embedded++; o.embeddedBytes += a.size || photoBytes(a.url); }
+        else o.linked++;
+      });
+    });
+    return o;
+  }
+
+  var XADM = {
+    initials: initials, roleLabelOf: roleLabelOf, roleFromText: roleFromText, memberStatus: memberStatus, filterMembers: filterMembers,
+    membersCsv: membersCsv, parseBulkMembers: parseBulkMembers, removedMembers: removedMembers, restoreRemovedUser: restoreRemovedUser,
+    fileStats: fileStats
+  };
+  Object.keys(XADM).forEach(function (k) { global.Store[k] = XADM[k]; });
 
 
   /* ---------- D4 — งานเบื้องหลังส่วนตัวไม่ส่งไฟล์ขึ้นทันที (ดู bgWrap) ----------
