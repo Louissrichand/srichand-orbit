@@ -104,12 +104,12 @@
       var by = res.meta && res.meta.lastModifiedBy && res.meta.lastModifiedBy.user;
       var g = S.guardRemote(baseDoc(), remote, { by: by ? (by.displayName || by.email || null) : null, localIsOrg: localIsOrgCopy() });
       g.remoteJson = rj;
-      /* ผู้ดูแลที่เปิดอยู่เห็นทันที (รายการเต็มอยู่ที่ Store.permAlerts() สำหรับหน้าผู้ดูแล) */
+      /* ผู้ดูแลที่เปิดอยู่เห็นทันที (รายการเต็มอยู่ที่ Store.permAlerts() ในแท็บสิทธิ์และความปลอดภัย) */
       if (g.alerts.length && S.isAdmin && S.isAdmin() && global.Orbit && global.Orbit.toast) {
         var L = global.I18N ? global.I18N.t : function (s) { return s; };
         var n = g.alerts.length;
         setTimeout(function () {
-          global.Orbit.toast(L('พบการเปลี่ยนสิทธิ์ในไฟล์กลางที่ไม่มีบันทึกผู้ดูแลรองรับ {n} รายการ — ตรวจและย้อนกลับได้ในหน้าผู้ดูแล', { n: n }));
+          global.Orbit.toast(L('พบการเปลี่ยนสิทธิ์ในไฟล์กลางที่ไม่มีบันทึกผู้ดูแลรองรับ {n} รายการ — ตรวจและย้อนกลับได้ที่ จัดการองค์กร → สิทธิ์และความปลอดภัย', { n: n }));
         }, 0);
       }
       return g;

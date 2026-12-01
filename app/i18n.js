@@ -3164,8 +3164,8 @@
     'ย้อนการเปลี่ยนสิทธิ์': 'Revert permission change',
     'รับทราบการแจ้งเตือนสิทธิ์': 'Acknowledge permission alert',
     'เปลี่ยนเจ้าของโปรเจกต์': 'Change project owner',
-    'พบการเปลี่ยนสิทธิ์ในไฟล์กลางที่ไม่มีบันทึกผู้ดูแลรองรับ {n} รายการ — ตรวจและย้อนกลับได้ในหน้าผู้ดูแล':
-      '{n} permission change(s) in the shared file have no matching admin log entry — review and revert them on the Admin page'
+    'พบการเปลี่ยนสิทธิ์ในไฟล์กลางที่ไม่มีบันทึกผู้ดูแลรองรับ {n} รายการ — ตรวจและย้อนกลับได้ที่ จัดการองค์กร → สิทธิ์และความปลอดภัย':
+      '{n} permission change(s) in the shared file have no matching admin log entry — review and revert them in Admin console → Permissions & security'
   });
 
   /* ข้อความที่เก็บไว้ในบันทึก/การแจ้งเตือนเก่าเป็นคีย์ไทยเดิมที่เรียกเซกชันว่า "คอลัมน์"
