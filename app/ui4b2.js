@@ -308,6 +308,7 @@
         /* --- สื่อฝัง --- */
         case 'emb-pick': state.route.embed = id; api.renderViewBody(); return true;
         case 'emb-add':
+          if (global.OrbitFlags.blocked('embeds', toast)) return true;
           api.openModal('<h2>' + L('ฝังลิงก์') + '</h2><p class="prj-note">' +
             esc(L('วางลิงก์แชร์หรือโค้ด <iframe> จาก {h} — ลิงก์ปกติจะถูกแปลงเป็นลิงก์ฝังให้เอง', { h: S.EMBED_HOSTS.map(function (x) { return x.label; }).join(', ') })) + '</p>' +
             '<div class="field"><label>' + L('ลิงก์') + ' *</label><input id="embUrl" placeholder="https://docs.google.com/…"></div>' +
@@ -367,7 +368,7 @@
     });
 
     /* สื่อฝังเป็นมุมมองของโปรเจกต์ */
-    api.projView('embed', function (pid, r) { return R.embedView(pid, r.embed); });
+    api.projView('embed', function (pid, r) { return global.OrbitFlags.on('embeds') ? R.embedView(pid, r.embed) : global.OrbitFlags.offCard('embeds'); });
     api.projView('timesheets', function (pid) { return R.projectTimeView(pid); });
   });
 

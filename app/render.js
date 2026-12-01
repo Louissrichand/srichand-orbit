@@ -6282,6 +6282,9 @@
     }
     h += '</section>';
 
+    /* ---- บันทึกข้อผิดพลาดของเครื่องนี้ (errlog.js) ---- */
+    if (global.OrbitGuard) h += global.OrbitGuard.adminSection();
+
     h += '</div>';
     return h;
   }

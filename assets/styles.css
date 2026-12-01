@@ -6411,3 +6411,22 @@ body.sb-collapsed .sidebar:has(.sb-single) .sb-rail, body.sb-auto .sidebar:has(.
 .sb-fold.closed .sb-sec-tog svg { transform: rotate(-90deg); }
 .sb-fold.closed .sb-sec-list { display: none; }
 .sb-fold .sb-label > .sb-labelbtn, .sb-fold .sb-label > .sb-label-t { flex: 1 1 auto; min-width: 0; text-align: left; justify-content: flex-start; }
+
+/* กล่องกันพัง (errlog.js) / ฟีเจอร์ที่ถูกปิด (flags.js) / บันทึกข้อผิดพลาดในหน้าผู้ดูแล */
+.err-card { display: flex; gap: 14px; align-items: flex-start; max-width: 560px; margin: 40px auto; padding: 18px 20px;
+  border: 1px solid var(--line-strong); border-left: 4px solid var(--danger); border-radius: 10px; background: var(--bg-sunk); }
+.err-card.off { border-left-color: var(--warn); }
+.err-card .err-ic { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--danger); color: #fff; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; }
+.err-card.off .err-ic { background: var(--warn); font-size: 12px; }
+.err-card .err-body b { display: block; font-size: 15px; margin-bottom: 4px; }
+.err-card .err-body p { margin: 0 0 12px; font-size: 13px; opacity: .8; line-height: 1.5; }
+.err-card .err-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.drawer .err-card { margin: 24px 16px; }
+.errlog { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow: auto; }
+.errlog li { padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 8px; font-size: 12.5px; }
+.errlog-h { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; opacity: .85; }
+.errlog-r { font-family: ui-monospace, monospace; font-size: 11.5px; opacity: .7; }
+.errlog-m { margin-top: 4px; font-weight: 600; word-break: break-word; }
+.errlog details { margin-top: 4px; }
+.errlog pre { margin: 4px 0 0; white-space: pre-wrap; word-break: break-all; font-size: 11.5px; opacity: .8; }
