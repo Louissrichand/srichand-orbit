@@ -6411,3 +6411,18 @@ body.sb-collapsed .sidebar:has(.sb-single) .sb-rail, body.sb-auto .sidebar:has(.
 .sb-fold.closed .sb-sec-tog svg { transform: rotate(-90deg); }
 .sb-fold.closed .sb-sec-list { display: none; }
 .sb-fold .sb-label > .sb-labelbtn, .sb-fold .sb-label > .sb-label-t { flex: 1 1 auto; min-width: 0; text-align: left; justify-content: flex-start; }
+
+/* Table header — หัวคอลัมน์แบบ Asana: เตี้ย พื้นขาว ตัวอักษร 12px เทา เส้นตั้ง/เส้นล่างบาง */
+.tbl-head { min-height: 32px; background: var(--bg); border-top: 0; border-bottom: 1px solid var(--line); }
+.th {
+  padding: 0 12px; font-size: 12px; font-weight: 400; letter-spacing: 0;
+  color: var(--fg-soft); background: transparent; min-height: 32px;
+}
+.th-name { background: var(--bg); padding-left: 24px; }
+.th-sortable:hover { background: var(--bg-sunk); }
+.th-add { padding: 0 4px; }
+.th-add .addcol { width: 24px; height: 24px; border-radius: 5px; }
+.pf-head, .gl-head {
+  background: var(--bg); padding-top: 7px; padding-bottom: 7px;
+  font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--fg-soft);
+}
