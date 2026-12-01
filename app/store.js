@@ -8510,7 +8510,7 @@
   }
 
   /** ก่อนโอนงาน (ผู้ดูแลระบบ) — โปรเจกต์ที่งานที่จะโอนอยู่ แต่คนรับเข้าไม่ได้ เขาจะเห็นงานเพราะกลายเป็นผู้รับผิดชอบ
-   *  งานที่เขาเห็นผ่านโปรเจกต์อื่นอยู่แล้วไม่นับ · withProj = โอนบทบาทผู้ดูแลไปด้วย โปรเจกต์ที่ handoverProjects
+   *  งานที่เขาเห็นผ่านโปรเจกต์อื่นอยู่แล้วไม่นับ · withProj = โอนบทบาทผู้ดูแลไปด้วย โปรเจกต์ที่การโอน (applyHandover)
    *  จะเพิ่มเขาเป็นผู้ดูแลอยู่แล้ว (เคยเป็นผู้ดูแล หรือเป็นโปรเจกต์ปิด) ไม่ต้องนับ
    *  @returns [{ project, taskIds }] */
   function handoverOutsiders(fromId, toId, withProj) {
@@ -8810,24 +8810,6 @@
         return m.userId === userId && m.access === 'admin';
       });
     });
-  }
-
-  /** โอนความเป็นเจ้าของ/ผู้ดูแลโปรเจกต์ให้อีกคน (คนเดิมยังอยู่ในรายชื่อ เผื่อเปิดบัญชีกลับ) */
-  function handoverProjects(fromId, toId) {
-    if (!adminOnly()) return 0;
-    var from = user(fromId), to = user(toId);
-    if (!from || !to || fromId === toId) return 0;
-    var list = projectRolesOf(fromId);
-    if (!list.length) return 0;
-    snapshot('โอนสิทธิ์ผู้ดูแลโปรเจกต์');
-    list.forEach(function (p) {
-      if (p.owner === fromId) p.owner = toId;
-      var wasAdmin = projectMembers(p.id).some(function (m) { return m.userId === fromId && m.access === 'admin'; });
-      if (wasAdmin || p.visibility === 'private') setMemberRaw(p.id, toId, 'admin');
-    });
-    audit('user.handover', from.name, 'โอนความเป็นเจ้าของ/ผู้ดูแล {n} โปรเจกต์ให้ {who}', { n: list.length, who: to.name }, toId);
-    commit();
-    return list.length;
   }
 
   /** บัญชีนี้ใช้งานได้อยู่ไหม — ปิดแล้วต้องทำอะไรไม่ได้เลย */
@@ -15719,7 +15701,7 @@
     accessCap: accessCap, accessGrantCap: grantCap, setProjectOwner: function (id, o) { return setProjectOwner(id, o); },
     canShareWithTeam: canShareWithTeam, teamAddBlockers: teamAddBlockers, isLastProjectAdmin: lastProjectAdmin,
     openTasksOf: openTasksOf, handoverTasks: handoverTasks,
-    projectRolesOf: projectRolesOf, handoverProjects: handoverProjects, emailProblem: emailProblem,   // Sprint 1B
+    projectRolesOf: projectRolesOf, emailProblem: emailProblem,   // Sprint 1B
     NOTIFY_KINDS: NOTIFY_KINDS, pref: pref, setPref: setPref, setNotifyPref: setNotifyPref,
     updateProfile: updateProfile, setAway: setAway, isAway: isAway,
     setPhoto: setPhoto, removePhoto: removePhoto,

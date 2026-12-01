@@ -8563,21 +8563,6 @@
       });
     return h + '</div><div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + L('เสร็จแล้ว') + '</button></div>';
   }
-  function teamShareHtml(pid) {
-    var p = S.project(pid);
-    var h = '<h2>' + L('แชร์ {p} ให้ทีม', { p: R.esc(p.name) }) + '</h2><p class="prj-note">' +
-      L('สมาชิกของทีมได้สิทธิ์ตามที่เลือก บวกเพิ่มจากสิทธิ์ที่มีอยู่แล้ว (ใช้ระดับที่สูงที่สุด) โปรเจกต์ปิดก็เห็นได้ถ้าแชร์ให้ทีม') + '</p>';
-    var list = S.visibleTeams();
-    if (!list.length) h += '<div class="ovw-empty">' + L('ยังไม่มีทีม สร้างได้จากแถบซ้ายที่หัวข้อ “ทีม”') + '</div>';
-    list.forEach(function (t) {
-      var cur = (p.teams || []).filter(function (s) { return s.id === t.id; })[0];
-      h += '<div class="pff-row"><span class="hproj-ic" style="background:' + esc(t.color) + '22">' + esc(t.icon) + '</span><span class="grow"><b>' +
-        esc(t.name) + '</b><em>' + esc(L('{n} สมาชิก', { n: t.members.length })) + '</em></span>' +
-        optSelect('team-share-set', [['', L('ไม่แชร์')]].concat(S.PROJECT_ACCESS.map(function (a) { return [a.id, L(a.label)]; })),
-          cur ? cur.access : '', ' data-p="' + esc(pid) + '" data-t="' + esc(t.id) + '"') + '</div>';
-    });
-    return h + '<div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + L('เสร็จแล้ว') + '</button></div>';
-  }
   function pfUpdateHtml(pfId) {
     var f = S.portfolio(pfId);
     var cur = state.pfUpd || (f.status ? f.status.state : 'on_track');
@@ -8732,7 +8717,6 @@
       case 'team-res-del':
         if (S.removeTeamResource(id, el.dataset.r)) { renderAll(); toast(L('เอาออกแล้ว'), L('ย้อนกลับ'), 'undo'); }
         return true;
-      case 'team-share': closePops(); openModal(teamShareHtml(id || rid)); return true;
 
       /* --- พอร์ตโฟลิโอ --- */
       case 'pf-open':
@@ -9081,7 +9065,7 @@
       return true;
     }
     if (act === 'team-share-set') {
-      var tsReOpen = el.dataset.re === 'share' ? projectAccessModal : teamShareHtml;     // adm-share A — จากหน้าต่างแชร์
+      var tsReOpen = projectAccessModal;     // adm-share A — ตัวเลือกนี้อยู่ในหน้าต่างแชร์เท่านั้น
       if (S.shareProjectWithTeam(el.dataset.p, el.dataset.t, el.value || null)) {
         openModal(tsReOpen(el.dataset.p));
         renderAll();
@@ -9665,7 +9649,7 @@
      * store ตรวจซ้ำว่าเป็นผู้ดูแลทีม/ผู้ดูแลระบบ/สมาชิก ส่วนเข้าร่วม/ออก/ขอเข้าร่วมเป็นเรื่องของตัวเอง
      * พอร์ตโฟลิโอ: ซ้อน ฟิลด์ ค่าในฟิลด์ แท็บมุมมอง โปรเจกต์ใหม่ อัปเดตสถานะ = แก้โครงสร้าง
      * ตัวกรอง/เรียง/จัดกลุ่ม/คอลัมน์ของพอร์ตโฟลิโอเป็นมุมมองของแต่ละคน */
-    put('structure', ['team-new', 'team-share', 'team-share-set', 'pf-nest', 'pf-unnest', 'pf-newproj',
+    put('structure', ['team-new', 'team-share-set', 'pf-nest', 'pf-unnest', 'pf-newproj',
       'pfv-save', 'pfv-update', 'pfv-rename', 'pfv-default', 'pfv-delete', 'pff-new', 'pff-edit', 'pff-save', 'pff-del',
       'pff-cell', 'pf-update', 'pf-update-post', 'pf-update-fill']);
     put('self', ['team-save', 'team-edit', 'team-join', 'team-privacy-set', 'team-delete', 'team-add-member', 'team-add-pick',
@@ -9684,7 +9668,7 @@
      * ผู้ดูแลโปรเจกต์ด้วย กดแล้วโดนปฏิเสธ ตอนนี้ใช้ S.canAddMembers ตัวเดียวกับหน้าต่าง ตัวเลือก
      * "เพิ่มเป็นสมาชิก" ตอนมอบงานให้คนนอก และชั้นข้อมูล (ผู้ดูแลระบบ หรือผู้ดูแลโปรเจกต์ที่ไม่ได้ล็อก)
      * ล็อกรายชื่อยังเป็นของผู้ดูแลระบบ (manage) ตามคำอธิบายของปุ่มล็อก */
-    put('members', ['set-visibility', 'add-project-member', 'pick-access', 'set-access', 'drop-member', 'share-invite']);
+    put('members', ['set-visibility', 'pick-access', 'set-access', 'drop-member', 'share-invite']);
     /* adm-share A — หน้าต่างแชร์: เลือกคน/ระดับเป็นแค่ร่างบนจอ · แชร์ให้ทีม = แก้โครงสร้าง (store ตรวจซ้ำ) */
     put('self', ['share-pick', 'share-unpick', 'share-level']);
     put('manage', ['org-domains-save', 'set-create-policy']);      // adm-share D+E — store ตรวจซ้ำ (adminOnly)
@@ -12832,14 +12816,6 @@
         openModal(projectAccessModal(id));
         toast(el.checked ? L('ล็อกรายชื่อสมาชิกแล้ว') : L('ปลดล็อกแล้ว'));
         break;
-      case 'add-project-member': {
-        var pu = document.getElementById('paUser');
-        if (!pu || !pu.value) { toast(L('ไม่มีคนให้เพิ่มแล้ว')); break; }
-        S.setProjectMember(id, pu.value, document.getElementById('paAccess').value);
-        openModal(projectAccessModal(id));
-        renderAll();
-        break;
-      }
       case 'pick-access': {
         if (popIsOpenFor(el)) { closePops(); break; }
         var pid = id, uid2 = el.dataset.user;
