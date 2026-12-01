@@ -2652,11 +2652,17 @@
       });
       h += '</select><button class="btn btn-primary" data-act="share-invite"' + d + (sel.length ? '' : ' disabled') + '>' +
         esc(L('เชิญ')) + (sel.length > 1 ? ' (' + sel.length + ')' : '') + '</button></div>';
-      if (capped.length) {
+      /* แยกตามเพดานของแต่ละคน (บุคคลภายนอก = แก้ไขได้ ผู้ชม = ดูอย่างเดียว) — เดิมใช้เพดานของคนแรกกับทุกคน */
+      var capBy = {}, capOrder = [];
+      capped.forEach(function (id) {
+        var c = S.accessCap(id);
+        if (!capBy[c]) { capBy[c] = []; capOrder.push(c); }
+        capBy[c].push(S.user(id).name);
+      });
+      capOrder.forEach(function (c) {
         h += '<p class="sh-note">' + I('alert', 13) + ' ' + esc(L('{names} จะได้ ‘{lvl}’ ตามบทบาทในองค์กร', {
-          names: capped.map(function (id) { return S.user(id).name; }).join(', '),
-          lvl: L(accessLabel(S.accessCap(capped[0]))) })) + '</p>';
-      }
+          names: capBy[c].join(', '), lvl: L(accessLabel(c)) })) + '</p>';
+      });
       h += '</div>';
     }
 
