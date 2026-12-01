@@ -6600,6 +6600,9 @@ body.sb-collapsed .sidebar:has(.sb-single) .sb-rail, body.sb-auto .sidebar:has(.
 .adm-acts2 { display: flex; gap: 8px; flex-wrap: wrap; }
 .adm-alerts li { align-items: flex-start; }
 .adm-alerts li > div { flex: 1; }
+.adm-al-t { display: block; }
+.adm-al-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.tb-tab .adm-tab-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; vertical-align: 1px; }
 
 /* หน้าต่างลบสมาชิก — ทางที่เบากว่า (ปิดบัญชี) */
 .ho-hint { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding: 9px 12px; border-radius: var(--radius); background: var(--bg-sunk); font-size: 13px; line-height: 1.55; }

@@ -783,7 +783,9 @@
       h += '<div class="tb-tabs" role="tablist">';
       ADMIN_TABS.forEach(function (v) {
         var on = (route.view || 'members') === v[0];
-        h += '<button class="tb-tab' + (on ? ' active' : '') + '" role="tab" aria-selected="' + on + '" data-act="admin-tab" data-v="' + v[0] + '">' + L(v[1]) + '</button>';
+        var nAl = v[0] === 'security' ? permAlertCount() : 0;
+        h += '<button class="tb-tab' + (on ? ' active' : '') + '" role="tab" aria-selected="' + on + '" data-act="admin-tab" data-v="' + v[0] + '">' + L(v[1]) +
+          (nAl ? ' <span class="count alert adm-tab-n" title="' + esc(L('การแจ้งเตือนเรื่องสิทธิ์ ({n})', { n: nAl })) + '">' + nAl + '</span>' : '') + '</button>';
       });
       h += '</div>';
     }
@@ -6038,7 +6040,9 @@
     'report.create': 'ได้สร้างรายงาน', 'report.delete': 'ได้ลบรายงาน', 'report.share': 'ได้เปลี่ยนการแชร์รายงาน',
     'files.migrate': 'ได้ย้ายไฟล์แนบออกจากไฟล์ข้อมูล',
     /* จัดการองค์กร — คีย์ที่เคยขึ้นเป็นรหัสดิบ */
-    'user.manager': 'ได้ตั้งหัวหน้าของ', 'user.rename': 'ได้แก้ชื่อที่แสดงเป็น', 'system.restore': 'ได้กู้คืนข้อมูลจากสำรองอัตโนมัติ'
+    'user.manager': 'ได้ตั้งหัวหน้าของ', 'user.rename': 'ได้แก้ชื่อที่แสดงเป็น', 'system.restore': 'ได้กู้คืนข้อมูลจากสำรองอัตโนมัติ',
+    'project.owner': 'ได้เปลี่ยนเจ้าของโปรเจกต์', 'team.role': 'ได้เปลี่ยนบทบาทในทีม', 'team.request': 'ได้ตอบคำขอเข้าทีม',
+    'user.admin-recover': 'ถูกตั้งเป็นผู้ดูแลระบบอัตโนมัติ (กู้ระบบ)', 'perm.revert': 'ได้ย้อนการเปลี่ยนสิทธิ์ของ', 'perm.dismiss': 'ได้รับทราบการเปลี่ยนสิทธิ์ของ'
   };
   function auditText(a) { return AUDIT_TEXT[a] || a; }
 
@@ -6278,7 +6282,7 @@
     if (typeof global.Render.adminSecurityExt === 'function') h += global.Render.adminSecurityExt() || '';
 
     /* การแจ้งเตือนเรื่องสิทธิ์ (store.js ของอีกสาขา) — แสดงเมื่อมีฟังก์ชันเท่านั้น */
-    if (typeof S.permAlerts === 'function') h += permAlertsSection();
+    if (typeof S.permAlerts === 'function') h += permAlertsSection();       // ไว้ใต้ค่าเริ่มต้น — เห็นก่อนวิธีตั้ง SharePoint
 
     h += '<section class="admin-sec" id="admSp">' + admHead(L('วิธีตั้งสิทธิ์อ่านอย่างเดียวบน SharePoint'));
     h += '<div class="admin-note admin-note-info">' + I('shield', 16) + '<div>' +
@@ -6289,21 +6293,82 @@
       '<li>' + esc(L('การเพิ่มหรือลบสมาชิกใน Orbit ไม่ได้ให้หรือถอนสิทธิ์บน SharePoint ต้องทำคู่กันเสมอ')) + '</li></ol></div></div>';
     return h + '</section>';
   }
+  /* การแจ้งเตือนเรื่องสิทธิ์ (สาขาสิทธิ์ผู้ดูแล: store.permAlerts) — การเปลี่ยนสิทธิ์ที่มากับไฟล์กลางโดยไม่มีบันทึกผู้ดูแลรองรับ
+   * แต่ละรายการเป็นประโยคภาษาคน + ย้อนกลับ / ไม่ต้องทำอะไร (audit.delete กับ admin.recover ย้อนไม่ได้ มีแค่ "ไม่ต้องทำอะไร") */
+  var PERM_TEXT = {
+    'user.role': '{name}: บทบาทในองค์กรถูกเปลี่ยนจาก {from} เป็น {to}',
+    'user.active': '{name}: บัญชีถูก{to}',
+    'user.new': 'มีคนถูกเพิ่มเข้าองค์กร: {name}',
+    'user.readd': '{name} ที่เคยถูกลบ กลับเข้ามาในองค์กร',
+    'user.remove': '{name} ถูกลบออกจากองค์กร',
+    'removed.clear': '{name} ถูกเอาออกจากรายชื่อคนที่ถูกลบ (ล็อกอินกลับเข้ามาได้อีก)',
+    'pm.add': 'ได้สิทธิ์ในโปรเจกต์: {name} ({to})',
+    'pm.change': 'สิทธิ์ในโปรเจกต์เปลี่ยน: {name} จาก {from} เป็น {to}',
+    'pm.remove': 'ถูกถอดสิทธิ์ในโปรเจกต์: {name} (เดิม {from})',
+    'project.owner': 'เจ้าของโปรเจกต์ {name} เปลี่ยนจาก {from} เป็น {to}',
+    'project.locked': 'โปรเจกต์ {name} ถูก{to}',
+    'project.visibility': 'การมองเห็นโปรเจกต์ {name} เปลี่ยนจาก {from} เป็น {to}',
+    'project.teams': 'การแชร์โปรเจกต์ให้ทีมเปลี่ยน: {name} ({from} → {to})',
+    'team.add': 'ถูกเพิ่มเข้าทีม: {name} ({to})',
+    'team.remove': 'ถูกถอดออกจากทีม: {name}',
+    'team.role': 'บทบาทในทีมเปลี่ยน: {name} จาก {from} เป็น {to}',
+    'audit.delete': 'บันทึกการทำงาน {name} รายการถูกลบจากไฟล์กลาง (Orbit คืนให้แล้ว)',
+    'admin.recover': '{name} ถูกตั้งเป็นผู้ดูแลระบบอัตโนมัติ เพราะในข้อมูลไม่มีผู้ดูแลที่ใช้งานอยู่'
+  };
+  var NO_REVERT = { 'audit.delete': true, 'admin.recover': true };
+  var PERM_KIND = {
+    'user.role': 'บทบาทในองค์กร', 'user.active': 'การเปิด/ปิดบัญชี', 'user.new': 'การเพิ่มคน', 'user.readd': 'การเพิ่มคนที่เคยถูกลบกลับ',
+    'user.remove': 'การลบคน', 'removed.clear': 'รายชื่อคนที่ถูกลบ', 'pm.add': 'การเพิ่มสิทธิ์ในโปรเจกต์', 'pm.change': 'การเปลี่ยนสิทธิ์ในโปรเจกต์',
+    'pm.remove': 'การถอดสิทธิ์ในโปรเจกต์', 'project.owner': 'เจ้าของโปรเจกต์', 'project.locked': 'การล็อกโปรเจกต์', 'project.visibility': 'การมองเห็นโปรเจกต์',
+    'project.teams': 'การแชร์โปรเจกต์ให้ทีม', 'team.add': 'การเพิ่มเข้าทีม', 'team.remove': 'การถอดออกจากทีม', 'team.role': 'บทบาทในทีม',
+    'audit.delete': 'บันทึกการทำงานที่ถูกลบ', 'admin.recover': 'การกู้ผู้ดูแลระบบ'
+  };
+  /** ค่าเดิม/ค่าใหม่ของการแจ้งเตือนเป็นคำที่คนอ่านออก (รหัสบทบาท/สิทธิ์/ผู้ใช้ -> ชื่อ) */
+  function permVal(kind, v, isTo) {
+    if (kind === 'user.active') return v ? L('เปิดใช้งาน') : L('ปิดใช้งาน');
+    if (kind === 'project.locked') return v ? L('ล็อก') : L('ปลดล็อก');
+    if (v == null || v === '') return isTo ? L('ไม่มี') : '—';
+    if (kind === 'user.role' || kind === 'admin.recover') return roleLabel(v);
+    if (/^pm\./.test(kind) || kind === 'project.teams') {
+      var ax = S.PROJECT_ACCESS.filter(function (x) { return x.id === v; })[0];
+      return ax ? L(ax.label) : String(v);
+    }
+    if (kind === 'team.role' || kind === 'team.add' || kind === 'team.remove') return v === 'admin' ? L('ผู้ดูแลทีม') : L('สมาชิก');
+    if (kind === 'project.visibility') return v === 'private' ? L('ปิด (เฉพาะคนที่เชิญ)') : L('เปิดให้ทั้งองค์กร');
+    if (kind === 'project.owner') { var ou = S.user(v); return ou ? ou.name : String(v); }
+    return typeof v === 'object' ? (v.name || v.email || '—') : String(v);
+  }
+  function permAlertText(a) {
+    var k = PERM_TEXT[a.kind];
+    if (!k) return L('การเปลี่ยนสิทธิ์: {name}', { name: a.name || a.ref || '' });
+    return L(k, { name: a.name || a.ref || '', from: permVal(a.kind, a.from, false), to: permVal(a.kind, a.to, true) });
+  }
+  function permAlertCount() {
+    if (typeof S.permAlerts !== 'function') return 0;
+    try { return (S.permAlerts({ open: true }) || []).length; } catch (e) { return 0; }
+  }
   function permAlertsSection() {
-    var list = [];
-    try { list = S.permAlerts() || []; } catch (e) { list = []; }
+    var list = [], all = [];
+    try { list = S.permAlerts({ open: true }) || []; all = S.permAlerts() || []; } catch (e) { list = []; all = []; }
     var h = '<section class="admin-sec" id="admPermAlerts">' + admHead(esc(L('การแจ้งเตือนเรื่องสิทธิ์ ({n})', { n: list.length })));
-    if (!list.length) return h + '<div class="admin-empty">' + L('ยังไม่มีการแจ้งเตือนเรื่องสิทธิ์') + '</div></section>';
-    h += '<ul class="audit adm-alerts">';
-    list.slice(0, 50).forEach(function (a) {
-      var who = S.user(a.actorId || a.userId || a.by);
-      var txt = a.key ? L(a.key, a.params || undefined) : (a.text || a.detail || a.action || '');
-      h += '<li><span class="ico security">' + I('shield', 14) + '</span><div>' + (who ? '<b>' + esc(who.name) + '</b> ' : '') + esc(txt) +
-        (a.at ? '<em title="' + esc(fmtExact(a.at)) + '">' + esc(fmtWhen(a.at)) + '</em>' : '') + '</div>' +
-        (typeof S.revertPermAlert === 'function' && a.id && !a.reverted ? '<button class="btn btn-sm" data-act="perm-alert-revert" data-id="' + esc(a.id) + '">' +
-          L('ย้อนการเปลี่ยนแปลง') + '</button>' : '') + '</li>';
-    });
-    return h + '</ul></section>';
+    h += '<p class="prj-note">' + I('shield', 13) + ' ' + esc(L('การเปลี่ยนสิทธิ์ที่มาจากไฟล์กลางโดยไม่มีผู้ดูแลเป็นคนทำ ตรวจแล้วกดย้อนกลับได้')) + '</p>';
+    if (!list.length) {
+      h += '<div class="admin-empty">' + L('ไม่มีการแจ้งเตือนที่ต้องตรวจ') + '</div>';
+    } else {
+      h += '<ul class="audit adm-alerts">';
+      list.slice(0, 50).forEach(function (a) {
+        h += '<li><span class="ico security">' + I('shield', 14) + '</span><div><span class="adm-al-t">' + esc(permAlertText(a)) + '</span>' +
+          '<em' + (a.at ? ' title="' + esc(fmtExact(a.at)) + '"' : '') + '>' + esc((a.at ? fmtWhen(a.at) : '') + (a.by ? ' · ' + L('มากับไฟล์ที่ส่งโดย {w}', { w: a.by }) : '')) + '</em>' +
+          '<span class="adm-al-acts">' +
+          (!NO_REVERT[a.kind] && typeof S.revertPermAlert === 'function' ? '<button class="btn btn-sm" data-act="perm-alert-revert" data-id="' + esc(a.id) + '">' + I('repeat', 13) + ' ' + L('ย้อนกลับ') + '</button>' : '') +
+          (typeof S.dismissPermAlert === 'function' ? '<button class="btn btn-sm btn-ghost" data-act="perm-alert-dismiss" data-id="' + esc(a.id) + '">' + L('ไม่ต้องทำอะไร') + '</button>' : '') +
+          '</span></div></li>';
+      });
+      h += '</ul>';
+    }
+    var done = all.length - list.length;
+    if (done > 0) h += '<div class="audit-more">' + esc(L('ตรวจแล้ว {n} รายการ (ดูได้ในบันทึกการทำงาน)', { n: done })) + '</div>';
+    return h + '</section>';
   }
 
   /* ---------- แท็บข้อมูลและสำรอง (ย้ายมาจาก ตั้งค่า → ข้อมูลและสำรอง) ---------- */
@@ -6368,6 +6433,9 @@
       if (p.v) p.v = roleLabel(p.v);
       if (p.role) p.role = roleLabel(p.role);
     }
+    if (p && r.action === 'team.role' && p.v) p = Object.assign({}, p, { v: p.v === 'admin' ? L('ผู้ดูแลทีม') : L('สมาชิก') });
+    /* ย้อน/รับทราบการเปลี่ยนสิทธิ์ — ชนิด (pm.add …) เป็นคำ */
+    if (p && (r.action === 'perm.revert' || r.action === 'perm.dismiss') && p.k) p = Object.assign({}, p, { k: L(PERM_KIND[p.k] || p.k) });
     return p ? L(r.detail, labelParams(r.detail, p)) : localizeIso(L(r.detail));
   }
   function adminAudit(f) {

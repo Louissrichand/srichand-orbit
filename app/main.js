@@ -9372,7 +9372,7 @@
       'export', 'copy-backup', 'copy-dump',
       /* จัดการองค์กร — รายชื่อทั้งองค์กรออกไปเป็นไฟล์ และการแก้หลายคนพร้อมกัน */
       'members-csv', 'restore-user', 'set-manager', 'fix-user-name', 'adm-mgr-pick',
-      'adm-bulk-mgr', 'adm-bulk-role', 'adm-bulk-role-set', 'adm-bulk-team', 'adm-bulk-team-pick', 'perm-alert-revert'
+      'adm-bulk-mgr', 'adm-bulk-role', 'adm-bulk-role-set', 'adm-bulk-team', 'adm-bulk-team-pick', 'perm-alert-revert', 'perm-alert-dismiss'
     ]);
     put('structure', [
       'new-project', 'create-project', 'edit-project', 'save-project', 'dup-project', 'dup-project-go',
@@ -13676,7 +13676,7 @@
       case 'adm-row-menu': {
         var rmU = S.user(id);
         if (!rmU) break;
-        var rmMe = rmU.id === S.db.currentUserId, rmLast = rmU.role === 'admin' && S.adminCount() <= 1;
+        var rmMe = rmU.id === S.db.currentUserId, rmLast = S.isLastActiveAdmin ? S.isLastActiveAdmin(id) : (rmU.role === 'admin' && S.adminCount() <= 1);
         var rmOpen = S.openTasksOf(id).length, rmE = R.esc(id);
         var mh = '<button data-act="fix-user-name" data-id="' + rmE + '">' + I('pencil', 14) + '<span class="grow">' + L('แก้ชื่อ') + '</span></button>' +
           '<button data-act="set-manager" data-id="' + rmE + '">' + I('users', 14) + '<span class="grow">' + L('ตั้งหัวหน้า') + '</span></button>';
@@ -13761,7 +13761,12 @@
         break;
       }
       case 'perm-alert-revert':
-        if (typeof S.revertPermAlert === 'function' && S.revertPermAlert(id)) { renderAll(); toast(L('ย้อนการเปลี่ยนแปลงแล้ว')); }
+        if (typeof S.revertPermAlert !== 'function') break;
+        if (S.revertPermAlert(id)) { renderAll(); toast(L('ย้อนการเปลี่ยนสิทธิ์แล้ว'), L('ย้อนกลับ'), 'undo'); }
+        else toast(L('ย้อนรายการนี้ไม่ได้ (ข้อมูลเปลี่ยนไปแล้ว) กด “ไม่ต้องทำอะไร” ถ้าตรวจแล้ว'));
+        break;
+      case 'perm-alert-dismiss':
+        if (typeof S.dismissPermAlert === 'function' && S.dismissPermAlert(id)) { renderAll(); toast(L('รับทราบแล้ว'), L('ย้อนกลับ'), 'undo'); }
         break;
       case 'pick-role': {
         if (popIsOpenFor(el)) { closePops(); break; }

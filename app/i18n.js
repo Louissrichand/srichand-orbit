@@ -9,6 +9,32 @@
   'use strict';
 
   var EN = {
+    // จัดการองค์กร — การแจ้งเตือนเรื่องสิทธิ์
+    'ย้อนการเปลี่ยนสิทธิ์แล้ว': 'Permission change reverted', 'รับทราบแล้ว': 'Acknowledged',
+    'ย้อนรายการนี้ไม่ได้ (ข้อมูลเปลี่ยนไปแล้ว) กด “ไม่ต้องทำอะไร” ถ้าตรวจแล้ว': 'This one cannot be reverted (the data has changed since). Use “No action needed” once checked',
+    'ได้เปลี่ยนเจ้าของโปรเจกต์': 'changed the project owner of', 'ได้เปลี่ยนบทบาทในทีม': 'changed a team role in', 'ได้ตอบคำขอเข้าทีม': 'answered a join request for',
+    'ถูกตั้งเป็นผู้ดูแลระบบอัตโนมัติ (กู้ระบบ)': 'was made admin automatically (recovery)', 'ได้ย้อนการเปลี่ยนสิทธิ์ของ': 'reverted a permission change for',
+    'ได้รับทราบการเปลี่ยนสิทธิ์ของ': 'acknowledged a permission change for',
+    '{name}: บทบาทในองค์กรถูกเปลี่ยนจาก {from} เป็น {to}': '{name}: organization role changed from {from} to {to}',
+    '{name}: บัญชีถูก{to}': '{name}: account {to}', 'มีคนถูกเพิ่มเข้าองค์กร: {name}': 'Someone was added to the organization: {name}',
+    '{name} ที่เคยถูกลบ กลับเข้ามาในองค์กร': '{name}, who had been removed, is back in the organization', '{name} ถูกลบออกจากองค์กร': '{name} was removed from the organization',
+    '{name} ถูกเอาออกจากรายชื่อคนที่ถูกลบ (ล็อกอินกลับเข้ามาได้อีก)': '{name} was taken off the removed list (can sign in again)',
+    'ได้สิทธิ์ในโปรเจกต์: {name} ({to})': 'Got project access: {name} ({to})', 'สิทธิ์ในโปรเจกต์เปลี่ยน: {name} จาก {from} เป็น {to}': 'Project access changed: {name} from {from} to {to}',
+    'ถูกถอดสิทธิ์ในโปรเจกต์: {name} (เดิม {from})': 'Project access removed: {name} (was {from})', 'เจ้าของโปรเจกต์ {name} เปลี่ยนจาก {from} เป็น {to}': 'Owner of {name} changed from {from} to {to}',
+    'โปรเจกต์ {name} ถูก{to}': 'Project {name} was {to}', 'การมองเห็นโปรเจกต์ {name} เปลี่ยนจาก {from} เป็น {to}': 'Visibility of {name} changed from {from} to {to}',
+    'การแชร์โปรเจกต์ให้ทีมเปลี่ยน: {name} ({from} → {to})': 'Team sharing changed: {name} ({from} → {to})', 'ถูกเพิ่มเข้าทีม: {name} ({to})': 'Added to a team: {name} ({to})',
+    'ถูกถอดออกจากทีม: {name}': 'Removed from a team: {name}', 'บทบาทในทีมเปลี่ยน: {name} จาก {from} เป็น {to}': 'Team role changed: {name} from {from} to {to}',
+    'บันทึกการทำงาน {name} รายการถูกลบจากไฟล์กลาง (Orbit คืนให้แล้ว)': '{name} audit entries were deleted from the shared file (Orbit restored them)',
+    '{name} ถูกตั้งเป็นผู้ดูแลระบบอัตโนมัติ เพราะในข้อมูลไม่มีผู้ดูแลที่ใช้งานอยู่': '{name} was made admin automatically because the data had no active admin',
+    'การเปิด/ปิดบัญชี': 'account activation', 'การเพิ่มคน': 'adding a person', 'การเพิ่มคนที่เคยถูกลบกลับ': 're-adding a removed person', 'การลบคน': 'removing a person',
+    'รายชื่อคนที่ถูกลบ': 'removed list', 'การเพิ่มสิทธิ์ในโปรเจกต์': 'project access added', 'การเปลี่ยนสิทธิ์ในโปรเจกต์': 'project access changed',
+    'การถอดสิทธิ์ในโปรเจกต์': 'project access removed', 'การล็อกโปรเจกต์': 'project lock', 'การมองเห็นโปรเจกต์': 'project visibility',
+    'การแชร์โปรเจกต์ให้ทีม': 'team sharing', 'การเพิ่มเข้าทีม': 'added to team', 'การถอดออกจากทีม': 'removed from team', 'บทบาทในทีม': 'team role',
+    'บันทึกการทำงานที่ถูกลบ': 'deleted audit entries', 'การกู้ผู้ดูแลระบบ': 'admin recovery', 'เปิดใช้งาน': 'activated', 'ล็อก': 'locked',
+    'การเปลี่ยนสิทธิ์: {name}': 'Permission change: {name}',
+    'การเปลี่ยนสิทธิ์ที่มาจากไฟล์กลางโดยไม่มีผู้ดูแลเป็นคนทำ ตรวจแล้วกดย้อนกลับได้': 'Permission changes that arrived in the shared file without an admin making them. Check them and revert if needed',
+    'ไม่มีการแจ้งเตือนที่ต้องตรวจ': 'Nothing to review', 'มากับไฟล์ที่ส่งโดย {w}': 'came with the file saved by {w}', 'ไม่ต้องทำอะไร': 'No action needed',
+    'ตรวจแล้ว {n} รายการ (ดูได้ในบันทึกการทำงาน)': '{n} already reviewed (see the audit log)',
     // จัดการองค์กร (Admin console)
     'จัดการองค์กร': 'Admin console', 'จัดการใน จัดการองค์กร': 'Manage in Admin console',
     'สิทธิ์และความปลอดภัย': 'Permissions & security', 'ใช้งาน': 'Active', 'ผู้ชม': 'Viewer',
