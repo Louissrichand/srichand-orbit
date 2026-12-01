@@ -93,7 +93,8 @@
     'หรืออัปโหลดไฟล์ CSV (คอลัมน์เดียวกัน)': 'Or upload a CSV file (same columns)', 'บทบาทเริ่มต้น (ใช้กับบรรทัดที่ไม่ได้ระบุบทบาท)': 'Default role (for lines without a role)',
     'ตรวจก่อนเพิ่ม': 'Review', 'ตรวจก่อนเพิ่มสมาชิก': 'Review before adding', 'จะเพิ่ม {n} คน': 'Will add {n} people', 'จะสร้างทีมใหม่: {t}': 'Will create new teams: {t}',
     'อ่านบทบาทไม่ออก {n} บรรทัด ใช้บทบาทเริ่มต้นแทน': 'Could not read the role on {n} lines — using the default role', 'บรรทัด {l} “{t}”': 'line {l} “{t}”',
-    'ข้าม (มีอยู่แล้วหรืออีเมลไม่ถูกต้อง) {n} รายการ': 'Skipped (already exists or invalid email): {n}', 'เพิ่มสมาชิก {n} คน': 'Add {n} members',
+    'ข้าม (มีอยู่แล้วหรืออีเมลไม่ถูกต้อง) {n} รายการ': 'Skipped (already exists or invalid email): {n}',
+    'ข้าม (มีอยู่แล้ว ซ้ำในรายการ หรืออีเมลไม่ถูกต้อง) {n} รายการ': 'Skipped (already exists, duplicate in the list, or invalid email): {n}', 'เพิ่มสมาชิก {n} คน': 'Add {n} members',
     'ตั้งหัวหน้า {n} คน': 'Manager set for {n}', 'ไม่พบอีเมลหัวหน้า {n} รายการ': 'Manager email not found: {n}',
     'ไม่ได้ตั้งหัวหน้า {n} รายการ — ผู้ชม บุคคลภายนอก หรือบัญชีที่ปิดเป็นหัวหน้าไม่ได้': 'Manager not set for {n} — viewers, guests and deactivated accounts can’t be managers',
     // Customize

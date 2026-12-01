@@ -142,21 +142,32 @@
       return r ? r.value : 'member';
     }
     /** หน้าตรวจก่อนเพิ่ม */
+    /** แถวที่จะถูกข้าม: มีอยู่แล้ว/อีเมลผิด หรืออีเมลซ้ำกับบรรทัดก่อนหน้าในไฟล์เดียวกัน (ตรงกับที่ Store.bulkAddUsers ข้ามจริง) */
+    function skipRows(rows) {
+      var seen = {}, out = [];
+      rows.forEach(function (r) {
+        var k = String(r.email || '').trim().toLowerCase();
+        if (S.emailProblem(r.email)) out.push(r);
+        else if (seen[k]) out.push(r);
+        else seen[k] = true;
+      });
+      return out;
+    }
     function previewModal(d) {
-      var skip = d.rows.filter(function (r) { return !!S.emailProblem(r.email); });
+      var skip = skipRows(d.rows);
       var addN = d.rows.length - skip.length;
       var h = '<h2>' + esc(L('ตรวจก่อนเพิ่มสมาชิก')) + '</h2><ul class="bi-sum">' +
         '<li><b>' + esc(L('จะเพิ่ม {n} คน', { n: addN })) + '</b></li>' +
         (d.newTeams.length ? '<li>' + esc(L('จะสร้างทีมใหม่: {t}', { t: d.newTeams.join(', ') })) + '</li>' : '') +
         (d.badRole.length ? '<li class="warn">' + esc(L('อ่านบทบาทไม่ออก {n} บรรทัด ใช้บทบาทเริ่มต้นแทน', { n: d.badRole.length })) + ': <em>' +
           esc(d.badRole.slice(0, 5).map(function (x) { return L('บรรทัด {l} “{t}”', { l: x.line, t: x.text }); }).join(', ')) + '</em></li>' : '') +
-        (skip.length ? '<li>' + esc(L('ข้าม (มีอยู่แล้วหรืออีเมลไม่ถูกต้อง) {n} รายการ', { n: skip.length })) + ': <em>' + esc(skip.slice(0, 6).map(function (r) { return r.email; }).join(', ')) + '</em></li>' : '') +
+        (skip.length ? '<li>' + esc(L('ข้าม (มีอยู่แล้ว ซ้ำในรายการ หรืออีเมลไม่ถูกต้อง) {n} รายการ', { n: skip.length })) + ': <em>' + esc(skip.slice(0, 6).map(function (r) { return r.email; }).join(', ')) + '</em></li>' : '') +
         '</ul>';
       if (d.rows.length) {
         h += '<div class="bi-prev"><table><thead><tr><th>' + esc(L('อีเมล')) + '</th><th>' + esc(L('ชื่อ')) + '</th><th>' + esc(L('บทบาท')) + '</th><th>' +
           esc(L('ทีม')) + '</th><th>' + esc(L('หัวหน้า')) + '</th></tr></thead><tbody>';
         d.rows.slice(0, 20).forEach(function (r) {
-          h += '<tr' + (S.emailProblem(r.email) ? ' class="is-skip"' : '') + '><td>' + esc(r.email) + '</td><td>' + esc(r.name || r.email.split('@')[0]) + '</td><td>' +
+          h += '<tr' + (skip.indexOf(r) >= 0 ? ' class="is-skip"' : '') + '><td>' + esc(r.email) + '</td><td>' + esc(r.name || r.email.split('@')[0]) + '</td><td>' +
             esc(R.roleLabel(r.role)) + '</td><td>' + esc(r.team || '—') + '</td><td>' + esc(r.managerEmail || '—') + '</td></tr>';
         });
         h += '</tbody></table>' + (d.rows.length > 20 ? '<div class="ho-more">+' + (d.rows.length - 20) + ' ' + esc(L('อื่น ๆ')) + '</div>' : '') + '</div>';
