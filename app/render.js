@@ -6388,13 +6388,25 @@
     }
     if (kind === 'team.role' || kind === 'team.add' || kind === 'team.remove') return v === 'admin' ? L('ผู้ดูแลทีม') : L('สมาชิก');
     if (kind === 'project.visibility') return v === 'private' ? L('ปิด (เฉพาะคนที่เชิญ)') : L('เปิดให้ทั้งองค์กร');
-    if (kind === 'project.owner') { var ou = S.user(v); return ou ? ou.name : String(v); }
+    if (kind === 'project.owner') return permWho(v);
     return typeof v === 'object' ? (v.name || v.email || '—') : String(v);
+  }
+  /** รหัสคน (u_…) ในข้อความการแจ้งเตือน → ชื่อ · คนที่ไม่อยู่ในข้อมูลแล้วเป็นคำ ไม่โชว์รหัสดิบ (ชื่อที่จดไว้แบบ "คน · โปรเจกต์" แยกทีละส่วน) */
+  function permWho(s) {
+    return String(s == null ? '' : s).split(' · ').map(function (part) {
+      if (!/^u_[A-Za-z0-9_-]+$/.test(part)) return part;
+      var u = S.user(part);
+      return u ? u.name : L('ผู้ใช้ที่ไม่อยู่ในรายชื่อ');
+    }).join(' · ');
+  }
+  function permAlertName(a) {
+    var obj = (a.from && typeof a.from === 'object') ? a.from : (a.to && typeof a.to === 'object') ? a.to : null;
+    return permWho(a.name || (obj && (obj.name || obj.email)) || a.ref || '');
   }
   function permAlertText(a) {
     var k = PERM_TEXT[a.kind];
-    if (!k) return L('การเปลี่ยนสิทธิ์: {name}', { name: a.name || a.ref || '' });
-    return L(k, { name: a.name || a.ref || '', from: permVal(a.kind, a.from, false), to: permVal(a.kind, a.to, true) });
+    if (!k) return L('การเปลี่ยนสิทธิ์: {name}', { name: permAlertName(a) });
+    return L(k, { name: permAlertName(a), from: permVal(a.kind, a.from, false), to: permVal(a.kind, a.to, true) });
   }
   function permAlertCount() {
     if (typeof S.permAlerts !== 'function') return 0;
@@ -6411,7 +6423,7 @@
       h += '<ul class="audit adm-alerts">';
       list.slice(0, 50).forEach(function (a) {
         h += '<li><span class="ico security">' + I('shield', 14) + '</span><div><span class="adm-al-t">' + esc(permAlertText(a)) + '</span>' +
-          '<em' + (a.at ? ' title="' + esc(fmtExact(a.at)) + '"' : '') + '>' + esc((a.at ? fmtWhen(a.at) : '') + (a.by ? ' · ' + L('มากับไฟล์ที่ส่งโดย {w}', { w: a.by }) : '')) + '</em>' +
+          '<em' + (a.at ? ' title="' + esc(fmtExact(a.at)) + '"' : '') + '>' + esc((a.at ? fmtWhen(a.at) : '') + (a.by ? ' · ' + L('มากับไฟล์ที่ส่งโดย {w}', { w: permWho(a.by) }) : '')) + '</em>' +
           '<span class="adm-al-acts">' +
           (!NO_REVERT[a.kind] && typeof S.revertPermAlert === 'function' ? '<button class="btn btn-sm" data-act="perm-alert-revert" data-id="' + esc(a.id) + '">' + I('repeat', 13) + ' ' + L('ย้อนกลับ') + '</button>' : '') +
           (typeof S.dismissPermAlert === 'function' ? '<button class="btn btn-sm btn-ghost" data-act="perm-alert-dismiss" data-id="' + esc(a.id) + '">' + L('ไม่ต้องทำอะไร') + '</button>' : '') +
