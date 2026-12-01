@@ -585,6 +585,25 @@
     check('arbitrary external image dropped', ids.indexOf('im3') < 0);
   });
 
+  /* ---------- ตรวจรอบ 2 D10 คนที่ผู้ดูแลลบ ล็อกอินกลับมาเองไม่ได้ ---------- */
+  add('D10', async function () {
+    var d = orgDoc();
+    d.users = d.users.filter(function (u) { return u.id !== 'u_me'; });
+    d.users[0].role = 'admin';
+    d.removedUsers = [{ id: 'u_me', kind: 'removed', name: 'ฉัน', email: 'you@example.com', at: new Date().toISOString(), by: d.users[0].id }];
+    var err = null;
+    Y.stop();
+    S.wipeLocal();
+    FC.reset(); install(); FC.seed(d);
+    var srv = FC.item.text;
+    try { await Y.start(); } catch (e) { err = e; }
+    await settle();
+    check('start refused for removed account', !!err && /นำออกจาก Orbit/.test(err.message), err && err.message);
+    check('not recreated on server', FC.item.text === srv);
+    check('back to local mode', Y.state.mode === 'local');
+    check('org copy wiped locally', !S.db.users.some(function (u) { return u.id === d.users[0].id && !u.sample; }));
+  });
+
   async function run(ids) {
     results.length = 0;
     ids = ids || order;

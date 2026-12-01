@@ -175,6 +175,14 @@
         return C.push(ej).then(function () { setBase(ej, C.eTag); clearPending(); });
       });
     }).then(function () {
+      /* ตรวจรอบ 2 D10 — ผู้ดูแลลบบัญชีนี้ออกจาก Orbit แล้ว: ไม่สร้างกลับ ไม่ส่งอะไรขึ้น ล้างสำเนาองค์กรในเครื่อง */
+      var gone = A.profile();
+      if (gone && S.isRemovedUser && S.isRemovedUser(gone.id)) {
+        clearPending(); base = null;
+        if (S.kv) S.kv.del('base');
+        S.wipeLocal();
+        throw new Error(REMOVED_MSG);
+      }
       S.setRemoteSave(schedulePush);
       var p = A.profile();
       if (p) {
@@ -209,6 +217,8 @@
       throw wrapped;
     });
   }
+
+  var REMOVED_MSG = 'บัญชีนี้ถูกผู้ดูแลระบบนำออกจาก Orbit แล้ว ถ้าต้องใช้งานต่อ กรุณาติดต่อผู้ดูแลระบบให้เพิ่มกลับ';
 
   function describe(e) {
     if (!e) return 'ไม่ทราบสาเหตุ';

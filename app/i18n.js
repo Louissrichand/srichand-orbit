@@ -610,6 +610,7 @@
     'เข้าสู่ระบบไม่สำเร็จ': 'Sign-in failed',
     'เริ่มระบบเข้าสู่ระบบไม่สำเร็จ': 'Could not start sign-in',
     'เข้าถึงที่เก็บข้อมูลส่วนกลางไม่ได้': 'Could not reach the shared storage',
+    'บัญชีนี้ถูกผู้ดูแลระบบนำออกจาก Orbit แล้ว ถ้าต้องใช้งานต่อ กรุณาติดต่อผู้ดูแลระบบให้เพิ่มกลับ': 'This account was removed from Orbit by an administrator. Ask an administrator to add you back if you still need access.',
     'บัญชีนี้ไม่มีสิทธิ์เข้าถึงที่เก็บข้อมูล': 'This account cannot access the storage location',
     'ไม่พบไซต์หรือโฟลเดอร์ที่ตั้งค่าไว้': 'The configured site or folder was not found',
     'สิทธิ์หมดอายุ ลองเข้าสู่ระบบใหม่': 'Your session expired — please sign in again',

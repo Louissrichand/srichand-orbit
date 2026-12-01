@@ -1835,7 +1835,8 @@
     db.users.forEach(function (u) { i.user[u.id] = u; });
     /* QA-D — ผู้ใช้ตัวอย่างที่ล้างออกแล้ว: ความเห็น/ประวัติเก่ายังอ่านออกว่าใครทำ */
     (db.removedUsers || []).forEach(function (r) {
-      if (!i.user[r.id]) i.user[r.id] = { id: r.id, name: L('ผู้ใช้ตัวอย่าง (ลบแล้ว)'), email: '', color: '#9ca0a8',
+      /* D10 — คนจริงที่ผู้ดูแลลบ: ชื่อเดิม + (ลบแล้ว) */
+      if (!i.user[r.id]) i.user[r.id] = { id: r.id, name: r.kind === 'removed' && r.name ? r.name + ' ' + L('(ลบแล้ว)') : L('ผู้ใช้ตัวอย่าง (ลบแล้ว)'), email: '', color: '#9ca0a8',
         role: null, active: false, removed: true };
     });
     /* 4a — สมาชิกทีม { teamId: { userId: 'admin'|'member' } } ใช้คำนวณสิทธิ์ที่ได้ผ่านทีม */
@@ -6978,7 +6979,7 @@
     if (!adminOnly()) return null;
     var id = attrs.id || uid('u');
     var existing = user(id);
-    if (existing) return existing;          // เลือกคนเดิมซ้ำ ไม่ต้องเพิ่มอีก
+    if (existing && !existing.removed) return existing;          // เลือกคนเดิมซ้ำ ไม่ต้องเพิ่มอีก
     if (emailProblem(attrs.email, id)) return null;   // Sprint 1B — ด่านสุดท้าย หน้าจอเตือนก่อนแล้ว
     attrs.email = String(attrs.email || '').trim();
     var u = {
@@ -6988,6 +6989,11 @@
       lastSeenAt: null
     };
     snapshot('เพิ่มสมาชิก');
+    /* D10 — ผู้ดูแลเพิ่มคนที่เคยลบกลับมา (รหัสเดิมหรืออีเมลเดิม) = ยกเลิกการห้ามเข้า */
+    var em = attrs.email.toLowerCase();
+    if (db.removedUsers) db.removedUsers = db.removedUsers.filter(function (r) {
+      return !(r && r.kind === 'removed' && (r.id === id || (em && String(r.email || '').toLowerCase() === em)));
+    });
     db.users.push(u);
     audit("user.add", u.name, '{email} · บทบาท {role}', { email: u.email, role: u.role });
     commit();
@@ -7001,13 +7007,12 @@
     if (!u) return false;
     if (u.role === 'admin' && adminCount() <= 1) return false;   // ต้องเหลือผู้ดูแลไว้เสมอ
     snapshot('ลบสมาชิก');
-    db.tasks.forEach(function (t) {
-      if (t.assigneeId === id) t.assigneeId = null;
-      t.followers = t.followers.filter(function (f) { return f !== id; });
-      t.likes = t.likes.filter(function (f) { return f !== id; });
-    });
-    db.notifications = db.notifications.filter(function (n) { return n.userId !== id; });
-    if (db.personal) delete db.personal[id];
+    /* ตรวจรอบ 2 D10 — เดิมล้างแค่ผู้รับผิดชอบ ผู้ติดตาม ไลก์ การแจ้งเตือน และข้อมูลส่วนตัว
+     * สิทธิ์ในโปรเจกต์ (projectMembers) สมาชิกทีม ผู้อนุมัติ เจ้าของ ฯลฯ ยังค้าง และล็อกอินกลับมาด้วยรหัสเดิม (u_+oid) ได้สิทธิ์คืนทันที
+     * ตอนนี้ล้างทุกที่ (scrubUserRefs) และจดลง removedUsers — ตัวซิงก์ไม่ยอมให้รหัสนี้เข้าอีกจนกว่าผู้ดูแลจะเพิ่มกลับ */
+    scrubUserRefs(db, (function () { var o = {}; o[id] = true; return o; })(), db.currentUserId);
+    db.removedUsers = (db.removedUsers || []).filter(function (r) { return r && r.id !== id; });
+    db.removedUsers.push({ id: id, kind: 'removed', name: u.name || '', email: u.email || '', at: new Date().toISOString(), by: db.currentUserId });
     db.users = db.users.filter(function (x) { return x.id !== id; });
     audit("user.remove", u.name, u.email);
     commit();
@@ -7851,6 +7856,69 @@
   }
 
   /** ล้างข้อมูลตัวอย่างจากตอนเริ่มระบบ (ผู้ดูแลเท่านั้น · ย้อนกลับครั้งเดียว · มีบันทึกผู้ดูแล) */
+  /* ตรวจรอบ 2 D10 — ถอดคนออกจากทุกที่ที่อ้างถึงด้วยรหัส ใช้ร่วมกันระหว่างลบสมาชิกกับล้างข้อมูลตัวอย่าง
+   * ids = { userId: true } · heir = คนที่รับเป็นเจ้าของแทน (โปรเจกต์ พอร์ตโฟลิโอ เป้าหมาย)
+   * ไม่แตะประวัติ (stories.actorId, audit, timeEntries) — ยังต้องอ่านออกว่าใครทำ (index ใส่ชื่อจาก removedUsers)
+   * ไม่แตะอัตโนมัติ — ตัวตรวจ (autoProblem) ขึ้นป้าย "คนที่เลือกไม่อยู่แล้ว" ให้เจ้าของแก้เอง ดีกว่าแก้เงียบ ๆ
+   * คืนจำนวนจุดที่แก้ */
+  function scrubUserRefs(d, ids, heir) {
+    var n = 0;
+    function not(id) { return !ids[id]; }
+    function keep(list, pick) {
+      if (!Array.isArray(list)) return list;
+      var out = list.filter(function (x) { return not(pick ? pick(x) : x); });
+      n += list.length - out.length;
+      return out;
+    }
+    var personF = {};
+    (d.projects || []).forEach(function (p) { (p.fields || []).forEach(function (f) { if (f.type === 'person') personF[f.id] = true; }); });
+    (d.fieldLib || []).forEach(function (f) { if (f.type === 'person') personF[f.id] = true; });
+    (d.tasks || []).forEach(function (t) {
+      if (ids[t.assigneeId]) { t.assigneeId = null; t.assignedAt = null; t.assignedBy = null; n++; }
+      if (ids[t.assignedBy]) { t.assignedBy = null; n++; }
+      t.followers = keep(t.followers || []);
+      t.likes = keep(t.likes || []);
+      if (t.approvers) {
+        t.approvers = keep(t.approvers);
+        if (t.approvers.length < 2) t.approvers = null;
+      }
+      if (t.approvalVotes) Object.keys(t.approvalVotes).forEach(function (k) { if (ids[k]) { delete t.approvalVotes[k]; n++; } });
+    });
+    d.fieldValues = keep(d.fieldValues || [], function (v) { return personF[v.fieldId] && typeof v.value === 'string' ? v.value : null; });
+    (d.fieldValues || []).forEach(function (v) { if (personF[v.fieldId] && Array.isArray(v.value)) v.value = keep(v.value); });
+    d.projectMembers = keep(d.projectMembers || [], function (m) { return m.userId; });
+    (d.projects || []).forEach(function (p) {
+      if (ids[p.owner]) { p.owner = heir || null; n++; }
+      if (p.roles && typeof p.roles === 'object') Object.keys(p.roles).forEach(function (k) { if (ids[k]) { delete p.roles[k]; n++; } });
+      p.accessRequests = keep(p.accessRequests || [], function (r) { return r.userId; });
+      (p.forms || []).forEach(function (f) { if (ids[f.assignee]) { f.assignee = null; n++; } });
+    });
+    (d.portfolios || []).forEach(function (f) {
+      if (ids[f.owner]) { f.owner = heir || null; n++; }
+      if (f.members) f.members = keep(f.members, function (m) { return m && (m.u || m.userId) || m; });
+    });
+    (d.teams || []).forEach(function (t) { t.members = keep(t.members || [], function (m) { return m.u; }); });
+    (d.goals || []).forEach(function (g) {
+      if (ids[g.owner]) { g.owner = heir || null; n++; }
+      if (Array.isArray(g.members)) g.members = keep(g.members);
+    });
+    (d.projectTemplates || []).forEach(function (x) {
+      if (Array.isArray(x.editors)) x.editors = keep(x.editors);
+      if (Array.isArray(x.users)) x.users = keep(x.users);
+    });
+    (d.users || []).forEach(function (u) { if (ids[u.managerId]) { u.managerId = null; n++; } });
+    d.notifications = keep(d.notifications || [], function (x) { return x.userId; });
+    if (d.personal) Object.keys(ids).forEach(function (id) { if (d.personal[id]) { delete d.personal[id]; n++; } });
+    return n;
+  }
+
+  /** D10 — คนที่ผู้ดูแลลบออกแล้ว (ไม่ใช่ผู้ใช้ตัวอย่าง) ล็อกอินกลับเข้ามาเองไม่ได้ ผู้ดูแลต้องเพิ่มกลับ (addUser ด้วยอีเมลเดิม) */
+  function isRemovedUser(id) {
+    if (!id || !db) return false;
+    if ((db.users || []).some(function (u) { return u.id === id; })) return false;
+    return (db.removedUsers || []).some(function (r) { return r && r.id === id && r.kind === 'removed'; });
+  }
+
   function clearSampleData() {
     if (!isAdmin()) { denied('manage'); return null; }
     var sum = sampleSummary();
@@ -7887,31 +7955,8 @@
       (db.portfolios || []).forEach(function (f) {
         f.projectIds = (f.projectIds || []).filter(function (id) { return !projIds[id]; });
       });
-      /* คน: ถอดออกจากทุกที่ที่อ้างถึง */
-      var cur = db.currentUserId;
-      function not(id) { return !userIds[id]; }
-      db.tasks.forEach(function (t) {
-        if (userIds[t.assigneeId]) { t.assigneeId = null; t.assignedAt = null; t.assignedBy = null; }
-        if (userIds[t.assignedBy]) t.assignedBy = null;
-        t.followers = (t.followers || []).filter(not);
-        t.likes = (t.likes || []).filter(not);
-        if (t.approvers) {
-          t.approvers = t.approvers.filter(not);
-          if (t.approvers.length < 2) t.approvers = null;
-        }
-        if (t.approvalVotes) Object.keys(t.approvalVotes).forEach(function (k) { if (userIds[k]) delete t.approvalVotes[k]; });
-      });
-      db.projectMembers = db.projectMembers.filter(function (m) { return not(m.userId); });
-      db.projects.forEach(function (p) { if (userIds[p.owner]) p.owner = cur; });
-      (db.portfolios || []).forEach(function (f) {
-        if (userIds[f.owner]) f.owner = cur;
-        if (f.members) f.members = f.members.filter(function (m) { return not(m.u || m.userId || m); });
-      });
-      (db.teams || []).forEach(function (t) {
-        t.members = (t.members || []).filter(function (m) { return not(m.u); });
-      });
-      db.notifications = db.notifications.filter(function (n) { return not(n.userId); });
-      if (db.personal) Object.keys(userIds).forEach(function (id) { delete db.personal[id]; });
+      /* คน: ถอดออกจากทุกที่ที่อ้างถึง (ใช้ร่วมกับ removeUser — D10) */
+      scrubUserRefs(db, userIds, db.currentUserId);
       db.removedUsers = db.removedUsers || [];
       Object.keys(userIds).forEach(function (id) {
         db.removedUsers.push({ id: id });
@@ -14499,7 +14544,7 @@
     saveTaskTemplate: saveTaskTemplate, applyTaskTemplate: applyTaskTemplate,
     deleteTaskTemplate: deleteTaskTemplate,
 
-    addUser: addUser, removeUser: removeUser, setCurrentUser: setCurrentUser,
+    addUser: addUser, removeUser: removeUser, isRemovedUser: isRemovedUser, setCurrentUser: setCurrentUser,
     adoptIdentity: adoptIdentity, ROLES: ROLES, ROLE_CAPS: ROLE_CAPS,
     PROJECT_ACCESS: PROJECT_ACCESS, projectMembers: projectMembers, projectAccess: projectAccess,
     visibleProjects: visibleProjects, canInProject: canInProject,
