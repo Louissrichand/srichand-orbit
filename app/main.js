@@ -39,6 +39,8 @@
     tlScrollLeft: null,      // ตำแหน่งเลื่อนไทม์ไลน์ (null = ให้เลื่อนไปวันนี้เอง)
     suppressHash: false,
     auditFilter: { group: '', q: '' },  // ตัวกรองบันทึกการทำงานในหน้าผู้ดูแล
+    /* จัดการองค์กร — แท็บสมาชิก: ค้นหา/ตัวกรอง คนที่เลือก (ทำพร้อมกัน) ตารางบทบาทเปิด/ปิด รายชื่อคนที่ถูกลบ */
+    adminUi: { q: '', role: '', status: '', sel: {}, rolesClosed: false, removedOpen: false },
     setTab: 'general',                  // แท็บที่เปิดอยู่ในหน้าตั้งค่าของฉัน
     openThreads: {},         // เธรดความเห็นที่กางอยู่ (รหัสความเห็นแม่ -> true)
     editStory: null,         // ความเห็นที่กำลังแก้อยู่
@@ -243,6 +245,7 @@
     else if (r.type === 'trash' && r.pid) parts = ['trash', r.pid];
     else if (r.type === 'profile') parts = ['profile', r.id];
     else if (r.type === 'form') parts = ['form', r.id];
+    else if (r.type === 'admin') parts = ['admin', r.view || 'members'];     // จัดการองค์กร — จำแท็บใน URL
     else if (EXT.routes[r.type]) parts = EXT.routes[r.type].hash(r);
     else parts = [r.type];
     if (state.openTaskId) parts.push(state.openTaskId);
@@ -384,7 +387,11 @@
       if (!pgl) return null;
       return { route: pgl.project ? { type: 'project', id: pgl.project.id, view: 'pages', page: seg[1] } : { type: 'pages', page: seg[1] }, taskId: taskId };
     }
-    if (['home', 'mytasks', 'inbox', 'calendar', 'admin', 'projects', 'trash', 'portfolios'].indexOf(type) >= 0) {
+    if (type === 'admin') {          // จัดการองค์กร #/admin/<แท็บ> — แท็บที่ไม่มีแล้ว (เช่น settings) ตกไปแท็บสมาชิก
+      var av = R.ADMIN_TABS.some(function (x) { return x[0] === seg[1]; }) ? seg[1] : 'members';
+      return { route: { type: 'admin', view: av }, taskId: taskId };
+    }
+    if (['home', 'mytasks', 'inbox', 'calendar', 'projects', 'trash', 'portfolios'].indexOf(type) >= 0) {
       return { route: { type: type }, taskId: taskId };
     }
     return null;
@@ -617,7 +624,7 @@
     } else if (r.type === 'admin') {
       // ไม่ใช่ผู้ดูแลก็ไม่ต้องเห็น — เป็นเรื่องความเรียบร้อยของเมนู ไม่ใช่การกันสิทธิ์จริง
       if (!S.isAdmin()) { state.route = { type: 'home' }; return renderAll(); }
-      body = R.adminView(state.auditFilter);
+      body = R.adminView(state.auditFilter, r.view || 'members', state.adminUi);
     } else if (r.type === 'search') {
       body = R.searchView(r.q, state.sel, {
         conds: state.adv.conds, mode: state.adv.mode, panel: advPanelHtml(),
@@ -1291,6 +1298,10 @@
       clearSel();
     }
     applyLang();
+    /* จัดการองค์กร (ข้อ 9) — เปลี่ยนหน้าแล้วเมนูลอย (เช่นเมนูบัญชี) ต้องปิดตาม เดิมค้างอยู่บนหน้าใหม่ */
+    var rkNow = state.route.type + '/' + (state.route.id || '') + '/' + (state.route.view || '');
+    if (state.lastRouteKey && state.lastRouteKey !== rkNow) closePops();
+    state.lastRouteKey = rkNow;
     /* บัญชีถูกปิดใช้งาน — กั้นไว้ก่อนวาดแอป และบอกเหตุผลให้ชัด
      * ไม่ปล่อยให้เห็นหน้าจอที่กดอะไรก็ไม่ขึ้นโดยไม่รู้ว่าทำไม */
     if (!S.isActive()) {
@@ -2404,6 +2415,42 @@
     var q = document.querySelector('.pop .asg-q');
     if (q) { q.focus(); q.select(); }
   }
+  /* จัดการองค์กร (ข้อ 4) — เลือกหัวหน้าด้วยตัวเลือกคนแบบเดียวกับผู้รับผิดชอบ (ค้นหา รูป อีเมล ✓ คนปัจจุบัน)
+   * ids = คนที่จะตั้ง (คนเดียวจากแถว หรือหลายคนจากแถบเลือกหลายคน) ไม่มีผู้ชม/บุคคลภายนอก/บัญชีที่ปิดในรายชื่อ */
+  function managerPop(anchor, ids) {
+    ids = (ids || []).filter(function (x) { return S.user(x); });
+    if (!ids.length) return;
+    var one = ids.length === 1 ? S.user(ids[0]) : null;
+    var cur = one && one.managerId ? S.user(one.managerId) : null;
+    var idsAttr = R.esc(ids.join(','));
+    var row = function (u) {
+      var on = !!(cur && u && cur.id === u.id);
+      return '<button class="asg-opt' + (on ? ' on' : '') + '" data-act="adm-mgr-pick" data-ids="' + idsAttr + '" data-user="' + R.esc(u ? u.id : '') + '"' +
+        (on ? ' aria-current="true"' : '') + '>' + (u ? R.avatar(u) : '<span class="avatar avatar-empty">–</span>') +
+        '<span class="asg-tx"><b>' + R.esc(u ? u.name : L('ไม่มีหัวหน้า')) + '</b>' + (u && u.email ? '<em>' + R.esc(u.email) + '</em>' : '') + '</span>' +
+        (on ? '<span class="asg-on">' + I('check', 14) + '</span>' : '') + '</button>';
+    };
+    var people = S.orgPeople().filter(function (x) {
+      return ids.indexOf(x.id) < 0 && x.active !== false && x.role !== 'viewer' && x.role !== 'guest';
+    });
+    var h = '<div class="asg-head"><b>' + R.esc(one ? L('หัวหน้าของ {n}', { n: one.name }) : L('หัวหน้าของ {n} คนที่เลือก', { n: ids.length })) + '</b>' +
+      '<button class="asg-x" data-act="asg-close" title="' + R.esc(L('ปิด')) + '">' + I('close', 13) + '</button></div>' +
+      '<div class="asg-search"><input class="pop-filter asg-q" type="search" autocomplete="off" placeholder="' + R.esc(L('ค้นหาชื่อหรืออีเมล')) +
+      '" aria-label="' + R.esc(L('ค้นหาชื่อหรืออีเมล')) + '"></div>' +
+      '<div class="asg-list">' + (cur ? row(null) : '') + people.map(row).join('') + '</div>' +
+      '<div class="asg-note">' + R.esc(L('ใช้เลือกผู้รับโอนงานให้อัตโนมัติตอนปิดบัญชี')) + '</div>';
+    var pop = openPop(anchor, h);
+    if (pop) pop.classList.add('asg-pop');
+    var q = document.querySelector('.pop .asg-q');
+    if (q) q.focus();
+  }
+  /** คนที่เลือกไว้ในแท็บสมาชิก (ที่ยังมีอยู่) */
+  function admSelected() {
+    var sel = state.adminUi.sel || {};
+    return Object.keys(sel).filter(function (x) { return sel[x] && S.user(x); });
+  }
+  function cssEsc(s) { return global.CSS && global.CSS.escape ? global.CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&'); }
+
   /* ลูกศรขึ้นลงไล่รายชื่อที่ยังเห็น Enter ในช่องค้นหา = เลือกคนแรกที่ตรง */
   document.addEventListener('keydown', function (e) {
     var el = e.target, pop = el && el.closest && el.closest('.asg-pop');
@@ -5404,19 +5451,13 @@
   }
 
   /** เพิ่มรายชื่อไว้ล่วงหน้า ใช้ตอนอยากมอบหมายงานก่อนเจ้าตัวล็อกอินครั้งแรก */
+  /* จัดการองค์กร (ข้อ 5) — ลำดับ อีเมล → ชื่อ → บทบาท → หัวหน้า (ไม่บังคับ) → ทีม (ไม่บังคับ) ปุ่ม "เพิ่มสมาชิก" / "ยกเลิก" */
   function addMemberModal() {
     var picker = canPickPeople();
-    var h = '<h2>' + L('เพิ่มสมาชิกใหม่') + '</h2>';
-
-    h += '<div class="field"><label>' + L('บทบาทที่จะให้') + '</label><select id="uRole">';
-    S.ROLES.forEach(function (r) {
-      h += '<option value="' + r.id + '"' + (r.id === 'member' ? ' selected' : '') + '>' +
-        L(r.label) + ' — ' + L(r.desc) + '</option>';
-    });
-    h += '</select></div>';
+    var h = '<h2>' + L('เพิ่มสมาชิก') + '</h2>';
 
     if (picker) {
-      h += '<div class="field"><label>' + L('ค้นหาจากรายชื่อพนักงานบริษัท') + '</label>' +
+      h += '<div class="field"><label for="uSearch">' + L('ค้นหาจากรายชื่อพนักงานบริษัท') + '</label>' +
         '<input id="uSearch" autocomplete="off" placeholder="' +
         L('พิมพ์ชื่อหรืออีเมล อย่างน้อย 2 ตัวอักษร') + '"></div>';
       h += '<div id="uResults" class="people"></div>';
@@ -5425,21 +5466,40 @@
       h += manualFields();
     }
 
+    h += '<div class="field"><label for="uRole">' + L('บทบาท') + '</label><select id="uRole">';
+    S.ROLES.forEach(function (r) {
+      h += '<option value="' + r.id + '"' + (r.id === 'member' ? ' selected' : '') + '>' +
+        R.esc(L(r.label) + ' — ' + L(r.desc)) + '</option>';
+    });
+    h += '</select></div>';
+    h += '<div class="prj-2col"><div class="field"><label for="uMgr">' + L('หัวหน้า (ไม่บังคับ)') + '</label><select id="uMgr"><option value="">' + L('— ไม่ระบุ —') + '</option>' +
+      S.orgPeople().filter(function (x) { return x.active !== false && x.role !== 'viewer' && x.role !== 'guest'; }).map(function (x) {
+        return '<option value="' + R.esc(x.id) + '">' + R.esc(x.name) + '</option>';
+      }).join('') + '</select></div>';
+    h += '<div class="field"><label for="uTeam">' + L('ทีม (ไม่บังคับ)') + '</label><select id="uTeam"><option value="">' + L('— ไม่ระบุ —') + '</option>' +
+      S.teams().map(function (t) { return '<option value="' + R.esc(t.id) + '">' + R.esc(t.icon + ' ' + t.name) + '</option>'; }).join('') + '</select></div></div>';
+
     h += '<div class="modal-note">' +
       (picker ? L('อย่าลืมเพิ่มคนนี้เข้าไซต์ SharePoint ด้วย ไม่งั้นเขาจะล็อกอินเข้ามาแล้วเปิดข้อมูลไม่ได้')
               : L('กรอกอีเมลให้ตรงกับบัญชีบริษัท ไม่งั้นตอนเจ้าตัวล็อกอินจะกลายเป็นคนละรายการ')) +
       '</div>';
 
-    h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ปิด') + '</button>' +
-      '<button class="btn btn-primary" data-act="do-add-user">' + L('เพิ่มด้วยข้อมูลที่กรอก') + '</button></div>';
+    h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
+      '<button class="btn btn-primary" data-act="do-add-user">' + L('เพิ่มสมาชิก') + '</button></div>';
     return h;
   }
 
   function manualFields() {
-    return '<div class="field"><label>' + L('ชื่อ') + '</label>' +
-      '<input id="uName" placeholder="' + L('ชื่อ') + '"></div>' +
-      '<div class="field"><label>' + L('อีเมล') + '</label>' +
-      '<input id="uEmail" type="email" placeholder="name@srichand.co.th"></div>';
+    return '<div class="field"><label for="uEmail">' + L('อีเมล') + '</label>' +
+      '<input id="uEmail" type="email" autocomplete="off" placeholder="name@srichand.co.th"></div>' +
+      '<div class="field"><label for="uName">' + L('ชื่อ') + '</label>' +
+      '<input id="uName" autocomplete="off" placeholder="' + L('เช่น สมชาย ใจดี') + '"></div>';
+  }
+  /** หัวหน้า/ทีมที่เลือกในหน้าต่างเพิ่มสมาชิก ใส่ให้คนที่เพิ่งเพิ่ม (อยู่ใน batch เดียวกับการเพิ่ม) */
+  function addMemberExtras(uid) {
+    var mg = (document.getElementById('uMgr') || {}).value, tm = (document.getElementById('uTeam') || {}).value;
+    if (mg && mg !== uid) S.setManager(uid, mg);
+    if (tm && S.team(tm) && !S.isTeamMember(tm, uid)) S.addTeamMember(tm, uid, 'member');
   }
 
   /** เลือกคนจากสมุดรายชื่อบริษัทได้ไหม — ต้องล็อกอินอยู่และมี Graph ให้เรียก */
@@ -6450,14 +6510,9 @@
       h += '<div class="prj-2col">';
       h += '<div><label class="opt-lbl">' + L('ภาษา') + '</label>' +
         segmented('set-lang', [['th', 'ไทย'], ['en', 'English']], global.I18N.getLang()) + '</div>';
-      if (S.isAdmin()) {      // Sprint 3 — ผู้ดูแลระบบตั้งภาษาเริ่มต้นของทั้งองค์กรได้ (คนที่เลือกเองแล้วไม่โดนเปลี่ยน)
-        h += '<div><label class="opt-lbl">' + L('ภาษาเริ่มต้นขององค์กร') + '</label>' +
-          segmented('set-org-lang', [['th', 'ไทย'], ['en', 'English']], (S.db.settings && S.db.settings.orgLang) || 'th') + '</div>';
-      }
       h += '</div>';
-      if (S.isAdmin()) {      // Sprint 3 — ค่าเริ่มต้นความเป็นส่วนตัวของโปรเจกต์ใหม่ (ผู้ดูแลระบบ)
-        h += '<label class="opt-lbl">' + L('โปรเจกต์ใหม่เริ่มต้นที่') + '</label>' +
-          segmented('set-org-privacy', [['org', L('เปิดให้ทั้งองค์กร')], ['private', L('ปิด (เฉพาะคนที่เชิญ)')]], (S.db.settings && S.db.settings.orgPrivacy) || 'org');
+      if (S.isAdmin()) {      // Sprint 3 — ภาษาเริ่มต้น/ความเป็นส่วนตัวของโปรเจกต์ใหม่ขององค์กร ย้ายไป จัดการองค์กร → สิทธิ์และความปลอดภัย
+        h += '<p class="prj-note">' + I('shield', 14) + ' <button class="as-link" data-act="go-admin-security">' + L('ค่าเริ่มต้นขององค์กร (ภาษา ความเป็นส่วนตัวของโปรเจกต์ใหม่) อยู่ที่ จัดการองค์กร → สิทธิ์และความปลอดภัย') + '</button></p>';
         /* ตรวจเทคนิค B1 — วันหยุดราชการที่ใช้เลื่อนงานที่รออยู่และนับวันทำงาน ผู้ดูแลเพิ่มปีถัดไปเองได้ */
         h += '<label class="opt-lbl" for="setHolidays">' + L('วันหยุดราชการ') + '</label>' +
           '<p class="opt-note" style="margin-top:0">' + esc(L('บรรทัดละวัน เช่น 2028-01-03 ชดเชยวันขึ้นปีใหม่ (ปี พ.ศ. ได้) ใช้ข้ามวันตอนเลื่อนงานที่รออยู่ และนับวันทำงาน ลบทั้งหมดแล้วบันทึก = กลับไปใช้วันหยุดตั้งต้นปี 2026–2027')) + '</p>' +
@@ -6617,52 +6672,10 @@
       h += '<div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + L('ปิด') + '</button></div>';
     }
 
+    /* จัดการองค์กร — สำรอง/กู้คืน/ล้าง/ที่เก็บ/บันทึกข้อผิดพลาด ย้ายไปหน้า จัดการองค์กร → ข้อมูลและสำรอง (ที่เดียว ตัวเลขตรงกัน) */
     if (tab === 'data') {
-      h += '<div class="mini-row"><div class="grow"><div>' + L('ข้อมูลปัจจุบัน') + '</div><div class="sub">' +
-        db.projects.length + ' ' + L('โปรเจกต์ ·') + ' ' + db.tasks.length + ' ' + L('งาน ·') + ' ' +
-        db.users.length + ' ' + L('สมาชิก ·') + ' ' + db.notifications.length + ' ' + L('แจ้งเตือน') + '</div></div></div>';
-
-      /* รูปประจำตัวเป็นก้อนใหญ่ก้อนเดียวที่โตตามจำนวนคน ไม่ใช่ตามปริมาณงาน
-       * บอกน้ำหนักไว้ตรงนี้ เผื่อวันที่พื้นที่เริ่มตึงจะได้รู้ว่าอะไรกินที่ */
-      var phN = db.users.filter(function (u) { return !!u.photo; }).length;
-      if (phN) {
-        h += '<div class="mini-row"><div class="grow"><div>' + L('รูปประจำตัว') +
-          '</div><div class="sub">' +
-          L('{n} คนใส่รูปแล้ว · รวม {kb} KB',
-            { n: phN, kb: Math.round(S.photoTotalBytes() / 1024) }) + '</div></div></div>';
-      }
-
-      /* ไฟล์แนบเป็นก้อนที่โตเร็วที่สุด เพราะเก็บตัวไฟล์มาทั้งก้อน
-       * ต้องเห็นตัวเลขก่อนพื้นที่เต็ม ไม่ใช่รู้ตอนบันทึกไม่ลงแล้ว */
-      var atT = S.attachTotals();
-      if (atT.count) {
-        h += '<div class="mini-row"><div class="grow"><div>' + L('ไฟล์แนบ') +
-          '</div><div class="sub">' +
-          L('{n} ไฟล์ · รวม {mb} MB',
-            { n: atT.count, mb: (atT.bytes / 1048576).toFixed(1) }) + '</div></div></div>';
-      }
-
-      if (S.storageKind === 'memory') {
-        h += '<div class="prj-warn">' + I('alert', 15) + '<span><b>' + L('โหมดทดลอง') + '</b> ' +
-          L('— เบราว์เซอร์นี้ไม่อนุญาตให้เก็บข้อมูล') + ' ' +
-          L('ใช้งานได้ครบทุกอย่าง แต่') + '<b>' + L('ข้อมูลจะหายเมื่อรีเฟรชหน้า') + '</b> ' +
-          L('ถ้าอยากเก็บงานไว้ ให้กด “ดาวน์โหลดสำรอง” ก่อนปิดหน้า') + '</span></div>';
-      } else {
-        h += '<p class="prj-note">' +
-          L('ข้อมูลเก็บอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น ควรกด “ดาวน์โหลดสำรอง” เก็บไว้สม่ำเสมอ') + ' ' +
-          L('ถ้าล้างข้อมูลเบราว์เซอร์ ข้อมูลจะหายทั้งหมด') + '</p>';
-      }
-
-      h += '<div class="opt-acts">' +
-        '<button class="btn" data-act="export">' + I('arrowDown', 14) + ' ' + L('ดาวน์โหลดสำรอง') + '</button>' +
-        '<button class="btn" data-act="import">' + I('arrowUp', 14) + ' ' + L('กู้คืนจากไฟล์') + '</button>' +
-        '</div>';
-      h += '<div class="opt-acts">' +
-        '<button class="btn" data-act="copy-backup">' + I('copy', 14) + ' ' + L('คัดลอกข้อมูล') + '</button>' +
-        '<button class="btn" data-act="paste-backup">' + I('paperclip', 14) + ' ' + L('วางข้อมูลกู้คืน') + '</button>' +
-        '<button class="btn btn-danger" data-act="reset">' + L('ล้างและเริ่มใหม่') + '</button></div>';
+      h += '<p class="prj-note">' + I('archive', 14) + ' <button class="as-link" data-act="go-admin-data">' + L('ไปที่ จัดการองค์กร → ข้อมูลและสำรอง') + '</button></p>';
     }
-
     h += '</div></div>';
     return h;
   }
@@ -6691,20 +6704,32 @@
     var showGuests = !!state.hoGuests;
     var roles = S.projectRolesOf(userId);
 
-    var h = '<h2>' + (withDisable ? L('ปิดบัญชีและโอนงานต่อ') : opts.role ? L('เปลี่ยนบทบาทและโอนงานต่อ') : L('โอนงานต่อ')) + '</h2>';
+    var rm = !!opts.remove;
+    var h = '<h2>' + (rm ? R.esc(L('ลบ {name} ออกจากองค์กร', { name: u.name })) : withDisable ? L('ปิดบัญชีและโอนงานต่อ') : opts.role ? L('เปลี่ยนบทบาทและโอนงานต่อ') : L('โอนงานต่อ')) + '</h2>';
     h += '<div class="look-prev">' + R.avatar(u, 'lg') +
       '<div><b>' + R.esc(u.name) + '</b>' +
       '<div style="font-size:12.5px;color:var(--fg-soft)">' + R.esc(u.email || '') + '</div></div></div>';
 
-    h += '<div class="prj-warn">' + I('alert', 15) + '<span>' + (!list.length
+    /* จัดการองค์กร (ข้อ 6) — ลบออก: บอกผลให้ครบก่อนกด และชี้ทางที่เบากว่า (ปิดบัญชี) */
+    if (rm) {
+      h += '<div class="prj-warn">' + I('alert', 15) + '<span>' + R.esc(list.length
+        ? L('งานที่ยังไม่เสร็จ {n} งานจะโอนให้คนที่เลือกด้านล่าง ชื่อจะหายจากรายชื่อสมาชิก ทีม และโปรเจกต์ทั้งหมด', { n: list.length })
+        : L('ไม่มีงานที่ยังไม่เสร็จ ชื่อจะหายจากรายชื่อสมาชิก ทีม และโปรเจกต์ทั้งหมด')) + '</span></div>';
+      h += '<div class="ho-hint">' + I('note', 15) + '<span>' + R.esc(L('ถ้าแค่พักงานหรือลาออก แนะนำ ‘ปิดบัญชี’ แทน ประวัติและชื่อในความเห็นจะยังอยู่')) + '</span>' +
+        (u.active !== false ? '<button class="btn btn-sm" data-act="disable-user" data-id="' + R.esc(userId) + '">' + L('ปิดบัญชีแทน') + '</button>' : '') + '</div>';
+    }
+
+    if (!rm) h += '<div class="prj-warn">' + I('alert', 15) + '<span>' + (!list.length
       ? L('{name} เป็นเจ้าของหรือผู้ดูแลอยู่ {n} โปรเจกต์ โอนให้คนที่ยังใช้งานอยู่ ไม่งั้นคำขอสิทธิ์และการจัดการสมาชิกจะค้าง',
         { name: u.name, n: roles.length })
       : opts.role === 'viewer'
-      ? L('มีงานที่ยังไม่เสร็จอยู่ {n} งาน บทบาทดูอย่างเดียวติ๊กเสร็จหรือแก้งานของตัวเองไม่ได้ งานจะค้างอยู่กับเขา', { n: list.length })
+      ? L('มีงานที่ยังไม่เสร็จอยู่ {n} งาน บทบาทผู้ชมติ๊กเสร็จหรือแก้งานของตัวเองไม่ได้ งานจะค้างอยู่กับเขา', { n: list.length })
       : L('มีงานที่ยังไม่เสร็จอยู่ {n} งาน ถ้าปล่อยไว้กับบัญชีที่ปิดแล้ว จะไม่มีใครได้รับแจ้งและงานจะค้างเงียบ ๆ',
         { n: list.length })) + '</span></div>';
 
-    h += '<div class="field" style="margin-top:14px"><label>' + L('โอนให้ใคร') + '</label>' +
+    var askTo = !rm || list.length || roles.length;
+    if (askTo) {
+    h += '<div class="field" style="margin-top:14px"><label for="hoTo">' + L('โอนให้ใคร') + '</label>' +
       '<select id="hoTo">';
     staff.forEach(function (x) {
       h += '<option value="' + R.esc(x.id) + '"' + (x.id === u.managerId ? ' selected' : '') + '>' + R.esc(x.name) + (x.id === u.managerId ? ' (' + L('หัวหน้า') + ')' : '') +
@@ -6721,18 +6746,19 @@
     h += '</select></div>';
     if (guests.length) {
       h += '<label class="ho-guests"><input type="checkbox" data-act="ho-guests" data-id="' + R.esc(userId) +
-        '" data-off="' + (withDisable ? '1' : '0') + '" data-role="' + R.esc(opts.role || '') + '"' +
+        '" data-off="' + (withDisable ? '1' : '0') + '" data-role="' + R.esc(opts.role || '') + '" data-rm="' + (rm ? '1' : '0') + '"' +
         (showGuests ? ' checked' : '') + '> ' +
         R.esc(L('แสดงบุคคลภายนอกในรายชื่อ ({n} คน) — ไม่แนะนำ', { n: guests.length })) + '</label>';
     }
     /* โปรเจกต์ที่คนนี้เป็นเจ้าของ/ผู้ดูแล — ติ๊กไว้เป็นค่าเริ่มต้นตอนปิดบัญชี ไม่งั้นโปรเจกต์ปิดอาจไม่มีผู้ดูแลที่เข้าได้ */
-    if (roles.length && (withDisable || opts.role)) {
+    if (roles.length && (withDisable || opts.role || rm)) {
       h += '<label class="ho-guests"><input type="checkbox" id="hoProjects" checked> ' +
         R.esc(L('โอนความเป็นเจ้าของ/ผู้ดูแลโปรเจกต์ {n} โปรเจกต์ให้คนเดียวกัน ({p})', {
           n: roles.length, p: roles.slice(0, 3).map(function (p) { return p.name; }).join(', ') + (roles.length > 3 ? '…' : '') })) +
         '</label>';
     }
 
+    }
     if (list.length) h += '<label class="opt-lbl">' + L('งานที่จะโอน') + '</label>';
     h += '<div class="ho-list">';
     list.slice(0, 12).forEach(function (t) {
@@ -6748,9 +6774,9 @@
     h += '</div>';
 
     h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
-      '<button class="btn btn-primary" data-act="do-handover" data-id="' + R.esc(userId) +
-      '" data-off="' + (withDisable ? '1' : '0') + '" data-role="' + R.esc(opts.role || '') + '">' +
-      (withDisable ? L('โอนงานแล้วปิดบัญชี') : opts.role ? L('โอนงานแล้วเปลี่ยนบทบาท') : L('โอนงาน')) + '</button></div>';
+      '<button class="btn ' + (rm ? 'btn-danger' : 'btn-primary') + '" data-act="do-handover" data-id="' + R.esc(userId) +
+      '" data-off="' + (withDisable ? '1' : '0') + '" data-role="' + R.esc(opts.role || '') + '" data-rm="' + (rm ? '1' : '0') + '">' +
+      (rm ? (list.length ? L('โอนงานแล้วลบออก') : L('ลบออกจากองค์กร')) : withDisable ? L('โอนงานแล้วปิดบัญชี') : opts.role ? L('โอนงานแล้วเปลี่ยนบทบาท') : L('โอนงาน')) + '</button></div>';
     return h;
   }
 
@@ -6782,7 +6808,7 @@
       '<textarea id="dumpBox" readonly style="width:100%;height:220px;font-family:monospace;' +
       'font-size:11px;padding:10px;border:1px solid var(--line);border-radius:var(--radius)">' +
       R.esc(S.exportJSON()) + '</textarea>' +
-      '<div class="modal-acts"><button class="btn" data-act="open-settings">' + L('ย้อนกลับ') + '</button>' +
+      '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ปิด') + '</button>' +
       '<button class="btn btn-primary" data-act="copy-dump">' + L('คัดลอกทั้งหมด') + '</button></div>';
   }
 
@@ -6793,7 +6819,7 @@
       '<textarea id="pasteBox" placeholder="' + L('วางข้อมูลที่นี่') + '" style="width:100%;height:200px;' +
       'font-family:monospace;font-size:11px;padding:10px;border:1px solid var(--line);' +
       'border-radius:var(--radius)"></textarea>' +
-      '<div class="modal-acts"><button class="btn" data-act="open-settings">' + L('ย้อนกลับ') + '</button>' +
+      '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
       '<button class="btn btn-primary" data-act="do-paste-import">' + L('กู้คืน') + '</button></div>';
   }
 
@@ -9332,7 +9358,10 @@
       /* การสำรองข้อมูลคือการดึงฐานข้อมูลทั้งก้อนออกไปเป็นไฟล์
        * ในนั้นมีทุกโปรเจกต์ รวมถึงโปรเจกต์ปิดที่คนกดไม่มีสิทธิ์เห็น และอีเมลของทุกคน
        * ถ้าไม่กั้น ระบบสิทธิ์รายโปรเจกต์ทั้งหมดข้ามได้ด้วยปุ่มเดียว */
-      'export', 'copy-backup', 'copy-dump'
+      'export', 'copy-backup', 'copy-dump',
+      /* จัดการองค์กร — รายชื่อทั้งองค์กรออกไปเป็นไฟล์ และการแก้หลายคนพร้อมกัน */
+      'members-csv', 'restore-user', 'set-manager', 'fix-user-name', 'adm-mgr-pick',
+      'adm-bulk-mgr', 'adm-bulk-role', 'adm-bulk-role-set', 'adm-bulk-team', 'adm-bulk-team-pick', 'perm-alert-revert'
     ]);
     put('structure', [
       'new-project', 'create-project', 'edit-project', 'save-project', 'dup-project', 'dup-project-go',
@@ -13382,9 +13411,10 @@
         /* Sprint 1B — อีเมลนี้อาจถูกกรอกเองไว้ก่อนแล้ว (คนละรหัส) เพิ่มซ้ำจะได้คนเดียวกันสองรายการ */
         var pProb = S.user(pOid) ? null : S.emailProblem(el.dataset.email, pOid);
         if (pProb) { toast(L(pProb.key, pProb.params || undefined)); break; }
-        var added = S.addUser({
-          id: pOid,
-          name: el.dataset.name, email: el.dataset.email, role: pRole
+        var added = S.batch('เพิ่มสมาชิก', null, function () {
+          var a = S.addUser({ id: pOid, name: el.dataset.name, email: el.dataset.email, role: pRole });
+          if (a) addMemberExtras(a.id);
+          return a;
         });
         if (!added) break;
         el.disabled = true;
@@ -13393,9 +13423,9 @@
         break;
       }
       case 'do-add-user': {
-        var un = document.getElementById('uName').value.trim();
-        if (!un) { toast(L('ใส่ชื่อก่อน')); break; }
         var uEm = document.getElementById('uEmail').value.trim();
+        if (!uEm) { toast(L('ใส่อีเมลก่อน')); document.getElementById('uEmail').focus(); break; }
+        var un = document.getElementById('uName').value.trim() || uEm.split('@')[0];
         /* Sprint 1B — ตรวจรูปแบบและอีเมลซ้ำ (ไม่สนตัวพิมพ์) ก่อนเพิ่ม หน้าต่างยังเปิดค้างให้แก้ต่อได้ */
         var uProb = S.emailProblem(uEm);
         if (uProb) {
@@ -13404,7 +13434,13 @@
           if (uEmEl) { uEmEl.focus(); uEmEl.select(); }
           break;
         }
-        if (!S.addUser({ name: un, email: uEm, role: document.getElementById('uRole').value })) break;
+        var unRole = document.getElementById('uRole').value;
+        var unAdded = S.batch('เพิ่มสมาชิก', null, function () {
+          var a = S.addUser({ name: un, email: uEm, role: unRole });
+          if (a) addMemberExtras(a.id);
+          return a;
+        });
+        if (!unAdded) break;
         closeModal();
         renderAll();
         toast(L('เพิ่ม “{name}” เข้ารายชื่อแล้ว', { name: un }));
@@ -13435,19 +13471,16 @@
         break;
       }
       case 'remove-user': {
-        var ru = S.user(id);
-        if (!ru) break;
-        var ruId = id;
-        askConfirm(L('เอา “{name}” ออกจากรายชื่อ?', { name: ru.name }),
-          L('งานที่มอบหมายไว้จะกลายเป็นยังไม่มอบหมาย'), function () {
-            if (!S.removeUser(ruId)) { toast(L('ลบคนนี้ไม่ได้')); return; }
-            renderAll();
-            toast(L('เอาออกจากรายชื่อแล้ว'), L('ย้อนกลับ'), 'undo');
-          }, { ok: L('เอาออก') });
+        /* จัดการองค์กร (ข้อ 6) — ลบใช้หน้าต่างโอนงานเดียวกับปิดบัญชี บอกจำนวนงานที่จะโอน และแนะนำ "ปิดบัญชี" แทนถ้าแค่พักงาน/ลาออก */
+        closePops();
+        if (!S.user(id)) break;
+        state.hoGuests = false;
+        openModal(handoverModal(id, false, { remove: true }));
         break;
       }
       /* --- จัดการบัญชีและบันทึกการทำงาน --- */
       case 'disable-user': {
+        closePops();
         var du = S.user(id);
         if (!du) break;
         /* มีงานค้างอยู่ ต้องตัดสินใจเรื่องงานก่อน ไม่ใช่ปิดแล้วค่อยไปตามหาทีหลัง
@@ -13464,16 +13497,18 @@
           }, { ok: L('ปิดใช้งานบัญชี') });
         break;
       }
-      case 'handover': state.hoGuests = false; openModal(handoverModal(id, false)); break;
+      case 'handover': closePops(); state.hoGuests = false; openModal(handoverModal(id, false)); break;
       case 'ho-guests':
         /* Sprint 1B — แสดง/ซ่อนบุคคลภายนอกในรายชื่อคนรับงาน วาดหน้าต่างใหม่โดยคงตัวเลือกเดิมไว้ */
         state.hoGuests = !!el.checked;
-        openModal(handoverModal(id, el.dataset.off === '1', { role: el.dataset.role || null }));
+        openModal(handoverModal(id, el.dataset.off === '1', { role: el.dataset.role || null, remove: el.dataset.rm === '1' }));
         break;
       case 'do-handover': {
         var toSel = document.getElementById('hoTo');
         var to = toSel ? toSel.value : '';
         var alsoOff = el.dataset.off === '1';
+        var alsoRm = el.dataset.rm === '1';            // จัดการองค์กร — โอนงานแล้วลบออกจากองค์กร
+        var rmName = alsoRm && S.user(id) ? S.user(id).name : '';
         var newRole = el.dataset.role || '';
         var withProj = !!(document.getElementById('hoProjects') || {}).checked;
         var hoFrom = id;
@@ -13496,10 +13531,16 @@
             if (withProj && to) projN = S.handoverProjects(hoFrom, to);
             if (alsoOff && !S.setActive(hoFrom, false)) failed = true;
             if (newRole && !S.setRole(hoFrom, newRole)) failed = true;
+            if (alsoRm && !failed && !S.removeUser(hoFrom)) failed = true;
           });
-          if (failed) { S.undo(); toast(alsoOff ? L('ปิดบัญชีนี้ไม่ได้') : L('ต้องมีผู้ดูแลอย่างน้อยหนึ่งคน')); return; }
+          if (failed) { S.undo(); toast(alsoRm ? L('ลบคนนี้ไม่ได้') : alsoOff ? L('ปิดบัญชีนี้ไม่ได้') : L('ต้องมีผู้ดูแลอย่างน้อยหนึ่งคน')); return; }
           closeModal();
           renderAll();
+          if (alsoRm) {
+            toast(L('ลบ “{name}” ออกจากองค์กรแล้ว', { name: rmName }) + (moved ? ' · ' + (to ? L('โอนงาน {n} งาน', { n: moved }) : L('งาน {n} งานไม่มีผู้รับผิดชอบ', { n: moved })) : ''),
+              L('ย้อนกลับ'), 'undo');
+            return;
+          }
           /* เลือก "ไม่โอน ปล่อยว่างไว้" ไม่ใช่การโอน — เดิมขึ้น "โอนงาน 11 งาน และปิดบัญชีแล้ว" ทั้งที่งานไม่มีเจ้าของ */
           var msg = !moved && (alsoOff || newRole)
             ? (alsoOff ? L('ปิดใช้งานบัญชีแล้ว') : L('เปลี่ยนบทบาทแล้ว'))
@@ -13528,7 +13569,7 @@
           }
           hoChoices.push({ label: L('โอนโดยให้เห็นเฉพาะงานที่โอน'), primary: !hoChoices.length, run: function () { doHo(null); } });
           var hoBack = function () {
-            openModal(handoverModal(hoFrom, alsoOff, { role: newRole || null }));
+            openModal(handoverModal(hoFrom, alsoOff, { role: newRole || null, remove: alsoRm }));
             var sel = document.getElementById('hoTo');
             if (sel) sel.value = to;
             var hp = document.getElementById('hoProjects');
@@ -13548,6 +13589,7 @@
         break;
       }
       case 'enable-user':
+        closePops();
         if (S.setActive(id, true)) { renderAll(); toast(L('เปิดใช้งานบัญชีอีกครั้งแล้ว')); }
         break;
 
@@ -13570,24 +13612,146 @@
 
       /* --- บทบาทในหน้าผู้ดูแล --- */
       case 'set-manager': {        // Sprint 4 — ผู้ดูแลระบบตั้งหัวหน้าของสมาชิก
-        var smU = S.user(id), smId = id;
-        if (!smU) break;
-        var smChoices = S.orgPeople().filter(function (x) { return x.id !== smId && x.active !== false && x.role !== 'viewer' && x.role !== 'guest'; }).slice(0, 14).map(function (x) {
-          return { label: x.name, run: function () { if (S.setManager(smId, x.id)) toast(L('ตั้งหัวหน้าแล้ว')); } };
-        });
-        smChoices.push({ label: L('ไม่มีหัวหน้า'), run: function () { if (S.setManager(smId, null)) toast(L('ตั้งหัวหน้าแล้ว')); } });
-        askChoice(L('หัวหน้าของ {n}', { n: smU.name }), L('ใช้เลือกผู้รับโอนงานให้อัตโนมัติตอนปิดบัญชี'), smChoices);
+        /* จัดการองค์กร (ข้อ 4) — ตัวเลือกคนแบบเดียวกับผู้รับผิดชอบ (ค้นหาได้ มีรูป ✓ คนปัจจุบัน) แทนรายชื่อปุ่มยาว ๆ */
+        if (!S.user(id)) break;
+        var smAnchor = el.closest('.pop') ? (document.querySelector('.adm-mr[data-uid="' + cssEsc(id) + '"] .adm-mgr') || el) : el;
+        managerPop(smAnchor, [id]);
         break;
       }
-      case 'fix-user-name': {        // Sprint 4 — ผู้ดูแลระบบแก้ชื่อที่แสดง (ชื่อที่เป็นอีเมล)
+      case 'fix-user-name': {        // Sprint 4 — ผู้ดูแลระบบแก้ชื่อที่แสดง (ชื่อที่เป็นอีเมล) · จัดการองค์กร: แก้ชื่อใครก็ได้จากเมนู ⋯
+        closePops();
         var fnU = S.user(id), fnId = id;
         if (!fnU) break;
-        askText(L('ชื่อที่แสดงของ {e}', { e: fnU.name }), '', function (v) {
+        askText(L('ชื่อที่แสดงของ {e}', { e: fnU.email || fnU.name }), /@/.test(fnU.name || '') ? '' : fnU.name, function (v) {
           if (!v || /@/.test(v)) { toast(L('ใส่ชื่อ ไม่ใช่อีเมล')); return; }
-          if (S.setUserName(fnId, v)) toast(L('แก้ชื่อแล้ว'));
+          if (S.setUserName(fnId, v)) { renderAll(); toast(L('แก้ชื่อแล้ว'), L('ย้อนกลับ'), 'undo'); }
         }, { ok: L('บันทึก'), placeholder: L('เช่น สมชาย ใจดี') });
         break;
       }
+      case 'adm-mgr-pick': {
+        closePops();
+        var mpIds = (el.dataset.ids || '').split(',').filter(Boolean), mpTo = el.dataset.user || null, mpN = 0;
+        S.batch(mpIds.length > 1 ? 'ตั้งหัวหน้าหลายคน' : 'ตั้งหัวหน้า', null, function () {
+          mpIds.forEach(function (x) { if (x !== mpTo && S.setManager(x, mpTo)) mpN++; });
+        });
+        renderAll();
+        if (mpN) toast(mpIds.length > 1 ? L('ตั้งหัวหน้าให้ {n} คนแล้ว', { n: mpN }) : L('ตั้งหัวหน้าแล้ว'), L('ย้อนกลับ'), 'undo');
+        break;
+      }
+      /* --- จัดการองค์กร: แท็บ เมนู ⋯ ของแถว เลือกหลายคน ส่งออก --- */
+      case 'admin-tab':
+        closePops();
+        state.route = { type: 'admin', view: el.dataset.v || 'members' };
+        renderAll();
+        if (el.dataset.v === 'security' && el.closest('#view')) {
+          var spSec = document.getElementById('admSp');
+          if (spSec) spSec.scrollIntoView({ block: 'start' });
+        }
+        break;
+      case 'go-admin-data':
+      case 'go-admin-security':
+        closeModal();
+        state.route = { type: 'admin', view: act === 'go-admin-data' ? 'data' : 'security' };
+        renderAll();
+        break;
+      case 'admin-member': {          // จากหน้าโปรไฟล์ — เปิดแท็บสมาชิกที่ค้นชื่อคนนี้ไว้แล้ว
+        var amU = S.user(id);
+        state.adminUi.q = amU ? (amU.email || amU.name) : '';
+        state.adminUi.role = ''; state.adminUi.status = '';
+        state.route = { type: 'admin', view: 'members' };
+        renderAll();
+        break;
+      }
+      case 'adm-row-menu': {
+        var rmU = S.user(id);
+        if (!rmU) break;
+        var rmMe = rmU.id === S.db.currentUserId, rmLast = rmU.role === 'admin' && S.adminCount() <= 1;
+        var rmOpen = S.openTasksOf(id).length, rmE = R.esc(id);
+        var mh = '<button data-act="fix-user-name" data-id="' + rmE + '">' + I('pencil', 14) + '<span class="grow">' + L('แก้ชื่อ') + '</span></button>' +
+          '<button data-act="set-manager" data-id="' + rmE + '">' + I('users', 14) + '<span class="grow">' + L('ตั้งหัวหน้า') + '</span></button>';
+        if (!rmMe) {
+          if (rmOpen) mh += '<button data-act="handover" data-id="' + rmE + '">' + I('signOut', 14) + '<span class="grow">' + L('โอนงาน') + '</span><span class="pop-n">' + rmOpen + '</span></button>';
+          if (rmU.active === false) mh += '<button data-act="enable-user" data-id="' + rmE + '">' + I('checkCircle', 14) + '<span class="grow">' + L('เปิดใช้งานอีกครั้ง') + '</span></button>';
+          else if (!rmLast) mh += '<button data-act="disable-user" data-id="' + rmE + '">' + I('blocked', 14) + '<span class="grow">' + L('ปิดบัญชี') + '</span></button>';
+          if (!rmLast) mh += '<div class="pop-sep"></div><button class="danger" data-act="remove-user" data-id="' + rmE + '">' + I('trash', 14) + '<span class="grow">' + L('ลบออกจากองค์กร') + '</span></button>';
+        }
+        var rmPop = openPop(el, mh);
+        if (rmPop) rmPop.classList.add('adm-row-pop');
+        break;
+      }
+      case 'adm-sel':
+        if (el.checked) state.adminUi.sel[id] = true; else delete state.adminUi.sel[id];
+        renderViewBody();
+        break;
+      case 'adm-sel-all': {
+        var saList = S.filterMembers(state.adminUi);
+        var saOn = !!el.checked;
+        saList.forEach(function (u) { if (saOn) state.adminUi.sel[u.id] = true; else delete state.adminUi.sel[u.id]; });
+        renderViewBody();
+        break;
+      }
+      case 'adm-sel-none': state.adminUi.sel = {}; renderViewBody(); break;
+      case 'adm-roles-toggle': state.adminUi.rolesClosed = !!(el.parentNode && el.parentNode.open); break;
+      case 'adm-gone-toggle': state.adminUi.removedOpen = !(el.parentNode && el.parentNode.open); break;
+      case 'adm-bulk-mgr': managerPop(el, admSelected()); break;
+      case 'adm-bulk-role': {
+        var brh = '';
+        S.ROLES.forEach(function (r) {
+          brh += '<button class="role-opt" data-act="adm-bulk-role-set" data-role="' + r.id + '">' +
+            I({ admin: 'shield', guest: 'building', viewer: 'search' }[r.id] || 'users') +
+            '<span><b>' + L(r.label) + '</b><em>' + L(r.desc) + '</em></span></button>';
+        });
+        openPop(el, brh);
+        break;
+      }
+      case 'adm-bulk-role-set': {
+        closePops();
+        var brIds = admSelected().filter(function (x) { return x !== S.db.currentUserId; });
+        var brSelf = admSelected().length !== brIds.length, brN = 0, brRole = el.dataset.role;
+        S.batch('เปลี่ยนบทบาทหลายคน', null, function () {
+          brIds.forEach(function (x) { var u = S.user(x); if (u && u.role !== brRole && S.setRole(x, brRole)) brN++; });
+        });
+        renderAll();
+        toast(L('เปลี่ยนบทบาท {n} คนเป็น {r}', { n: brN, r: R.roleLabel(brRole) }) + (brSelf ? ' · ' + L('ข้ามบัญชีของคุณเอง') : ''), brN ? L('ย้อนกลับ') : null, brN ? 'undo' : null);
+        break;
+      }
+      case 'adm-bulk-team': {
+        var tms = S.teams();
+        var bth = tms.length ? tms.map(function (t) {
+          return '<button data-act="adm-bulk-team-pick" data-id="' + R.esc(t.id) + '"><span class="emoji">' + R.esc(t.icon) + '</span><span class="grow">' + R.esc(t.name) + '</span></button>';
+        }).join('') : '<div class="pop-empty">' + L('ยังไม่มีทีม') + '</div>';
+        bth += '<div class="pop-sep"></div><button data-act="team-new">' + I('plus', 14) + '<span class="grow">' + L('สร้างทีม') + '</span></button>';
+        openPop(el, bth);
+        break;
+      }
+      case 'adm-bulk-team-pick': {
+        closePops();
+        var btT = S.team(id), btN = 0;
+        if (!btT) break;
+        S.batch('เพิ่มเข้าทีม', null, function () {
+          admSelected().forEach(function (x) { if (!S.isTeamMember(id, x) && S.addTeamMember(id, x, 'member')) btN++; });
+        });
+        renderAll();
+        toast(L('เพิ่ม {n} คนเข้าทีม {t} แล้ว', { n: btN, t: btT.name }), btN ? L('ย้อนกลับ') : null, btN ? 'undo' : null);
+        break;
+      }
+      case 'members-csv': {
+        var mcsv = S.membersCsv();
+        if (!mcsv) break;
+        downloadDirect(mcsv, 'orbit-members-' + S.today() + '.csv');
+        S.audit('system.export', null, L('ส่งออกรายชื่อสมาชิกเป็น CSV'));
+        break;
+      }
+      case 'restore-user': {
+        var rsU = S.restoreRemovedUser(id);
+        if (!rsU) { toast(L('เพิ่มกลับไม่ได้ อีเมลนี้อาจมีอยู่แล้วในรายชื่อ')); break; }
+        renderAll();
+        toast(L('เพิ่ม “{name}” กลับเข้าองค์กรแล้ว (บทบาทสมาชิก)', { name: rsU.name }), L('ย้อนกลับ'), 'undo');
+        break;
+      }
+      case 'perm-alert-revert':
+        if (typeof S.revertPermAlert === 'function' && S.revertPermAlert(id)) { renderAll(); toast(L('ย้อนการเปลี่ยนแปลงแล้ว')); }
+        break;
       case 'pick-role': {
         if (popIsOpenFor(el)) { closePops(); break; }
         var pu = S.user(id);
@@ -13608,8 +13772,8 @@
         /* Sprint 1B — เปลี่ยนเป็นดูอย่างเดียวทั้งที่ยังมีงานค้าง = งานติดอยู่กับคนที่ติ๊กเสร็จไม่ได้แล้ว
          * ถามก่อน บอกจำนวนงาน และให้เลือกโอนงานไปพร้อมกันได้เลย */
         if (srU && srRole === 'viewer' && srU.role !== 'viewer' && srOpen) {
-          askChoice(L('เปลี่ยน “{name}” เป็นดูอย่างเดียว?', { name: srU.name }),
-            L('{name} มีงานที่ยังไม่เสร็จ {n} งาน บทบาทดูอย่างเดียวติ๊กเสร็จหรือแก้งานเหล่านี้ไม่ได้อีก', { name: srU.name, n: srOpen }), [
+          askChoice(L('เปลี่ยน “{name}” เป็นผู้ชม?', { name: srU.name }),
+            L('{name} มีงานที่ยังไม่เสร็จ {n} งาน บทบาทผู้ชมติ๊กเสร็จหรือแก้งานเหล่านี้ไม่ได้อีก', { name: srU.name, n: srOpen }), [
               { label: L('โอนงานก่อน แล้วเปลี่ยนบทบาท'), primary: true, run: function () {
                 state.hoGuests = false;
                 openModal(handoverModal(srId, false, { role: 'viewer' }));
@@ -13778,11 +13942,12 @@
         state.setTab = el.dataset.tab || state.setTab || 'general';
         openModal(settingsModal(state.setTab), true);
         break;
+      /* จัดการองค์กร — ค่าเริ่มต้นขององค์กรย้ายมาแท็บสิทธิ์และความปลอดภัย (ถ้ายังเปิดจากหน้าต่างตั้งค่า วาดหน้าต่างใหม่) */
       case 'set-org-privacy':
-        if (S.setOrgPrivacy(el.dataset.v)) { toast(L('ตั้งค่าเริ่มต้นแล้ว')); openModal(settingsModal(state.setTab), true); }
+        if (S.setOrgPrivacy(el.dataset.v)) { toast(L('ตั้งค่าเริ่มต้นแล้ว')); if ($modal.contains(el)) openModal(settingsModal(state.setTab), true); else renderAll(); }
         break;
       case 'set-org-lang':
-        if (S.setOrgLang(el.dataset.v)) { toast(L('ตั้งภาษาเริ่มต้นขององค์กรแล้ว')); openModal(settingsModal(state.setTab), true); }
+        if (S.setOrgLang(el.dataset.v)) { toast(L('ตั้งภาษาเริ่มต้นขององค์กรแล้ว')); if ($modal.contains(el)) openModal(settingsModal(state.setTab), true); else renderAll(); }
         break;
       case 'save-holidays': {          // ตรวจเทคนิค B1
         var hol = S.setHolidays((document.getElementById('setHolidays') || {}).value || '');
@@ -14001,6 +14166,11 @@
     for (var xc = 0; xc < EXT.changes.length; xc++) if (EXT.changes[xc](act, el, e)) return;   // 4b
 
     if (act === 'photo-file') { takePhoto(el); return; }
+    if (act === 'adm-f-role' || act === 'adm-f-status') {           // จัดการองค์กร — ตัวกรองบทบาท/สถานะ
+      state.adminUi[act === 'adm-f-role' ? 'role' : 'status'] = el.value || '';
+      renderViewBody();
+      return;
+    }
     if (act === 'att-file') { takeAttachment(el); return; }
 
     /* 2a — เลือกโปรเจกต์ตอนทำงานส่วนตัวให้เป็นสาธารณะ แล้วเปลี่ยนรายการคอลัมน์ตาม */
@@ -14644,6 +14814,19 @@
 
 
 
+  /* จัดการองค์กร — ค้นหาสมาชิก (ชื่อ/อีเมล) หน่วงไว้ไม่ให้วาดใหม่ทุกตัวอักษร คงโฟกัสไว้ */
+  var admQTimer = null;
+  document.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'admQ') return;
+    var v = e.target.value;
+    clearTimeout(admQTimer);
+    admQTimer = setTimeout(function () {
+      state.adminUi.q = v;
+      renderViewBody();
+      var box = document.getElementById('admQ');
+      if (box) { box.focus(); box.setSelectionRange(v.length, v.length); }
+    }, 200);
+  });
   /* ค้นหาในบันทึกการทำงาน หน่วงไว้ไม่ให้วาดใหม่ทุกตัวอักษร */
   var auditQTimer = null;
   document.addEventListener('input', function (e) {

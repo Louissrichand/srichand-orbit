@@ -27,12 +27,8 @@
     return esc(/^(https?:\/\/|mailto:|blob:|data:)/i.test(u) ? u : "#");
   }
 
-  function initials(name) {
-    var n = (name || '?').trim();
-    var parts = n.split(/\s+/);
-    if (parts.length > 1) return (parts[0][0] + parts[1][0]).toUpperCase();
-    return n.slice(0, 2).toUpperCase();
-  }
+  /* ตัวย่อชื่อ — ตรรกะอยู่ใน store (S.initials) ให้เทสต์ใน Node ได้: ตัดสัญลักษณ์ทิ้ง ไทยข้ามสระหน้า อังกฤษคำเดียว "So" */
+  function initials(name) { return S.initials ? S.initials(name) : String(name || '?').slice(0, 2); }
 
   function avatar(u, size) {
     var cls = 'avatar' + (size ? ' ' + size : '');
@@ -468,7 +464,7 @@
       /* ชื่อเดียวกันทุกบทบาท เพราะปุ่มนี้เปิดหน้าตั้งค่าเหมือนกันหมด ต่างกันแค่ผู้ดูแลมีแท็บข้อมูลและสำรองเพิ่ม */
       p += section('',
         item(false, 'data-act="open-settings" data-tab="general"', I('settings'), L('ตั้งค่า')) +
-        (S.isAdmin() ? go('admin', route.type === 'admin', 'shield', 'ผู้ดูแลระบบ') : '') +
+        (S.isAdmin() ? go('admin', route.type === 'admin', 'shield', 'จัดการองค์กร') : '') +
         go('trash', route.type === 'trash', 'trash', 'ถังขยะ') +
         item(false, 'data-act="show-shortcuts"', I('keyboard'), L('คีย์ลัด')) +
         item(false, 'data-act="show-glossary"', I('note'), L('ช่วยเหลือและศัพท์')) +
@@ -617,7 +613,7 @@
         (pu && S.me() && pu.id === S.me().id ? L('โปรไฟล์ของฉัน')
                                              : esc(pu ? pu.name : L('โปรไฟล์'))) + '</div>';
     } else if (route.type === 'admin') {
-      h += '<div class="tb-title">' + I('shield', 20) + ' ' + L('ผู้ดูแลระบบ') + '</div>';
+      h += '<div class="tb-title">' + I('shield', 20) + ' ' + L('จัดการองค์กร') + '</div>';
     } else if (route.type === 'trash') {
       h += '<div class="tb-title">' + I('trash', 20) + ' ' + L('ถังขยะ') + '</div>';
     } else if (route.type === 'search') {
@@ -780,6 +776,14 @@
       GOAL_TABS.forEach(function (v) {
         h += '<button class="tb-tab' + ((route.view || 'company') === v[0] ? ' active' : '') +
           '" data-act="go-goals" data-v="' + v[0] + '">' + L(v[1]) + '</button>';
+      });
+      h += '</div>';
+    }
+    if (route.type === 'admin') {          // จัดการองค์กร — แท็บอยู่ใน URL (#/admin/<แท็บ>)
+      h += '<div class="tb-tabs" role="tablist">';
+      ADMIN_TABS.forEach(function (v) {
+        var on = (route.view || 'members') === v[0];
+        h += '<button class="tb-tab' + (on ? ' active' : '') + '" role="tab" aria-selected="' + on + '" data-act="admin-tab" data-v="' + v[0] + '">' + L(v[1]) + '</button>';
       });
       h += '</div>';
     }
@@ -3766,8 +3770,8 @@
       h += '<button class="btn btn-primary btn-sm" data-act="open-settings" data-tab="profile">' +
         L('แก้ไขโปรไฟล์') + '</button>';
     } else if (S.isAdmin()) {
-      h += '<button class="btn btn-sm" data-act="go" data-route="admin">' +
-        L('จัดการในหน้าผู้ดูแล') + '</button>';
+      h += '<button class="btn btn-sm" data-act="admin-member" data-id="' + esc(u.id) + '">' +
+        L('จัดการใน จัดการองค์กร') + '</button>';
     }
     h += '</div></div>';
 
@@ -5852,7 +5856,7 @@
     h += '<div class="pop-sep"></div>';
     if (S.isAdmin()) {
       h += '<button data-act="go" data-route="admin">' + I('building', 14) +
-        '<span class="grow">' + L('องค์กรของฉัน') + '</span></button>';
+        '<span class="grow">' + L('จัดการองค์กร') + '</span></button>';
     }
     /* โปรไฟล์พาไปหน้าเต็ม ส่วนตั้งค่าเปิดเป็นหน้าต่างซ้อน แบบเดียวกับ Asana
      * ที่แยกกันเพราะสองอันตอบคนละคำถาม — หน้าโปรไฟล์คือ "ฉันมีงานอะไรอยู่"
@@ -6032,7 +6036,9 @@
     'time.approve': 'ได้อนุมัติไทม์ชีต', 'time.reject': 'ได้ตีกลับไทม์ชีต', 'time.reopen': 'ได้ปลดล็อกไทม์ชีต',
     'time.export': 'ได้ส่งออกรายการเวลา', 'settings.timesheet': 'ได้เปลี่ยนการตั้งค่าไทม์ชีต',
     'report.create': 'ได้สร้างรายงาน', 'report.delete': 'ได้ลบรายงาน', 'report.share': 'ได้เปลี่ยนการแชร์รายงาน',
-    'files.migrate': 'ได้ย้ายไฟล์แนบออกจากไฟล์ข้อมูล'
+    'files.migrate': 'ได้ย้ายไฟล์แนบออกจากไฟล์ข้อมูล',
+    /* จัดการองค์กร — คีย์ที่เคยขึ้นเป็นรหัสดิบ */
+    'user.manager': 'ได้ตั้งหัวหน้าของ', 'user.rename': 'ได้แก้ชื่อที่แสดงเป็น', 'system.restore': 'ได้กู้คืนข้อมูลจากสำรองอัตโนมัติ'
   };
   function auditText(a) { return AUDIT_TEXT[a] || a; }
 
@@ -6058,61 +6064,50 @@
     return r ? L(r.label) : L('สมาชิก');
   }
 
-  function adminView(filter) {
-    var f = filter || {};
-    var db = S.db;
-    var team = global.OrbitSync && global.OrbitSync.state.mode === 'team';
+  /* ====================== จัดการองค์กร (#/admin/<แท็บ>) ======================
+   * เดิมเป็นหน้ายาวหน้าเดียว 11 หัวข้อ (~2,400px) แยกเป็นแท็บแบบ Admin console ของ Asana
+   * แท็บอยู่ใน URL (#/admin/members …) ส่วนเป้าหมาย ความจุ ไทม์ชีต ไฟล์แนบ กิจกรรมล่าสุด เอาออกจากหน้านี้ตามที่เจ้าของระบบเลือก
+   * (ข้อมูลและฟีเจอร์ยังทำงานด้วยค่าเดิม/ค่าเริ่มต้น) */
+  var ADMIN_TABS = [['members', 'สมาชิก'], ['teams', 'ทีม'], ['security', 'สิทธิ์และความปลอดภัย'],
+    ['data', 'ข้อมูลและสำรอง'], ['audit', 'บันทึกการทำงาน']];
+  var ROLE_ICON = { admin: 'shield', guest: 'building', viewer: 'search' };
 
-    var h = '<div class="admin">';
+  /** @param filter ตัวกรองบันทึกการทำงาน · tab แท็บ · ui สถานะแท็บสมาชิก { q, role, status, sel, rolesClosed, removedOpen } */
+  function adminView(filter, tab, ui) {
+    if (!ADMIN_TABS.some(function (x) { return x[0] === tab; })) tab = 'members';
+    var h = '<div class="admin adm-tab-' + esc(tab) + '">';
+    if (tab === 'members') h += adminMembers(ui || {});
+    else if (tab === 'teams') h += adminTeams();
+    else if (tab === 'security') h += adminSecurity();
+    else if (tab === 'data') h += adminData();
+    else h += adminAudit(filter || {});
+    return h + '</div>';
+  }
 
-    /* UX#17 — ข้อจริงเรื่องสิทธิ์ย้ายไปเป็นกล่องข้อมูลในหัวข้อ "สมาชิกและสิทธิ์" (เดิมเป็นแถบเตือนบนสุดของหน้า) */
-    var roleNote = '<div class="admin-note admin-note-info">' + I('shield', 16) +
-      '<div><b>' + L('วิธีตั้งสิทธิ์อ่านอย่างเดียวบน SharePoint') + '</b><br>' +
-      L('Orbit ทำงานในเบราว์เซอร์ จึงบังคับสิทธิ์จริงไม่ได้ ' +
-        'ถ้าต้องการให้ใครแก้ไม่ได้จริง ให้ตั้งสิทธิ์บนไซต์ SharePoint เป็น Read ' +
-        'แล้ว Microsoft จะปฏิเสธการบันทึกให้เอง') + '</div></div>';
+  /** หัวหัวข้อ: ชื่อซ้าย ปุ่มขวา (จอแคบ ปุ่มลงไปแถวใหม่เต็มความกว้าง) */
+  function admHead(title, acts, id) {
+    return '<div class="adm-head"' + (id ? ' id="' + id + '"' : '') + '><h3>' + title + '</h3>' +
+      (acts ? '<div class="adm-head-acts">' + acts + '</div>' : '') + '</div>';
+  }
 
-    /* ---- ที่เก็บข้อมูล ---- */
-    h += '<section class="admin-sec"><h3>' + L('ที่เก็บข้อมูล') + '</h3>';
-    h += '<div class="admin-grid">';
-    if (team) {
-      var st = global.OrbitSync.state;
-      h += kv(L('โหมดการทำงาน'), L('ทีม — ข้อมูลอยู่ส่วนกลาง'), 'ok');
-      h += kv(L('ที่อยู่ไฟล์'), global.OrbitCloud.describeTarget(), 'mono');
-      h += kv(L('ซิงก์ล่าสุด'), st.lastSync ? syncAgo(st.lastSync) : L('ยังไม่เคย'));
-      h += kv(L('สถานะ'), L((SYNC_LOOK[st.status] || SYNC_LOOK.synced)[1]));
-    } else {
-      h += kv(L('โหมดการทำงาน'), L('เครื่องเดียว — ข้อมูลไม่แชร์กับทีม'), 'warn');
-      h += kv(L('ที่เก็บ'), S.storageKind === 'memory'
-        ? L('หน่วยความจำ (หายเมื่อรีเฟรช)') : L('เบราว์เซอร์เครื่องนี้'));
-    }
-    h += kv(L('ขนาดข้อมูล'), fmtSize(S.snapshotJSON().length));
-    h += kv(L('จำนวนงาน'), String(db.tasks.length));
-    h += '</div>';
-    h += '<div class="admin-acts">' +
-      '<button class="btn" data-act="export">' + I('archive') + ' ' + L('ดาวน์โหลดสำรอง') + '</button>' +
-      (team ? '<button class="btn" data-act="sync-now">' + I('repeat') + ' ' +
-        L('ดึงข้อมูลล่าสุดเดี๋ยวนี้') + '</button>' : '') +
-      '</div>';
-    h += '</section>';
-    /* ---- สมาชิกและสิทธิ์ ---- */
-    /* Portfolios 2 — ล็อกการปรับแต่งพอร์ตโฟลิโอให้เฉพาะแอดมิน */
-    h += '<section class="admin-sec"><h3>' + L('พอร์ตโฟลิโอ') + '</h3>' +
-      '<label class="chk"><input type="checkbox" data-act="set-pf-admin"' + (S.pfAdminOnly() ? ' checked' : '') + '> ' +
-      L('ให้เฉพาะแอดมินปรับแต่ง/แชร์พอร์ตโฟลิโอ') + '</label>' +
-      '<p class="opt-note">' + L('เมื่อเปิด เฉพาะแอดมินที่เปลี่ยนฟิลด์ คอลัมน์ การแชร์ สมาชิก และเก็บพอร์ตได้ คนอื่นยังดูและโพสต์อัปเดตสถานะได้') + '</p></section>';
-    h += '<section class="admin-sec"><h3>' + L('สมาชิกและสิทธิ์') +
-      '<span class="admin-count">' + db.users.length + ' ' + L('คน') + '</span>' +
-      '<button class="btn btn-sm btn-primary" data-act="add-user">' + I('plus', 13) + ' ' +
-      L('เพิ่มสมาชิกใหม่') + '</button>' +
-      '<button class="btn btn-sm" data-act="bulk-invite">' + I('upload', 13) + ' ' + L('เพิ่มหลายคน') + '</button></h3>';
-    h += roleNote;
+  function teamMode() { return !!(global.OrbitSync && global.OrbitSync.state.mode === 'team'); }
 
-    if (team) {
-      h += '<div class="admin-demo">' + I('alert', 15) + '<div>' +
-        L('การเพิ่มหรือลบที่นี่ไม่ได้ให้หรือถอนสิทธิ์เข้าถึงข้อมูล ' +
-          'ต้องเพิ่มหรือเอาออกจากไซต์ SharePoint ควบคู่กันเสมอ') + '</div></div>';
-    }
+  /* ---------- แท็บสมาชิก ---------- */
+  function adminMembers(ui) {
+    var db = S.db, team = teamMode();
+    var sel = ui.sel || {};
+    var list = S.filterMembers(ui);
+    var selIds = Object.keys(sel).filter(function (id) { return sel[id] && S.user(id); });
+    var h = '<section class="admin-sec">';
+    h += admHead(esc(L('สมาชิก ({n})', { n: db.users.length })),
+      '<button class="btn btn-sm" data-act="bulk-invite">' + I('upload', 13) + ' ' + L('เพิ่มหลายคน') + '</button>' +
+      '<button class="btn btn-sm btn-primary" data-act="add-user">' + I('plus', 13) + ' ' + L('เพิ่มสมาชิก') + '</button>');
+
+    /* กล่องฟ้า SharePoint เหลือบรรทัดเดียว วิธีเต็มอยู่แท็บสิทธิ์และความปลอดภัย */
+    h += '<div class="adm-line">' + I('shield', 14) + '<span class="grow">' +
+      esc(team ? L('การเพิ่มหรือลบที่นี่ไม่ได้ให้หรือถอนสิทธิ์เข้าถึงข้อมูล ต้องทำบนไซต์ SharePoint คู่กันเสมอ')
+               : L('Orbit บังคับสิทธิ์จริงไม่ได้ ถ้าต้องการให้ใครแก้ไม่ได้จริง ต้องตั้งสิทธิ์บน SharePoint ด้วย')) +
+      '</span><button class="as-link" data-act="admin-tab" data-v="security">' + L('อ่านวิธี') + '</button></div>';
 
     /* QA-D — ข้อมูลตัวอย่างจากตอนเริ่มระบบ (ผู้ใช้/โปรเจกต์สมมติ) ที่ปนอยู่ในไฟล์กลางของทีม */
     var smp = team ? S.sampleSummary() : null;
@@ -6123,7 +6118,6 @@
         esc(L('คนและงานสมมติเหล่านี้ไม่ใช่ข้อมูลจริงขององค์กร ล้างออกแล้วย้อนกลับได้')) + '</div>' +
         '<button class="btn btn-sm btn-danger" data-act="clear-sample">' + esc(L('ล้างข้อมูลตัวอย่าง…')) + '</button></div>';
     }
-
     /* Sprint 4 — ชื่อที่เป็นอีเมล (มักมาจากบัญชีองค์กรที่ไม่มีชื่อที่แสดง) ขึ้นเต็มตามงาน ความเห็น และการ์ด เตือนให้ผู้ดูแลแก้ */
     var emailNamed = db.users.filter(function (u) { return u.active !== false && /@/.test(String(u.name || '')); });
     if (emailNamed.length) {
@@ -6132,166 +6126,283 @@
           return '<span class="adm-email">' + esc(u.name) + ' <button class="as-link" data-act="fix-user-name" data-id="' + esc(u.id) + '">' + esc(L('แก้ชื่อ')) + '</button></span>';
         }).join(' · ') + '</div></div>';
     }
-    h += '<div class="admin-tbl">';
-    h += '<div class="admin-tr admin-th"><span>' + L('ชื่อ') + '</span><span>' +
-      L('บทบาท') + '</span><span>' + L('เข้าใช้ล่าสุด') + '</span><span></span></div>';
-    db.users.forEach(function (u) {
-      var isMe = u.id === db.currentUserId;
-      var lastAdmin = u.role === 'admin' && S.adminCount() <= 1;
-      var off = u.active === false;
-      h += '<div class="admin-tr' + (off ? ' is-off' : '') + '">';
 
-      h += '<span class="admin-who">' + avatar(u) +
-        '<span><b>' + esc(u.name) + (isMe ? ' <span class="pill-me">' + L('กำลังใช้งาน') + '</span>' : '') +
-        (off ? '<span class="pill-off">' + L('ปิดใช้งาน') + '</span>' : '') +
+    /* ค้นหา + ตัวกรอง + ส่งออก */
+    h += '<div class="adm-tools">' +
+      '<span class="adm-search">' + I('search', 14) + '<input id="admQ" type="search" autocomplete="off" placeholder="' + esc(L('ค้นหาชื่อหรืออีเมล')) +
+        '" aria-label="' + esc(L('ค้นหาชื่อหรืออีเมล')) + '" value="' + esc(ui.q || '') + '"></span>' +
+      '<select class="opt-select" data-act="adm-f-role" aria-label="' + esc(L('บทบาท')) + '"><option value="">' + L('ทุกบทบาท') + '</option>' +
+        S.ROLES.map(function (r) { return '<option value="' + r.id + '"' + (ui.role === r.id ? ' selected' : '') + '>' + esc(L(r.label)) + '</option>'; }).join('') + '</select>' +
+      '<select class="opt-select" data-act="adm-f-status" aria-label="' + esc(L('สถานะ')) + '"><option value="">' + L('ทุกสถานะ') + '</option>' +
+        [['active', 'ใช้งาน'], ['off', 'ปิดแล้ว'], ['never', 'ยังไม่เคยเข้าใช้']].map(function (o) {
+          return '<option value="' + o[0] + '"' + (ui.status === o[0] ? ' selected' : '') + '>' + esc(L(o[1])) + '</option>';
+        }).join('') + '</select>' +
+      '<button class="btn btn-sm adm-csv" data-act="members-csv">' + I('download', 13) + ' ' + L('ส่งออกรายชื่อ CSV') + '</button></div>';
+
+    /* เลือกหลายคน -> ทำพร้อมกัน */
+    if (selIds.length) {
+      h += '<div class="adm-bulk" role="region" aria-label="' + esc(L('ทำกับคนที่เลือก')) + '"><b>' + esc(L('เลือก {n} คน', { n: selIds.length })) + '</b>' +
+        '<button class="btn btn-sm" data-act="adm-bulk-mgr">' + I('users', 13) + ' ' + L('ตั้งหัวหน้า') + '</button>' +
+        '<button class="btn btn-sm" data-act="adm-bulk-role">' + I('shield', 13) + ' ' + L('เปลี่ยนบทบาท') + '</button>' +
+        '<button class="btn btn-sm" data-act="adm-bulk-team">' + I('plus', 13) + ' ' + L('เพิ่มเข้าทีม') + '</button>' +
+        '<button class="btn btn-sm btn-ghost" data-act="adm-sel-none">' + L('ยกเลิกการเลือก') + '</button></div>';
+    }
+
+    var allOn = list.length && list.every(function (u) { return sel[u.id]; });
+    h += '<div class="adm-mt" role="table" aria-label="' + esc(L('สมาชิก')) + '">';
+    h += '<div class="adm-mr adm-mh" role="row"><label class="adm-c-sel" role="columnheader"><input type="checkbox" data-act="adm-sel-all"' + (allOn ? ' checked' : '') +
+      ' aria-label="' + esc(L('เลือกทั้งหมด')) + '"></label><span role="columnheader">' + L('ชื่อ') + '</span><span role="columnheader">' + L('บทบาท') +
+      '</span><span role="columnheader">' + L('หัวหน้า') + '</span><span role="columnheader">' + L('ทีม') + '</span><span role="columnheader">' + L('เข้าใช้ล่าสุด') +
+      '</span><span role="columnheader" class="adm-c-more"><span class="sr-only">' + L('ตัวเลือก') + '</span></span></div>';
+    if (!list.length) h += '<div class="admin-empty adm-none">' + L('ไม่พบสมาชิกที่ตรงกับตัวกรอง') + '</div>';
+    list.forEach(function (u) {
+      var isMe = u.id === db.currentUserId, off = u.active === false;
+      var mgr = u.managerId ? S.user(u.managerId) : null;
+      var tms = S.teamsOfUser ? S.teamsOfUser(u.id) : [];
+      h += '<div class="adm-mr' + (off ? ' is-off' : '') + (sel[u.id] ? ' is-sel' : '') + '" role="row" data-uid="' + esc(u.id) + '">';
+      h += '<label class="adm-c-sel" role="cell"><input type="checkbox" data-act="adm-sel" data-id="' + esc(u.id) + '"' + (sel[u.id] ? ' checked' : '') +
+        ' aria-label="' + esc(L('เลือก {n}', { n: u.name })) + '"></label>';
+      h += '<span class="adm-c-who" role="cell">' + avatar(u) + '<span class="adm-who-t"><b><span class="adm-nm">' + esc(u.name) + '</span>' +
+        (isMe ? '<span class="pill-me">' + L('กำลังใช้งาน') + '</span>' : '') +
+        (off ? '<span class="pill-off">' + L('ปิดแล้ว') + '</span>' : '') +
         (u.sample ? '<span class="pill-off smp-pill">' + L('ตัวอย่าง') + '</span>' : '') + '</b>' +
-        '<em>' + esc(u.email || '—') + authTag(u) + '</em>' +
-        /* Sprint 4 — หัวหน้า (ใช้เลือกผู้รับโอนงานตอนปิดบัญชีให้อัตโนมัติ) */
-        '<em><button class="as-link" data-act="set-manager" data-id="' + esc(u.id) + '">' +
-        esc(u.managerId && S.user(u.managerId) ? L('หัวหน้า: {m}', { m: S.user(u.managerId).name }) : L('ตั้งหัวหน้า')) + '</button></em></span></span>';
-
-      h += '<span><button class="role-pill' + (u.role === 'admin' ? ' is-admin' : '') +
-        '" data-act="pick-role" data-id="' + esc(u.id) + '">' +
-        roleLabel(u.role) + ' ' + I('chevronDown', 12) + '</button></span>';
-
-      h += '<span class="admin-seen">' +
-        (u.lastSeenAt ? esc(fmtWhen(u.lastSeenAt))
-                      : '<i class="never">' + L('ยังไม่เคยเข้าใช้') + '</i>') + '</span>';
-
-      h += '<span class="admin-rm">';
-      if (!isMe) {
-        /* จำนวนงานค้างเห็นตั้งแต่ในแถว ผู้ดูแลจะได้รู้ก่อนกดปิดบัญชี
-         * ว่าการปิดคนนี้จะทำให้งานกี่ชิ้นไม่มีเจ้าของ */
-        var openN = S.openTasksOf(u.id).length;
-        if (openN) {
-          h += '<button class="icon-btn" data-act="handover" data-id="' + esc(u.id) +
-            '" title="' + L('โอนงานที่ค้างอยู่ {n} งานให้คนอื่น', { n: openN }) + '">' +
-            I('signOut', 15) + '<span class="admin-openn">' + openN + '</span></button>';
-        }
-        h += off
-          ? '<button class="icon-btn ok" data-act="enable-user" data-id="' + esc(u.id) +
-            '" title="' + L('เปิดใช้งานอีกครั้ง') + '">' + I('checkCircle', 15) + '</button>'
-          : (lastAdmin ? ''
-            : '<button class="icon-btn" data-act="disable-user" data-id="' + esc(u.id) +
-              '" title="' + L('ปิดใช้งานบัญชี') + '">' + I('blocked', 15) + '</button>');
-        if (!lastAdmin) {
-          h += '<button class="icon-btn" data-act="remove-user" data-id="' + esc(u.id) +
-            '" title="' + L('ลบออกจากรายชื่อ') + '">' + I('trash', 15) + '</button>';
-        }
-      }
-      h += '</span>';
+        '<em class="adm-em">' + esc(u.email || '—') + authTag(u) + '</em></span></span>';
+      h += '<span class="adm-c-role" role="cell"><button class="role-pill' + (u.role === 'admin' ? ' is-admin' : '') +
+        '" data-act="pick-role" data-id="' + esc(u.id) + '" aria-label="' + esc(L('บทบาทของ {n}: {r}', { n: u.name, r: roleLabel(u.role) })) + '">' +
+        esc(roleLabel(u.role)) + ' ' + I('chevronDown', 12) + '</button></span>';
+      h += '<span class="adm-c-mgr" role="cell"><button class="as-link adm-mgr' + (mgr ? '' : ' none') + '" data-act="set-manager" data-id="' + esc(u.id) +
+        '" title="' + esc(L('ตั้งหัวหน้า')) + '"><span class="adm-k">' + L('หัวหน้า') + ': </span>' + (mgr ? esc(mgr.name) : L('ตั้งหัวหน้า')) + '</button></span>';
+      h += '<span class="adm-c-team" role="cell" title="' + esc(tms.map(function (t) { return t.name; }).join(', ')) + '">' +
+        (tms.length ? esc(tms.slice(0, 2).map(function (t) { return t.name; }).join(', ')) + (tms.length > 2 ? ' +' + (tms.length - 2) : '') : '<i class="never">—</i>') + '</span>';
+      h += '<span class="adm-c-seen" role="cell"><span class="adm-k">' + L('เข้าใช้ล่าสุด') + ': </span>' +
+        (u.lastSeenAt ? esc(fmtWhen(u.lastSeenAt)) : '<i class="never">' + L('ยังไม่เคยเข้าใช้') + '</i>') + '</span>';
+      /* จอมือถือ: บรรทัดที่สองของการ์ด = อีเมล · หัวหน้า · เข้าใช้ล่าสุด (คอลัมน์แยกซ่อนไว้ ตั้งหัวหน้าจากเมนู ⋯) */
+      h += '<span class="adm-c-meta" aria-hidden="true"><span class="adm-meta-em">' + esc(u.email || '—') + '</span>' +
+        (mgr ? '<span>' + esc(L('หัวหน้า: {m}', { m: mgr.name })) + '</span>' : '') +
+        '<span>' + (u.lastSeenAt ? esc(fmtWhen(u.lastSeenAt)) : L('ยังไม่เคยเข้าใช้')) + '</span></span>';
+      h += '<span class="adm-c-more" role="cell"><button class="adm-more" data-act="adm-row-menu" data-id="' + esc(u.id) +
+        '" aria-label="' + esc(L('ตัวเลือกของ {n}', { n: u.name })) + '" title="' + esc(L('ตัวเลือก')) + '">' + I('more', 16) + '</button></span>';
       h += '</div>';
     });
     h += '</div>';
 
-    /* ตารางอ้างอิงว่าแต่ละระดับทำอะไรได้ ผู้ดูแลจะได้เลือกถูก */
-    h += '<details class="admin-roles"><summary>' + L('แต่ละระดับทำอะไรได้บ้าง') + '</summary><ul>';
-    S.ROLES.forEach(function (r) {
-      h += '<li><b>' + L(r.label) + '</b><span>' + L(r.desc) + '</span></li>';
-    });
-    h += '<li class="hint">' + I('shield', 14) + '<span>' +
-      /* Sprint 1A — บอกสิ่งที่ผู้ดูแลต้องทำ ไม่พูดถึงฐานข้อมูล/API ที่ยังไม่มี */
-      L('ถ้าต้องการให้คนระดับ “ดูอย่างเดียว” แก้ข้อมูลไม่ได้จริง ให้ตั้งสิทธิ์ของคนนั้นบนไซต์ SharePoint เป็น Read ด้วย') +
-      '</span></li>';
-    h += '</ul></details>';
-    h += '</section>';
+    h += rolesExplainer(!ui.rolesClosed);
 
-    h += adminGoalsSection();      // 4a — ปีงบ พันธกิจ ฟิลด์ของเป้าหมาย
-    if (global.Render.adminExt) h += global.Render.adminExt();   // 4b — ความจุ ไทม์ชีต ไฟล์แนบ
-    /* ---- 4a ทีม ---- ผู้ดูแลระบบเห็นทุกทีม รวมทีมส่วนตัว */
-    h += '<section class="admin-sec" id="adminTeams"><h3>' + L('ทีม') + '<span class="admin-count">' +
-      L('{n} ทีม', { n: S.teams().length }) + '</span><button class="btn btn-sm btn-primary" data-act="team-new">' +
-      I('plus', 13) + ' ' + L('สร้างทีม') + '</button></h3>';
-    if (!S.teams().length) h += '<div class="ovw-empty">' + L('ยังไม่มีทีม') + '</div>';
-    else {
-      h += '<div class="admin-tbl">';
-      h += '<div class="admin-tr admin-th adm-team"><span>' + L('ทีม') + '</span><span>' + L('ความเป็นส่วนตัว') + '</span><span>' +
-        L('สมาชิก') + '</span><span></span></div>';
-      S.teams().forEach(function (tm) {
-        var ad = tm.members.filter(function (m) { return m.role === 'admin'; }).map(function (m) { return (S.user(m.u) || {}).name; }).filter(Boolean);
-        h += '<div class="admin-tr adm-team"><span class="admin-who"><span class="hproj-ic" style="background:' + esc(tm.color) + '22">' +
-          esc(tm.icon) + '</span><span><b>' + esc(tm.name) + '</b><em>' + esc(L('ผู้ดูแลทีม: {x}', { x: ad.join(', ') || '—' })) + '</em></span></span>' +
-          '<span><button class="role-pill" data-act="team-privacy" data-id="' + esc(tm.id) + '">' + esc(L(teamPrivacyLabel(tm.privacy))) + ' ' +
-          I('chevronDown', 12) + '</button></span><span>' + tm.members.length + (tm.requests.length ? ' <span class="chip">' +
-          esc(L('{n} คำขอ', { n: tm.requests.length })) + '</span>' : '') + '</span>' +
-          '<span class="admin-rm"><button class="icon-btn" data-act="go-team" data-id="' + esc(tm.id) + '" title="' + L('เปิดทีม') + '">' +
-          I('arrowRight', 15) + '</button><button class="icon-btn" data-act="team-delete" data-id="' + esc(tm.id) + '" title="' +
-          L('ลบทีม') + '">' + I('trash', 15) + '</button></span></div>';
+    /* คนที่ถูกลบ — ชื่อ อีเมล วันที่ ใครลบ เพิ่มกลับได้ (รหัสเดิม ประวัติกลับมาเชื่อมกัน) */
+    var gone = S.removedMembers();
+    if (gone.length) {
+      h += '<details class="adm-gone"' + (ui.removedOpen ? ' open' : '') + '><summary data-act="adm-gone-toggle">' +
+        esc(L('คนที่ถูกลบ ({n})', { n: gone.length })) + '</summary><div class="adm-gone-list">';
+      gone.forEach(function (r) {
+        var by = r.by ? S.user(r.by) : null;
+        h += '<div class="adm-gone-row"><span class="grow"><b>' + esc(r.name || r.email || r.id) + '</b><em>' + esc(r.email || '—') + ' · ' +
+          esc(L('ลบเมื่อ {d} โดย {w}', { d: r.at ? fmtWhen(r.at) : '—', w: by ? by.name : '—' })) + '</em></span>' +
+          '<button class="btn btn-sm" data-act="restore-user" data-id="' + esc(r.id) + '">' + L('เพิ่มกลับ') + '</button></div>';
       });
-      h += '</div>';
+      h += '</div></details>';
     }
+    return h + '</section>';
+  }
+
+  /** บทบาทในองค์กร: เพดาน 2 ชั้น + ตาราง ✓/✗ + คำอธิบายแต่ละบทบาท (เปิดไว้เป็นค่าเริ่มต้น) */
+  function rolesExplainer(open) {
+    var Y = '<span class="adm-y" aria-label="' + esc(L('ได้')) + '">✓</span>', N = '<span class="adm-n" aria-label="' + esc(L('ไม่ได้')) + '">✗</span>';
+    var rows = [
+      ['ดูงาน', [Y, Y, Y + '<sup>*</sup>', Y]],
+      ['แสดงความเห็น', [Y, Y, Y, N]],
+      ['แก้งาน', [Y, Y, Y, N]],
+      ['สร้างโปรเจกต์', [Y, Y, N, N]],
+      ['จัดการสมาชิก', [Y, N, N, N]]
+    ];
+    var h = '<details class="adm-roles"' + (open ? ' open' : '') + '><summary data-act="adm-roles-toggle">' + L('แต่ละบทบาททำอะไรได้บ้าง') + '</summary>';
+    h += '<p class="adm-roles-lead">' + I('shield', 14) + '<span>' +
+      esc(L('สิทธิ์มี 2 ชั้น: บทบาทในองค์กรคือเพดาน สิทธิ์ในโปรเจกต์กำหนดว่าทำอะไรได้ในโปรเจกต์นั้น แต่จะไม่เกินเพดาน')) + '</span></p>';
+    h += '<div class="adm-rtbl-wrap"><table class="adm-rtbl"><thead><tr><th scope="col"><span class="sr-only">' + L('ทำอะไรได้') + '</span></th>';
+    S.ROLES.forEach(function (r) { h += '<th scope="col">' + esc(L(r.label)) + '</th>'; });
+    h += '</tr></thead><tbody>';
+    rows.forEach(function (r) {
+      h += '<tr><th scope="row">' + esc(L(r[0])) + '</th>' + r[1].map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
+    });
+    h += '</tbody></table></div>';
+    h += '<p class="adm-roles-note">' + esc(L('* บุคคลภายนอกเห็นเฉพาะโปรเจกต์ที่ถูกเชิญ · ✓ ทำได้เมื่อสิทธิ์ในโปรเจกต์นั้นอนุญาตด้วย (ผู้ดูแลโปรเจกต์ / แก้ไขได้ / แสดงความเห็นได้ / ดูได้อย่างเดียว)')) + '</p>';
+    h += '<ul class="adm-rdesc">';
+    S.ROLES.forEach(function (r) {
+      h += '<li>' + I(ROLE_ICON[r.id] || 'users', 14) + '<b>' + esc(L(r.label)) + '</b><span>' + esc(L(r.desc)) + '</span></li>';
+    });
+    return h + '</ul></details>';
+  }
+
+  /* ---------- แท็บทีม ---------- ผู้ดูแลระบบเห็นทุกทีม รวมทีมส่วนตัว */
+  function adminTeams() {
+    var h = '<section class="admin-sec" id="adminTeams">' + admHead(esc(L('ทีม ({n})', { n: S.teams().length })),
+      '<button class="btn btn-sm btn-primary" data-act="team-new">' + I('plus', 13) + ' ' + L('สร้างทีม') + '</button>');
+    if (!S.teams().length) return h + '<div class="ovw-empty">' + L('ยังไม่มีทีม') + '</div></section>';
+    h += '<div class="admin-tbl">';
+    h += '<div class="admin-tr admin-th adm-team"><span>' + L('ทีม') + '</span><span>' + L('ความเป็นส่วนตัว') + '</span><span>' +
+      L('สมาชิก') + '</span><span></span></div>';
+    S.teams().forEach(function (tm) {
+      var ad = tm.members.filter(function (m) { return m.role === 'admin'; }).map(function (m) { return (S.user(m.u) || {}).name; }).filter(Boolean);
+      h += '<div class="admin-tr adm-team"><span class="admin-who"><span class="hproj-ic" style="background:' + esc(tm.color) + '22">' +
+        esc(tm.icon) + '</span><span><b>' + esc(tm.name) + '</b><em>' + esc(L('ผู้ดูแลทีม: {x}', { x: ad.join(', ') || '—' })) + '</em></span></span>' +
+        '<span><button class="role-pill" data-act="team-privacy" data-id="' + esc(tm.id) + '">' + esc(L(teamPrivacyLabel(tm.privacy))) + ' ' +
+        I('chevronDown', 12) + '</button></span><span>' + tm.members.length + (tm.requests.length ? ' <span class="chip">' +
+        esc(L('{n} คำขอ', { n: tm.requests.length })) + '</span>' : '') + '</span>' +
+        '<span class="admin-rm"><button class="icon-btn" data-act="go-team" data-id="' + esc(tm.id) + '" title="' + L('เปิดทีม') + '" aria-label="' +
+        esc(L('เปิดทีม') + ' ' + tm.name) + '">' + I('arrowRight', 15) + '</button><button class="icon-btn" data-act="team-delete" data-id="' + esc(tm.id) + '" title="' +
+        L('ลบทีม') + '" aria-label="' + esc(L('ลบทีม') + ' ' + tm.name) + '">' + I('trash', 15) + '</button></span></div>';
+    });
+    return h + '</div></section>';
+  }
+
+  /* ---------- แท็บสิทธิ์และความปลอดภัย ---------- */
+  function seg(act, opts, cur) {
+    return '<div class="segmented">' + opts.map(function (o) {
+      return '<button data-act="' + act + '" data-v="' + esc(o[0]) + '" class="' + (cur === o[0] ? 'on' : '') + '">' + esc(o[1]) + '</button>';
+    }).join('') + '</div>';
+  }
+  function adminSecurity() {
+    var st = S.db.settings || {};
+    var h = '<section class="admin-sec">' + admHead(L('ค่าเริ่มต้นขององค์กร'));
+    h += '<div class="adm-set"><div><b>' + L('ภาษาเริ่มต้นขององค์กร') + '</b><em>' + L('ใช้กับคนที่ยังไม่เคยเลือกภาษาเอง') + '</em></div>' +
+      seg('set-org-lang', [['th', 'ไทย'], ['en', 'English']], st.orgLang || 'th') + '</div>';
+    h += '<div class="adm-set"><div><b>' + L('โปรเจกต์ใหม่เริ่มต้นที่') + '</b><em>' + L('คนสร้างเปลี่ยนได้ตอนสร้างโปรเจกต์') + '</em></div>' +
+      seg('set-org-privacy', [['org', L('เปิดให้ทั้งองค์กร')], ['private', L('ปิด (เฉพาะคนที่เชิญ)')]], st.orgPrivacy || 'org') + '</div>';
+    /* Portfolios 2 — ล็อกการปรับแต่งพอร์ตโฟลิโอให้เฉพาะผู้ดูแลระบบ */
+    h += '<div class="adm-set"><div><b>' + L('ให้เฉพาะผู้ดูแลระบบปรับแต่ง/แชร์พอร์ตโฟลิโอ') + '</b><em>' +
+      L('เมื่อเปิด เฉพาะผู้ดูแลระบบที่เปลี่ยนฟิลด์ คอลัมน์ การแชร์ สมาชิก และเก็บพอร์ตได้ คนอื่นยังดูและโพสต์อัปเดตสถานะได้') + '</em></div>' +
+      '<label class="chk"><input type="checkbox" data-act="set-pf-admin"' + (S.pfAdminOnly() ? ' checked' : '') + '> ' + L('เปิด') + '</label></div>';
     h += '</section>';
 
-    /* ---- บันทึกการทำงานของระบบ ----
-     * แยกจากกิจกรรมของงาน เพราะตอบคำถามคนละแบบ
-     * อันนี้ตอบว่า "ใครทำอะไรกับระบบ" ไว้ให้ผู้ดูแลไล่ย้อนหลังได้ */
-    h += '<section class="admin-sec"><h3>' + L('บันทึกการทำงาน') +
-      '<span class="admin-count">' + L('{n} รายการ', { n: (db.audit || []).length }) + '</span>' +
-      '<button class="btn btn-sm" data-act="audit-csv">' + I('archive', 13) + ' ' +
-      L('ส่งออก CSV') + '</button></h3>';
+    /* ช่องสำหรับการตั้งค่าขององค์กรเพิ่มเติม (โดเมนอีเมลขององค์กร ใครสร้างโปรเจกต์/ทีมได้ รายการตรวจก่อนปิดบัญชี)
+     * อีกสาขาเสียบผ่าน Render.adminSecurityExt() — คืน HTML ของหัวข้อ (<section class="admin-sec">…) */
+    if (typeof global.Render.adminSecurityExt === 'function') h += global.Render.adminSecurityExt() || '';
 
+    /* การแจ้งเตือนเรื่องสิทธิ์ (store.js ของอีกสาขา) — แสดงเมื่อมีฟังก์ชันเท่านั้น */
+    if (typeof S.permAlerts === 'function') h += permAlertsSection();
+
+    h += '<section class="admin-sec" id="admSp">' + admHead(L('วิธีตั้งสิทธิ์อ่านอย่างเดียวบน SharePoint'));
+    h += '<div class="admin-note admin-note-info">' + I('shield', 16) + '<div>' +
+      esc(L('Orbit ทำงานในเบราว์เซอร์ จึงบังคับสิทธิ์จริงไม่ได้ ถ้าต้องการให้ใครแก้ไม่ได้จริง ให้ตั้งสิทธิ์บนไซต์ SharePoint เป็น Read แล้ว Microsoft จะปฏิเสธการบันทึกให้เอง')) +
+      '<ol class="adm-steps"><li>' + esc(L('เปิดไซต์ SharePoint ของทีม → ตั้งค่า (รูปเฟือง) → สิทธิ์ของไซต์')) + '</li>' +
+      '<li>' + esc(L('เพิ่มหรือแก้คนนั้นให้เป็น “อ่าน” (Read) แทน “แก้ไข” (Edit)')) + '</li>' +
+      '<li>' + esc(L('ใน Orbit ตั้งบทบาทของเขาเป็น “ผู้ชม” ให้หน้าจอตรงกัน')) + '</li>' +
+      '<li>' + esc(L('การเพิ่มหรือลบสมาชิกใน Orbit ไม่ได้ให้หรือถอนสิทธิ์บน SharePoint ต้องทำคู่กันเสมอ')) + '</li></ol></div></div>';
+    return h + '</section>';
+  }
+  function permAlertsSection() {
+    var list = [];
+    try { list = S.permAlerts() || []; } catch (e) { list = []; }
+    var h = '<section class="admin-sec" id="admPermAlerts">' + admHead(esc(L('การแจ้งเตือนเรื่องสิทธิ์ ({n})', { n: list.length })));
+    if (!list.length) return h + '<div class="admin-empty">' + L('ยังไม่มีการแจ้งเตือนเรื่องสิทธิ์') + '</div></section>';
+    h += '<ul class="audit adm-alerts">';
+    list.slice(0, 50).forEach(function (a) {
+      var who = S.user(a.actorId || a.userId || a.by);
+      var txt = a.key ? L(a.key, a.params || undefined) : (a.text || a.detail || a.action || '');
+      h += '<li><span class="ico security">' + I('shield', 14) + '</span><div>' + (who ? '<b>' + esc(who.name) + '</b> ' : '') + esc(txt) +
+        (a.at ? '<em title="' + esc(fmtExact(a.at)) + '">' + esc(fmtWhen(a.at)) + '</em>' : '') + '</div>' +
+        (typeof S.revertPermAlert === 'function' && a.id && !a.reverted ? '<button class="btn btn-sm" data-act="perm-alert-revert" data-id="' + esc(a.id) + '">' +
+          L('ย้อนการเปลี่ยนแปลง') + '</button>' : '') + '</li>';
+    });
+    return h + '</ul></section>';
+  }
+
+  /* ---------- แท็บข้อมูลและสำรอง (ย้ายมาจาก ตั้งค่า → ข้อมูลและสำรอง) ---------- */
+  function adminData() {
+    var db = S.db, team = teamMode();
+    var h = '<section class="admin-sec">' + admHead(L('ที่เก็บข้อมูล'));
+    h += '<div class="admin-grid">';
+    if (team) {
+      var st = global.OrbitSync.state;
+      h += kv(L('โหมดการทำงาน'), L('ทีม — ข้อมูลอยู่ส่วนกลาง'), 'ok');
+      h += kv(L('ที่อยู่ไฟล์'), global.OrbitCloud.describeTarget(), 'mono');
+      h += kv(L('ซิงก์ล่าสุด'), st.lastSync ? syncAgo(st.lastSync) : L('ยังไม่เคย'));
+      h += kv(L('สถานะ'), L((SYNC_LOOK[st.status] || SYNC_LOOK.synced)[1]));
+    } else {
+      h += kv(L('โหมดการทำงาน'), L('เครื่องเดียว — ข้อมูลไม่แชร์กับทีม'), 'warn');
+      h += kv(L('ที่เก็บ'), S.storageKind === 'memory' ? L('หน่วยความจำ (หายเมื่อรีเฟรช)') : L('เบราว์เซอร์เครื่องนี้'));
+    }
+    h += kv(L('ขนาดไฟล์ข้อมูล'), fmtSize(S.snapshotJSON().length));
+    h += kv(L('ในไฟล์ข้อมูล'), L('{p} โปรเจกต์ · {t} งาน · {u} สมาชิก', { p: db.projects.length, t: db.tasks.length, u: db.users.length }));
+    /* QA — เดิมตั้งค่านับไฟล์แนบทั้งหมด (1 ไฟล์ · 0.0 MB) ส่วนหน้าผู้ดูแลนับเฉพาะที่ฝัง (0 ไฟล์) ตอนนี้ใช้ตัวนับเดียวและบอกให้ชัดว่าแยกอะไร */
+    var fs = S.fileStats();
+    h += kv(L('ไฟล์แนบในงาน'), fs.total
+      ? L('{n} ไฟล์ — ฝังในไฟล์ข้อมูล {e} ({s}) · เป็นลิงก์/บนไดรฟ์ {l}', { n: fs.total, e: fs.embedded, s: fmtSize(fs.embeddedBytes), l: fs.linked })
+      : L('ยังไม่มี'));
+    var phN = db.users.filter(function (u) { return !!u.photo; }).length;
+    if (phN) h += kv(L('รูปประจำตัว'), L('{n} คนใส่รูปแล้ว · รวม {kb} KB', { n: phN, kb: Math.round(S.photoTotalBytes() / 1024) }));
+    h += '</div>';
+    if (S.storageKind === 'memory') {
+      h += '<div class="admin-demo">' + I('alert', 15) + '<div><b>' + L('โหมดทดลอง') + '</b> ' +
+        esc(L('เบราว์เซอร์นี้ไม่อนุญาตให้เก็บข้อมูล ข้อมูลจะหายเมื่อรีเฟรชหน้า กด “ดาวน์โหลดสำรอง” ก่อนปิดหน้า')) + '</div></div>';
+    } else if (!team) {
+      h += '<p class="prj-note">' + esc(L('ข้อมูลเก็บอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น ควรกด “ดาวน์โหลดสำรอง” เก็บไว้สม่ำเสมอ ถ้าล้างข้อมูลเบราว์เซอร์ ข้อมูลจะหายทั้งหมด')) + '</p>';
+    }
+    /* แถวปุ่มแรก (.admin-acts) — sync.js ต่อท้ายปุ่ม "สำรองอัตโนมัติในเครื่องนี้" ให้เอง */
+    h += '<div class="admin-acts">' +
+      '<button class="btn" data-act="export">' + I('arrowDown', 14) + ' ' + L('ดาวน์โหลดสำรอง') + '</button>' +
+      (team ? '<button class="btn" data-act="sync-now">' + I('repeat', 14) + ' ' + L('ดึงข้อมูลล่าสุดเดี๋ยวนี้') + '</button>' : '') +
+      '</div></section>';
+
+    h += '<section class="admin-sec">' + admHead(L('กู้คืนและล้างข้อมูล'));
+    h += '<p class="prj-note">' + esc(L('กู้คืนจะแทนที่ข้อมูลปัจจุบันทั้งหมด ดาวน์โหลดสำรองไว้ก่อนทุกครั้ง')) + '</p>';
+    h += '<div class="adm-acts2">' +
+      '<button class="btn" data-act="import">' + I('arrowUp', 14) + ' ' + L('กู้คืนจากไฟล์') + '</button>' +
+      '<button class="btn" data-act="copy-backup">' + I('copy', 14) + ' ' + L('คัดลอกข้อมูล') + '</button>' +
+      '<button class="btn" data-act="paste-backup">' + I('paperclip', 14) + ' ' + L('วางข้อมูลกู้คืน') + '</button>' +
+      '<button class="btn btn-danger" data-act="reset">' + L('ล้างและเริ่มใหม่') + '</button></div></section>';
+
+    /* ---- บันทึกข้อผิดพลาดของเครื่องนี้ (errlog.js) ---- */
+    if (global.OrbitGuard) h += global.OrbitGuard.adminSection();
+    return h;
+  }
+
+  /* ---------- แท็บบันทึกการทำงาน ----------
+   * ตอบว่า "ใครทำอะไรกับระบบ" ไว้ให้ผู้ดูแลไล่ย้อนหลังได้ (กิจกรรมของงานล่าสุดเอาออกจากหน้านี้แล้ว — ดูได้ที่หน้าแรก/กล่องแจ้งเตือน) */
+  function auditDetail(r) {
+    if (!r.detail) return '';
+    var p = r.detailParams ? dateParams(r.detailParams) : null;
+    /* บทบาทเก็บเป็นรหัส (member) แสดงเป็นป้าย (สมาชิก) */
+    if (p && (r.action === 'user.role' || r.action === 'user.add')) {
+      p = Object.assign({}, p);
+      if (p.v) p.v = roleLabel(p.v);
+      if (p.role) p.role = roleLabel(p.role);
+    }
+    return p ? L(r.detail, labelParams(r.detail, p)) : localizeIso(L(r.detail));
+  }
+  function adminAudit(f) {
+    var db = S.db;
+    var h = '<section class="admin-sec">' + admHead(esc(L('บันทึกการทำงาน ({n})', { n: (db.audit || []).length })),
+      '<button class="btn btn-sm" data-act="audit-csv">' + I('download', 13) + ' ' + L('ส่งออก CSV') + '</button>');
     var groups = S.auditGroups();
     if (groups.length) {
       h += '<div class="audit-filter">';
-      h += '<button class="chip' + (!f.group ? ' on' : '') + '" data-act="audit-group" data-g="">' +
-        L('ทั้งหมด') + '</button>';
+      h += '<button class="chip' + (!f.group ? ' on' : '') + '" data-act="audit-group" data-g="">' + L('ทั้งหมด') + '</button>';
       groups.forEach(function (g) {
-        h += '<button class="chip' + (f.group === g ? ' on' : '') +
-          '" data-act="audit-group" data-g="' + esc(g) + '">' + L(auditGroupLabel(g)) + '</button>';
+        h += '<button class="chip' + (f.group === g ? ' on' : '') + '" data-act="audit-group" data-g="' + esc(g) + '">' + L(auditGroupLabel(g)) + '</button>';
       });
-      h += '<input class="audit-q" id="auditQ" data-act="audit-q" placeholder="' +
+      h += '<input class="audit-q" id="auditQ" data-act="audit-q" type="search" placeholder="' +
         L('ค้นหาในบันทึก…') + '" aria-label="' + L('ค้นหาในบันทึก…') + '" value="' + esc(f.q || '') + '">';
       h += '</div>';
     }
-
     var rows = S.auditLog({ group: f.group, q: f.q, limit: 120 });
     if (!rows.length) {
-      h += '<div class="admin-empty">' +
-        L('ยังไม่มีบันทึกที่ตรงกับเงื่อนไข') + '</div>';
+      h += '<div class="admin-empty">' + L('ยังไม่มีบันทึกที่ตรงกับเงื่อนไข') + '</div>';
     } else {
       h += '<ul class="audit">';
       rows.forEach(function (r) {
         var who = S.user(r.actorId);
-        h += '<li><span class="ico ' + esc(r.action.split('.')[0]) + '">' +
-          I(auditIcon(r.action), 14) + '</span><div>' +
+        h += '<li><span class="ico ' + esc(r.action.split('.')[0]) + '">' + I(auditIcon(r.action), 14) + '</span><div>' +
           '<b>' + esc(who ? who.name : '—') + '</b> ' + esc(L(auditText(r.action))) +
           (r.target ? ' <u>' + esc(r.target) + '</u>' : '') +
-          (r.detail ? '<span class="d">' + esc(r.detailParams ? L(r.detail, labelParams(r.detail, dateParams(r.detailParams))) : localizeIso(L(r.detail))) + '</span>' : '') +
+          (r.detail ? '<span class="d">' + esc(auditDetail(r)) + '</span>' : '') +
           '<em title="' + esc(fmtExact(r.at)) + '">' + esc(fmtWhen(r.at)) + '</em></div></li>';
       });
       h += '</ul>';
       if ((db.audit || []).length > rows.length) {
-        h += '<div class="audit-more">' +
-          L('แสดง {n} รายการล่าสุด กด “ส่งออก CSV” เพื่อดูทั้งหมด', { n: rows.length }) + '</div>';
+        h += '<div class="audit-more">' + L('แสดง {n} รายการล่าสุด กด “ส่งออก CSV” เพื่อดูทั้งหมด', { n: rows.length }) + '</div>';
       }
     }
-    h += '</section>';
-
-    /* ---- กิจกรรมของงานล่าสุด ---- */
-    h += '<section class="admin-sec"><h3>' + L('กิจกรรมของงานล่าสุด') + '</h3>';
-    var acts = S.recentActivity(20);
-    if (!acts.length) {
-      h += '<div class="admin-empty">' + L('ยังไม่มีกิจกรรม') + '</div>';
-    } else {
-      h += '<ul class="admin-log">';
-      acts.forEach(function (a) {
-        h += '<li><span class="dot"></span><div>' +
-          '<b>' + esc(a.actor ? a.actor.name : '?') + '</b> ' +
-          esc(a.story.type === 'comment' ? L('แสดงความเห็น') : storyText(a.story));
-        if (a.taskName) {
-          h += ' <a href="#/task/' + esc(a.story.taskId) + '">' + esc(a.taskName) + '</a>';
-        }
-        h += '<em title="' + esc(fmtExact(a.story.createdAt)) + '">' + esc(fmtWhen(a.story.createdAt)) + '</em></div></li>';
-      });
-      h += '</ul>';
-    }
-    h += '</section>';
-
-    /* ---- บันทึกข้อผิดพลาดของเครื่องนี้ (errlog.js) ---- */
-    if (global.OrbitGuard) h += global.OrbitGuard.adminSection();
-
-    h += '</div>';
-    return h;
+    return h + '</section>';
   }
 
   function kv(k, v, cls) {
@@ -6717,7 +6828,7 @@
   }
 
   global.Render = {
-    adminView: adminView, roleLabel: roleLabel, authTag: authTag,
+    adminView: adminView, roleLabel: roleLabel, authTag: authTag, ADMIN_TABS: ADMIN_TABS, adminGoalsSection: adminGoalsSection,
     teamReady: teamReady, syncChip: syncChip, syncMenu: syncMenu, disabledScreen: disabledScreen,
     accountBlock: accountBlock, accountMenu: accountMenu, gateScreen: gateScreen,
     esc: esc, href: href, avatar: avatar, initials: initials,
