@@ -31,6 +31,8 @@ jobs:
             node --check "$f" || exit 1
           done
           echo "ไวยากรณ์ผ่านทุกไฟล์"
+      - name: CSS ปีกกา/คอมเมนต์ปิดครบ
+        run: node tests/check-syntax.js
       - name: ติดตั้งเครื่องมือตรวจ (ไม่กระทบแอป)
         run: npm install --no-audit --no-fund
       - name: ESLint
