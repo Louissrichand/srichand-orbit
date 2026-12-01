@@ -94,6 +94,20 @@
     return fa + ' – ' + fb;
   }
 
+  /* adm-share G — ช่วงวันที่บนแถบเครื่องมือ (ภาระงาน ไทม์ชีต) ใช้วันที่จริงเสมอ ไม่ใช่ "เมื่อวาน/วันนี้"
+   * เดิมวันที่ 1 ธ.ค. ช่วงเริ่มวันจันทร์ 30 พ.ย. จึงขึ้น "เมื่อวาน – 21 ก.พ. 70" อ่านไม่ออกว่าเริ่มเมื่อไร
+   * ปีต่อท้ายเมื่อไม่ใช่ปีนี้ ถ้าสองฝั่งคนละปีใส่ปีทั้งสองฝั่ง เดือนเดียวกันย่อเป็น "3 – 9 ส.ค." */
+  function fmtRange(a, b) {
+    if (!a || !b) return fmtDate(a || b);
+    var pa = String(a).slice(0, 10).split('-'), pb = String(b).slice(0, 10).split('-');
+    var cy = S.today().slice(0, 4);
+    var dm = function (p) { return parseInt(p[2], 10) + ' ' + MON()[parseInt(p[1], 10) - 1]; };
+    var yr = function (p) { return ' ' + yearTag(parseInt(p[0], 10)); };
+    var diffY = pa[0] !== pb[0];
+    if (!diffY && pa[1] === pb[1]) return parseInt(pa[2], 10) + ' – ' + dm(pb) + (pb[0] !== cy ? yr(pb) : '');
+    return dm(pa) + (diffY ? yr(pa) : '') + ' – ' + dm(pb) + (diffY || pb[0] !== cy ? yr(pb) : '');
+  }
+
   /* Sprint 1C — ปีต่อท้ายวันที่ใช้รูปเดียวทั้งแอป
    * ไทย: พ.ศ. สองหลัก "4 ธ.ค. 69" ตามที่คนไทยเขียนกันจริง (แบบเต็ม "4 ธันวาคม 2569" อยู่ใน fmtExact)
    * อังกฤษ: ปีเต็ม "30 Jun 2027" เพราะ "30 Jun 27" อ่านเป็นวันที่ 27 ได้
@@ -6721,7 +6735,7 @@
     teamReady: teamReady, syncChip: syncChip, syncMenu: syncMenu, disabledScreen: disabledScreen,
     accountBlock: accountBlock, accountMenu: accountMenu, gateScreen: gateScreen,
     esc: esc, href: href, avatar: avatar, initials: initials,
-    fmtDate: fmtDate, fmtWhen: fmtWhen, fmtExact: fmtExact, whenTag: whenTag,
+    fmtDate: fmtDate, fmtRange: fmtRange, fmtWhen: fmtWhen, fmtExact: fmtExact, whenTag: whenTag,
     yearTag: yearTag, dateParams: dateParams, labelParams: labelParams, localizeIso: localizeIso, notifText: notifText,   // Sprint 1C
     prio: prio, taskType: taskType, approvalState: approvalState,
     projectState: projectState, recurLabel: recurLabel, dpExtraHtml: dpExtraHtml,
