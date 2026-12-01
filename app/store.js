@@ -813,8 +813,18 @@
   /** แทนข้อมูลทั้งก้อนด้วยของจากส่วนกลาง โดยไม่ส่งกลับขึ้นไปอีก */
   function replaceDb(obj) {
     autoQueue.length = 0;
+    /* ตรวจเทคนิค D1 — ตัวตนเป็นของเครื่องนี้ ไม่ใช่ของไฟล์กลาง
+     * ไฟล์กลางมี currentUserId ของคนที่ส่งขึ้นล่าสุดติดมา ถ้ารับมาตรง ๆ เครื่องนี้จะกลายเป็นคนนั้น
+     * (ได้สิทธิ์ของเขา เห็นกล่องแจ้งเตือนของเขา และความเห็นต่อจากนี้ลงชื่อเขา) จึงคืนค่าของเครื่องนี้ทุกครั้ง */
+    var me0 = db && db.currentUserId;
     suppressRemote = true;
     db = migrate(obj);
+    if (me0) db.currentUserId = me0;
+    /* ตรวจเทคนิค D3 — จุดย้อนกลับเป็นสำเนาทั้งก้อนของก่อนรับข้อมูลชุดนี้
+     * กดย้อนกลับหลังจากนี้จะลบงานของเพื่อนที่เพิ่งเข้ามาทิ้งแล้วส่งทับขึ้นไป จึงล้างประวัติทิ้ง */
+    undoStack.length = 0;
+    redoStack.length = 0;
+    lastUndo = null;
     dropIndex();
     commit();
     suppressRemote = false;
@@ -823,6 +833,80 @@
   }
 
   function snapshotJSON() { return JSON.stringify(db); }
+
+  /* ---------- ตรวจเทคนิค D4 — รวมการแก้ของสองเครื่องเมื่อชนกัน (three-way merge) ----------
+   *
+   * base   = ไฟล์กลางรุ่นที่เครื่องนี้ต่อยอดมา
+   * local  = ข้อมูลในเครื่องตอนนี้ (มีงานที่ยังไม่ได้ส่ง)
+   * remote = ไฟล์กลางรุ่นล่าสุด (มีงานของเพื่อนที่ส่งขึ้นไปก่อน)
+   *
+   * เทียบทีละรายการตามรหัส (งาน ความเห็น สมาชิกภาพ โปรเจกต์ ฯลฯ ล้วนเป็นอาร์เรย์ที่มี id)
+   * ฝั่งไหนไม่ได้แตะ = เอาของอีกฝั่ง แตะทั้งคู่ = รวมทีละช่อง ช่องเดียวกันแก้ทั้งคู่ = เครื่องนี้ชนะ
+   * ลบฝั่งหนึ่งแต่อีกฝั่งแก้ = เก็บไว้ (ไม่ทิ้งงานที่มีคนเพิ่งแก้) อาร์เรย์ของค่าล้วน (followers, tags) รวมแบบเซต */
+  function sameJSON(a, b) {
+    if (a === b) return true;
+    if (a === undefined || b === undefined) return false;
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+  function isPlainObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  function mergeKey(x) {
+    if (!isPlainObj(x)) return null;
+    if (typeof x.id === 'string' || typeof x.id === 'number') return 'i:' + x.id;
+    if (x.taskId && x.fieldId) return 'f:' + x.taskId + '|' + x.fieldId;          // fieldValues ไม่มี id
+    return null;
+  }
+  function isPrim(x) { return x === null || (typeof x !== 'object' && typeof x !== 'function'); }
+  function merge3(b, l, r) {
+    if (sameJSON(l, b)) return r;
+    if (sameJSON(r, b) || sameJSON(l, r)) return l;
+    if (Array.isArray(l) && Array.isArray(r)) return mergeArr(Array.isArray(b) ? b : [], l, r);
+    if (isPlainObj(l) && isPlainObj(r)) return mergeObj(isPlainObj(b) ? b : {}, l, r);
+    return l;
+  }
+  function mergeObj(b, l, r) {
+    var out = {}, keys = {};
+    [b, l, r].forEach(function (o) { Object.keys(o).forEach(function (k) { keys[k] = 1; }); });
+    Object.keys(keys).forEach(function (k) {
+      var v = merge3(b[k], l[k], r[k]);
+      if (v !== undefined) out[k] = v;
+    });
+    return out;
+  }
+  function mergeArr(b, l, r) {
+    var all = b.concat(l, r);
+    if (all.length && all.every(isPrim)) {              // เซตของค่าล้วน
+      var inB = function (x) { return b.indexOf(x) >= 0; };
+      var out0 = r.filter(function (x) { return !(inB(x) && l.indexOf(x) < 0); });
+      l.forEach(function (x) { if (!inB(x) && out0.indexOf(x) < 0) out0.push(x); });
+      return out0;
+    }
+    if (!all.length || !all.every(function (x) { return mergeKey(x) !== null; })) return l;   // ไม่มีรหัสให้เทียบ — เครื่องนี้ชนะทั้งก้อน
+    var idx = function (arr) { var m = {}; arr.forEach(function (x) { m[mergeKey(x)] = x; }); return m; };
+    var bm = idx(b), lm = idx(l), out = [], seen = {};
+    r.forEach(function (x) {
+      var k = mergeKey(x);
+      if (seen[k]) return;
+      seen[k] = 1;
+      if (k in lm) out.push(merge3(bm[k], lm[k], x));
+      else if (!(k in bm) || !sameJSON(x, bm[k])) out.push(x);   // เพื่อนเพิ่มใหม่ หรือเพื่อนแก้สิ่งที่เครื่องนี้ลบ
+    });
+    l.forEach(function (x) {
+      var k = mergeKey(x);
+      if (seen[k]) return;
+      seen[k] = 1;
+      if (!(k in bm) || !sameJSON(x, bm[k])) out.push(x);        // เครื่องนี้เพิ่มใหม่ หรือแก้สิ่งที่เพื่อนลบ
+    });
+    return out;
+  }
+  /** รวมสามรุ่นของทั้งฐานข้อมูล คืนก้อนใหม่ (ไม่แตะข้อมูลปัจจุบัน) */
+  function mergeDocs(base, local, remote) {
+    var out = mergeObj(base || {}, local, remote);
+    out.currentUserId = local.currentUserId;
+    out.version = Math.max(local.version || 0, remote.version || 0);
+    return out;
+  }
+  /** ผ่านตัวเติมค่าเริ่มต้นชุดเดียวกับตอนโหลด เพื่อให้สามรุ่นมีรูปเดียวกันก่อนเทียบ */
+  function normalizeDoc(obj) { return migrate(clone(obj)); }
 
   /* ล้างสำเนาในเครื่องทิ้ง ใช้ตอนออกจากระบบในโหมดทีม
    *
@@ -1104,7 +1188,9 @@
     if (!s) return null;
     autoQueue.length = 0;
     redoStack.push({ label: s.label, params: s.params, data: JSON.stringify(db) });   // QA-A
+    var me0 = db.currentUserId;                // D1 — ย้อนกลับไม่เปลี่ยนตัวคน
     db = JSON.parse(s.data);
+    if (me0) db.currentUserId = me0;
     dropIndex();
     commit();
     lastUndo = { label: s.label, params: s.params };
@@ -1118,7 +1204,9 @@
     if (!s) return null;
     autoQueue.length = 0;
     undoStack.push({ label: s.label, params: s.params, data: JSON.stringify(db) });
+    var me0 = db.currentUserId;                // D1
     db = JSON.parse(s.data);
+    if (me0) db.currentUserId = me0;
     dropIndex();
     commit();
     lastUndo = { label: s.label, params: s.params };
@@ -11700,7 +11788,11 @@
     x.title = String(x.title || '').slice(0, 200);
     x.icon = String(x.icon || '📄').slice(0, 4);
     x.body = String(x.body || '');
-    x.imgs = Array.isArray(x.imgs) ? x.imgs.filter(function (i) { return i && i.id && /^data:image\//.test(i.url || ''); }) : [];
+    /* ตรวจเทคนิค D8 — รูปที่อัปขึ้น SharePoint แล้วมี driveItemId (url เป็นลิงก์ไดรฟ์ ไม่ใช่ data:) ต้องเก็บไว้ด้วย
+     * เดิมกรองเหลือแค่ data: รูปในหน้าเอกสารจึงหายทุกครั้งที่โหลดในโหมดทีม */
+    x.imgs = Array.isArray(x.imgs) ? x.imgs.filter(function (i) {
+      return i && i.id && (!!i.driveItemId || /^data:image\//.test(i.url || ''));
+    }) : [];
     x.comments = Array.isArray(x.comments) ? x.comments.filter(function (c) { return c && c.id; }) : [];
     x.comments.forEach(function (c) { c.replies = Array.isArray(c.replies) ? c.replies : []; c.resolved = !!c.resolved; });
     x.versions = Array.isArray(x.versions) ? x.versions.slice(-PAGE_VERSIONS) : [];
@@ -13667,6 +13759,7 @@
     get db() { return db; },
     storageKind: storage.kind,
     setRemoteSave: setRemoteSave, replaceDb: replaceDb, snapshotJSON: snapshotJSON,
+    SCHEMA: SCHEMA, mergeDocs: mergeDocs, normalizeDoc: normalizeDoc,
     wipeLocal: wipeLocal,
     onChange: onChange, commit: commit,
     snapshot: snapshot, undo: undo, canUndo: canUndo, redo: redo, canRedo: canRedo, undoLabel: undoLabel,

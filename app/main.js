@@ -3595,7 +3595,7 @@
     var t = S.task(taskId);
     var h = '<h2>' + L('มอบสำเนาให้หลายคน') + '</h2>' +
       '<p class="prj-note">' + (t.assigneeId
-        ? L('ทุกคนที่เลือกจะได้งาน “{t}” เป็นของตัวเองคนละชิ้น งานเดิมยังอยู่กับผู้รับผิดชอบคนเดิม', { t: t.name })
+        ? L('ทุกคนที่เลือกจะได้งาน “{t}” เป็นของตัวเองคนละชิ้น งานเดิมยังอยู่กับผู้รับผิดชอบคนเดิม', { t: esc(t.name) })
         : L('คนแรกที่เลือกได้งานนี้ไป คนที่เหลือได้สำเนาคนละชิ้น')) + '</p><div class="dup-grid people">';
     S.orgPeople().forEach(function (u) {
       if (u.active === false || u.id === t.assigneeId) return;
@@ -3647,7 +3647,7 @@
   function fieldFormatModal(projectId, fieldId) {
     var f = (S.project(projectId).fields || []).filter(function (x) { return x.id === fieldId; })[0];
     if (!f) return '';
-    return '<h2>' + L('รูปแบบตัวเลขของ “{f}”', { f: f.name }) + '</h2>' + numberFormatFields(f.format) +
+    return '<h2>' + L('รูปแบบตัวเลขของ “{f}”', { f: esc(f.name) }) + '</h2>' + numberFormatFields(f.format) +
       '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
       '<button class="btn btn-primary" data-act="do-field-format" data-project="' + R.esc(projectId) +
       '" data-field="' + R.esc(fieldId) + '">' + L('บันทึก') + '</button></div>';
@@ -3764,7 +3764,7 @@
       h += '<div class="pop-sep"></div>' +
         '<button data-act="pick-tag" data-id="' + R.esc(taskId) + '" data-tag="' +
         R.esc(q.trim()) + '">' + I('plus', 14) +
-        '<span class="grow">' + L('สร้างแท็ก “{t}”', { t: q.trim() }) + '</span></button>';
+        '<span class="grow">' + L('สร้างแท็ก “{t}”', { t: esc(q.trim()) }) + '</span></button>';
     }
     return h + '</div>';
   }
@@ -8198,7 +8198,7 @@
   }
   function teamAddMemberHtml(tid) {
     var t = S.team(tid);
-    var h = '<h2>' + L('เพิ่มสมาชิกเข้า {t}', { t: t.name }) + '</h2><div class="pf-pick">';
+    var h = '<h2>' + L('เพิ่มสมาชิกเข้า {t}', { t: esc(t.name) }) + '</h2><div class="pf-pick">';
     var rest = S.orgPeople().filter(function (u) { return u.active !== false && !t.members.some(function (m) { return m.u === u.id; }); });
     if (!rest.length) h += '<p class="prj-note">' + L('ทุกคนอยู่ในทีมนี้แล้ว') + '</p>';
     rest.forEach(function (u) {
@@ -8221,7 +8221,7 @@
   }
   function teamShareHtml(pid) {
     var p = S.project(pid);
-    var h = '<h2>' + L('แชร์ {p} ให้ทีม', { p: p.name }) + '</h2><p class="prj-note">' +
+    var h = '<h2>' + L('แชร์ {p} ให้ทีม', { p: esc(p.name) }) + '</h2><p class="prj-note">' +
       L('สมาชิกของทีมได้สิทธิ์ตามที่เลือก บวกเพิ่มจากสิทธิ์ที่มีอยู่แล้ว (ใช้ระดับที่สูงที่สุด) โปรเจกต์ปิดก็เห็นได้ถ้าแชร์ให้ทีม') + '</p>';
     var list = S.visibleTeams();
     if (!list.length) h += '<div class="ovw-empty">' + L('ยังไม่มีทีม สร้างได้จากแถบซ้ายที่หัวข้อ “ทีม”') + '</div>';
@@ -13506,7 +13506,7 @@
           break;
         }
         var leave = function () {
-          if (global.OrbitSync) global.OrbitSync.stop();
+          if (global.OrbitSync) global.OrbitSync.stop(true);     // ตรวจเทคนิค D6 — ล้างงานค้างส่งด้วย
           S.wipeLocal();
           if (global.OrbitPhotos) global.OrbitPhotos.clear();
           setLocalOnly(false);
@@ -13518,6 +13518,7 @@
           toast(L('กำลังบันทึกงานที่ค้างก่อนออกจากระบบ…'));
           global.OrbitSync.flush().then(function (ok) {
             if (ok) leave();
+            else if (global.OrbitSync.state.status === 'conflict') toast(L('ข้อมูลชนกันอยู่ เลือกวิธีแก้ในเมนูซิงก์ก่อนออกจากระบบ'));
             else toast(L('บันทึกงานที่ค้างไม่สำเร็จ ยังไม่ออกจากระบบ ลองใหม่อีกครั้ง'));
           });
         } else {
@@ -13557,8 +13558,8 @@
         break;
       case 'sync-keep-mine':
         closePops();
-        global.OrbitSync.resolveKeepMine().then(function () {
-          toast(L('เขียนทับข้อมูลส่วนกลางด้วยงานของคุณแล้ว'));
+        global.OrbitSync.resolveKeepMine().then(function (ok) {
+          if (ok) toast(L('เขียนทับข้อมูลส่วนกลางด้วยงานของคุณแล้ว'));
           renderAll();
         });
         break;

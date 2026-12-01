@@ -604,6 +604,13 @@
     'ยังไม่ได้ตั้งค่าการเข้าสู่ระบบ': 'Sign-in is not configured',
     'ยังไม่ได้เข้าสู่ระบบ': 'Not signed in',
     'ไม่ทราบสาเหตุ': 'Unknown error',
+    'ไม่พบไฟล์ข้อมูลกลาง': 'The shared data file was not found',
+    'มี Orbit รุ่นใหม่กว่าที่เครื่องนี้เปิดอยู่ กรุณาโหลดหน้าใหม่ (F5) ก่อนทำงานต่อ งานของคุณยังเก็บอยู่ในเครื่อง':
+      'A newer version of Orbit is in use. Reload the page (F5) before you continue — your work is still saved on this device.',
+    'ข้อมูลในเครื่องนี้เป็นข้อมูลตัวอย่าง จึงไม่เขียนทับข้อมูลส่วนกลาง เลือก “ใช้ข้อมูลส่วนกลาง ทิ้งของฉัน” แทน':
+      'This device only has sample data, so it will not overwrite the shared data. Choose “Use the shared version, discard mine” instead.',
+    'ข้อมูลชนกันอยู่ เลือกวิธีแก้ในเมนูซิงก์ก่อนออกจากระบบ':
+      'Your changes conflict with the shared data. Resolve it in the sync menu before signing out.',
     'กำลังบันทึกงานที่ค้างก่อนออกจากระบบ…': 'Saving your pending work before signing out…',
     'บันทึกงานที่ค้างไม่สำเร็จ ยังไม่ออกจากระบบ ลองใหม่อีกครั้ง':
       'Could not save your pending work — still signed in. Please try again.',
