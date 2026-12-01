@@ -527,7 +527,7 @@
     'ไฟล์ไม่ถูกรูปแบบ': 'Unrecognised file format',
     'ล้างข้อมูลทั้งหมดและเริ่มใหม่?\nแนะนำให้ดาวน์โหลดสำรองก่อน':
       'Erase everything and start over?\nDownload a backup first.',
-    'ดาวน์โหลดไฟล์สำรองแล้ว': 'Backup downloaded',
+    'ดาวน์โหลดไฟล์สำรองแล้ว': 'Backup downloaded', 'ดาวน์โหลดบันทึกการทำงาน (CSV) แล้ว': 'Audit log downloaded (CSV)', 'ดาวน์โหลดรายชื่อสมาชิก (CSV) แล้ว': 'Member list downloaded (CSV)',
     'บันทึกไฟล์สำรองแล้ว': 'Backup saved',
     'ยกเลิกการบันทึก': 'Save cancelled',
     'กำลังรอการยืนยันอยู่ ลองใหม่อีกครั้ง': 'A prompt is already open — try again',

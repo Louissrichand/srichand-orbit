@@ -7006,9 +7006,10 @@
            'orbit';
   }
 
-  function downloadDirect(json, filename) {
-    downloadText(json, filename, 'application/json');
-    toast(L('ดาวน์โหลดไฟล์สำรองแล้ว'));
+  /** msg/mime ไม่ระบุ = ไฟล์สำรอง (JSON) — ส่งออก CSV บอกข้อความของตัวเอง ไม่ใช่ "ไฟล์สำรอง" */
+  function downloadDirect(json, filename, msg, mime) {
+    downloadText(json, filename, mime || 'application/json');
+    toast(msg || L('ดาวน์โหลดไฟล์สำรองแล้ว'));
   }
 
   /** เลือกไฟล์ CSV แล้วนำเข้าเป็นงานใหม่ในโปรเจกต์ที่เปิดอยู่ */
@@ -13861,8 +13862,9 @@
         break;
       case 'audit-csv': {
         var csv = S.auditCsv();
-        downloadDirect(csv, 'orbit-audit-' + S.today() + '.csv');
+        downloadDirect(csv, 'orbit-audit-' + S.today() + '.csv', L('ดาวน์โหลดบันทึกการทำงาน (CSV) แล้ว'), 'text/csv;charset=utf-8');
         S.audit('system.export', null, L('ส่งออกบันทึกการทำงานเป็น CSV'));
+        S.commit();                          // บันทึกผู้ดูแลต้องถูกเก็บ/ส่งขึ้นเหมือนการกระทำอื่น
         break;
       }
 
@@ -14023,8 +14025,9 @@
       case 'members-csv': {
         var mcsv = S.membersCsv();
         if (!mcsv) break;
-        downloadDirect(mcsv, 'orbit-members-' + S.today() + '.csv');
+        downloadDirect(mcsv, 'orbit-members-' + S.today() + '.csv', L('ดาวน์โหลดรายชื่อสมาชิก (CSV) แล้ว'), 'text/csv;charset=utf-8');
         S.audit('system.export', null, L('ส่งออกรายชื่อสมาชิกเป็น CSV'));
+        S.commit();                          // บันทึกผู้ดูแลต้องถูกเก็บ/ส่งขึ้นเหมือนการกระทำอื่น
         break;
       }
       case 'restore-user': {
