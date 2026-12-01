@@ -775,8 +775,64 @@
     d.projects.forEach(function (p) {
       if (p && SEED_PROJECTS.indexOf(p.id) >= 0) p.sample = true;
     });
+    capLogs(d);                       // ข้อ 11 — เพดานการแจ้งเตือนและประวัติอัตโนมัติ
     d.version = SCHEMA;
     return d;
+  }
+
+  /* ---------- ข้อ 11 — เพดานของที่โตไม่หยุด ----------
+   * วัดได้ว่าการแจ้งเตือนกินพื้นที่ ~20% ของไฟล์กลาง และไม่เคยถูกลบเลย ประวัติอัตโนมัติของงานก็สะสมไม่จำกัด
+   * ทุกเครื่องใช้กติกาเดียวกันตอนโหลด (migrate) ผลจึงตรงกัน ไม่ทำให้รวมข้อมูลวนไปมา
+   *   การแจ้งเตือน: ต่อคนเก็บ 500 รายการล่าสุด (ที่ติดบุ๊กมาร์กเก็บเพิ่มได้อีก 100) อ่าน/เก็บเข้าคลังแล้วเกิน 90 วันลบ
+   *   ประวัติอัตโนมัติ (stories ชนิด log): ต่องานเก็บ 200 บรรทัดล่าสุด ความเห็นไม่ถูกแตะ */
+  var NOTIF_KEEP = 500, NOTIF_KEEP_BOOKMARK = 100, NOTIF_OLD_DAYS = 90, LOG_KEEP_PER_TASK = 200;
+
+  function notifTime(n) { var t = Date.parse(n && n.createdAt); return isNaN(t) ? 0 : t; }
+
+  /** ตัดการแจ้งเตือนของคนหนึ่ง (หรือทุกคนถ้าไม่ระบุ) ให้อยู่ในเพดาน คืนจำนวนที่ตัด */
+  function capNotifsFor(d, userId) {
+    if (!d || !Array.isArray(d.notifications)) return 0;
+    var by = {}, old = Date.now() - NOTIF_OLD_DAYS * 86400000, cut = 0;
+    d.notifications.forEach(function (n) {
+      if (!n || (userId && n.userId !== userId)) return;
+      (by[n.userId] = by[n.userId] || []).push(n);
+    });
+    var drop = new Set();
+    Object.keys(by).forEach(function (u) {
+      var list = by[u];
+      list.forEach(function (n) { if ((n.read || n.archived) && !n.bookmarked && notifTime(n) && notifTime(n) < old) drop.add(n); });
+      var live = list.filter(function (n) { return !drop.has(n); });
+      if (live.length <= NOTIF_KEEP) return;
+      live.sort(function (a, b) { return notifTime(b) - notifTime(a); });
+      var marks = 0;
+      live.slice(NOTIF_KEEP).forEach(function (n) {
+        if (n.bookmarked && marks < NOTIF_KEEP_BOOKMARK) { marks++; return; }
+        drop.add(n);
+      });
+    });
+    if (!drop.size) return 0;
+    d.notifications = d.notifications.filter(function (n) { if (drop.has(n)) { cut++; return false; } return true; });
+    return cut;
+  }
+
+  function capLogs(d) {
+    var cut = capNotifsFor(d, null);
+    if (Array.isArray(d.stories)) {
+      var per = {};
+      d.stories.forEach(function (s) { if (s && s.type === 'log') per[s.taskId] = (per[s.taskId] || 0) + 1; });
+      var over = Object.keys(per).filter(function (k) { return per[k] > LOG_KEEP_PER_TASK; });
+      if (over.length) {
+        var skip = {};
+        over.forEach(function (k) { skip[k] = per[k] - LOG_KEEP_PER_TASK; });   // ลบบรรทัดเก่าสุด (อยู่ต้นอาร์เรย์)
+        d.stories = d.stories.filter(function (s) {
+          if (!s || s.type !== 'log' || !skip[s.taskId]) return true;
+          skip[s.taskId]--;
+          cut++;
+          return false;
+        });
+      }
+    }
+    return cut;
   }
 
   /* ---------- persistence adapter ---------- */
@@ -16178,6 +16234,7 @@
     if (part.story) n.story = part.story;
     if (part.ref) n.ref = part.ref;
     db.notifications.push(n);
+    capNotifsFor(db, n.userId);          // ข้อ 11 — ไม่ให้กล่องแจ้งเตือนของใครโตไม่มีที่สิ้นสุด
     return n;
   }
 

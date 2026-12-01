@@ -500,6 +500,31 @@
     check('sign-out wipes backups', !raw || !raw.length);
   });
 
+  /* ---------- ข้อ 11 เพดานการแจ้งเตือน/ประวัติ ---------- */
+  add('caps', async function () {
+    var d = { version: 19, settings: {}, users: [{ id: 'u1', name: 'A' }, { id: 'u2', name: 'B' }],
+      projects: [{ id: 'p1', name: 'P', sections: [] }], tasks: [{ id: 't1', name: 'x' }], memberships: [], fieldValues: [],
+      notifications: [], stories: [] };
+    var now = Date.now();
+    for (var i = 0; i < 700; i++) {
+      d.notifications.push({ id: 'n' + i, userId: 'u1', taskId: 't1', text: 'x', createdAt: new Date(now - (700 - i) * 60000).toISOString(),
+        read: false, archived: false, bookmarked: i === 3 });
+    }
+    for (i = 0; i < 20; i++) d.notifications.push({ id: 'm' + i, userId: 'u2', createdAt: new Date(now).toISOString(), read: false });
+    d.notifications.push({ id: 'old_read', userId: 'u2', createdAt: new Date(now - 200 * 86400000).toISOString(), read: true });
+    for (i = 0; i < 260; i++) d.stories.push({ id: 'st' + i, taskId: 't1', type: 'log', text: 'k', createdAt: new Date(now - (260 - i) * 1000).toISOString() });
+    for (i = 0; i < 5; i++) d.stories.push({ id: 'c' + i, taskId: 't1', type: 'comment', text: 'hi', createdAt: new Date(now).toISOString() });
+    var out = S.normalizeDoc(d);
+    var u1 = out.notifications.filter(function (n) { return n.userId === 'u1'; });
+    check('u1 notifications capped at 500 (+ bookmarked)', u1.length === 501, u1.length);
+    check('newest kept, oldest dropped', u1.some(function (n) { return n.id === 'n699'; }) && !u1.some(function (n) { return n.id === 'n0'; }));
+    check('old bookmarked kept', u1.some(function (n) { return n.id === 'n3'; }));
+    check('other users untouched (except old read)', out.notifications.filter(function (n) { return n.userId === 'u2'; }).length === 20);
+    var logs = out.stories.filter(function (s) { return s.type === 'log'; });
+    check('task log capped at 200, newest kept', logs.length === 200 && logs[logs.length - 1].id === 'st259' && logs[0].id === 'st60');
+    check('comments never pruned', out.stories.filter(function (s) { return s.type === 'comment'; }).length === 5);
+  });
+
   async function run(ids) {
     results.length = 0;
     ids = ids || order;
