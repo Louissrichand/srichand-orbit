@@ -15920,6 +15920,27 @@
     }
     return { ok: true, src: s, host: host.id, hostLabel: host.label };
   }
+  /* ตรวจรอบ 2 S7 — ตรวจ src ซ้ำตอนแสดงผล (ค่าในไฟล์กลางถูกแก้มือได้) และให้สิทธิ์ sandbox ตามโฮสต์
+   * allow-same-origin ให้เฉพาะบริการในรายการที่ต้องใช้คุกกี้/ที่เก็บของตัวเองจริง (ล็อกอิน Google/Microsoft, ตัวเล่น YouTube, Figma …)
+   * ลิงก์เว็บทั่วไปไม่ได้ allow-same-origin — หน้าในกรอบเป็น origin ทึบ อ่านคุกกี้/ที่เก็บของใครไม่ได้
+   * ลิงก์ที่ชี้กลับมาโดเมนของแอปเอง (หรือ github.io เดียวกัน) ไม่ฝังเลย ไม่งั้นได้สิทธิ์เต็มของ Orbit */
+  var EMBED_SANDBOX_BASE = 'allow-scripts allow-popups allow-forms';
+  var EMBED_SAME_ORIGIN = { gdocs: 1, gdrive: 1, figma: 1, miro: 1, loom: 1, youtube: 1, m365: 1 };
+  /** { src, sandbox, allow, host } สำหรับวาด iframe หรือ null ถ้าไม่ควรโหลด */
+  function embedFrame(src) {
+    var e = embedSrc(src);
+    if (!e.ok || !/^https:\/\//i.test(e.src)) return null;
+    var h;
+    try { h = new URL(e.src).hostname.toLowerCase(); } catch (x) { return null; }
+    var here = String((global.location && global.location.hostname) || '').toLowerCase();
+    if (h === here) return null;
+    var same = !!EMBED_SAME_ORIGIN[e.host];
+    return {
+      src: e.src, host: e.host,
+      sandbox: EMBED_SANDBOX_BASE + (same ? ' allow-same-origin' : ''),
+      allow: same ? 'fullscreen; clipboard-write; encrypted-media; picture-in-picture' : 'fullscreen'
+    };
+  }
   function projectEmbeds(pid) { var p = project(pid); return p ? (p.embeds || []) : []; }
   function addEmbed(pid, name, raw) {
     var p = project(pid);
@@ -15955,7 +15976,7 @@
 
   var X4B3 = {
     withRemote: withRemote, attImgSrc: attImgSrc, inlineBlobs: inlineBlobs, replaceInlineBlobs: replaceInlineBlobs,
-    EMBED_HOSTS: EMBED_HOSTS, EMBED_MAX: EMBED_MAX, embedSrc: embedSrc, projectEmbeds: projectEmbeds,
+    EMBED_HOSTS: EMBED_HOSTS, EMBED_MAX: EMBED_MAX, embedSrc: embedSrc, embedFrame: embedFrame, projectEmbeds: projectEmbeds,
     addEmbed: addEmbed, removeEmbed: removeEmbed, renameEmbed: renameEmbed
   };
   Object.keys(X4B3).forEach(function (k) { global.Store[k] = X4B3[k]; });
