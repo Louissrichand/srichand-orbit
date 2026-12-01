@@ -1701,7 +1701,7 @@
       if (end < start) { var tmp = start; start = end; end = tmp; }
       var x0 = S.daysBetween(from, start) * DAY_W;
       var w = (S.daysBetween(start, end) + 1) * DAY_W;
-      var color = colorFor(t, by, p);
+      var color = S.cssColor(colorFor(t, by, p));      // ตรวจเทคนิค S3
 
       h += '<div class="tl-row" data-row="' + idx + '">';
       if (t.type === 'milestone') {
@@ -1797,7 +1797,7 @@
     var pct = total ? Math.round(value * 100 / total) : 0;
     return '<div class="barrow"><span class="lbl">' + esc(label) + '</span>' +
       '<span class="track"><span class="fill" style="width:' + pct + '%;background:' +
-      (color || 'var(--accent)') + '"></span></span>' +
+      S.cssColor(color || 'var(--accent)') + '"></span></span>' +
       '<span class="val">' + value + ' · ' + pct + '%</span></div>';
   }
 
@@ -3131,10 +3131,10 @@
       }
       var tt = function (s, k) { s = String(s || ''); return s.length > k ? s.slice(0, k - 1) + '…' : s; };
       svg += '<g class="smap-node smap-k-' + n.kind + '"' + act + ' transform="translate(' + n.x + ',' + n.y + ')">' +
-        '<rect width="' + NW + '" height="' + NH + '" rx="10"/><rect class="smap-accent" width="5" height="' + NH + '" rx="2" style="fill:' + color + '"/>' +
+        '<rect width="' + NW + '" height="' + NH + '" rx="10"/><rect class="smap-accent" width="5" height="' + NH + '" rx="2" style="fill:' + S.cssColor(color) + '"/>' +
         '<text x="14" y="23" class="smap-t">' + esc(tt(title, 26)) + '</text><text x="14" y="41" class="smap-s">' + esc(tt(sub, 34)) + '</text>' +
         (pct != null ? '<rect x="14" y="50" width="' + (NW - 60) + '" height="5" rx="2.5" class="smap-track"/><rect x="14" y="50" width="' +
-          Math.max(0, (NW - 60) * pct / 100) + '" height="5" rx="2.5" style="fill:' + color + '"/><text x="' + (NW - 12) + '" y="56" text-anchor="end" class="smap-p">' +
+          Math.max(0, (NW - 60) * pct / 100) + '" height="5" rx="2.5" style="fill:' + S.cssColor(color) + '"/><text x="' + (NW - 12) + '" y="56" text-anchor="end" class="smap-p">' +
           Math.round(pct) + '%</text>' : '') + '</g>';
     });
     svg += '</g></svg>';
@@ -5965,6 +5965,7 @@
     'auth.denied': 'ถูกปฏิเสธการเข้าถึง',
     'user.add': 'ได้เพิ่มสมาชิก',
     'user.remove': 'ได้ลบสมาชิก',
+    'user.merge': 'ได้รวมรายชื่อที่เพิ่มไว้ล่วงหน้าเข้ากับบัญชีที่ล็อกอิน',
     'sample.clear': 'ได้ล้างข้อมูลตัวอย่าง',
     'user.role': 'ได้เปลี่ยนบทบาทของ',
     'user.disable': 'ได้ปิดใช้งานบัญชีของ',
@@ -6022,6 +6023,7 @@
     'settings.orgLang': 'ได้ตั้งภาษาเริ่มต้นขององค์กรเป็น',
     'settings.orgPrivacy': 'ได้ตั้งความเป็นส่วนตัวเริ่มต้นของโปรเจกต์ใหม่เป็น',
     'settings.goals': 'ได้เปลี่ยนการตั้งค่าเป้าหมาย',
+    'settings.holidays': 'ได้ตั้งวันหยุด (จำนวนวัน)',
     /* 4b */
     'user.capacity': 'ได้ตั้งความจุงาน', 'time.submit': 'ได้ส่งไทม์ชีต', 'time.recall': 'ได้ดึงไทม์ชีตกลับ',
     'time.approve': 'ได้อนุมัติไทม์ชีต', 'time.reject': 'ได้ตีกลับไทม์ชีต', 'time.reopen': 'ได้ปลดล็อกไทม์ชีต',

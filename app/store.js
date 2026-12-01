@@ -68,6 +68,37 @@
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
+  /* ตรวจเทคนิค S3 — ค่าสีถูกต่อเข้า style="…" ในหลายหน้าจอ (ไทม์ไลน์ Gantt แผนที่กลยุทธ์)
+   * ถ้าเก็บอะไรก็ได้ คนที่แก้ไฟล์หรือเรียก Store ในคอนโซลจะฝังสคริปต์ให้ทุกคนที่เปิดหน้านั้นได้
+   * จึงรับเฉพาะรูปแบบสีจริง ที่เหลือเปลี่ยนเป็นสีเทากลาง */
+  var COLOR_FALLBACK = '#9ca0a8';
+  var COLOR_RE = /^(#[0-9a-f]{3,8}|var\(--[a-z0-9-]+\)|(rgb|hsl)a?\([0-9.,%\s\/]+\)|[a-z]{3,24})$/i;
+  function cssColor(c, fallback) {
+    var s = typeof c === 'string' ? c.trim() : '';
+    if (s && COLOR_RE.test(s)) return s;
+    return fallback === undefined ? COLOR_FALLBACK : fallback;
+  }
+  /* ไล่ทุกช่องชื่อ color ในเอกสาร (โปรเจกต์ ตัวเลือกฟิลด์ คน ทีม พอร์ตโฟลิโอ สถานะ ฯลฯ)
+   * ข้ามคอลเลกชันใหญ่ที่ไม่มีสี เพื่อไม่ให้ทุก commit ช้า */
+  var COLOR_SKIP = { tasks: 1, stories: 1, memberships: 1, notifications: 1, fieldValues: 1, audit: 1, deletedIds: 1 };
+  function fixColors(d) {
+    var n = 0;
+    function walk(o, depth) {
+      if (!o || typeof o !== 'object' || depth > 12) return;
+      if (Array.isArray(o)) { for (var i = 0; i < o.length; i++) walk(o[i], depth + 1); return; }
+      for (var k in o) {
+        if (!Object.prototype.hasOwnProperty.call(o, k)) continue;
+        var v = o[k];
+        if (k === 'color' && v != null && v !== '') {
+          var ok = cssColor(v, null);
+          if (ok === null) { o[k] = COLOR_FALLBACK; n++; } else if (ok !== v) o[k] = ok;
+        } else if (v && typeof v === 'object' && !(depth === 0 && COLOR_SKIP[k])) walk(v, depth + 1);
+      }
+    }
+    walk(d, 0);
+    return n;
+  }
+
   /* ---------- constants ---------- */
 
   var PRIORITIES = [
@@ -776,6 +807,7 @@
       if (p && SEED_PROJECTS.indexOf(p.id) >= 0) p.sample = true;
     });
     capLogs(d);                       // ข้อ 11 — เพดานการแจ้งเตือนและประวัติอัตโนมัติ
+    fixColors(d);                     // ตรวจเทคนิค S3 — สีจากไฟล์ที่ถูกแก้ด้วยมือ
     d.version = SCHEMA;
     return d;
   }
@@ -1576,6 +1608,7 @@
         }
       });
     }
+    if (db) fixColors(db);            // ตรวจเทคนิค S3 — สีที่ไม่ใช่สีจริงไม่ถูกบันทึกหรือส่งขึ้น ไม่ว่าจะแก้ผ่านทางไหน
     persist();
     listeners.forEach(function (fn) { fn(); });
   }
@@ -1657,6 +1690,9 @@
 
   function csvCell(v) {
     var s = String(v == null ? '' : v);
+    /* ตรวจเทคนิค S9 — ข้อความที่ขึ้นต้นด้วย = + @ (หรือ - ที่ไม่ใช่ตัวเลขติดลบ) Excel จะรันเป็นสูตร เช่น =HYPERLINK(…)
+     * ใส่ ' นำหน้าให้เป็นข้อความ ตัวเลขติดลบ (-5, -1.5) ไม่แตะ parseCsv ถอด ' ออกตอนนำเข้ากลับ */
+    if (typeof v === 'string' && (/^[=+@\t\r]/.test(s) || /^-(?![\d.]+$)/.test(s))) s = "'" + s;
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
 
@@ -1726,6 +1762,10 @@
       cell += c;
     }
     if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    /* ตรวจเทคนิค S9 — ไฟล์ที่ส่งออกจาก Orbit ใส่ ' นำหน้าค่าที่ขึ้นต้นด้วย = + - @ กันเป็นสูตร Excel นำเข้ากลับแล้วถอดออก */
+    rows.forEach(function (r) {
+      for (var j = 0; j < r.length; j++) if (/^'[=+\-@]/.test(r[j])) r[j] = r[j].slice(1);
+    });
     return rows.filter(function (r) { return r.some(function (v) { return v.trim() !== ''; }); });
   }
 
@@ -2058,12 +2098,69 @@
       desc: 'ปล่อยให้วันของงานอื่นอยู่ที่เดิม แม้จะทับซ้อนกับงานที่เพิ่งเลื่อน' }
   ];
 
+  /* ตรวจเทคนิค B1 — วันหยุดราชการอยู่ที่เดียว ใช้ทั้งการเลื่อนงานที่รออยู่ วันทำงาน และหน้าภาระงาน
+   * เดิมตารางนี้อยู่ใน sprint4b.js ใช้แค่หน้าภาระงาน ตัวเลื่อนวันจึงข้ามแค่เสาร์อาทิตย์
+   * ค่าเริ่มต้นคือวันหยุดไทยปี 2026–2027 (รวมวันชดเชย) ผู้ดูแลแก้/เพิ่มปีถัดไปได้ที่ ตั้งค่า → ทั่วไป
+   * เก็บใน db.settings.holidays { 'YYYY-MM-DD': ชื่อ } — ไม่มีช่องนี้ = ใช้ค่าเริ่มต้น, {} = ไม่ใช้วันหยุด */
+  var TH_HOLIDAYS = {
+    '2026-01-01': 'วันขึ้นปีใหม่', '2026-01-02': 'วันหยุดพิเศษ', '2026-03-03': 'วันมาฆบูชา', '2026-04-06': 'วันจักรี',
+    '2026-04-13': 'วันสงกรานต์', '2026-04-14': 'วันสงกรานต์', '2026-04-15': 'วันสงกรานต์', '2026-05-01': 'วันแรงงาน',
+    '2026-05-04': 'วันฉัตรมงคล', '2026-06-01': 'ชดเชยวันวิสาขบูชา', '2026-06-03': 'วันเฉลิมฯ สมเด็จพระราชินี',
+    '2026-07-28': 'วันเฉลิมฯ ร.10', '2026-07-29': 'วันอาสาฬหบูชา', '2026-07-30': 'วันเข้าพรรษา', '2026-08-12': 'วันแม่แห่งชาติ',
+    '2026-10-13': 'วันคล้ายวันสวรรคต ร.9', '2026-10-23': 'วันปิยมหาราช', '2026-12-07': 'ชดเชยวันพ่อแห่งชาติ',
+    '2026-12-10': 'วันรัฐธรรมนูญ', '2026-12-31': 'วันสิ้นปี',
+    '2027-01-01': 'วันขึ้นปีใหม่', '2027-02-22': 'ชดเชยวันมาฆบูชา', '2027-04-06': 'วันจักรี', '2027-04-13': 'วันสงกรานต์',
+    '2027-04-14': 'วันสงกรานต์', '2027-04-15': 'วันสงกรานต์', '2027-05-03': 'ชดเชยวันแรงงาน', '2027-05-04': 'วันฉัตรมงคล',
+    '2027-05-20': 'วันวิสาขบูชา', '2027-06-03': 'วันเฉลิมฯ สมเด็จพระราชินี', '2027-07-19': 'วันอาสาฬหบูชา',
+    '2027-07-20': 'วันเข้าพรรษา', '2027-07-28': 'วันเฉลิมฯ ร.10', '2027-08-12': 'วันแม่แห่งชาติ',
+    '2027-10-13': 'วันคล้ายวันสวรรคต ร.9', '2027-10-25': 'ชดเชยวันปิยมหาราช', '2027-12-06': 'ชดเชยวันพ่อแห่งชาติ',
+    '2027-12-10': 'วันรัฐธรรมนูญ', '2027-12-31': 'วันสิ้นปี'
+  };
+  function holidayMap() {
+    var h = db && db.settings && db.settings.holidays;
+    return h && typeof h === 'object' && !Array.isArray(h) ? h : TH_HOLIDAYS;
+  }
+  /** ชื่อวันหยุดของวันนั้น หรือ '' ถ้าไม่ใช่วันหยุด */
+  function holidayName(iso) {
+    var h = holidayMap();
+    return Object.prototype.hasOwnProperty.call(h, iso) ? String(h[iso] || L('วันหยุด')) : '';
+  }
+  /** วันหยุดทั้งหมดเป็นข้อความ บรรทัดละ "YYYY-MM-DD ชื่อ" เรียงตามวัน (ใช้ในช่องแก้ของผู้ดูแล) */
+  function holidaysText() {
+    var h = holidayMap();
+    return Object.keys(h).sort().map(function (k) { return k + ' ' + h[k]; }).join('\n');
+  }
+  /** ผู้ดูแลตั้งวันหยุดจากข้อความ บรรทัดละ "YYYY-MM-DD ชื่อ" (ปี พ.ศ. ได้) ว่างทั้งหมด = กลับไปใช้ค่าเริ่มต้น
+   *  คืน { ok, n, bad: [บรรทัดที่อ่านไม่ออก] } */
+  function setHolidays(text) {
+    if (!isAdmin()) return denied('admin');
+    var out = {}, bad = [];
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      var s = line.trim();
+      if (!s) return;
+      var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s*(.*)$/);
+      var y = m ? +m[1] : 0;
+      if (y > 2400) y -= 543;
+      var d = m ? new Date(y, +m[2] - 1, +m[3]) : null;
+      if (!d || d.getFullYear() !== y || d.getMonth() !== +m[2] - 1 || d.getDate() !== +m[3]) { bad.push(s.slice(0, 60)); return; }
+      out[iso(d)] = String(m[4] || '').trim().slice(0, 60) || 'วันหยุด';
+    });
+    if (bad.length) return { ok: false, n: 0, bad: bad };
+    snapshot('ตั้งวันหยุด');
+    db.settings = db.settings || {};
+    if (Object.keys(out).length) db.settings.holidays = out;
+    else delete db.settings.holidays;
+    audit('settings.holidays', null, String(Object.keys(out).length));
+    commit();
+    return { ok: true, n: Object.keys(out).length, bad: [] };
+  }
+
   function isWorkday(iso, mode) {
     if (!mode || mode === 'all') return true;
     var d = new Date(iso + 'T00:00:00').getDay();       // 0 = อาทิตย์
-    if (mode === 'mon-fri') return d >= 1 && d <= 5;
-    if (mode === 'mon-sat') return d >= 1 && d <= 6;
-    return true;
+    if (mode === 'mon-fri' && !(d >= 1 && d <= 5)) return false;
+    if (mode === 'mon-sat' && !(d >= 1 && d <= 6)) return false;
+    return !holidayName(iso);                             // B1 — วันหยุดราชการไม่ใช่วันทำงาน
   }
 
   /** เลื่อนไปวันทำงานถัดไป ถ้าวันที่ให้มาเป็นวันหยุด */
@@ -4669,24 +4766,37 @@
     });
     /* อังกฤษ: ชื่อเต็ม หรือย่อ 3 ตัว (ยกเว้น Sun/Sat ที่ชนกับชื่อคน/บริษัทบ่อย ต้องเขียนเต็ม) */
     var EN_DOW = { sunday: 0, monday: 1, mon: 1, tuesday: 2, tue: 2, tues: 2, wednesday: 3, wed: 3, thursday: 4, thu: 4, thur: 4, thurs: 4, friday: 5, fri: 5, saturday: 6 };
-    take(/\b(?:(next)\s+)?(sunday|monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thur|thu|friday|fri|saturday)\b/i, function (x) {
+    /* ตรวจเทคนิค B3 — ชื่อเต็มใช้ได้ทุกตำแหน่ง แต่ชื่อย่อ 3–5 ตัว (mon, wed, fri…) ต้องอยู่ท้ายบรรทัดเท่านั้น
+     * เดิม "ติดต่อ Mon Ami ร้านอาหาร" โดนตัด Mon ไปเป็นวันจันทร์ */
+    take(/\b(?:(next)\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i, function (x) {
+      return dowDate(EN_DOW[x[2].toLowerCase()], !!x[1]);
+    });
+    take(/\b(?:(next)\s+)?(mon|tues|tue|wed|thurs|thur|thu|fri)\.?(?=\s*$)/i, function (x) {
       return dowDate(EN_DOW[x[2].toLowerCase()], !!x[1]);
     });
     var monAlt = QA_MON_FULL.concat(QA_MON_SHORT).map(function (s) { return s.split('.').join('[.]'); }).join('|');
-    function mkDate(d, mo) {
+    function mkDate(d, mo, yr) {
       d = +d; mo = +mo;
       if (d < 1 || d > 31 || mo < 1 || mo > 12) return null;
-      var y = new Date(t0 + 'T00:00:00').getFullYear();
+      var given = yr ? +yr : 0;
+      if (given > 2400) given -= 543;                         // B3 — ปี พ.ศ.
+      var y = given || new Date(t0 + 'T00:00:00').getFullYear();
       var c = new Date(y, mo - 1, d);
       if (c.getMonth() !== mo - 1) return null;              // 31 ก.พ. ฯลฯ — ไม่มีวันนี้จริง
-      if (iso(c) < t0) c = new Date(y + 1, mo - 1, d);
+      if (!given && iso(c) < t0) c = new Date(y + 1, mo - 1, d);
       return c.getMonth() === mo - 1 ? iso(c) : null;
     }
-    take(new RegExp('([0-9]{1,2}) *(' + monAlt + ')'), function (x) {
+    /* B3 — ปีที่พิมพ์ตามหลังเดือน (3 มีนาคม 2571 หรือ 2028) ถูกอ่านด้วย และไม่เหลือค้างในชื่องาน */
+    take(new RegExp('([0-9]{1,2}) *(' + monAlt + ')(?: *([0-9]{4})(?![0-9]))?'), function (x) {
       var mi = QA_MON_FULL.indexOf(x[2]); if (mi < 0) mi = QA_MON_SHORT.indexOf(x[2]);
-      return mkDate(x[1], mi + 1);
+      return mkDate(x[1], mi + 1, x[3]);
     });
-    take(/\s(\d{1,2})\/(\d{1,2})(?![\d\/])/, function (x) { return mkDate(x[1], x[2]); });
+    /* B3 — ตัวเลข d/m ที่ตามหลังคำอย่าง "เวอร์ชัน" "ข้อ" "หน้า" "ครั้งที่" เป็นเลขลำดับ/เศษส่วน ไม่ใช่วันที่ */
+    var NOT_DATE_BEFORE = /(เวอร์ชั่?น|ver\.?|v|ข้อ(ที่)?|หน้า(ที่)?|ครั้งที่|ชุดที่|ฉบับ(ที่)?|ห้อง|ชั้น|เลขที่|ซอย|หมู่(ที่)?|ตอนที่|บทที่|no\.?)\s*$/i;
+    take(/\s(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d\/])/, function (x) {
+      if (NOT_DATE_BEFORE.test(rest.slice(0, x.index))) return null;
+      return mkDate(x[1], x[2], x[3]);
+    });
     var name = rest.replace(/\s{2,}/g, ' ').trim();
     if (!name || (!assignee && !due && !secId)) return out;               // ไม่เจออะไร หรือเหลือชื่อว่าง = ไม่แตะ
     out.name = name;
@@ -4728,12 +4838,30 @@
    * รายสัปดาห์เลือกได้หลายวัน เช่น ทุกจันทร์กับพฤหัส — วันถัดไปในสัปดาห์เดียวกันก่อน
    * หมดสัปดาห์แล้วค่อยกระโดดไป N สัปดาห์ แล้วเริ่มที่วันแรกที่เลือกไว้
    */
+  /** B2 — วันของเดือนที่งานทำซ้ำรายเดือน/รายปียึดไว้
+   *  ใช้ anchorDay ที่จำไว้เฉพาะเมื่อวันของรอบนี้ยังเป็นค่าที่ถูกตัดมาจาก anchor (เช่น 28 ก.พ. จาก 31)
+   *  ถ้ามีคนย้ายวันครบกำหนดเองเป็นวันอื่น ก็ยึดวันใหม่นั้นแทน */
+  function recurAnchor(r, base) {
+    var b = new Date(base + 'T00:00:00'), bd = b.getDate();
+    var lastB = new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate();
+    var a = parseInt(r && r.anchorDay, 10);
+    return a >= 1 && a <= 31 && bd === Math.min(a, lastB) ? a : bd;
+  }
+
   function nextRecurDate(r, base) {
     var n = Math.max(1, parseInt(r.interval, 10) || 1);
     if (r.freq === 'daily') return addDays(base, n);
     if (r.freq === 'after') return addDays(today(), n);
-    if (r.freq === 'monthly') return addMonths(base, n);
-    if (r.freq === 'yearly') return addMonths(base, 12 * n);
+    if (r.freq === 'monthly' || r.freq === 'yearly') {
+      /* ตรวจเทคนิค B2 — ยึดวันที่ตั้งต้น (anchorDay) ไม่ใช่วันของรอบก่อน
+       * เดิม 31 ม.ค. → 28 ก.พ. → 28 มี.ค. → … ติด 28 ไปตลอด ตอนนี้ 31 ม.ค. → 28 ก.พ. → 31 มี.ค. → 30 เม.ย. */
+      var out = addMonths(base, r.freq === 'monthly' ? n : 12 * n);
+      var a = recurAnchor(r, base);
+      var od = new Date(out + 'T00:00:00');
+      var last = new Date(od.getFullYear(), od.getMonth() + 1, 0).getDate();
+      od.setDate(Math.min(a, last));
+      return iso(od);
+    }
     var days = (r.days || []).map(Number).filter(function (x) { return x >= 0 && x <= 6; })
       .sort(function (a, b) { return a - b; });
     if (!days.length) return addDays(base, 7 * n);
@@ -4848,6 +4976,8 @@
     var copy = copyTaskTree(t, o, t.parentId, shift);
     if (!t.dueOn && !t.startOn) copy.dueOn = next;
     copy.recur = clone(t.recur);
+    /* B2 — จำวันตั้งต้นของเดือนไว้กับรอบใหม่ (31 ม.ค. → รอบ 28 ก.พ. ยังจำ 31 ไว้ รอบถัดไปจึงกลับเป็น 31 มี.ค.) */
+    if (copy.recur && (copy.recur.freq === 'monthly' || copy.recur.freq === 'yearly')) copy.recur.anchorDay = recurAnchor(t.recur, base);
     copyMemberships(t.id, copy.id);
     mtCopyPlace(t, copy);
     t.recur = null;
@@ -7025,8 +7155,42 @@
   }
 
   /** รับตัวตนจากบัญชีบริษัท เพิ่มถ้ายังไม่มี แล้วตั้งเป็นผู้ใช้ปัจจุบัน */
+  /* ตรวจเทคนิค D11 — ย้ายทุกการอ้างอิงจากรหัสคนเก่าไปรหัสใหม่ทั้งเอกสาร (ผู้รับผิดชอบ ผู้ติดตาม สมาชิกโปรเจกต์/ทีม
+   * ผู้อนุมัติ เจ้าของ หัวหน้า ค่าฟิลด์คน การกล่าวถึงในข้อความ ข้อมูลส่วนตัว ฯลฯ) แล้วรวมรายชื่อที่ซ้ำเหลือคนเดียว
+   * รหัสแบบ uid() ยาวและสุ่ม แทนแบบสตริงย่อยได้ปลอดภัย (ครอบคลุม @[ชื่อ](u_…) ในข้อความ) รหัสสั้นแทนเฉพาะที่ตรงทั้งค่า */
+  function rekeyUser(oldId, newId) {
+    if (!oldId || !newId || oldId === newId) return false;
+    var s = JSON.stringify(db);
+    s = /^u_[a-z0-9]+_[a-z0-9]{4,}$/i.test(oldId) ? s.split(oldId).join(newId)
+      : s.split('"' + oldId + '"').join('"' + newId + '"');
+    var next = JSON.parse(s), keep = null, out = [];
+    next.users.forEach(function (x) {
+      if (!x || x.id !== newId) { out.push(x); return; }
+      if (!keep) { keep = x; out.push(x); return; }
+      /* มีทั้งตัวจริง (เคยล็อกอิน) และตัวที่เพิ่มไว้ล่วงหน้า — เก็บตัวที่เคยล็อกอิน เติมช่องที่ขาดจากอีกตัว */
+      var real = keep.lastSeenAt ? keep : x, other = real === keep ? x : keep;
+      Object.keys(other).forEach(function (k) { if (real[k] == null || real[k] === '') real[k] = other[k]; });
+      out[out.indexOf(keep)] = real;
+      keep = real;
+    });
+    next.users = out;
+    db = next;
+    dropIndex();
+    return true;
+  }
+
   function adoptIdentity(p) {
     if (!p || !p.id) return null;
+    /* D11 — คนที่ผู้ดูแลเพิ่มไว้ล่วงหน้าด้วยอีเมล (รหัสสุ่ม ยังไม่เคยล็อกอิน) พอเจ้าตัวล็อกอินด้วย Microsoft
+     * ต้องเป็นคนเดียวกัน ไม่ใช่สร้างคนใหม่ที่อีเมลซ้ำ ไม่งั้นงานที่มอบไว้ล่วงหน้าไม่โผล่ใน "งานของฉัน" */
+    var em = String(p.email || '').trim().toLowerCase();
+    var placeholders = em ? db.users.filter(function (x) {
+      return x && x.id !== p.id && !x.lastSeenAt && !x.authBy && !x.sample && String(x.email || '').trim().toLowerCase() === em;
+    }) : [];
+    placeholders.forEach(function (ph) {
+      rekeyUser(ph.id, p.id);
+      audit('user.merge', p.name || p.email, ph.id + ' → ' + p.id);
+    });
     var u = user(p.id);
     if (!u) {
       u = { id: p.id, name: p.name || p.email, email: p.email || '',
@@ -8720,13 +8884,20 @@
   /** วันที่จากไฟล์ — 2026-11-25, 2026/11/25, 25/11/2026 หรือ 25/11/2569 (พ.ศ.) */
   function csvDate(v) {
     var s = String(v || '').trim();
+    /* ตรวจเทคนิค B4 — คืนเฉพาะวันที่มีอยู่จริง (31/02 = ไม่มีวัน ไม่ใช่ 3 มี.ค.)
+     * แบบ วัน/เดือน/ปี เป็นค่าเริ่มต้น ถ้าตัวที่สองเกิน 12 แปลว่าไฟล์เป็นแบบอเมริกา (เดือน/วัน/ปี) เช่นไฟล์ Asana ภาษาอังกฤษ */
+    function mk(y, mo, d) {
+      y = +y; mo = +mo; d = +d;
+      if (y > 2400) y -= 543;
+      var dt = new Date(y, mo - 1, d);
+      return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d ? iso(dt) : null;
+    }
     var m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-    if (m) return (+m[1] > 2400 ? +m[1] - 543 : m[1]) + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+    if (m) return mk(m[1], m[2], m[3]);
     m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
     if (m) {
-      var y = +m[3];
-      if (y > 2400) y -= 543;
-      return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+      if (+m[2] > 12 && +m[1] <= 12) return mk(m[3], m[1], m[2]);     // 11/25/2026
+      return mk(m[3], m[2], m[1]);                                     // 25/11/2026 หรือ 25/11/2569
     }
     return null;
   }
@@ -14381,6 +14552,8 @@
     WORK_DAYS: WORK_DAYS, DEP_SHIFT: DEP_SHIFT,
     projectCsv: projectCsv, importTasksCsv: importTasksCsv,
     isWorkday: isWorkday, nextWorkday: nextWorkday,
+    holidayName: holidayName, holidaysText: holidaysText, setHolidays: setHolidays,
+    cssColor: cssColor,
 
     get db() { return db; },
     storageKind: storage.kind,

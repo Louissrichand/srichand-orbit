@@ -8,6 +8,10 @@
   g.fresh = function () {
     g.I18N.setLang('th');
     g.Store.wipeLocal();                     // กลับเป็นข้อมูลตัวอย่างจาก seed()
+    /* เทสต์วันทำงานเดิมตรวจเฉพาะเสาร์-อาทิตย์ (ใช้วันในเดือน ธ.ค. 2026 ซึ่งมีวันหยุดราชการ 7 และ 10)
+     * จึงปิดวันหยุดไว้เป็นค่าเริ่มต้นของเทสต์ — เทสต์วันหยุดใน holidays.test.js เปิดเอง */
+    g.Store.db.settings = g.Store.db.settings || {};
+    g.Store.db.settings.holidays = {};
     return g.Store.db;
   };
 
