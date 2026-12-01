@@ -787,7 +787,7 @@
       ADMIN_TABS.forEach(function (v) {
         var on = (route.view || 'members') === v[0];
         var nAl = v[0] === 'security' ? permAlertCount() : 0;
-        h += '<button class="tb-tab' + (on ? ' active' : '') + '" role="tab" aria-selected="' + on + '" data-act="admin-tab" data-v="' + v[0] + '">' + L(v[1]) +
+        h += '<button class="tb-tab' + (on ? ' active' : '') + '" role="tab" aria-selected="' + on + '" data-act="admin-tab" data-v="' + v[0] + '">' + (v[2] && global.I18N && global.I18N.getLang() === 'en' ? v[2] : L(v[1])) +
           (nAl ? ' <span class="count alert adm-tab-n" title="' + esc(L('การแจ้งเตือนเรื่องสิทธิ์ ({n})', { n: nAl })) + '">' + nAl + '</span>' : '') + '</button>';
       });
       h += '</div>';
@@ -5974,7 +5974,8 @@
     auth: 'การเข้าใช้งาน', user: 'จัดการสมาชิก', project: 'โปรเจกต์',
     system: 'ระบบ', task: 'งาน', security: 'ความปลอดภัย', field: 'ฟิลด์', tag: 'แท็ก', template: 'เทมเพลต', team: 'ทีม', goal: 'เป้าหมาย', settings: 'ตั้งค่า',
     portfolio: 'พอร์ตโฟลิโอ', time: 'ไทม์ชีต', report: 'รายงาน', files: 'ไฟล์แนบ',
-    comment: 'ความเห็น'                   // Sprint 1B
+    comment: 'ความเห็น',                  // Sprint 1B
+    perm: 'การเปลี่ยนสิทธิ์', page: 'หน้าเอกสาร', section: 'เซกชัน', sample: 'ข้อมูลตัวอย่าง'   // เดิมขึ้นรหัสดิบบนชิปกรอง
   };
   function auditGroupLabel(g) { return AUDIT_GROUP[g] || g; }
 
@@ -6073,7 +6074,8 @@
   var AUDIT_ICON = {
     auth: 'signIn', user: 'users', project: 'archive',
     system: 'settings', task: 'checkCircle', security: 'shield', field: 'hash', tag: 'flag', template: 'star', team: 'users', goal: 'flag', settings: 'settings',
-    comment: 'note'                     // Sprint 1B
+    comment: 'note',                    // Sprint 1B
+    perm: 'shield'
   };
   function auditIcon(a) { return AUDIT_ICON[a.split('.')[0]] || 'more'; }
   /** บอกว่าคนนี้เข้าระบบด้วยวิธีไหน ผู้ดูแลจะได้รู้ว่าต้องตัดสิทธิ์ที่ไหนบ้าง */
@@ -6096,7 +6098,8 @@
    * เดิมเป็นหน้ายาวหน้าเดียว 11 หัวข้อ (~2,400px) แยกเป็นแท็บแบบ Admin console ของ Asana
    * แท็บอยู่ใน URL (#/admin/members …) ส่วนเป้าหมาย ความจุ ไทม์ชีต ไฟล์แนบ กิจกรรมล่าสุด เอาออกจากหน้านี้ตามที่เจ้าของระบบเลือก
    * (ข้อมูลและฟีเจอร์ยังทำงานด้วยค่าเดิม/ค่าเริ่มต้น) */
-  var ADMIN_TABS = [['members', 'สมาชิก'], ['teams', 'ทีม'], ['security', 'สิทธิ์และความปลอดภัย'],
+  /* [รหัส, ป้ายไทย, ป้ายอังกฤษเฉพาะแท็บ] — 'สมาชิก' ในที่อื่นคือบทบาท (Member) แท็บต้องเป็นพหูพจน์ */
+  var ADMIN_TABS = [['members', 'สมาชิก', 'Members'], ['teams', 'ทีม'], ['security', 'สิทธิ์และความปลอดภัย'],
     ['data', 'ข้อมูลและสำรอง'], ['audit', 'บันทึกการทำงาน']];
   var ROLE_ICON = { admin: 'shield', guest: 'building', viewer: 'search' };
 
@@ -6510,7 +6513,28 @@
         return ' → ' + (ax ? L(ax.label) : L('ถอดออก'));
       });
     }
+    /* ค่าที่เก็บเป็นรหัส (บันทึกเก่าก็อ่านออก) แปลงเป็นป้ายตอนแสดง — เดิมขึ้น request / edit / high ดิบ ๆ */
+    if (!p) {
+      var d0 = String(r.detail);
+      if (r.action === 'team.privacy') return L(teamPrivacyLabel(d0));
+      if (r.action === 'project.priority') return L(prio(d0).label);
+      if (r.action === 'project.view') {
+        var vt = projectTabs().filter(function (x) { return x[0] === d0; })[0];
+        if (vt) return vt[1];
+      }
+      if (r.action === 'project.team') {
+        var tm0 = d0.split(' → '), lv0 = tm0.length > 1 ? tm0.pop() : null;
+        var ax0 = lv0 && S.PROJECT_ACCESS.filter(function (x) { return x.id === lv0; })[0];
+        if (ax0 || lv0 === '—') return tm0.join(' → ') + ' → ' + (ax0 ? L(ax0.label) : L('เลิกแชร์'));
+      }
+    }
     return p ? L(r.detail, labelParams(r.detail, p)) : localizeIso(L(r.detail));
+  }
+  /** ชื่อสิ่งที่ถูกกระทำ — ค่าตั้งค่าขององค์กรเก็บเป็นคำไทยตายตัว แปลตามภาษาคนอ่าน (ชื่อคน/โปรเจกต์ไม่แปล) */
+  function auditTarget(r) {
+    if (String(r.action).indexOf('settings.') !== 0) return r.target;
+    if (r.action === 'settings.orgPrivacy' && r.target === 'ปิด') return L('ส่วนตัว — เห็นเฉพาะสมาชิก');
+    return L(r.target);
   }
   function adminAudit(f) {
     var db = S.db;
@@ -6536,7 +6560,7 @@
         var who = S.user(r.actorId);
         h += '<li><span class="ico ' + esc(r.action.split('.')[0]) + '">' + I(auditIcon(r.action), 14) + '</span><div>' +
           '<b>' + esc(who ? who.name : '—') + '</b> ' + esc(L(auditText(r.action))) +
-          (r.target ? ' <u>' + esc(r.target) + '</u>' : '') +
+          (r.target ? ' <u>' + esc(auditTarget(r)) + '</u>' : '') +
           (r.detail ? '<span class="d">' + esc(auditDetail(r)) + '</span>' : '') +
           '<em title="' + esc(fmtExact(r.at)) + '">' + esc(fmtWhen(r.at)) + '</em></div></li>';
       });

@@ -10,6 +10,8 @@
 
   var EN = {
     // จัดการองค์กร — การแจ้งเตือนเรื่องสิทธิ์
+    'การเปลี่ยนสิทธิ์': 'Permission changes', 'ข้อมูลตัวอย่าง': 'Sample data', 'ผู้ใช้ที่ไม่อยู่ในรายชื่อ': 'a user no longer in the list',
+    'เลิกแชร์': 'not shared', 'ทุกคนที่แก้โครงสร้างได้': 'Everyone who can edit project structure',
     'ย้อนการเปลี่ยนสิทธิ์แล้ว': 'Permission change reverted', 'รับทราบแล้ว': 'Acknowledged',
     'ย้อนรายการนี้ไม่ได้ (ข้อมูลเปลี่ยนไปแล้ว) กด “ไม่ต้องทำอะไร” ถ้าตรวจแล้ว': 'This one cannot be reverted (the data has changed since). Use “No action needed” once checked',
     'ได้เปลี่ยนเจ้าของโปรเจกต์': 'changed the project owner of', 'ได้เปลี่ยนบทบาทในทีม': 'changed a team role in', 'ได้ตอบคำขอเข้าทีม': 'answered a join request for',
