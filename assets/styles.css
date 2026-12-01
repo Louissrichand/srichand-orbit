@@ -6443,6 +6443,7 @@ body.sb-collapsed .sidebar:has(.sb-single) .sb-rail, body.sb-auto .sidebar:has(.
 .pf-head, .gl-head {
   background: var(--bg); padding-top: 7px; padding-bottom: 7px;
   font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--fg-soft);
+}
 /* Customize */
 @media (min-width: 861px) { #czBackdrop.open { pointer-events: none; background: transparent; } }
 .cz-panel { z-index: 60; }
@@ -6474,6 +6475,7 @@ body.sb-collapsed .sidebar:has(.sb-single) .sb-rail, body.sb-auto .sidebar:has(.
   .cz-panel { z-index: 70; }
   .cz-ico { width: 36px; height: 36px; }
   .cz-grip { display: none; }
+}
 /* UX ตรวจซ้ำ #1 — ช่องพิมพ์เริ่มเป็น <div><br></div> ไม่ใช่ว่างจริง :empty จึงไม่ติด — ถือว่าว่างด้วย แล้ววางป้ายทับบรรทัดแรก */
 .rte:has(> div:only-child > br:only-child), .rte:has(> br:only-child) { position: relative; }
 .rte:has(> div:only-child > br:only-child)::before, .rte:has(> br:only-child)::before {
@@ -6500,3 +6502,8 @@ body.sb-collapsed .sidebar:has(.sb-single) .sb-rail, body.sb-auto .sidebar:has(.
   border-radius: 10px; box-shadow: var(--shadow-lg); font-size: 13px;
 }
 .tab-warn[hidden] { display: none; }
+
+/* แถบข้าง: หัวข้อ โปรเจกต์/พอร์ตโฟลิโอ/ทีม ขนาดเท่ากับหัวข้อกลุ่มอื่น (ภาพรวม ความรู้ ทีม) — 12px ไม่ตัวพิมพ์ใหญ่ ชิดซ้ายแนวเดียวกัน
+ * เดิม `.sb-label button { font-size:16px }` (ไว้สำหรับปุ่ม +) ทับปุ่มชื่อหัวข้อด้วย */
+.sb-fold .sb-label { font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: normal; padding-left: 2px; gap: 4px; }
+.sb-label .sb-labelbtn { font: inherit; letter-spacing: inherit; text-transform: inherit; padding: 0; }
