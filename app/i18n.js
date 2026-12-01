@@ -3050,6 +3050,30 @@
     'อัตโนมัติ “{a}” ถูกปิดเองเพราะผิดพลาดซ้ำ 5 ครั้ง': 'Automation “{a}” was turned off after failing 5 times in a row',
   };
 
+  /* ตรวจความปลอดภัยรอบสิทธิ์ผู้ดูแล (H1–H3, QA-1, QA-3, L4) — แยกเป็นก้อนต่อท้าย ไม่ชนกับคำแปลที่เพิ่มในก้อนหลัก */
+  (function (add) { Object.keys(add).forEach(function (k) { if (!(k in EN)) EN[k] = add[k]; }); })({
+    'ไม่มีรายการ {k} ในข้อมูลนี้': 'This data has no {k} list',
+    'ข้อมูลนี้ไม่มีผู้ดูแลระบบที่ใช้งานอยู่ กู้คืนแล้วจะไม่มีใครจัดการระบบได้': 'This data has no active admin — after restoring nobody could manage Orbit',
+    'ข้อมูลนี้ไม่มีบัญชีของคุณ กู้คืนแล้วคุณจะเข้าระบบไม่ได้': 'Your account is not in this data — after restoring you could not sign in',
+    'บัญชีของคุณในข้อมูลนี้ไม่ใช่ผู้ดูแลระบบที่ใช้งานอยู่ กู้คืนแล้วคุณจะเสียสิทธิ์ผู้ดูแล': 'Your account in this data is not an active admin — restoring would remove your admin access',
+    'ข้อมูลไม่ผ่านการตรวจความถูกต้อง': 'The data failed the integrity check',
+    'อ่านข้อมูลไม่ได้ — ไม่ใช่ JSON': 'Could not read the data — it is not JSON',
+    'กู้คืนข้อมูลจากสำรอง — ผู้ใช้ {u} · โปรเจกต์ {p} · งาน {t}': 'Restored from backup — {u} users · {p} projects · {t} tasks',
+    'จะแทนข้อมูลทั้งหมดในระบบด้วยข้อมูลชุดนี้: ผู้ใช้ {u} คน · โปรเจกต์ {p} · งาน {t} (ตอนนี้มี {cu} · {cp} · {ct}) แนะนำให้ดาวน์โหลดสำรองของตอนนี้ไว้ก่อน':
+      'This replaces all data in Orbit with this backup: {u} users · {p} projects · {t} tasks (now {cu} · {cp} · {ct}). Download a backup of the current data first.',
+    'ข้อควรระวัง:': 'Watch out:',
+    'กู้คืนข้อมูลจากสำรองนี้?': 'Restore from this backup?',
+    'แทนข้อมูลทั้งหมด': 'Replace all data',
+    'ลดสิทธิ์ผู้ดูแลของตัวเอง?': 'Remove your own admin role?',
+    'คุณจะเสียสิทธิ์ผู้ดูแลระบบทันที (จัดการสมาชิก สิทธิ์ สำรองข้อมูล) และตั้งกลับเองไม่ได้ ต้องให้ผู้ดูแลคนอื่นตั้งให้ใหม่':
+      'You lose admin access right away (members, permissions, backups) and cannot give it back to yourself — another admin has to restore it',
+    'ลดสิทธิ์ตัวเอง': 'Remove my admin role',
+    '{from} → {to}': '{from} → {to}',
+    '{who} → {v}': '{who} → {v}',
+    'อนุมัติให้ {who} เข้าทีม': 'Approved {who} to join the team',
+    'ปฏิเสธคำขอของ {who}': 'Declined {who}’s request'
+  });
+
   /* ข้อความที่เก็บไว้ในบันทึก/การแจ้งเตือนเก่าเป็นคีย์ไทยเดิมที่เรียกเซกชันว่า "คอลัมน์"
    * เปลี่ยนคำเรียกแล้ว (Sprint 3) จึงผูกคีย์เก่าไว้กับคำแปลเดียวกัน ข้อมูลเก่าในภาษาอังกฤษไม่กลายเป็นภาษาไทย */
   Object.keys(EN).forEach(function (k) {

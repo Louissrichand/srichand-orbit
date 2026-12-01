@@ -1621,6 +1621,7 @@
       if (!json) return false;
       var parsed = JSON.parse(json);
       if (integrityIssues(parsed).some(function (x) { return /^(missing|doc):/.test(x); })) return false;
+      if (!checkRestoreDoc(parsed).ok) return false;      // QA-1 — ต้องยังมีผู้ดูแล และคนที่กดยังเป็นผู้ดูแล
       snapshot('กู้คืนจากสำรองอัตโนมัติ');
       var meB = db.currentUserId;
       db = migrate(stripLocal(parsed));
@@ -12314,10 +12315,58 @@
     return JSON.stringify(out, null, 2);
   }
 
+  /* ตรวจ QA-1 — เดิมวาง {"users":[],"projects":[],"tasks":[]} แล้วกู้คืนได้ทันที ผู้ใช้เหลือศูนย์ ผู้ดูแลถูกล็อกออกจากระบบ
+   * ตรวจก่อนแทนข้อมูลทั้งก้อน: รูปแบบ ชุดข้อมูลหลัก ต้องมีผู้ดูแลที่ใช้งานอยู่ คนที่กดต้องยังอยู่และยังเป็นผู้ดูแล
+   * แล้วตรวจแบบเดียวกับก่อนส่งขึ้นไฟล์กลาง (validateUpload) ปัญหาโครงสร้าง = ไม่ให้กู้ · หดลงมาก/ข้อมูลตัวอย่าง = เตือนในหน้ายืนยัน
+   * คืน { ok, errors: [ข้อความ], warnings: [ข้อความ], summary: { users, projects, tasks, now: {…} } } */
+  function checkRestoreDoc(parsed) {
+    var out = { ok: false, errors: [], warnings: [], summary: null };
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      out.errors.push(L('ไฟล์ไม่ถูกรูปแบบ'));
+      return out;
+    }
+    ['users', 'projects', 'tasks'].forEach(function (k) {
+      if (!Array.isArray(parsed[k])) out.errors.push(L('ไม่มีรายการ {k} ในข้อมูลนี้', { k: k }));
+    });
+    if (out.errors.length) return out;
+    var users = parsed.users.filter(function (u) { return u && typeof u === 'object' && u.id; });
+    if (!users.some(function (u) { return u.role === 'admin' && u.active !== false; })) {
+      out.errors.push(L('ข้อมูลนี้ไม่มีผู้ดูแลระบบที่ใช้งานอยู่ กู้คืนแล้วจะไม่มีใครจัดการระบบได้'));
+    }
+    var meId = identity || db.currentUserId;
+    var mine = users.filter(function (u) { return u.id === meId; })[0];
+    if (!mine) out.errors.push(L('ข้อมูลนี้ไม่มีบัญชีของคุณ กู้คืนแล้วคุณจะเข้าระบบไม่ได้'));
+    else if (mine.role !== 'admin' || mine.active === false) out.errors.push(L('บัญชีของคุณในข้อมูลนี้ไม่ใช่ผู้ดูแลระบบที่ใช้งานอยู่ กู้คืนแล้วคุณจะเสียสิทธิ์ผู้ดูแล'));
+    if (out.errors.length) return out;
+    var v;
+    try { v = validateUpload(JSON.stringify(migrate(stripLocal(clone(parsed)))), snapshotJSON()); }
+    catch (e) { out.errors.push(L('ไฟล์ไม่ถูกรูปแบบ')); return out; }
+    v.errors.forEach(function (x) {
+      if (/^(shrink:|sample-data)/.test(x)) out.warnings.push(x);
+      else out.errors.push(L('ข้อมูลไม่ผ่านการตรวจความถูกต้อง') + ' (' + x + ')');
+    });
+    out.summary = {
+      users: users.length, projects: parsed.projects.length, tasks: parsed.tasks.length,
+      now: { users: db.users.length, projects: db.projects.length, tasks: db.tasks.length }
+    };
+    out.ok = !out.errors.length;
+    return out;
+  }
+  /** ตรวจข้อความสำรองก่อนกู้คืน (ไม่แก้ข้อมูล) — หน้าจอใช้สรุปในหน้ายืนยัน */
+  function previewImport(text) {
+    if (!can('manage')) return { ok: false, errors: [L('เฉพาะผู้ดูแลระบบเท่านั้น')], warnings: [], summary: null };
+    var parsed;
+    try { parsed = JSON.parse(text); } catch (e) {
+      return { ok: false, errors: [L('อ่านข้อมูลไม่ได้ — ไม่ใช่ JSON')], warnings: [], summary: null };
+    }
+    return checkRestoreDoc(parsed);
+  }
+
   function importJSON(text) {
     if (!adminOnly()) throw new Error(L('เฉพาะผู้ดูแลระบบเท่านั้น'));   // ข้อ 9 — แทนข้อมูลทั้งองค์กร
+    var chk = previewImport(text);
+    if (!chk.ok) throw new Error(chk.errors.join(' · '));
     var parsed = JSON.parse(text);
-    if (!parsed.projects || !parsed.tasks) throw new Error('ไฟล์ไม่ถูกรูปแบบ');
     snapshot('กู้คืนข้อมูล');
     /* ไฟล์สำรองไม่มีสมุดโน้ตของคนอื่น (ดู exportJSON) — กู้คืนแล้วต้องไม่ล้างโน้ตที่มีอยู่ทิ้ง */
     if (!parsed.personal || typeof parsed.personal !== 'object' || Array.isArray(parsed.personal)) parsed.personal = {};
@@ -12338,6 +12387,9 @@
     db = migrate(stripLocal(parsed));
     db.currentUserId = chooseMe(db, meI, parsed.currentUserId);   // D1 — ไฟล์ที่นำเข้าไม่เปลี่ยนว่าเราเป็นใคร
     dropIndex();
+    /* L5 — กู้คืนทั้งก้อนเป็นเหตุการณ์ที่ต้องตอบได้ย้อนหลัง (เดิมไม่มีบันทึกเลย) */
+    audit('system.import', null, 'กู้คืนข้อมูลจากสำรอง — ผู้ใช้ {u} · โปรเจกต์ {p} · งาน {t}',
+      { u: chk.summary.users, p: chk.summary.projects, t: chk.summary.tasks });
     commit();
   }
 
@@ -15215,7 +15267,7 @@
     deleteStatusTemplate: deleteStatusTemplate, setStatusRemind: setStatusRemind,
     checkStatusReminders: checkStatusReminders,
 
-    exportJSON: exportJSON, importJSON: importJSON, reset: reset
+    exportJSON: exportJSON, importJSON: importJSON, previewImport: previewImport, reset: reset
   };
 
   /* 3c — ภาพรวม แดชบอร์ด ประกาศ เส้นทางวิกฤต */

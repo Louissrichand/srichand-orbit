@@ -219,3 +219,43 @@ test('L5: เปลี่ยนบทบาทในทีม/ตอบคำข
   eq(S.answerTeamRequest(t.id, 'u_tor', true), true);
   ok(apAudit('team.request').length >= 1, 'team.request');
 });
+
+/* ---------- QA-1 ---------- */
+test('QA-1: กู้คืนข้อมูลว่าง (ไม่มีผู้ใช้) ไม่ได้ ข้อมูลเดิมไม่เปลี่ยน ผู้ดูแลไม่ถูกล็อกออก', function () {
+  var n0 = S.db.users.length, t0 = S.db.tasks.length;
+  var bad = '{"users":[],"projects":[],"tasks":[]}';
+  var chk = S.previewImport(bad);
+  eq(chk.ok, false);
+  ok(chk.errors.length >= 1);
+  throws(function () { S.importJSON(bad); }, 'importJSON ต้องปฏิเสธ');
+  eq([S.db.users.length, S.db.tasks.length, S.db.currentUserId], [n0, t0, 'u_me']);
+  eq(S.isAdmin(), true);
+});
+
+test('QA-1: ไฟล์ที่ทำให้คนกดหมดสิทธิ์ผู้ดูแล หรือไม่มีชุดข้อมูลหลัก กู้คืนไม่ได้', function () {
+  var d = JSON.parse(S.exportJSON());
+  d.users.forEach(function (u) { if (u.id === 'u_me') u.role = 'member'; if (u.id === 'u_nan') u.role = 'admin'; });
+  eq(S.previewImport(JSON.stringify(d)).ok, false, 'คนกดไม่ใช่ผู้ดูแลแล้ว');
+  var d2 = JSON.parse(S.exportJSON());
+  d2.users = d2.users.filter(function (u) { return u.id !== 'u_me'; });
+  eq(S.previewImport(JSON.stringify(d2)).ok, false, 'ไม่มีบัญชีของคนกด');
+  eq(S.previewImport('{"projects":[],"tasks":[]}').ok, false, 'ไม่มี users');
+  eq(S.previewImport('ไม่ใช่ json').ok, false);
+});
+
+test('QA-1: ไฟล์สำรองปกติ — สรุปจำนวนก่อนยืนยัน กู้แล้วลงบันทึก system.import', function () {
+  var text = S.exportJSON();
+  var chk = S.previewImport(text);
+  eq(chk.ok, true, JSON.stringify(chk.errors));
+  eq([chk.summary.users, chk.summary.projects, chk.summary.tasks], [S.db.users.length, S.db.projects.length, S.db.tasks.length]);
+  S.importJSON(text);
+  ok(apAudit('system.import').length === 1);
+  eq(S.isAdmin(), true);
+});
+
+test('QA-1: สมาชิกตรวจ/กู้คืนข้อมูลไม่ได้', function () {
+  var text = S.exportJSON();
+  apAs('u_nan');
+  eq(S.previewImport(text).ok, false);
+  throws(function () { S.importJSON(text); });
+});
