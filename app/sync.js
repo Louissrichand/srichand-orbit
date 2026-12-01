@@ -280,6 +280,7 @@
   /** ส่งสำเร็จ — json คือสิ่งที่อยู่บนไฟล์กลางตอนนี้ */
   function pushed(sent, json) {
     pushing = false;
+    retryDone();                 // D19
     setBase(json, C.eTag);
     if (S.saveBackup) S.saveBackup(json, C.eTag);      // ข้อ 10 — เก็บรุ่นที่ส่งแล้วไว้ในเครื่อง 5 รุ่น
     if (rev === sent) {
@@ -317,11 +318,34 @@
       set('expired', { error: describe(e) });
     } else if (!global.navigator.onLine) {
       set('offline', { error: null });
+      scheduleRetry(e);
     } else {
       set('error', { error: describe(e) });
+      scheduleRetry(e);
     }
     return false;
   }
+
+  /* ตรวจรอบ 2 D19 — ส่งไม่สำเร็จ (429/503/เน็ตหลุด/เซิร์ฟเวอร์ล่ม) ลองใหม่เองแบบเว้นห่างขึ้นเรื่อย ๆ
+   * เคารพ Retry-After ที่ Graph ส่งมา (cloud.js แนบไว้ที่ e.retryAfterMs) และไม่เกิน 5 นาทีต่อรอบ
+   * เดิมค้าง error จนกว่าจะมีการแก้ครั้งถัดไป ระหว่างนั้น dirty = true ทำให้หยุดดึงงานของเพื่อนด้วย
+   * ไม่ลองใหม่: ชนกัน (ถามผู้ใช้แล้ว) หมดอายุ (รอเข้าสู่ระบบ) แอปเก่ากว่าไฟล์ และข้อมูลไม่ผ่านการตรวจ (ส่งซ้ำก็ไม่ผ่าน) */
+  var retryTimer = null, retryN = 0;
+  function scheduleRetry(e) {
+    if (state.mode !== 'team' || state.outdated || state.invalid) return;
+    clearTimeout(retryTimer);
+    var base = cfg.retryBaseMs || 5000;
+    var ms = Math.min(base * Math.pow(2, retryN), cfg.retryMaxMs || 300000);
+    if (e && e.retryAfterMs > ms) ms = e.retryAfterMs;
+    retryN++;
+    state.retryAt = Date.now() + ms;
+    retryTimer = setTimeout(function () {
+      retryTimer = null;
+      if (state.mode !== 'team' || pushing) return;
+      if (state.status === 'error' || state.status === 'offline') doPush();
+    }, ms);
+  }
+  function retryDone() { clearTimeout(retryTimer); retryTimer = null; retryN = 0; state.retryAt = null; }
 
   /* ตรวจเทคนิค D4 — ได้ 412 = มีเพื่อนส่งขึ้นไปก่อน ไม่ถามผู้ใช้ให้เลือกทิ้งงานของใคร
    * โหลดรุ่นล่าสุด รวมกับงานในเครื่องทีละรายการ (Store.mergeDocs) แล้วส่งใหม่ ลองได้ MERGE_TRIES ครั้ง
@@ -355,6 +379,8 @@
   /** ถามหางานใหม่หนึ่งรอบ (ตัวจับเวลาเรียก และชุดทดสอบเรียกตรงได้) */
   function pollOnce() {
     if (state.mode !== 'team' || state.outdated) return Promise.resolve();
+    /* D19 — ค้าง error/offline พร้อมงานค้าง และไม่มีตัวลองใหม่รออยู่: ลองส่งอีกรอบ (ได้ 412 ก็รวมงานของเพื่อนให้) */
+    if (state.dirty && !pushing && !retryTimer && !state.invalid && (state.status === 'error' || state.status === 'offline')) return doPush().then(function () {});
     if (state.dirty || pushing || state.status === 'conflict' || state.status === 'expired') return Promise.resolve();
     var r0 = rev;
     return C.remoteChanged().then(function (changed) {
@@ -437,6 +463,7 @@
     clearTimeout(pushTimer); pushTimer = null;
     clearTimeout(bgTimer); bgTimer = null;
     clearInterval(pollTimer);
+    retryDone();
     S.setRemoteSave(null);
     state.mode = 'local';
     state.outdated = false;

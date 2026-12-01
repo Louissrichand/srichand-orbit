@@ -22,17 +22,41 @@
     return String(p).split('/').map(encodeURIComponent).join('/');
   }
 
+  /* ตรวจรอบ 2 D19 — Graph จำกัดอัตรา (429) หรือไม่ว่างชั่วคราว (502/503/504) ลองใหม่เองตาม Retry-After
+   * เดิมได้ครั้งเดียวก็ค้างสถานะ error จนกว่าจะมีการแก้ครั้งถัดไป (ตัวซิงก์มีตัวจับเวลาลองใหม่อีกชั้น ดู sync.js) */
+  var RETRY_STATUS = { 429: true, 502: true, 503: true, 504: true };
+  /** มิลลิวินาทีที่ควรรอก่อนลองใหม่ — Retry-After (วินาทีหรือวันที่) ถ้ามี ไม่งั้นเว้นห่างขึ้นเรื่อย ๆ */
+  function retryAfterMs(res, attempt) {
+    var ra = res && res.headers && res.headers.get ? res.headers.get('Retry-After') : null;
+    var ms = NaN;
+    if (ra != null && ra !== '') {
+      var s = Number(ra);
+      ms = !isNaN(s) ? s * 1000 : Date.parse(ra) - Date.now();
+    }
+    if (isNaN(ms) || ms < 0) ms = Math.min(8000, 1000 * Math.pow(2, attempt || 0));
+    return Math.min(ms, cfg.retryMaxWaitMs || 30000);
+  }
+
   function call(path, opts) {
     opts = opts || {};
-    return A.token().then(function (tok) {
-      var headers = opts.headers || {};
-      headers.Authorization = 'Bearer ' + tok;
-      return fetch(path.indexOf('http') === 0 ? path : GRAPH + path, {
-        method: opts.method || 'GET',
-        headers: headers,
-        body: opts.body
+    var attempt = 0, tries = cfg.callRetries == null ? 2 : cfg.callRetries;
+    function once() {
+      return A.token().then(function (tok) {
+        var headers = opts.headers || {};
+        headers.Authorization = 'Bearer ' + tok;
+        return fetch(path.indexOf('http') === 0 ? path : GRAPH + path, {
+          method: opts.method || 'GET',
+          headers: headers,
+          body: opts.body
+        });
+      }).then(function (res) {
+        if (!RETRY_STATUS[res.status] || attempt >= tries) return res;
+        var ms = retryAfterMs(res, attempt);
+        attempt++;
+        return new Promise(function (r) { setTimeout(r, ms); }).then(once);
       });
-    });
+    }
+    return once();
   }
 
   function asJson(res) {
@@ -40,6 +64,7 @@
       return res.text().then(function (t) {
         var err = new Error('Graph ' + res.status + ': ' + t.slice(0, 200));
         err.status = res.status;
+        if (RETRY_STATUS[res.status]) err.retryAfterMs = retryAfterMs(res, 3);   // D19 — ให้ตัวซิงก์รอตามนี้
         throw err;
       });
     }

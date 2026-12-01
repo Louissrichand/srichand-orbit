@@ -21,7 +21,7 @@
     log: [],
     onContent: null,       // เรียกก่อนส่งเนื้อไฟล์ (จำลองการแก้ระหว่างดาวน์โหลด)
     onPut: null,           // เรียกก่อนรับไฟล์ที่ส่งขึ้น (จำลองเพื่อนบันทึกตัดหน้า)
-    reset: function () { FC.item = null; FC.n = 0; FC.log = []; FC.onContent = null; FC.onPut = null; },
+    reset: function () { FC.item = null; FC.n = 0; FC.log = []; FC.onContent = null; FC.onPut = null; FC.failPut = []; },
     seed: function (doc) {
       FC.n++;
       FC.item = { id: 'item_db', eTag: '"e' + FC.n + '"', text: JSON.stringify(doc), at: new Date().toISOString() };
@@ -39,10 +39,12 @@
     }
   };
 
-  function resp(status, body) {
+  function resp(status, body, hdrs) {
     var txt = typeof body === 'string' ? body : JSON.stringify(body == null ? {} : body);
+    hdrs = hdrs || {};
     return Promise.resolve({
       ok: status >= 200 && status < 300, status: status,
+      headers: { get: function (k) { return Object.prototype.hasOwnProperty.call(hdrs, k) ? hdrs[k] : null; } },
       json: function () { return Promise.resolve(JSON.parse(txt)); },
       text: function () { return Promise.resolve(txt); }
     });
@@ -74,6 +76,7 @@
       return resp(200, snap);
     }
     if (method === 'PUT' && /^\/drives\/drv1\/items\/[^/]+\/content$/.test(path)) {
+      if (FC.failPut && FC.failPut.length) { var fp = FC.failPut.shift(); FC.log.push('FAIL ' + fp.status); return resp(fp.status, 'throttled', fp.headers); }   // D19
       var ph = FC.onPut; FC.onPut = null;
       if (ph) ph();
       var im = (opts.headers || {})['If-Match'];
@@ -99,6 +102,7 @@
     A.token = function () { return Promise.resolve('fake-token'); };
     A.profile = function () { return ME; };
     cfg.pushDelayMs = 30;
+    cfg.retryBaseMs = 60; cfg.retryMaxWaitMs = 200;   // D19 — ลองใหม่เร็ว ๆ ในชุดทดสอบ
     cfg.pollMs = 3600 * 1000;     // ทดสอบเรียก pollOnce เอง
   }
 
@@ -623,6 +627,27 @@
     await settle();
     check('repaired doc pushes (not blocked)', Y.state.status === 'synced' && taskIn(FC.doc(), S.db.tasks[1].id).name === 'หลังซ่อม', Y.state.status + ' ' + JSON.stringify(Y.state.invalid));
     check('report available', S.integrityReport().n >= 0);
+  });
+
+  /* ---------- ตรวจรอบ 2 D19 429/503 → รอตาม Retry-After แล้วลองใหม่เอง ---------- */
+  add('D19', async function () {
+    await fresh();
+    var t0 = S.db.tasks[0].id, t1 = S.db.tasks[1].id;
+    // 429 ครั้งเดียว: ตัวเรียก Graph รอตาม Retry-After แล้วส่งซ้ำเองในคำขอเดียวกัน
+    FC.failPut = [{ status: 429, headers: { 'Retry-After': '0' } }];
+    S.updateTask(t0, { name: 'หลังโดนจำกัดอัตรา' });
+    await settle(); await wait(50); await settle();
+    check('429 retried transparently (Retry-After)', taskIn(FC.doc(), t0).name === 'หลังโดนจำกัดอัตรา' && Y.state.status === 'synced', Y.state.status);
+    check('429 actually happened', FC.log.some(function (l) { return l === 'FAIL 429'; }));
+    // 503 เกินจำนวนที่ตัวเรียกลองให้: ตัวซิงก์ค้าง error แล้วลองใหม่เองตามตัวจับเวลา (ไม่ต้องรอการแก้ครั้งถัดไป)
+    FC.failPut = [{ status: 503 }, { status: 503 }, { status: 503 }];
+    S.updateTask(t1, { name: 'ส่งหลังเซิร์ฟเวอร์กลับมา' });
+    await wait(100);
+
+    for (var i = 0; i < 20 && Y.state.status !== 'synced'; i++) await wait(100);
+    await settle();
+    check('503 x3 seen, then error state retried', FC.log.filter(function (l) { return l === 'FAIL 503'; }).length === 3);
+    check('auto retry pushed without new edit', taskIn(FC.doc(), t1).name === 'ส่งหลังเซิร์ฟเวอร์กลับมา' && Y.state.status === 'synced' && !Y.state.dirty, Y.state.status);
   });
 
   async function run(ids) {
