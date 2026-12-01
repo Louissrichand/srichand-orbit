@@ -417,7 +417,7 @@
         '<button class="sb-labelbtn" data-act="go" data-route="projects" title="' +
         L('ดูโปรเจกต์ทั้งหมด') + '">' + L('โปรเจกต์') + '</button>' +
         /* Sprint 1B — บทบาทที่สร้างโปรเจกต์ไม่ได้ (ดูอย่างเดียว บุคคลภายนอก) ไม่ต้องเห็นปุ่มที่กดแล้วโดนปฏิเสธ */
-        (S.can('structure') ? '<button data-act="new-project" title="' + L('สร้างโปรเจกต์ใหม่') + '">+</button>' : ''),
+        (S.canCreateProject() ? '<button data-act="new-project" title="' + L('สร้างโปรเจกต์ใหม่') + '">+</button>' : ''),
         S.visibleProjects().map(projectItem).join(''));
 
       /* คลังก็ต้องกรองตามสิทธิ์เหมือนกัน ไม่งั้นเก็บเข้าคลังแล้วโปรเจกต์ปิดโผล่ให้ทุกคนเห็น */
@@ -477,7 +477,7 @@
       if (!S.myTeams().length) teamBody += go('teams', route.type === 'teams', 'users', 'เรียกดูทีม');
       p += foldSection('teams', '<button class="sb-labelbtn" data-act="go" data-route="teams" title="' +
         L('ดูทีมทั้งหมด') + '">' + L('ทีม') + '</button>' +
-        (S.can('structure') ? '<button data-act="team-new" title="' + L('สร้างทีม') + '">+</button>' : ''), teamBody);
+        (S.canCreateTeam() ? '<button data-act="team-new" title="' + L('สร้างทีม') + '">+</button>' : ''), teamBody);
     } else {
       /* ชื่อเดียวกันทุกบทบาท เพราะปุ่มนี้เปิดหน้าตั้งค่าเหมือนกันหมด ต่างกันแค่ผู้ดูแลมีแท็บข้อมูลและสำรองเพิ่ม */
       p += section('',
@@ -567,19 +567,7 @@
       if (p.archived) h += '<span class="chip">' + L('เก็บเข้าคลังแล้ว') + '</span>';
       h += accessChip(p.id);
 
-      /* รูปสมาชิกซ้อนกันไว้ข้างชื่อ ตอบคำถาม "ใครอยู่ในโปรเจกต์นี้" โดยไม่ต้องเปิดเมนู
-       * โปรเจกต์ที่เปิดให้ทั้งองค์กรไม่มีรายชื่อระบุตัว จึงไม่โชว์อะไรเลย
-       * ดีกว่าโชว์พนักงานทั้งบริษัทซึ่งไม่ได้บอกอะไร */
-      var ppl = projectPeople(p.id);
-      if (ppl.length) {
-        /* Sprint 3 — คนที่เพิ่ม/ถอดสมาชิกไม่ได้ เห็นรูปสมาชิกอย่างเดียว ไม่ใช่ปุ่มที่กดแล้วโดนปฏิเสธ */
-        var pplTitle = esc(ppl.map(function (m) { return m.user.name; }).join(', '));
-        h += S.canAddMembers(p.id) ? '<button class="tb-people" data-act="manage-members" title="' + pplTitle + '">'
-                                   : '<span class="tb-people ro" title="' + pplTitle + '">';
-        ppl.slice(0, 4).forEach(function (m) { h += avatar(m.user, 'sm'); });
-        if (ppl.length > 4) h += '<span class="tb-more">+' + (ppl.length - 4) + '</span>';
-        h += (S.canAddMembers(p.id) ? '</button>' : '</span>');
-      }
+      /* adm-share A — รูปสมาชิกย้ายไปอยู่บนปุ่ม "แชร์" ทางขวา (แบบ Asana) เดิมกองรูปตรงนี้เปิดหน้าต่างเพิ่มสมาชิกองค์กรแทนสมาชิกโปรเจกต์ */
 
       /* คำอธิบายโปรเจกต์ไม่อยู่บนแถบบนแล้ว
        * มันยาวกว่าที่แถบบนรับไหว จึงถูกตัดกลางประโยคจนอ่านไม่ได้ความอยู่ดี
@@ -671,6 +659,7 @@
       if (nmP && nmP.nextMeeting && nmP.nextMeeting >= S.today()) {        // Sprint 4c - วันประชุมถัดไปบนหัวโปรเจกต์ (กดเพื่อแก้)
         h += '<button class="btn btn-ghost nm4c" data-act="set-next-meeting" title="' + esc(L('ตั้งวันประชุมครั้งถัดไป…')) + '">' + I('calendar', 13) + '<span class="hide-sm"> ' + esc(L('ประชุมครั้งถัดไป {d}', { d: fmtDate(nmP.nextMeeting) })) + '</span></button>';
       }
+      h += shareBtn(route.id);                         // adm-share A — แชร์ (เดิมอยู่ลึกในเมนู ⋯)
       h += followBtn('project', route.id);            // Sprint 2B — ติดตามโปรเจกต์ (เดิมซ่อนอยู่ใน ⋯)
       /* UX#13 — ปุ่ม "ปรับแต่ง" บนหัวโปรเจกต์ (แบบ Asana) เปิดแผงปรับแต่งด้านขวา (app/customize.js) — คนแก้โครงสร้างไม่ได้เห็นแบบอ่านอย่างเดียว */
       h += '<button class="btn btn-ghost tb-customize" data-act="cz-open" data-id="' + esc(route.id) + '">' + I('settings', 14) + ' <span>' + L('ปรับแต่ง') + '</span></button>';
@@ -712,7 +701,7 @@
         L('เมนูทีม') + '">' + I('more') + '</button>';
     } else if (route.type === 'portfolios' && S.can('structure')) {
       h += '<button class="btn btn-primary" data-act="new-portfolio">' + L('สร้างพอร์ตโฟลิโอ') + '</button>';
-    } else if (route.type === 'teams' && S.can('structure')) {
+    } else if (route.type === 'teams' && S.canCreateTeam()) {
       h += '<button class="btn btn-primary" data-act="team-new">' + L('+ สร้างทีม') + '</button>';
     }
     if (global.Render.topbarActsExt) h += global.Render.topbarActsExt(route) || '';   // 4b
@@ -2199,7 +2188,7 @@
         '<button data-act="pjx-layout" data-v="list" class="' + (layout === 'list' ? 'on' : '') + '" title="' +
           esc(L('แสดงเป็นรายการ')) + '" aria-pressed="' + (layout === 'list') + '">' + I('rows', 13) + '<span class="hide-sm"> ' + L('รายการ') + '</span></button>' +
       '</span>' +
-      (S.can('structure') ? '<button class="btn btn-sm btn-primary" data-act="new-project">' +
+      (S.canCreateProject() ? '<button class="btn btn-sm btn-primary" data-act="new-project">' +
         I('plus', 13) + ' ' + L('สร้างโปรเจกต์ใหม่') + '</button>' : '') + '</div>';
 
     if (!all.length) {
@@ -2434,7 +2423,7 @@
       if (!st.hidden) {
         h += '<div style="text-align:center"><button class="btn btn-primary" data-act="pf-add" data-pf="' +
           esc(f.id) + '">' + I('plus', 15) + ' ' + L('เพิ่มโปรเจกต์เข้าพอร์ตโฟลิโอ') + '</button> ' +
-          (S.can('structure') ? '<button class="btn" data-act="pf-newproj" data-pf="' + esc(f.id) + '">' + I('plus', 15) + ' ' +
+          (S.canCreateProject() ? '<button class="btn" data-act="pf-newproj" data-pf="' + esc(f.id) + '">' + I('plus', 15) + ' ' +
             L('สร้างโปรเจกต์ใหม่ในพอร์ต') + '</button>' : '') + '</div>';
       }
       return h + '</div>';
@@ -2493,7 +2482,7 @@
     }
     /* UX#12 — ขอรายงานสถานะจากเจ้าของโปรเจกต์ที่ยังไม่รายงานใน 7 วัน (แจ้งเตือนเข้ากล่องแจ้งเตือนของเขา) */
     h += '<button class="btn btn-sm" data-act="pf-ask-status" data-pf="' + esc(f.id) + '" title="' + esc(L('แจ้งเจ้าของโปรเจกต์ที่ยังไม่รายงานสถานะใน 7 วัน')) + '">' + I('send', 13) + ' ' + L('ขอรายงานสถานะ') + '</button>';
-    if (cs) h += '<button class="btn btn-sm" data-act="pf-newproj" data-pf="' + esc(f.id) + '">' + I('plus', 13) + ' ' + L('โปรเจกต์ใหม่') + '</button>';
+    if (cs && S.canCreateProject()) h += '<button class="btn btn-sm" data-act="pf-newproj" data-pf="' + esc(f.id) + '">' + I('plus', 13) + ' ' + L('โปรเจกต์ใหม่') + '</button>';
     return h + '</div>';
   }
 
@@ -3696,9 +3685,9 @@
   /** ตารางโปรเจกต์ล่าสุดบนหน้าแรก */
   function homeProjects(showAll) {
     var projs = S.recentProjects();
-    if (!projs.length && !S.can('structure')) return '<div class="hempty">' + L('ยังไม่มีโปรเจกต์') + '</div>';
+    if (!projs.length && !S.canCreateProject()) return '<div class="hempty">' + L('ยังไม่มีโปรเจกต์') + '</div>';
     var pb = '<div class="hproj-grid">';
-    if (S.can('structure')) {
+    if (S.canCreateProject()) {     // adm-share E
       pb += '<button class="hproj new" data-act="new-project">' +
         '<span class="hproj-ic">' + I('plus', 15) + '</span>' +
         '<span class="hproj-txt"><span class="hproj-nm">' + L('สร้างโปรเจกต์ใหม่') + '</span></span></button>';
@@ -4530,6 +4519,24 @@
     };
   }
 
+  /** adm-share A — ปุ่ม "[อวาตาร์สมาชิก] แชร์" บนหัวโปรเจกต์ (แบบ Asana) เปิดหน้าต่างแชร์
+   *  อวาตาร์ = สมาชิกของโปรเจกต์ (เจ้าของก่อน) สูงสุด 3 คน เกินนั้นเป็น +n · โปรเจกต์ส่วนตัวมีรูปกุญแจ */
+  function shareBtn(pid) {
+    var p = S.project(pid);
+    if (!p) return '';
+    var ids = [];
+    if (p.owner && S.user(p.owner)) ids.push(p.owner);
+    S.projectMembers(pid).forEach(function (m) { var u = S.user(m.userId); if (u && u.active !== false && ids.indexOf(u.id) < 0) ids.push(u.id); });
+    var names = ids.map(function (id) { return S.user(id).name; });
+    var tip = (p.visibility === 'private' ? L('ส่วนตัว — เห็นเฉพาะสมาชิก') : L('เปิดให้ทั้งองค์กร')) +
+      (names.length ? '\n' + L('สมาชิก {n} คน: {who}', { n: names.length, who: names.slice(0, 12).join(', ') + (names.length > 12 ? ' …' : '') }) : '');
+    var av = '<span class="tb-share-av">' + ids.slice(0, 3).map(function (id) { return avatar(S.user(id), 'sm'); }).join('') +
+      (ids.length > 3 ? '<span class="tb-share-more">+' + (ids.length - 3) + '</span>' : '') + '</span>';
+    return '<button class="btn tb-share" data-act="project-access" data-id="' + esc(pid) + '" title="' + esc(tip) + '" aria-label="' +
+      esc(L('แชร์โปรเจกต์')) + '">' + (ids.length ? av : '') + (p.visibility === 'private' ? I('shield', 13) : '') +
+      '<span>' + L('แชร์') + '</span></button>';
+  }
+
   /** ปุ่ม "ติดตาม" บนหัวโปรเจกต์/พอร์ตโฟลิโอ ชี้ค้างเห็นรายชื่อผู้ติดตาม */
   function followBtn(kind, id) {
     var isP = kind === 'project';
@@ -4567,7 +4574,7 @@
     if (!dense) h += '<span class="nrow-av">' + (actor ? avatar(actor, 'sm')
       : '<span class="nrow-sys">' + I(n.kind === 'due' || n.kind === 'overdue' ? 'calendar' : 'bell', 13) + '</span>') + '</span>';
     var ntxt = notifText(n);
-    var where = t ? t.name : (np ? np.name : (n.route === 'mytasks' ? L('งานของฉัน')
+    var where = t ? t.name : (np ? np.name : (n.route === 'mytasks' ? L('งานของฉัน') : n.route === 'admin' ? L('จัดการองค์กร')     // adm-share D
       : (S.routeLabel(n.route) || L('(งานถูกลบแล้ว)'))));     // 4a — ทีม พอร์ตโฟลิโอ เป้าหมาย
     h += '<div class="body"><div class="txt"><span class="ntxt">' + esc(ntxt) + '</span>' +
       (grp ? ' <button class="nrow-more' + (o.open ? ' on' : '') + '" data-act="notif-group" data-task="' + esc(n.taskId) +
@@ -6039,6 +6046,9 @@
     'goal.create': 'ได้สร้างเป้าหมาย', 'goal.delete': 'ได้ลบเป้าหมาย', 'goal.close': 'ได้ปิดเป้าหมาย',
     'settings.orgLang': 'ได้ตั้งภาษาเริ่มต้นขององค์กรเป็น',
     'settings.orgPrivacy': 'ได้ตั้งความเป็นส่วนตัวเริ่มต้นของโปรเจกต์ใหม่เป็น',
+    'settings.orgDomains': 'ได้ตั้งโดเมนอีเมลของบริษัทเป็น',           // adm-share D
+    'settings.createProject': 'ได้ตั้งคนที่สร้างโปรเจกต์ได้เป็น',        // adm-share E
+    'settings.createTeam': 'ได้ตั้งคนที่สร้างทีมได้เป็น',
     'settings.goals': 'ได้เปลี่ยนการตั้งค่าเป้าหมาย',
     'settings.holidays': 'ได้ตั้งวันหยุด (จำนวนวัน)',
     /* 4b */
@@ -6070,6 +6080,33 @@
   function roleLabel(id) {
     var r = S.ROLES.filter(function (x) { return x.id === id; })[0];
     return r ? L(r.label) : L('สมาชิก');
+  }
+
+  /** adm-share D+E — ส่วนตั้งค่าในแท็บ "สิทธิ์และความปลอดภัย" ของหน้าจัดการองค์กร
+   *  โดเมนอีเมลของบริษัท (คนนอกโดเมนเข้ามาเป็นบุคคลภายนอก) · ใครสร้างโปรเจกต์ได้ · ใครสร้างทีมได้
+   *  เรียกจากหน้าจัดการองค์กรได้ตรง ๆ: Render.adminAccessSettings() */
+  function adminAccessSettings() {
+    var doms = S.orgDomains();
+    var opt = function (kind) {
+      var cur = S.createPolicy(kind);
+      return '<select class="opt-select adm-pol" data-act="set-create-policy" data-kind="' + kind + '" aria-label="' +
+        esc(kind === 'team' ? L('ใครสร้างทีมได้') : L('ใครสร้างโปรเจกต์ได้')) + '">' +
+        [['members', L('สมาชิกทุกคน')], ['admins', L('เฉพาะผู้ดูแลระบบ')]].map(function (o) {
+          return '<option value="' + o[0] + '"' + (cur === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+        }).join('') + '</select>';
+    };
+    var h = '<section class="admin-sec adm-access" id="adminAccess"><h3>' + L('สิทธิ์และความปลอดภัย') + '</h3>';
+    h += '<div class="adm-set"><label class="opt-lbl" for="orgDomains">' + L('โดเมนอีเมลของบริษัท') + '</label>' +
+      '<div class="adm-dom-row"><input id="orgDomains" class="adm-dom" autocomplete="off" spellcheck="false" placeholder="srichand.co.th" value="' +
+      esc(doms.join(', ')) + '"><button class="btn" data-act="org-domains-save">' + L('บันทึก') + '</button></div>' +
+      '<p class="opt-note">' + L('คนนอกโดเมนเข้ามาเป็นบุคคลภายนอก') + ' · ' +
+      esc(doms.length ? L('ใช้กับคนที่เข้าระบบครั้งแรกเท่านั้น คนที่อยู่แล้วไม่เปลี่ยน') : L('ยังไม่ได้ตั้ง — ทุกคนที่เข้าระบบครั้งแรกเป็นสมาชิก')) +
+      ' · ' + esc(L('คั่นหลายโดเมนด้วยจุลภาค')) + '</p></div>';
+    h += '<div class="adm-set adm-pol-row"><span class="grow"><b>' + L('ใครสร้างโปรเจกต์ได้') + '</b><em>' +
+      L('รวมการคัดลอกโปรเจกต์ ใช้เทมเพลต และแปลงงานเป็นโปรเจกต์') + '</em></span>' + opt('project') + '</div>';
+    h += '<div class="adm-set adm-pol-row"><span class="grow"><b>' + L('ใครสร้างทีมได้') + '</b><em>' +
+      L('ผู้ดูแลระบบสร้างได้เสมอ') + '</em></span>' + opt('team') + '</div>';
+    return h + '</section>';
   }
 
   function adminView(filter) {
@@ -6109,6 +6146,7 @@
         L('ดึงข้อมูลล่าสุดเดี๋ยวนี้') + '</button>' : '') +
       '</div>';
     h += '</section>';
+    h += adminAccessSettings();      // adm-share D+E (หน้าจัดการองค์กรใหม่: แท็บ "สิทธิ์และความปลอดภัย")
     /* ---- สมาชิกและสิทธิ์ ---- */
     /* Portfolios 2 — ล็อกการปรับแต่งพอร์ตโฟลิโอให้เฉพาะแอดมิน */
     h += '<section class="admin-sec"><h3>' + L('พอร์ตโฟลิโอ') + '</h3>' +
@@ -6735,7 +6773,7 @@
     teamReady: teamReady, syncChip: syncChip, syncMenu: syncMenu, disabledScreen: disabledScreen,
     accountBlock: accountBlock, accountMenu: accountMenu, gateScreen: gateScreen,
     esc: esc, href: href, avatar: avatar, initials: initials,
-    fmtDate: fmtDate, fmtRange: fmtRange, fmtWhen: fmtWhen, fmtExact: fmtExact, whenTag: whenTag,
+    fmtDate: fmtDate, fmtRange: fmtRange, fmtWhen: fmtWhen, adminAccessSettings: adminAccessSettings, fmtExact: fmtExact, whenTag: whenTag,
     yearTag: yearTag, dateParams: dateParams, labelParams: labelParams, localizeIso: localizeIso, notifText: notifText,   // Sprint 1C
     prio: prio, taskType: taskType, approvalState: approvalState,
     projectState: projectState, recurLabel: recurLabel, dpExtraHtml: dpExtraHtml,

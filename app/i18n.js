@@ -3067,6 +3067,73 @@
     });
   });
 
+  /* adm-share — หน้าต่างแชร์ เพดานสิทธิ์ เปลี่ยนเป็นส่วนตัว โดเมนอีเมล ใครสร้างได้ รายการโอนงาน */
+  var EN_SHARE = {
+    'แชร์': 'Share', 'แชร์…': 'Share…', 'แชร์ {p}': 'Share {p}', 'แชร์โปรเจกต์': 'Share project',
+    '{lvl} (จำกัดโดยบทบาท)': '{lvl} (limited by role)',
+    'บทบาทในองค์กรของ {name} คือ ‘{role}’ จึงแก้ไขไม่ได้ แม้จะให้สิทธิ์ ‘{lvl}’ ในโปรเจกต์ เปลี่ยนบทบาทได้ที่ จัดการองค์กร':
+      '{name}’s organization role is ‘{role}’, so they can’t edit even with ‘{lvl}’ access in this project. Change the role in Organization settings.',
+    'บทบาทในองค์กรของ {name} คือ ‘{role}’ จึงจัดการโปรเจกต์ไม่ได้ แม้จะให้สิทธิ์ ‘{lvl}’ ในโปรเจกต์ เปลี่ยนบทบาทได้ที่ จัดการองค์กร':
+      '{name}’s organization role is ‘{role}’, so they can’t manage the project even with ‘{lvl}’ access. Change the role in Organization settings.',
+    'บทบาทในองค์กรของ {name} คือ ‘{role}’ จึงให้ระดับนี้ไม่ได้ เปลี่ยนบทบาทได้ที่ จัดการองค์กร':
+      '{name}’s organization role is ‘{role}’, so this level isn’t available. Change the role in Organization settings.',
+    'เอาออก': 'Remove', 'เพิ่มอีก…': 'Add more…', 'เชิญด้วยชื่อหรืออีเมล': 'Invite by name or email',
+    'ทุกคนเป็นสมาชิกแล้ว': 'Everyone is already a member', 'เกินบทบาทในองค์กร': 'above their organization role',
+    'เชิญ': 'Invite', '{names} จะได้ ‘{lvl}’ ตามบทบาทในองค์กร': '{names} will get ‘{lvl}’ because of their organization role',
+    'ทุกคนในองค์กร': 'Everyone in the organization',
+    'โปรเจกต์นี้เปิดให้ทั้งองค์กร พนักงานทุกคนเห็นและแก้ไขงานได้': 'This project is open to the whole organization — every employee can see and edit tasks',
+    'เจ้าของ': 'Owner', 'เข้าไม่ได้': 'No access', 'สิทธิ์ของทีม': 'Team access', 'เลิกแชร์ให้ทีม': 'Stop sharing with team',
+    'การเข้าถึง': 'Access', 'ส่วนตัว เห็นเฉพาะสมาชิก': 'Private — members only', 'แชร์ให้ทีม': 'Share with a team',
+    'แชร์ให้ทุกทีมแล้ว': 'Shared with every team',
+    'เปลี่ยนเป็นส่วนตัว?': 'Make private?', 'เปลี่ยนเป็นส่วนตัว': 'Make private',
+    'คนที่ทำงานอยู่ {n} คน ({names}) จะถูกเพิ่มเป็นสมาชิกให้ คนอื่นในองค์กรจะมองไม่เห็นโปรเจกต์นี้':
+      '{n} people working here ({names}) will be added as members. Others in the organization won’t see this project.',
+    'คนอื่นในองค์กรจะมองไม่เห็นโปรเจกต์นี้': 'Others in the organization won’t see this project.',
+    'เปลี่ยนเป็นส่วนตัวแล้ว': 'Project is now private', 'เปิดให้ทั้งองค์กรแล้ว': 'Project is now open to the organization',
+    'เลือกคนที่จะเชิญก่อน': 'Pick people to invite first', 'เชิญ {n} คนเข้าโปรเจกต์แล้ว': 'Invited {n} people to the project',
+    '{n} คนได้สิทธิ์ตามบทบาทในองค์กร': '{n} limited by organization role',
+    'ส่วนตัว — เห็นเฉพาะสมาชิก': 'Private — members only', 'สมาชิก {n} คน: {who}': 'Members ({n}): {who}',
+    'เชิญคุณเข้าโปรเจกต์ {p}': 'invited you to project {p}',
+    'เปลี่ยนเป็นโปรเจกต์ปิด · เพิ่มคนที่ทำงานอยู่ {n} คนเป็นสมาชิก': 'Made private · added {n} people working here as members',
+    'เชิญเข้าโปรเจกต์': 'Invite to project',
+    /* D โดเมนอีเมล */
+    'จัดการองค์กร': 'Organization settings', 'สิทธิ์และความปลอดภัย': 'Permissions & security',
+    'โดเมนอีเมลของบริษัท': 'Company email domains', 'คนนอกโดเมนเข้ามาเป็นบุคคลภายนอก': 'People outside these domains join as guests',
+    'ใช้กับคนที่เข้าระบบครั้งแรกเท่านั้น คนที่อยู่แล้วไม่เปลี่ยน': 'Applies to first sign-in only; existing people don’t change',
+    'ยังไม่ได้ตั้ง — ทุกคนที่เข้าระบบครั้งแรกเป็นสมาชิก': 'Not set — everyone signing in for the first time becomes a member',
+    'คั่นหลายโดเมนด้วยจุลภาค': 'Separate several domains with commas',
+    'โดเมนไม่ถูกต้อง: {d}': 'Invalid domain: {d}', 'บันทึกโดเมนแล้ว: {d}': 'Domains saved: {d}',
+    'ล้างโดเมนแล้ว ทุกคนที่เข้าครั้งแรกเป็นสมาชิก': 'Domains cleared — everyone signing in for the first time becomes a member',
+    'ตั้งโดเมนอีเมลของบริษัท': 'Set company email domains', 'ได้ตั้งโดเมนอีเมลของบริษัทเป็น': 'set company email domains to',
+    '{email} · อีเมลไม่อยู่ในโดเมนของบริษัท จึงเป็นบุคคลภายนอก': '{email} · email is outside the company domains, so joined as a guest',
+    '{name} ({email}) เข้าระบบครั้งแรกเป็นบุคคลภายนอก เพราะอีเมลไม่อยู่ในโดเมนของบริษัท':
+      '{name} ({email}) signed in for the first time as a guest because the email is outside the company domains',
+    /* E ใครสร้างได้ */
+    'ใครสร้างโปรเจกต์ได้': 'Who can create projects', 'ใครสร้างทีมได้': 'Who can create teams',
+    'สมาชิกทุกคน': 'All members', 'เฉพาะผู้ดูแลระบบ': 'Admins only',
+    'รวมการคัดลอกโปรเจกต์ ใช้เทมเพลต และแปลงงานเป็นโปรเจกต์': 'Includes duplicating projects, using templates and converting tasks to projects',
+    'ผู้ดูแลระบบสร้างได้เสมอ': 'Admins can always create them', 'บันทึกแล้ว': 'Saved',
+    'ผู้ดูแลระบบตั้งให้เฉพาะผู้ดูแลระบบสร้างโปรเจกต์ได้': 'An admin has set project creation to admins only',
+    'ผู้ดูแลระบบตั้งให้เฉพาะผู้ดูแลระบบสร้างทีมได้': 'An admin has set team creation to admins only',
+    'ตั้งสิทธิ์สร้างโปรเจกต์': 'Set who can create projects', 'ตั้งสิทธิ์สร้างทีม': 'Set who can create teams',
+    'ได้ตั้งคนที่สร้างโปรเจกต์ได้เป็น': 'set who can create projects to', 'ได้ตั้งคนที่สร้างทีมได้เป็น': 'set who can create teams to',
+    /* F รายการโอนงาน */
+    'ลบสมาชิกและโอนงานต่อ': 'Remove member and hand over work', 'สิ่งที่จะโอน': 'What will be handed over',
+    '{name} ยังรับผิดชอบอยู่ {n} รายการ โอนให้คนที่ยังใช้งานอยู่ ไม่งั้นคำขอสิทธิ์ การอนุมัติ และงานจากฟอร์มจะค้าง':
+      '{name} is still responsible for {n} items. Hand them to an active person, or access requests, approvals and form submissions will get stuck.',
+    'งานที่ยังไม่เสร็จ {n} งาน': '{n} open tasks', 'อนุมัติที่รออยู่ {n} งาน': '{n} pending approvals',
+    'เจ้าของ/ผู้ดูแลโปรเจกต์ {n} โปรเจกต์': 'Owner/admin of {n} projects', 'ผู้ดูแลทีม {n} ทีม': 'Team admin of {n} teams',
+    'เจ้าของพอร์ตโฟลิโอ {n} พอร์ต': 'Owner of {n} portfolios', 'เจ้าของเป้าหมาย {n} เป้าหมาย': 'Owner of {n} goals',
+    'ผู้รับเรื่องจากฟอร์ม {n} ฟอร์ม': 'Assignee of {n} forms', 'กฎอัตโนมัติที่มอบงานให้ {n} กฎ': '{n} rules that assign to them',
+    'โอนงานแล้วลบ': 'Hand over and remove', 'โอนอื่น ๆ อีก {n} รายการ': '{n} other items handed over',
+    'ลบออกจากรายชื่อแล้ว': 'Removed from the list',
+    'รับช่วงการอนุมัติต่อจาก {who}': 'Took over the approval from {who}',
+    'โอนความรับผิดชอบ {n} รายการ จาก {who} มาให้คุณ': 'handed {n} responsibilities from {who} to you',
+    'โอนให้ {who}: งาน {t} · อนุมัติ {a} · โปรเจกต์ {p} · ทีม {tm} · พอร์ตโฟลิโอ {pf} · เป้าหมาย {g} · ฟอร์ม {f} · กฎอัตโนมัติ {r}':
+      'Handed to {who}: tasks {t} · approvals {a} · projects {p} · teams {tm} · portfolios {pf} · goals {g} · forms {f} · rules {r}'
+  };
+  Object.keys(EN_SHARE).forEach(function (k) { if (!(k in EN)) EN[k] = EN_SHARE[k]; });
+
   var lang = 'th';
 
   /* ---------- เอกพจน์ / พหูพจน์ ----------
