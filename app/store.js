@@ -776,6 +776,7 @@
       if (p && SEED_PROJECTS.indexOf(p.id) >= 0) p.sample = true;
     });
     capLogs(d);                       // ข้อ 11 — เพดานการแจ้งเตือนและประวัติอัตโนมัติ
+    repairIntegrity(d);               // ตรวจรอบ 2 D12 — รหัสซ้ำ อ้างอิงเสีย วงวน คนที่ถูกลบ
     d.version = SCHEMA;
     return d;
   }
@@ -1317,6 +1318,123 @@
     });
     return n;
   }
+
+  /* ====================== ตรวจรอบ 2 D12 — กวาดซ่อมข้อมูลตอนโหลด ======================
+   * เดิมตรวจแค่ก่อนส่ง (validateUpload) ไฟล์ที่แก้มือ นำเข้า JSON หรือเกิดจากการรวม มีของเสียค้างได้ตลอด
+   * migrate() เรียกตัวนี้ทุกครั้งที่โหลด/รับไฟล์กลาง — ทุกเครื่องใช้กติกาเดียวกันและผลแน่นอน (เรียงตามรหัส) จึงได้ผลตรงกัน ไม่รวมวนไปมา
+   *   รหัสซ้ำ      เก็บรายการที่แก้ล่าสุด (_m มากสุด) ถ้าเท่ากันเก็บตัวแรก — tasks projects users memberships stories notifications …
+   *   เซกชันซ้ำ    ในโปรเจกต์เดียวกัน · สมาชิกภาพซ้ำ (งาน+โปรเจกต์เดียวกัน) เก็บตัวแรก
+   *   อ้างอิงเสีย  สมาชิกภาพชี้งาน/โปรเจกต์ที่ไม่มี · เซกชันที่ไม่มี (ย้ายไปเซกชันแรก) · งานแม่ที่ไม่มี (repairRefs)
+   *   วงวน         งานย่อยที่เป็นแม่ของกันเอง (ตัดที่งานรหัสน้อยสุดในวง) · งานที่รอตัวเอง/รองานที่ไม่มี/รอกันเป็นวง (ตัดเส้นที่ปิดวง)
+   *   คนที่ถูกลบ   ผู้รับผิดชอบ/ผู้ติดตามที่อยู่ใน removedUsers (ผู้ดูแลลบ) ถูกถอดออก
+   * คืน { n, kinds } และจำครั้งล่าสุดไว้ที่ repairIntegrity.last (หน้าผู้ดูแล/คอนโซลใช้ Store.integrityReport()) */
+  var DEDUPE_COLLS = ['tasks', 'projects', 'users', 'memberships', 'stories', 'notifications', 'portfolios', 'goals', 'teams', 'pages', 'trash', 'removedUsers'];
+  function repairIntegrity(d) {
+    var kinds = {}, n = 0;
+    function hit(k, c) { c = c || 1; kinds[k] = (kinds[k] || 0) + c; n += c; }
+    if (!d || !Array.isArray(d.tasks) || !Array.isArray(d.projects)) return { n: 0, kinds: kinds };
+    DEDUPE_COLLS.forEach(function (c) {
+      if (!Array.isArray(d[c]) || d[c].length < 2) return;
+      var at = {}, cut = 0;
+      d[c].forEach(function (x, i) {
+        if (!x || x.id == null) return;
+        var j = at[x.id];
+        if (j === undefined) { at[x.id] = i; return; }
+        if ((x._m || 0) > (d[c][j]._m || 0)) at[x.id] = i;
+      });
+      d[c] = d[c].filter(function (x, i) {
+        if (!x || x.id == null || at[x.id] === i) return true;
+        cut++;
+        return false;
+      });
+      if (cut) hit('dup:' + c, cut);
+    });
+    d.projects.forEach(function (p) {
+      if (!Array.isArray(p.sections)) return;
+      var seen = {}, before = p.sections.length;
+      p.sections = p.sections.filter(function (s) {
+        if (!s || !s.id || seen[s.id]) return false;
+        seen[s.id] = true;
+        return true;
+      });
+      if (p.sections.length !== before) hit('dup:sections', before - p.sections.length);
+    });
+    if (Array.isArray(d.memberships)) {
+      var tp = {}, mb = d.memberships.length;
+      d.memberships = d.memberships.filter(function (m) {
+        if (!m) return false;
+        var k = m.taskId + '|' + m.projectId;
+        if (tp[k]) return false;
+        tp[k] = true;
+        return true;
+      });
+      if (d.memberships.length !== mb) hit('dup:membership-pair', mb - d.memberships.length);
+    }
+    var fixed = repairRefs(d);
+    if (fixed) hit('orphan', fixed);
+    var byId = {};
+    d.tasks.forEach(function (t) { byId[t.id] = t; });
+    /* งานแม่วนกัน: เดินขึ้นจากแต่ละงาน เจองานเดิมซ้ำ = วง ตัดที่งานรหัสน้อยสุดในวง */
+    var ids = Object.keys(byId).sort();
+    ids.forEach(function (id) {
+      var path = [], onPath = {}, cur = byId[id];
+      while (cur && cur.parentId) {
+        if (onPath[cur.id]) break;
+        onPath[cur.id] = true;
+        path.push(cur.id);
+        cur = byId[cur.parentId];
+      }
+      if (!cur || !cur.parentId || !onPath[cur.id]) return;
+      var ring = path.slice(path.indexOf(cur.id)).sort();
+      byId[ring[0]].parentId = null;
+      hit('cycle:parent');
+    });
+    /* ลำดับก่อนหลัง: ตัดรอตัวเอง รองานที่ไม่มี รอซ้ำ แล้วตัดเส้นที่ปิดวง (DFS เรียงตามรหัส ผลแน่นอน) */
+    d.tasks.forEach(function (t) {
+      if (!Array.isArray(t.dependsOn) || !t.dependsOn.length) return;
+      var seen = {}, before = t.dependsOn.length;
+      t.dependsOn = t.dependsOn.filter(function (x) {
+        if (!x || !x.id || x.id === t.id || !byId[x.id] || seen[x.id]) return false;
+        seen[x.id] = true;
+        return true;
+      });
+      if (t.dependsOn.length !== before) hit('dep:invalid', before - t.dependsOn.length);
+    });
+    var state = {};       // 1 = อยู่บนทางเดิน 2 = เสร็จแล้ว
+    ids.forEach(function (root) {
+      if (state[root]) return;
+      var stack = [{ id: root, i: 0 }];
+      state[root] = 1;
+      while (stack.length) {
+        var top = stack[stack.length - 1], t = byId[top.id];
+        var deps = (t.dependsOn || []).map(function (x) { return x.id; }).sort();
+        if (top.i >= deps.length) { state[top.id] = 2; stack.pop(); continue; }
+        var nx = deps[top.i++];
+        if (state[nx] === 1) {
+          t.dependsOn = t.dependsOn.filter(function (x) { return x.id !== nx; });
+          top.i--;            // รายการเลื่อน ตำแหน่งเดิมคือตัวถัดไป
+          hit('cycle:depends');
+        } else if (!state[nx]) {
+          state[nx] = 1;
+          stack.push({ id: nx, i: 0 });
+        }
+      }
+    });
+    var gone = {};
+    (d.removedUsers || []).forEach(function (r) { if (r && r.kind === 'removed') gone[r.id] = true; });
+    if (Object.keys(gone).length) {
+      (d.users || []).forEach(function (u) { delete gone[u.id]; });   // เพิ่มกลับแล้ว
+      d.tasks.forEach(function (t) {
+        if (gone[t.assigneeId]) { t.assigneeId = null; t.assignedAt = null; t.assignedBy = null; hit('removed-user'); }
+        var f = (t.followers || []).filter(function (x) { return !gone[x]; });
+        if (f.length !== (t.followers || []).length) { hit('removed-user', t.followers.length - f.length); t.followers = f; }
+      });
+    }
+    repairIntegrity.last = { at: new Date().toISOString(), n: n, kinds: kinds };
+    if (n && global.console) console.info('Orbit: ซ่อมข้อมูลตอนโหลด', kinds);
+    return { n: n, kinds: kinds };
+  }
+  function integrityReport() { return repairIntegrity.last || { at: null, n: 0, kinds: {} }; }
 
   /** ปัญหาความถูกต้องของเอกสาร (รายการข้อความสั้น ๆ ไว้เทียบกับรุ่นตั้งต้น) */
   function integrityIssues(d) {
@@ -14435,6 +14553,7 @@
     lastEditAt: function () { return lastEditAt; }, lastMerge: function () { return lastMergeInfo; },
     bgCall: function (fn) { return bgWrap(fn)(); },
     validateUpload: validateUpload, integrityIssues: integrityIssues, repairRefs: repairRefs,
+    repairIntegrity: repairIntegrity, integrityReport: integrityReport,
     saveBackup: saveBackup, listBackups: listBackups, restoreBackup: restoreBackup,
     logSyncProblem: logSyncProblem, syncLog: syncLog,
     wipeLocal: wipeLocal,

@@ -604,6 +604,27 @@
     check('org copy wiped locally', !S.db.users.some(function (u) { return u.id === d.users[0].id && !u.sample; }));
   });
 
+  /* ---------- ตรวจรอบ 2 D12 ไฟล์กลางมีของเสีย (รหัสซ้ำ วงวน) → ซ่อมตอนรับ และส่งต่อได้ ---------- */
+  add('D12', async function () {
+    await fresh();
+    var a = S.db.tasks[4].id, b = S.db.tasks[5].id;
+    FC.remoteEdit(function (d) {
+      var ta = d.tasks.filter(function (t) { return t.id === a; })[0], tb = d.tasks.filter(function (t) { return t.id === b; })[0];
+      ta.parentId = b; tb.parentId = a;                         // งานย่อยวนกัน
+      ta.dependsOn = [{ id: a, type: 'FS' }];                   // รอตัวเอง
+      d.tasks.push(JSON.parse(JSON.stringify(d.tasks[0])));     // รหัสซ้ำ
+    });
+    await Y.pollOnce();
+    var dupes = S.db.tasks.length - new Set(S.db.tasks.map(function (t) { return t.id; })).size;
+    check('remote dup id repaired on receive', dupes === 0, dupes);
+    check('parent cycle broken', !(S.task(a).parentId === b && S.task(b).parentId === a));
+    check('self dependency dropped', !S.task(a).dependsOn.some(function (x) { return x.id === a; }));
+    S.updateTask(S.db.tasks[1].id, { name: 'หลังซ่อม' });
+    await settle();
+    check('repaired doc pushes (not blocked)', Y.state.status === 'synced' && taskIn(FC.doc(), S.db.tasks[1].id).name === 'หลังซ่อม', Y.state.status + ' ' + JSON.stringify(Y.state.invalid));
+    check('report available', S.integrityReport().n >= 0);
+  });
+
   async function run(ids) {
     results.length = 0;
     ids = ids || order;

@@ -46,3 +46,56 @@ test('D10: ผู้ดูแลเพิ่มกลับด้วยอีเ
   S.db.removedUsers.push({ id: 'u_sample_x' });
   ok(!S.isRemovedUser('u_sample_x'), 'ผู้ใช้ตัวอย่างที่ล้างออกไม่ใช่การห้ามเข้า');
 });
+
+/* ---------- D12 ซ่อมตอนโหลด + วงวน ---------- */
+function brokenDoc() {
+  var d = JSON.parse(S.snapshotJSON());
+  var a = d.tasks[0], b = d.tasks[1], c = d.tasks[2];
+  d.tasks.push(Object.assign({}, a, { name: 'สำเนาเก่า', _m: 1 }));                 // รหัสซ้ำ (เก่ากว่า)
+  a._m = 5;
+  b.parentId = c.id; c.parentId = b.id;                                                // งานย่อยวนกัน
+  a.dependsOn = [{ id: a.id, type: 'FS' }, { id: 't_missing', type: 'FS' }, { id: b.id, type: 'FS' }];
+  b.dependsOn = [{ id: a.id, type: 'FS' }];                                            // a รอ b รอ a
+  d.memberships.push({ id: d.memberships[0].id, taskId: a.id, projectId: 'p_nope', sectionId: null, position: 0 });
+  d.memberships.push({ id: 'm_orphan', taskId: 't_gone', projectId: 'p_launch', sectionId: 's_l1', position: 0 });
+  d.projects[0].sections.push(Object.assign({}, d.projects[0].sections[0]));          // เซกชันซ้ำ
+  d.removedUsers = [{ id: 'u_gone', kind: 'removed', name: 'X' }];
+  d.tasks[3].assigneeId = 'u_gone';
+  d.tasks[3].followers = ['u_gone', 'u_me'];
+  return d;
+}
+
+test('D12: migrate ซ่อมรหัสซ้ำ อ้างอิงเสีย และคนที่ถูกลบ', function () {
+  var d = brokenDoc(), aId = d.tasks[0].id;
+  S.replaceDb(d);
+  var db = S.db;
+  eq(db.tasks.filter(function (t) { return t.id === aId; }).length, 1, 'งานซ้ำเหลือตัวเดียว');
+  eq(db.tasks.filter(function (t) { return t.id === aId; })[0].name !== 'สำเนาเก่า', true, 'เก็บตัวที่แก้ล่าสุด');
+  eq(S.integrityIssues(JSON.parse(S.snapshotJSON())), [], 'ไม่เหลือปัญหาที่ตัวตรวจก่อนส่งจับได้');
+  ok(!db.memberships.some(function (m) { return m.id === 'm_orphan' || m.projectId === 'p_nope'; }), 'สมาชิกภาพกำพร้าถูกลบ');
+  var secIds = db.projects[0].sections.map(function (s) { return s.id; });
+  eq(secIds.length, new Set(secIds).size, 'เซกชันไม่ซ้ำ');
+  eq(db.tasks[3].assigneeId, null);
+  eq(db.tasks[3].followers, ['u_me']);
+  ok(S.integrityReport().n > 0, 'มีรายงานการซ่อม');
+});
+
+test('D12: ตัดวงวนของงานย่อยและลำดับก่อนหลัง (ผลแน่นอน โหลดซ้ำไม่เปลี่ยน)', function () {
+  var d = brokenDoc(), a = d.tasks[0].id, b = d.tasks[1].id, c = d.tasks[2].id;
+  S.replaceDb(d);
+  var T = function (id) { return S.db.tasks.filter(function (t) { return t.id === id; })[0]; };
+  ok(!(T(b).parentId === c && T(c).parentId === b), 'งานย่อยไม่วนกันแล้ว');
+  eq(T([b, c].sort()[0]).parentId, null, 'ตัดที่งานรหัสน้อยสุดในวง');
+  ok(!T(a).dependsOn.some(function (x) { return x.id === a || x.id === 't_missing'; }), 'ไม่รอตัวเอง/งานที่ไม่มี');
+  ok(!(T(a).dependsOn.some(function (x) { return x.id === b; }) && T(b).dependsOn.some(function (x) { return x.id === a; })), 'ไม่รอกันเป็นวง');
+  var once = S.snapshotJSON();
+  S.replaceDb(JSON.parse(once));
+  eq(S.snapshotJSON() === once, true, 'idempotent');
+  eq(S.integrityReport().n, 0, 'รอบสองไม่มีอะไรต้องซ่อม');
+});
+
+test('D12: ข้อมูลตั้งต้นไม่ถูกแตะ', function () {
+  var before = S.snapshotJSON();
+  S.replaceDb(JSON.parse(before));
+  eq(S.integrityReport().n, 0);
+});

@@ -496,6 +496,12 @@
           esc(L('{n} งาน', { n: x.tasks })) + '</span>' +
           '<button class="btn btn-sm" data-act="backup-restore" data-v="' + x.i + '">' + esc(L('กู้คืนรุ่นนี้')) + '</button></div>';
       });
+      /* ตรวจรอบ 2 D12 — ผลการกวาดซ่อมข้อมูลครั้งล่าสุด (migrate ทำทุกครั้งที่โหลด/รับไฟล์กลาง) */
+      var rep = S.integrityReport ? S.integrityReport() : null;
+      if (rep && rep.n) {
+        h += '<p class="prj-note">' + esc(L('ซ่อมข้อมูลอัตโนมัติตอนโหลดล่าสุด {n} จุด', { n: rep.n })) + ' · ' +
+          esc(Object.keys(rep.kinds).map(function (k) { return k + ' ' + rep.kinds[k]; }).join(', ')) + '</p>';
+      }
       var log = S.syncLog ? S.syncLog() : [];
       if (log.length) {
         h += '<p class="prj-note">' + esc(L('บันทึกการส่งที่ถูกระงับในเครื่องนี้')) + '</p><ul class="prj-note">';
