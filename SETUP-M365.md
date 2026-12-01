@@ -75,6 +75,13 @@ Microsoft Graph ──► SharePoint ของบริษัท
 | GitHub Pages | `https://louissrichand.github.io/srichand-orbit/` |
 | ทดสอบในเครื่อง | `http://localhost:8123/` |
 
+> **ข้อจำกัดของ GitHub Pages (ตรวจรอบ 2 S8)** — ทุกเว็บ Pages ใต้บัญชีเดียวกันใช้ origin
+> `https://louissrichand.github.io` ร่วมกัน (ตอนตรวจมีอีกเว็บคือ `/Demo/`) จึงอ่าน localStorage ของกันและกันได้
+> รวมถึงสำเนาข้อมูลองค์กรที่ Orbit เก็บไว้ในเครื่อง และ GitHub Pages ตั้ง security header (X-Frame-Options, CSP frame-ancestors) ไม่ได้
+> สิ่งที่แอปทำแล้ว: โทเคน Microsoft อยู่ใน sessionStorage ของแท็บ (S5) และหน้าแอปไม่ยอมแสดงในกรอบของเว็บอื่นบน github.io (errlog.js)
+> ทางแก้จริงคือย้ายไป Azure Static Web Apps หรือโดเมนของบริษัท (header อยู่ใน `staticwebapp.config.json` แล้ว)
+> ระหว่างนี้ **ห้ามเผยแพร่เว็บ Pages อื่นที่รันสคริปต์ของคนนอก** ใต้บัญชีนี้ และอย่าใช้ Orbit กับข้อมูลลับ
+
 ต้องมี `/` ปิดท้าย และต้อง**ตรงเป๊ะ** ตัวพิมพ์เล็กพิมพ์ใหญ่ก็สำคัญ
 (ถ้าเข้าจาก `.../index.html` ระบบตัด `index.html` ให้เองแล้ว จึงลงทะเบียนแค่แบบมี `/` ปิดท้ายก็พอ)
 

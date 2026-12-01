@@ -1396,7 +1396,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .th-add .pop { left: auto; right: 0; min-width: 210px; }
 
 /* ตารางไม่ต้องยืดเต็มจอ คอลัมน์เกาะกันอยู่ซ้าย */
-.tbl { width: max-content; min-width: 0; }
+.tbl { width: var(--tblw, max-content); min-width: 0; }
 
 /* ความกว้างคอลัมน์ชื่องาน — ปรับตามขนาดจอโดยไม่ต้องวาดใหม่ */
 .tbl { --nameW: 400px; }
@@ -6491,3 +6491,12 @@ body.sb-collapsed .sidebar:has(.sb-single) .sb-rail, body.sb-auto .sidebar:has(.
   .opt-save-m { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 12px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
   .opt-save-m .opt-lbl { width: 100%; margin: 0; }
 }
+
+/* ตรวจเทคนิค D16 — เตือนเมื่อเปิด Orbit สองแท็บ (แถบบนสุด ไม่บังงาน กด "เข้าใจแล้ว" เพื่อซ่อน) */
+.tab-warn {
+  position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  z-index: 120; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px);
+  background: var(--sidebar); color: var(--sidebar-on); padding: 8px 10px 8px 16px;
+  border-radius: 10px; box-shadow: var(--shadow-lg); font-size: 13px;
+}
+.tab-warn[hidden] { display: none; }

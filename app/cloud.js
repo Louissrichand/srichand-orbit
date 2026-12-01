@@ -22,17 +22,41 @@
     return String(p).split('/').map(encodeURIComponent).join('/');
   }
 
+  /* ตรวจรอบ 2 D19 — Graph จำกัดอัตรา (429) หรือไม่ว่างชั่วคราว (502/503/504) ลองใหม่เองตาม Retry-After
+   * เดิมได้ครั้งเดียวก็ค้างสถานะ error จนกว่าจะมีการแก้ครั้งถัดไป (ตัวซิงก์มีตัวจับเวลาลองใหม่อีกชั้น ดู sync.js) */
+  var RETRY_STATUS = { 429: true, 502: true, 503: true, 504: true };
+  /** มิลลิวินาทีที่ควรรอก่อนลองใหม่ — Retry-After (วินาทีหรือวันที่) ถ้ามี ไม่งั้นเว้นห่างขึ้นเรื่อย ๆ */
+  function retryAfterMs(res, attempt) {
+    var ra = res && res.headers && res.headers.get ? res.headers.get('Retry-After') : null;
+    var ms = NaN;
+    if (ra != null && ra !== '') {
+      var s = Number(ra);
+      ms = !isNaN(s) ? s * 1000 : Date.parse(ra) - Date.now();
+    }
+    if (isNaN(ms) || ms < 0) ms = Math.min(8000, 1000 * Math.pow(2, attempt || 0));
+    return Math.min(ms, cfg.retryMaxWaitMs || 30000);
+  }
+
   function call(path, opts) {
     opts = opts || {};
-    return A.token().then(function (tok) {
-      var headers = opts.headers || {};
-      headers.Authorization = 'Bearer ' + tok;
-      return fetch(path.indexOf('http') === 0 ? path : GRAPH + path, {
-        method: opts.method || 'GET',
-        headers: headers,
-        body: opts.body
+    var attempt = 0, tries = cfg.callRetries == null ? 2 : cfg.callRetries;
+    function once() {
+      return A.token().then(function (tok) {
+        var headers = opts.headers || {};
+        headers.Authorization = 'Bearer ' + tok;
+        return fetch(path.indexOf('http') === 0 ? path : GRAPH + path, {
+          method: opts.method || 'GET',
+          headers: headers,
+          body: opts.body
+        });
+      }).then(function (res) {
+        if (!RETRY_STATUS[res.status] || attempt >= tries) return res;
+        var ms = retryAfterMs(res, attempt);
+        attempt++;
+        return new Promise(function (r) { setTimeout(r, ms); }).then(once);
       });
-    });
+    }
+    return once();
   }
 
   function asJson(res) {
@@ -40,6 +64,7 @@
       return res.text().then(function (t) {
         var err = new Error('Graph ' + res.status + ': ' + t.slice(0, 200));
         err.status = res.status;
+        if (RETRY_STATUS[res.status]) err.retryAfterMs = retryAfterMs(res, 3);   // D19 — ให้ตัวซิงก์รอตามนี้
         throw err;
       });
     }
@@ -117,8 +142,57 @@
    * เขียนทับด้วย eTag ที่ถืออยู่
    * ถ้ามีคนแก้ก่อน Graph ตอบ 412 -> โยน error ที่มี conflict = true
    */
+  /* ตรวจรอบ 2 D21 — ไฟล์ใหญ่ส่งผ่าน upload session เป็นท่อน ๆ แทน PUT /content ครั้งเดียว
+   * PUT /content ครั้งเดียวต้องส่งทั้งก้อนในคำขอเดียว เน็ตช้า/หลุดกลางทางก็เริ่มใหม่ทั้งหมด และเดิมโค้ดสมมติว่าเพดานคือ 4 MB (files.js)
+   * createUploadSession รับ If-Match เหมือนเดิม — มีคนแก้ก่อนได้ 412 แล้วตัวซิงก์รวมงานให้ตามปกติ
+   * ท่อนละ 3.75 MiB (ต้องเป็นทวีคูณของ 320 KiB) · URL ของ session ยืนยันตัวตนในตัว ห้ามแนบ Authorization */
+  var SESSION_BYTES = 4 * 1024 * 1024, CHUNK = 320 * 1024 * 12;
+  function bytesOf(json) {
+    return global.TextEncoder ? new global.TextEncoder().encode(json) : null;
+  }
+  function conflictErr() {
+    var err = new Error('มีคนอื่นแก้ข้อมูลก่อนหน้านี้');
+    err.conflict = true;
+    return err;
+  }
+  function uploadLarge(buf, tag) {
+    var headers = { 'Content-Type': 'application/json' };
+    if (tag) headers['If-Match'] = tag;
+    return call('/drives/' + driveId + '/items/' + itemId + '/createUploadSession', {
+      method: 'POST', headers: headers,
+      body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'replace' } })
+    }).then(function (res) {
+      if (res.status === 412 || res.status === 409) throw conflictErr();
+      return asJson(res);
+    }).then(function (s) {
+      if (!s || !s.uploadUrl || !/^https:\/\//.test(s.uploadUrl)) throw new Error('เปิดช่องอัปโหลดไฟล์ใหญ่ไม่สำเร็จ');
+      var total = buf.length;
+      function part(start) {
+        var end = Math.min(start + (cfg.uploadChunkBytes || CHUNK), total);   // uploadChunkBytes ใช้ในชุดทดสอบเท่านั้น
+        return fetch(s.uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Range': 'bytes ' + start + '-' + (end - 1) + '/' + total },
+          body: buf.slice(start, end)
+        }).then(function (r) {
+          if (r.status === 412 || r.status === 409) throw conflictErr();
+          if (end < total) {
+            if (r.status !== 202 && !r.ok) return asJson(r);   // โยน error พร้อมสถานะ (ตัวซิงก์ลองใหม่ทั้งรอบ)
+            return part(end);
+          }
+          return asJson(r);
+        });
+      }
+      return part(0);
+    }).then(function (item) {
+      eTag = item.eTag;
+      return { eTag: eTag, session: true };
+    });
+  }
+
   function push(json, tag) {
     if (!itemId) return create(json);
+    var buf = json.length * 3 > (cfg.uploadSessionBytes || SESSION_BYTES) ? bytesOf(json) : null;
+    if (buf && buf.length > (cfg.uploadSessionBytes || SESSION_BYTES)) return uploadLarge(buf, tag || eTag);
     return call('/drives/' + driveId + '/items/' + itemId + '/content', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', 'If-Match': tag || eTag },
@@ -141,6 +215,8 @@
     return stat().then(function (meta) {
       if (meta) { itemId = meta.id; eTag = meta.eTag; }
       if (!itemId) return create(json);
+      var big = json.length * 3 > (cfg.uploadSessionBytes || SESSION_BYTES) ? bytesOf(json) : null;
+      if (big && big.length > (cfg.uploadSessionBytes || SESSION_BYTES)) return uploadLarge(big, null);   // D21
       return call('/drives/' + driveId + '/items/' + itemId + '/content', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },

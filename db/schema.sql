@@ -328,7 +328,7 @@ CREATE TABLE dbo.notifications (
     dedupe_key   VARCHAR(120)     NULL,     -- กันเตือนกำหนดส่งซ้ำ เช่น due1:<task>:<date>
     /* Sprint 2B — รวมกลุ่ม/เนื้อหา/เลื่อนเตือน */
     parts_json   NVARCHAR(MAX)    NULL,     -- ส่วนที่รวมเข้ามา (คนเดียวกัน งานเดียวกัน ภายใน 10 นาที) [{ key, params, kind, story, ref, x }]
-    story_id     UNIQUEIDENTIFIER NULL,     -- ความเห็นที่ทำให้เกิดรายการ (โชว์เนื้อหา + พาไปที่ความเห็น)
+    story_id     BIGINT           NULL,     -- (ไม่ผูก FK: ลบงานแล้ว stories ถูก cascade ทิ้ง รายการแจ้งเตือนยังอยู่ได้) ความเห็นที่ทำให้เกิดรายการ (โชว์เนื้อหา + พาไปที่ความเห็น) · ตรวจรอบ 2 D20: ชนิดเดียวกับ stories.id (เดิม UNIQUEIDENTIFIER)
     status_ref   VARCHAR(40)      NULL,     -- รายการในประวัติสถานะ (โชว์สถานะ + บรรทัดแรก)
     snooze_until DATETIME2(0)     NULL,     -- เลื่อนเตือน ซ่อนจนถึงเวลานี้
     woke_at      DATETIME2(0)     NULL,     -- กลับมาจากการเลื่อน (ใช้เรียงขึ้นบนสุด)
@@ -1369,7 +1369,13 @@ GO
 IF OBJECT_ID(N'dbo.removed_users','U') IS NULL
 CREATE TABLE dbo.removed_users (
     id         UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
-    removed_at DATETIME2(0)     NOT NULL DEFAULT SYSUTCDATETIME()
+    removed_at DATETIME2(0)     NOT NULL DEFAULT SYSUTCDATETIME(),
+    /* ตรวจรอบ 2 D10/D20 — removedUsers ในแอปมีสองแบบ: ผู้ใช้ตัวอย่างที่ล้างออก ({id}) และคนจริงที่ผู้ดูแลลบ ({id, kind:'removed', name, email, at, by})
+       แบบหลัง = ห้ามล็อกอินกลับมาเองจนกว่าผู้ดูแลจะเพิ่มกลับ (API ต้องปฏิเสธ oid นี้ตอนสร้างผู้ใช้อัตโนมัติ) */
+    kind       VARCHAR(10)      NOT NULL DEFAULT 'sample' CHECK (kind IN ('sample','removed')),
+    name       NVARCHAR(200)    NULL,
+    email      NVARCHAR(320)    NULL,
+    removed_by UNIQUEIDENTIFIER NULL
 );
 GO
 
@@ -1508,7 +1514,7 @@ GO
 /* ---------- อัตโนมัติ: ชนิดทริกเกอร์ / การกระทำ / ประวัติ ----------
    ชนิดที่รองรับ (ตรงกับ AUTO_TRIGGERS / AUTO_ACTIONS ใน app/store.js)
    ทริกเกอร์: added moved completed assignee due start field comment tagadd tagdel subsdone movedout attachment
-              follower unblocked approval approaching overdue manual scheduled
+              follower unblocked approval approaching overdue manual scheduled form cstatus timelog
    การกระทำ: section complete assign due start field comment followers tag untag priority create addproj mtmove
              notify subtasks followup approvers
    ขีดจำกัด (AUTO_*) บังคับที่ API: 50 อัตโนมัติ/โปรเจกต์ · 5 เส้นทาง · 10 เงื่อนไข/เส้นทาง · 20 การกระทำ/เส้นทาง ·
@@ -1524,7 +1530,8 @@ IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'ck_automation_j
                                              AND (else_json IS NULL OR ISJSON(else_json) = 1)),
         CONSTRAINT ck_automation_trigger CHECK (trigger_type IN
             ('added','moved','completed','assignee','due','start','field','comment','tagadd','tagdel','subsdone','movedout',
-             'attachment','follower','unblocked','approval','approaching','overdue','manual','scheduled'));
+             'attachment','follower','unblocked','approval','approaching','overdue','manual','scheduled',
+             'form','cstatus','timelog'));   -- ตรวจรอบ 2 D20: ทริกเกอร์ที่ลงทะเบียนเพิ่มด้วย autoRegister ใน store.js
 GO
 /* ประวัติการรัน: trace_json = รายการการกระทำที่ทำ (ac; ต่อท้าย ! = ไม่สำเร็จ) · is_dry = รันทดสอบ ไม่แก้ข้อมูลจริง */
 IF COL_LENGTH('dbo.automation_runs','trace_json') IS NULL

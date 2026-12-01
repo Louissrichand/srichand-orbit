@@ -21,7 +21,7 @@
     log: [],
     onContent: null,       // เรียกก่อนส่งเนื้อไฟล์ (จำลองการแก้ระหว่างดาวน์โหลด)
     onPut: null,           // เรียกก่อนรับไฟล์ที่ส่งขึ้น (จำลองเพื่อนบันทึกตัดหน้า)
-    reset: function () { FC.item = null; FC.n = 0; FC.log = []; FC.onContent = null; FC.onPut = null; },
+    reset: function () { FC.item = null; FC.n = 0; FC.log = []; FC.onContent = null; FC.onPut = null; FC.failPut = []; },
     seed: function (doc) {
       FC.n++;
       FC.item = { id: 'item_db', eTag: '"e' + FC.n + '"', text: JSON.stringify(doc), at: new Date().toISOString() };
@@ -39,10 +39,12 @@
     }
   };
 
-  function resp(status, body) {
+  function resp(status, body, hdrs) {
     var txt = typeof body === 'string' ? body : JSON.stringify(body == null ? {} : body);
+    hdrs = hdrs || {};
     return Promise.resolve({
       ok: status >= 200 && status < 300, status: status,
+      headers: { get: function (k) { return Object.prototype.hasOwnProperty.call(hdrs, k) ? hdrs[k] : null; } },
       json: function () { return Promise.resolve(JSON.parse(txt)); },
       text: function () { return Promise.resolve(txt); }
     });
@@ -51,6 +53,25 @@
   function fakeFetch(url, opts) {
     url = String(url);
     opts = opts || {};
+    /* ตรวจรอบ 2 D21 — ปลายทางของ upload session (ยืนยันตัวตนใน URL — ต้องไม่มี Authorization) */
+    if (url.indexOf('https://fake-upload.sharepoint.com/') === 0) {
+      var sh = opts.headers || {};
+      if (sh.Authorization) FC.authLeak = true;
+      var cr = /bytes (\d+)-(\d+)\/(\d+)/.exec(sh['Content-Range'] || '');
+      if (!cr || !FC.sess) return resp(400, 'bad range');
+      FC.log.push('CHUNK ' + cr[1] + '-' + cr[2]);
+      FC.sess.parts.push(opts.body);
+      if (+cr[2] + 1 < +cr[3]) return resp(202, { nextExpectedRanges: [(+cr[2] + 1) + '-'] });
+      var all = new Uint8Array(+cr[3]), off = 0;
+      FC.sess.parts.forEach(function (p) { all.set(p, off); off += p.length; });
+      FC.sess = null;
+      if (FC.sessIfMatch && FC.sessIfMatch !== FC.item.eTag) return resp(412, { error: 'precondition failed' });
+      FC.n++;
+      FC.item.text = new TextDecoder().decode(all);
+      FC.item.eTag = '"e' + FC.n + '"';
+      FC.item.at = new Date().toISOString();
+      return resp(201, { id: FC.item.id, eTag: FC.item.eTag });
+    }
     if (url.indexOf('https://graph.microsoft.com/') !== 0) {
       if (url.indexOf(global.location.origin) === 0 || url.charAt(0) === '/' || !/^https?:/.test(url)) return realFetch.apply(global, arguments);
       return Promise.reject(new Error('SyncTests: blocked external request ' + url));
@@ -74,6 +95,7 @@
       return resp(200, snap);
     }
     if (method === 'PUT' && /^\/drives\/drv1\/items\/[^/]+\/content$/.test(path)) {
+      if (FC.failPut && FC.failPut.length) { var fp = FC.failPut.shift(); FC.log.push('FAIL ' + fp.status); return resp(fp.status, 'throttled', fp.headers); }   // D19
       var ph = FC.onPut; FC.onPut = null;
       if (ph) ph();
       var im = (opts.headers || {})['If-Match'];
@@ -84,6 +106,16 @@
       FC.item.eTag = '"e' + FC.n + '"';
       FC.item.at = new Date().toISOString();
       return resp(200, { id: FC.item.id, eTag: FC.item.eTag });
+    }
+    if (method === 'POST' && /^\/drives\/drv1\/items\/[^/]+\/createUploadSession$/.test(path)) {   // D21
+      var sim = (opts.headers || {})['If-Match'];
+      if (!FC.item) return resp(404, 'gone');
+      var sph = FC.onPut; FC.onPut = null;
+      if (sph) sph();
+      if (sim && sim !== FC.item.eTag) return resp(412, { error: 'precondition failed' });
+      FC.sess = { parts: [] };
+      FC.sessIfMatch = sim || null;
+      return resp(200, { uploadUrl: 'https://fake-upload.sharepoint.com/s/' + FC.n, expirationDateTime: new Date(Date.now() + 3600000).toISOString() });
     }
     if (method === 'PUT' && /^\/drives\/drv1\/root:\/.+:\/content/.test(path)) {
       FC.n++;
@@ -99,6 +131,7 @@
     A.token = function () { return Promise.resolve('fake-token'); };
     A.profile = function () { return ME; };
     cfg.pushDelayMs = 30;
+    cfg.retryBaseMs = 60; cfg.retryMaxWaitMs = 200;   // D19 — ลองใหม่เร็ว ๆ ในชุดทดสอบ
     cfg.pollMs = 3600 * 1000;     // ทดสอบเรียก pollOnce เอง
   }
 
@@ -583,6 +616,89 @@
     check('SharePoint image kept', ids.indexOf('im1') >= 0);
     check('data: image kept', ids.indexOf('im2') >= 0);
     check('arbitrary external image dropped', ids.indexOf('im3') < 0);
+  });
+
+  /* ---------- ตรวจรอบ 2 D10 คนที่ผู้ดูแลลบ ล็อกอินกลับมาเองไม่ได้ ---------- */
+  add('D10', async function () {
+    var d = orgDoc();
+    d.users = d.users.filter(function (u) { return u.id !== 'u_me'; });
+    d.users[0].role = 'admin';
+    d.removedUsers = [{ id: 'u_me', kind: 'removed', name: 'ฉัน', email: 'you@example.com', at: new Date().toISOString(), by: d.users[0].id }];
+    var err = null;
+    Y.stop();
+    S.wipeLocal();
+    FC.reset(); install(); FC.seed(d);
+    var srv = FC.item.text;
+    try { await Y.start(); } catch (e) { err = e; }
+    await settle();
+    check('start refused for removed account', !!err && /นำออกจาก Orbit/.test(err.message), err && err.message);
+    check('not recreated on server', FC.item.text === srv);
+    check('back to local mode', Y.state.mode === 'local');
+    check('org copy wiped locally', !S.db.users.some(function (u) { return u.id === d.users[0].id && !u.sample; }));
+  });
+
+  /* ---------- ตรวจรอบ 2 D12 ไฟล์กลางมีของเสีย (รหัสซ้ำ วงวน) → ซ่อมตอนรับ และส่งต่อได้ ---------- */
+  add('D12', async function () {
+    await fresh();
+    var a = S.db.tasks[4].id, b = S.db.tasks[5].id;
+    FC.remoteEdit(function (d) {
+      var ta = d.tasks.filter(function (t) { return t.id === a; })[0], tb = d.tasks.filter(function (t) { return t.id === b; })[0];
+      ta.parentId = b; tb.parentId = a;                         // งานย่อยวนกัน
+      ta.dependsOn = [{ id: a, type: 'FS' }];                   // รอตัวเอง
+      d.tasks.push(JSON.parse(JSON.stringify(d.tasks[0])));     // รหัสซ้ำ
+    });
+    await Y.pollOnce();
+    var dupes = S.db.tasks.length - new Set(S.db.tasks.map(function (t) { return t.id; })).size;
+    check('remote dup id repaired on receive', dupes === 0, dupes);
+    check('parent cycle broken', !(S.task(a).parentId === b && S.task(b).parentId === a));
+    check('self dependency dropped', !S.task(a).dependsOn.some(function (x) { return x.id === a; }));
+    S.updateTask(S.db.tasks[1].id, { name: 'หลังซ่อม' });
+    await settle();
+    check('repaired doc pushes (not blocked)', Y.state.status === 'synced' && taskIn(FC.doc(), S.db.tasks[1].id).name === 'หลังซ่อม', Y.state.status + ' ' + JSON.stringify(Y.state.invalid));
+    check('report available', S.integrityReport().n >= 0);
+  });
+
+  /* ---------- ตรวจรอบ 2 D19 429/503 → รอตาม Retry-After แล้วลองใหม่เอง ---------- */
+  add('D19', async function () {
+    await fresh();
+    var t0 = S.db.tasks[0].id, t1 = S.db.tasks[1].id;
+    // 429 ครั้งเดียว: ตัวเรียก Graph รอตาม Retry-After แล้วส่งซ้ำเองในคำขอเดียวกัน
+    FC.failPut = [{ status: 429, headers: { 'Retry-After': '0' } }];
+    S.updateTask(t0, { name: 'หลังโดนจำกัดอัตรา' });
+    await settle(); await wait(50); await settle();
+    check('429 retried transparently (Retry-After)', taskIn(FC.doc(), t0).name === 'หลังโดนจำกัดอัตรา' && Y.state.status === 'synced', Y.state.status);
+    check('429 actually happened', FC.log.some(function (l) { return l === 'FAIL 429'; }));
+    // 503 เกินจำนวนที่ตัวเรียกลองให้: ตัวซิงก์ค้าง error แล้วลองใหม่เองตามตัวจับเวลา (ไม่ต้องรอการแก้ครั้งถัดไป)
+    FC.failPut = [{ status: 503 }, { status: 503 }, { status: 503 }];
+    S.updateTask(t1, { name: 'ส่งหลังเซิร์ฟเวอร์กลับมา' });
+    await wait(100);
+
+    for (var i = 0; i < 20 && Y.state.status !== 'synced'; i++) await wait(100);
+    await settle();
+    check('503 x3 seen, then error state retried', FC.log.filter(function (l) { return l === 'FAIL 503'; }).length === 3);
+    check('auto retry pushed without new edit', taskIn(FC.doc(), t1).name === 'ส่งหลังเซิร์ฟเวอร์กลับมา' && Y.state.status === 'synced' && !Y.state.dirty, Y.state.status);
+  });
+
+  /* ---------- ตรวจรอบ 2 D21 ไฟล์ใหญ่ส่งผ่าน upload session (เพดานลดลงในชุดทดสอบ) + 412 ยังรวมงานได้ ---------- */
+  add('D21', async function () {
+    await fresh();
+    cfg.uploadSessionBytes = 20 * 1024; cfg.uploadChunkBytes = 16 * 1024;   // ให้ไฟล์ตัวอย่างถือว่าใหญ่ และแบ่งหลายท่อน
+    FC.authLeak = false;
+    try {
+      var t0 = S.db.tasks[0].id;
+      S.updateTask(t0, { name: 'ส่งเป็นท่อน ๆ ภาษาไทย' });
+      await settle(); await wait(50); await settle();
+      var chunks = FC.log.filter(function (l) { return l.indexOf('CHUNK') === 0; }).length;
+      check('used upload session (multi-chunk)', chunks >= 2 && FC.log.some(function (l) { return /createUploadSession/.test(l); }), chunks);
+      check('server has edit (UTF-8 intact)', taskIn(FC.doc(), t0).name === 'ส่งเป็นท่อน ๆ ภาษาไทย' && Y.state.status === 'synced', Y.state.status);
+      check('no Authorization header sent to upload URL', FC.authLeak === false);
+      // เพื่อนบันทึกตัดหน้า → createUploadSession ได้ 412 → รวม → ส่งใหม่
+      FC.onPut = function () { FC.remoteEdit(function (d) { d.tasks[1].notes = 'เพื่อนแก้ระหว่างส่งไฟล์ใหญ่'; }); };
+      S.updateTask(t0, { name: 'รอบสองของไฟล์ใหญ่' });
+      await settle(); await wait(50); await settle();
+      var doc = FC.doc();
+      check('412 on session → merged & pushed', Y.state.status === 'synced' && taskIn(doc, t0).name === 'รอบสองของไฟล์ใหญ่' && doc.tasks[1].notes === 'เพื่อนแก้ระหว่างส่งไฟล์ใหญ่', Y.state.status);
+    } finally { cfg.uploadSessionBytes = 0; cfg.uploadChunkBytes = 0; }
   });
 
   async function run(ids) {

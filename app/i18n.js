@@ -455,6 +455,16 @@
     'มอบหมายให้ตัวเองแล้ว': 'Assigned to you',
     'โหมดทดลอง — ข้อมูลจะหายเมื่อรีเฟรช กด “ดาวน์โหลดสำรอง” เพื่อเก็บงานไว้':
       'Trial mode — data is lost on reload. Use “Download backup” to keep your work.',
+    'Orbit เปิดอยู่ในอีกแท็บหนึ่งด้วย ใช้แท็บเดียวเพื่อไม่ให้งานที่แก้ชนกัน':
+      'Orbit is also open in another tab. Use one tab so your edits don’t collide.',
+    'วันหยุดราชการ': 'Public holidays',
+    'บรรทัดละวัน เช่น 2028-01-03 ชดเชยวันขึ้นปีใหม่ (ปี พ.ศ. ได้) ใช้ข้ามวันตอนเลื่อนงานที่รออยู่ และนับวันทำงาน ลบทั้งหมดแล้วบันทึก = กลับไปใช้วันหยุดตั้งต้นปี 2026–2027':
+      'One day per line, e.g. 2028-01-03 New Year substitution day (Buddhist-era years work too). Used to skip days when shifting dependent tasks and when counting workdays. Clear everything and save to go back to the built-in 2026–2027 holidays.',
+    'บันทึกวันหยุด': 'Save holidays',
+    'บันทึกวันหยุดแล้ว {n} วัน': 'Saved {n} holidays',
+    'อ่านบรรทัดนี้ไม่ออก: {l}': 'Could not read this line: {l}',
+    'วันหยุด': 'Holiday',
+    'ได้รวมรายชื่อที่เพิ่มไว้ล่วงหน้าเข้ากับบัญชีที่ล็อกอิน': 'merged a pre-added member into their signed-in account',
 
     /* --- คีย์ลัด --- */
     'ไปที่ช่องค้นหา': 'Jump to search',
@@ -610,6 +620,9 @@
     'เข้าสู่ระบบไม่สำเร็จ': 'Sign-in failed',
     'เริ่มระบบเข้าสู่ระบบไม่สำเร็จ': 'Could not start sign-in',
     'เข้าถึงที่เก็บข้อมูลส่วนกลางไม่ได้': 'Could not reach the shared storage',
+    'โปรเจกต์ปิดซ่อนจากหน้าจอของคนอื่นเท่านั้น ข้อมูลยังอยู่ในไฟล์ข้อมูลกลางที่ทุกคนในทีมดาวน์โหลด ห้ามใส่ข้อมูลลับ (เช่น วาระประชุมผู้บริหาร โปรเจกต์ NPD) จนกว่าจะย้ายไปเซิร์ฟเวอร์ที่บังคับสิทธิ์จริง': 'A private project is only hidden from other people’s screens. Its data is still in the shared data file that everyone on the team downloads. Do not put confidential work here (e.g. executive meeting agendas, NPD projects) until Orbit moves to a server that enforces access.',
+    'ซ่อมข้อมูลอัตโนมัติตอนโหลดล่าสุด {n} จุด': 'Last automatic data repair on load: {n} fixes',
+    'บัญชีนี้ถูกผู้ดูแลระบบนำออกจาก Orbit แล้ว ถ้าต้องใช้งานต่อ กรุณาติดต่อผู้ดูแลระบบให้เพิ่มกลับ': 'This account was removed from Orbit by an administrator. Ask an administrator to add you back if you still need access.',
     'บัญชีนี้ไม่มีสิทธิ์เข้าถึงที่เก็บข้อมูล': 'This account cannot access the storage location',
     'ไม่พบไซต์หรือโฟลเดอร์ที่ตั้งค่าไว้': 'The configured site or folder was not found',
     'สิทธิ์หมดอายุ ลองเข้าสู่ระบบใหม่': 'Your session expired — please sign in again',
@@ -2688,6 +2701,7 @@
     'ย้ายจากเซกชัน {a} ไป {c} (โปรเจกต์ {p})': 'moved it from {a} to {c} (project {p})',
     'ภาษาเริ่มต้นขององค์กร': 'Organization default language', 'ตั้งภาษาเริ่มต้นขององค์กรแล้ว': 'Organization default language set',
     'ได้ตั้งภาษาเริ่มต้นขององค์กรเป็น': 'set the organization default language to',
+    'ได้ตั้งวันหยุด (จำนวนวัน)': 'set the public holidays (number of days)',
     'เปลี่ยน {f} จาก {a} เป็น {b}': 'changed {f} from {a} to {b}', 'ล้างค่า {f} (เดิม {a})': 'cleared {f} (was {a})',
     'โปรเจกต์ใหม่เริ่มต้นที่': 'New projects start as', 'ปิด (เฉพาะคนที่เชิญ)': 'Private (invited only)', 'ตั้งค่าเริ่มต้นแล้ว': 'Default set',
     'ได้ตั้งความเป็นส่วนตัวเริ่มต้นของโปรเจกต์ใหม่เป็น': 'set the default privacy of new projects to',
@@ -3031,6 +3045,7 @@
     'ไม่พบหัวหน้าของ {who} — ใช้เจ้าของโปรเจกต์ {owner} แทน': 'No manager set for {who} — used project owner {owner} instead',
     'งานนี้ไม่มีผู้รับผิดชอบ — ใช้เจ้าของโปรเจกต์ {owner} แทนหัวหน้า': 'Task has no assignee — used project owner {owner} instead of a manager',
     'ไม่พบหัวหน้าของผู้รับผิดชอบ และโปรเจกต์ยังไม่ได้ตั้งเจ้าของ': 'No manager for the assignee and the project has no owner',
+    'ปิดอัตโนมัติ: เซกชันที่ใช้ถูกลบ': 'Auto-disabled: the section it uses was deleted',
     'ปิดอัตโนมัติ: ผิดพลาดซ้ำ 5 ครั้ง': 'Auto-disabled: failed 5 times in a row',
     'อัตโนมัติ “{a}” ถูกปิดเองเพราะผิดพลาดซ้ำ 5 ครั้ง': 'Automation “{a}” was turned off after failing 5 times in a row',
   };

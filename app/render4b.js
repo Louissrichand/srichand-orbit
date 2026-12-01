@@ -518,11 +518,14 @@
         '<p class="muted">' + esc(S.EMBED_HOSTS.map(function (x) { return x.label; }).join(' · ')) + '</p></div></div>';
     }
     /* sandbox: ให้สคริปต์ของบริการนั้นทำงานในกรอบของมันเอง แต่เปิดหน้าต่างใหม่หรือพาแท็บนี้ไปที่อื่นไม่ได้ */
-    var embSrc = /^https:\/\//i.test(cur.src || '') ? cur.src : 'about:blank';   // ไม่ใช่ https (javascript:, data:) ไม่โหลด
+    /* ตรวจรอบ 2 S7 — ตรวจลิงก์ซ้ำตอนแสดง (ไม่เชื่อ src ที่บันทึกไว้) และ sandbox ตามโฮสต์ (S.embedFrame)
+     * ไม่ผ่าน (ไม่ใช่ https, ชี้กลับโดเมนของแอป) = ไม่โหลดอะไรเลย */
+    var fr = S.embedFrame ? S.embedFrame(cur.src || '') : null;
+    var embSrc = fr ? fr.src : 'about:blank';
     var embRef = /^https:\/\/www\.youtube-nocookie\.com\//.test(embSrc) ? 'strict-origin-when-cross-origin' : 'no-referrer';   // YouTube ต้องมี origin ไม่งั้นขึ้น error 153
     h += '<div class="emb-frame"><iframe src="' + esc(embSrc) + '" title="' + esc(cur.name) + '" loading="lazy" referrerpolicy="' + embRef + '" ' +
-      'sandbox="allow-scripts allow-same-origin allow-popups allow-forms" ' +
-      'allow="fullscreen; clipboard-write; encrypted-media; picture-in-picture"></iframe></div>' +
+      'sandbox="' + esc(fr ? fr.sandbox : '') + '" ' +
+      'allow="' + esc(fr ? fr.allow : '') + '"></iframe></div>' +
       '<p class="emb-note">' + esc(L('ถ้ากรอบว่าง แปลว่าไฟล์ยังไม่ได้แชร์ให้คนที่เปิดดู หรือบริการนั้นไม่ยอมให้ฝัง — กด “เปิดในแท็บใหม่”')) + '</p></div>';
     return h;
   }

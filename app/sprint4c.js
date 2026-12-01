@@ -60,12 +60,14 @@
   };
 
   /* ====================== Excel (SheetJS โหลดเมื่อกดใช้) ====================== */
-  var XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  /* ตรวจรอบ 2 S6 — 0.18.5 (cdnjs/npm รุ่นสุดท้าย) มี CVE-2023-30533 (prototype pollution ตอนอ่านไฟล์) และ CVE-2024-22363 (ReDoS)
+   * SheetJS เลิกส่งรุ่นใหม่ขึ้น npm/cdnjs แล้ว จึงโหลดรุ่นที่ยังดูแลอยู่จาก CDN ของผู้ผลิตเอง ล็อกเวอร์ชัน + SRI (CSP อนุญาต cdn.sheetjs.com) */
+  var XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
   function loadXlsx(ok, fail) {
     if (global.XLSX) { ok(global.XLSX); return; }
     var s = document.createElement('script');
     s.src = XLSX_URL; s.async = true;
-    s.integrity = 'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw'; s.crossOrigin = 'anonymous';
+    s.integrity = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT'; s.crossOrigin = 'anonymous';
     s.onload = function () { global.XLSX ? ok(global.XLSX) : fail(); };
     s.onerror = function () { s.remove(); fail(); };
     document.head.appendChild(s);

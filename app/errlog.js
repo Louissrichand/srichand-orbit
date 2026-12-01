@@ -6,6 +6,18 @@
  * - guard(...) ครอบการวาดแต่ละส่วน ถ้าพังจะโชว์กล่อง "ส่วนนี้มีปัญหา" พร้อมปุ่มลองใหม่ แทนหน้าจอว่าง
  *
  * โหลดเป็นไฟล์ต้น ๆ เพื่อให้จับข้อผิดพลาดตอนโหลดไฟล์อื่นได้ด้วย */
+/* ตรวจรอบ 2 S8 — กัน clickjacking บน GitHub Pages
+ * github.io ส่ง X-Frame-Options / CSP frame-ancestors ไม่ได้ (meta ใช้ frame-ancestors ไม่ได้) เว็บอื่นจึงฝัง Orbit ใน iframe ล่องหนแล้วหลอกให้กดได้
+ * ถูกฝังอยู่ = ซ่อนทั้งหน้าแล้วพาหน้าต่างบนสุดมาที่ Orbit ตรง ๆ (Azure Static Web Apps ใช้ header X-Frame-Options: DENY อยู่แล้ว)
+ * จำกัดเฉพาะ github.io — ไฟล์ build-artifact/standalone ถูกเปิดในกรอบโดยตั้งใจ */
+(function (w) {
+  try {
+    if (w.top === w.self || !/\.github\.io$/i.test(w.location.hostname)) return;
+    w.document.documentElement.style.display = 'none';
+    w.top.location.href = w.self.location.href;
+  } catch (e) { /* ถูกฝังใน sandbox ที่ห้ามพาหน้าบนไปที่อื่น — ซ่อนค้างไว้ */ }
+})(window);
+
 (function (global) {
   'use strict';
 

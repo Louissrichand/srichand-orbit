@@ -68,6 +68,37 @@
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
+  /* ตรวจเทคนิค S3 — ค่าสีถูกต่อเข้า style="…" ในหลายหน้าจอ (ไทม์ไลน์ Gantt แผนที่กลยุทธ์)
+   * ถ้าเก็บอะไรก็ได้ คนที่แก้ไฟล์หรือเรียก Store ในคอนโซลจะฝังสคริปต์ให้ทุกคนที่เปิดหน้านั้นได้
+   * จึงรับเฉพาะรูปแบบสีจริง ที่เหลือเปลี่ยนเป็นสีเทากลาง */
+  var COLOR_FALLBACK = '#9ca0a8';
+  var COLOR_RE = /^(#[0-9a-f]{3,8}|var\(--[a-z0-9-]+\)|(rgb|hsl)a?\([0-9.,%\s\/]+\)|[a-z]{3,24})$/i;
+  function cssColor(c, fallback) {
+    var s = typeof c === 'string' ? c.trim() : '';
+    if (s && COLOR_RE.test(s)) return s;
+    return fallback === undefined ? COLOR_FALLBACK : fallback;
+  }
+  /* ไล่ทุกช่องชื่อ color ในเอกสาร (โปรเจกต์ ตัวเลือกฟิลด์ คน ทีม พอร์ตโฟลิโอ สถานะ ฯลฯ)
+   * ข้ามคอลเลกชันใหญ่ที่ไม่มีสี เพื่อไม่ให้ทุก commit ช้า */
+  var COLOR_SKIP = { tasks: 1, stories: 1, memberships: 1, notifications: 1, fieldValues: 1, audit: 1, deletedIds: 1 };
+  function fixColors(d) {
+    var n = 0;
+    function walk(o, depth) {
+      if (!o || typeof o !== 'object' || depth > 12) return;
+      if (Array.isArray(o)) { for (var i = 0; i < o.length; i++) walk(o[i], depth + 1); return; }
+      for (var k in o) {
+        if (!Object.prototype.hasOwnProperty.call(o, k)) continue;
+        var v = o[k];
+        if (k === 'color' && v != null && v !== '') {
+          var ok = cssColor(v, null);
+          if (ok === null) { o[k] = COLOR_FALLBACK; n++; } else if (ok !== v) o[k] = ok;
+        } else if (v && typeof v === 'object' && !(depth === 0 && COLOR_SKIP[k])) walk(v, depth + 1);
+      }
+    }
+    walk(d, 0);
+    return n;
+  }
+
   /* ---------- constants ---------- */
 
   var PRIORITIES = [
@@ -776,6 +807,8 @@
       if (p && SEED_PROJECTS.indexOf(p.id) >= 0) p.sample = true;
     });
     capLogs(d);                       // ข้อ 11 — เพดานการแจ้งเตือนและประวัติอัตโนมัติ
+    fixColors(d);                     // ตรวจเทคนิค S3 — สีจากไฟล์ที่ถูกแก้ด้วยมือ
+    repairIntegrity(d);               // ตรวจรอบ 2 D12 — รหัสซ้ำ อ้างอิงเสีย วงวน คนที่ถูกลบ
     d.version = SCHEMA;
     return d;
   }
@@ -959,6 +992,7 @@
     undoStack.length = 0;
     redoStack.length = 0;
     lastUndo = null;
+    lastPieces = null;
     if (!had) return 0;
     try { global.dispatchEvent(new CustomEvent('orbit:undo-dropped', { detail: { n: had } })); } catch (e) { /* เบราว์เซอร์เก่า */ }
     setTimeout(function () {
@@ -1318,6 +1352,123 @@
     return n;
   }
 
+  /* ====================== ตรวจรอบ 2 D12 — กวาดซ่อมข้อมูลตอนโหลด ======================
+   * เดิมตรวจแค่ก่อนส่ง (validateUpload) ไฟล์ที่แก้มือ นำเข้า JSON หรือเกิดจากการรวม มีของเสียค้างได้ตลอด
+   * migrate() เรียกตัวนี้ทุกครั้งที่โหลด/รับไฟล์กลาง — ทุกเครื่องใช้กติกาเดียวกันและผลแน่นอน (เรียงตามรหัส) จึงได้ผลตรงกัน ไม่รวมวนไปมา
+   *   รหัสซ้ำ      เก็บรายการที่แก้ล่าสุด (_m มากสุด) ถ้าเท่ากันเก็บตัวแรก — tasks projects users memberships stories notifications …
+   *   เซกชันซ้ำ    ในโปรเจกต์เดียวกัน · สมาชิกภาพซ้ำ (งาน+โปรเจกต์เดียวกัน) เก็บตัวแรก
+   *   อ้างอิงเสีย  สมาชิกภาพชี้งาน/โปรเจกต์ที่ไม่มี · เซกชันที่ไม่มี (ย้ายไปเซกชันแรก) · งานแม่ที่ไม่มี (repairRefs)
+   *   วงวน         งานย่อยที่เป็นแม่ของกันเอง (ตัดที่งานรหัสน้อยสุดในวง) · งานที่รอตัวเอง/รองานที่ไม่มี/รอกันเป็นวง (ตัดเส้นที่ปิดวง)
+   *   คนที่ถูกลบ   ผู้รับผิดชอบ/ผู้ติดตามที่อยู่ใน removedUsers (ผู้ดูแลลบ) ถูกถอดออก
+   * คืน { n, kinds } และจำครั้งล่าสุดไว้ที่ repairIntegrity.last (หน้าผู้ดูแล/คอนโซลใช้ Store.integrityReport()) */
+  var DEDUPE_COLLS = ['tasks', 'projects', 'users', 'memberships', 'stories', 'notifications', 'portfolios', 'goals', 'teams', 'pages', 'trash', 'removedUsers'];
+  function repairIntegrity(d) {
+    var kinds = {}, n = 0;
+    function hit(k, c) { c = c || 1; kinds[k] = (kinds[k] || 0) + c; n += c; }
+    if (!d || !Array.isArray(d.tasks) || !Array.isArray(d.projects)) return { n: 0, kinds: kinds };
+    DEDUPE_COLLS.forEach(function (c) {
+      if (!Array.isArray(d[c]) || d[c].length < 2) return;
+      var at = {}, cut = 0;
+      d[c].forEach(function (x, i) {
+        if (!x || x.id == null) return;
+        var j = at[x.id];
+        if (j === undefined) { at[x.id] = i; return; }
+        if ((x._m || 0) > (d[c][j]._m || 0)) at[x.id] = i;
+      });
+      d[c] = d[c].filter(function (x, i) {
+        if (!x || x.id == null || at[x.id] === i) return true;
+        cut++;
+        return false;
+      });
+      if (cut) hit('dup:' + c, cut);
+    });
+    d.projects.forEach(function (p) {
+      if (!Array.isArray(p.sections)) return;
+      var seen = {}, before = p.sections.length;
+      p.sections = p.sections.filter(function (s) {
+        if (!s || !s.id || seen[s.id]) return false;
+        seen[s.id] = true;
+        return true;
+      });
+      if (p.sections.length !== before) hit('dup:sections', before - p.sections.length);
+    });
+    if (Array.isArray(d.memberships)) {
+      var tp = {}, mb = d.memberships.length;
+      d.memberships = d.memberships.filter(function (m) {
+        if (!m) return false;
+        var k = m.taskId + '|' + m.projectId;
+        if (tp[k]) return false;
+        tp[k] = true;
+        return true;
+      });
+      if (d.memberships.length !== mb) hit('dup:membership-pair', mb - d.memberships.length);
+    }
+    var fixed = repairRefs(d);
+    if (fixed) hit('orphan', fixed);
+    var byId = {};
+    d.tasks.forEach(function (t) { byId[t.id] = t; });
+    /* งานแม่วนกัน: เดินขึ้นจากแต่ละงาน เจองานเดิมซ้ำ = วง ตัดที่งานรหัสน้อยสุดในวง */
+    var ids = Object.keys(byId).sort();
+    ids.forEach(function (id) {
+      var path = [], onPath = {}, cur = byId[id];
+      while (cur && cur.parentId) {
+        if (onPath[cur.id]) break;
+        onPath[cur.id] = true;
+        path.push(cur.id);
+        cur = byId[cur.parentId];
+      }
+      if (!cur || !cur.parentId || !onPath[cur.id]) return;
+      var ring = path.slice(path.indexOf(cur.id)).sort();
+      byId[ring[0]].parentId = null;
+      hit('cycle:parent');
+    });
+    /* ลำดับก่อนหลัง: ตัดรอตัวเอง รองานที่ไม่มี รอซ้ำ แล้วตัดเส้นที่ปิดวง (DFS เรียงตามรหัส ผลแน่นอน) */
+    d.tasks.forEach(function (t) {
+      if (!Array.isArray(t.dependsOn) || !t.dependsOn.length) return;
+      var seen = {}, before = t.dependsOn.length;
+      t.dependsOn = t.dependsOn.filter(function (x) {
+        if (!x || !x.id || x.id === t.id || !byId[x.id] || seen[x.id]) return false;
+        seen[x.id] = true;
+        return true;
+      });
+      if (t.dependsOn.length !== before) hit('dep:invalid', before - t.dependsOn.length);
+    });
+    var state = {};       // 1 = อยู่บนทางเดิน 2 = เสร็จแล้ว
+    ids.forEach(function (root) {
+      if (state[root]) return;
+      var stack = [{ id: root, i: 0 }];
+      state[root] = 1;
+      while (stack.length) {
+        var top = stack[stack.length - 1], t = byId[top.id];
+        var deps = (t.dependsOn || []).map(function (x) { return x.id; }).sort();
+        if (top.i >= deps.length) { state[top.id] = 2; stack.pop(); continue; }
+        var nx = deps[top.i++];
+        if (state[nx] === 1) {
+          t.dependsOn = t.dependsOn.filter(function (x) { return x.id !== nx; });
+          top.i--;            // รายการเลื่อน ตำแหน่งเดิมคือตัวถัดไป
+          hit('cycle:depends');
+        } else if (!state[nx]) {
+          state[nx] = 1;
+          stack.push({ id: nx, i: 0 });
+        }
+      }
+    });
+    var gone = {};
+    (d.removedUsers || []).forEach(function (r) { if (r && r.kind === 'removed') gone[r.id] = true; });
+    if (Object.keys(gone).length) {
+      (d.users || []).forEach(function (u) { delete gone[u.id]; });   // เพิ่มกลับแล้ว
+      d.tasks.forEach(function (t) {
+        if (gone[t.assigneeId]) { t.assigneeId = null; t.assignedAt = null; t.assignedBy = null; hit('removed-user'); }
+        var f = (t.followers || []).filter(function (x) { return !gone[x]; });
+        if (f.length !== (t.followers || []).length) { hit('removed-user', t.followers.length - f.length); t.followers = f; }
+      });
+    }
+    repairIntegrity.last = { at: new Date().toISOString(), n: n, kinds: kinds };
+    if (n && global.console) console.info('Orbit: ซ่อมข้อมูลตอนโหลด', kinds);
+    return { n: n, kinds: kinds };
+  }
+  function integrityReport() { return repairIntegrity.last || { at: null, n: 0, kinds: {} }; }
+
   /** ปัญหาความถูกต้องของเอกสาร (รายการข้อความสั้น ๆ ไว้เทียบกับรุ่นตั้งต้น) */
   function integrityIssues(d) {
     if (!d || typeof d !== 'object' || Array.isArray(d)) return ['doc:not-object'];
@@ -1513,8 +1664,16 @@
   var saveError = null;
   function saveError_() { return saveError; }
 
-  function persist() {
-    if (remoteSave && !suppressRemote && db) { stampChanges(); lastEditAt = Date.now(); }   // D4
+  /* ตรวจรอบ 2 (P4/P1) — เขียนลงเครื่องแบบรวบ: แก้รัว ๆ (พิมพ์ชื่อ ติ๊กหลายงาน) เดิมแปลงทั้งไฟล์เป็น JSON แล้วเขียน
+   * localStorage ทุกครั้ง (1.6 MB ≈ 25–60 ms ต่อครั้ง) ตอนนี้รอ 300 ms แล้วเขียนครั้งเดียวด้วยข้อมูลล่าสุด
+   * และบังคับเขียนทันทีเมื่อหน้ากำลังปิด/ซ่อน (pagehide, visibilitychange, beforeunload) งานจึงไม่หายตอนรีเฟรช
+   * ส่วนการส่งขึ้นส่วนกลางและตัวจดงานค้างส่งไม่ถูกหน่วง */
+  var PERSIST_DELAY = 300;
+  var persistTimer = null, persistDirty = false;
+  function writeLocal() {
+    persistTimer = null;
+    if (!persistDirty || !db) return;
+    persistDirty = false;
     try {
       storage.set(JSON.stringify(db));
       saveError = null;
@@ -1528,6 +1687,28 @@
         bytes: JSON.stringify(db).length
       };
     }
+  }
+  /** เขียนที่ค้างอยู่ลงเครื่องเดี๋ยวนี้ (ก่อนปิดหน้า/ก่อนอ่านจากที่เก็บ) */
+  function flushPersist() {
+    if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; }
+    writeLocal();
+  }
+  try {
+    if (global.addEventListener) {
+      global.addEventListener('pagehide', flushPersist);
+      global.addEventListener('beforeunload', flushPersist);
+    }
+    if (global.document && global.document.addEventListener) {
+      global.document.addEventListener('visibilitychange', function () {
+        if (global.document.visibilityState === 'hidden') flushPersist();
+      });
+    }
+  } catch (e) { /* สภาพแวดล้อมจำลอง */ }
+
+  function persist() {
+    if (remoteSave && !suppressRemote && db) { stampChanges(); lastEditAt = Date.now(); }   // D4
+    persistDirty = true;
+    if (!persistTimer) persistTimer = setTimeout(writeLocal, PERSIST_DELAY);
     if (remoteSave && !suppressRemote) remoteSave(bgDepth > 0 ? { bg: true } : undefined);
   }
 
@@ -1569,13 +1750,18 @@
     if (db && !suppressRemote && assignIds()) dropIndex();
     /* Pre-pilot A — งานเสร็จแล้ว (ทำเสร็จเอง หรือผลอนุมัติปิดงาน) การแจ้ง "เลยกำหนดแล้ว" ของงานนั้นไม่ค้างในกล่องแจ้งเตือน */
     if (db && !suppressRemote && db.notifications) {
+      /* ตรวจรอบ 2 (P7) — เดิม filter งานทั้งหมดต่อการแจ้งเตือนหนึ่งรายการ (O(แจ้งเตือน × งาน))
+       * ตอนนี้ดัชนีสร้างครั้งเดียวต่อ commit และสร้างเฉพาะเมื่อมีการแจ้ง "เลยกำหนด" ที่ยังไม่อ่านจริง */
+      var ixT = null;
       db.notifications.forEach(function (n) {
         if (n.kind === 'overdue' && !n.read && n.taskId) {
-          var ot = db.tasks.filter(function (x) { return x.id === n.taskId; })[0];
+          if (!ixT) ixT = index().task;
+          var ot = ixT[n.taskId];
           if (ot && ot.completed) n.read = true;
         }
       });
     }
+    if (db) fixColors(db);            // ตรวจเทคนิค S3 — สีที่ไม่ใช่สีจริงไม่ถูกบันทึกหรือส่งขึ้น ไม่ว่าจะแก้ผ่านทางไหน
     persist();
     listeners.forEach(function (fn) { fn(); });
   }
@@ -1657,6 +1843,9 @@
 
   function csvCell(v) {
     var s = String(v == null ? '' : v);
+    /* ตรวจเทคนิค S9 — ข้อความที่ขึ้นต้นด้วย = + @ (หรือ - ที่ไม่ใช่ตัวเลขติดลบ) Excel จะรันเป็นสูตร เช่น =HYPERLINK(…)
+     * ใส่ ' นำหน้าให้เป็นข้อความ ตัวเลขติดลบ (-5, -1.5) ไม่แตะ parseCsv ถอด ' ออกตอนนำเข้ากลับ */
+    if (typeof v === 'string' && (/^[=+@\t\r]/.test(s) || /^-(?![\d.]+$)/.test(s))) s = "'" + s;
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
 
@@ -1726,6 +1915,10 @@
       cell += c;
     }
     if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    /* ตรวจเทคนิค S9 — ไฟล์ที่ส่งออกจาก Orbit ใส่ ' นำหน้าค่าที่ขึ้นต้นด้วย = + - @ กันเป็นสูตร Excel นำเข้ากลับแล้วถอดออก */
+    rows.forEach(function (r) {
+      for (var j = 0; j < r.length; j++) if (/^'[=+\-@]/.test(r[j])) r[j] = r[j].slice(1);
+    });
     return rows.filter(function (r) { return r.some(function (v) { return v.trim() !== ''; }); });
   }
 
@@ -1757,10 +1950,46 @@
 
   /* label คือคีย์คำแปล ไม่ใช่ประโยคสำเร็จรูป — เก็บ params แยกไว้
    * เพื่อให้ข้อความ "ย้อนกลับแล้ว: …" แปลตามภาษาที่คนอ่านตั้งไว้ ไม่ใช่ภาษาตอนที่กด */
+  /* ตรวจรอบ 2 (P1 หน่วยความจำ) — เดิมจุดย้อนกลับแต่ละจุดเป็นสตริง JSON ของทั้งก้อน 25 ชุด
+   * (2,000 งาน ≈ 1.6 MB ต่อชุด) แก้ 30 ครั้งหน่วยความจำจึงพุ่ง 53 → 165 MB
+   * ตอนนี้เก็บเป็นชิ้น: คีย์ระดับบนทีละคีย์ และอาร์เรย์ของวัตถุที่มี id (tasks, stories ฯลฯ) แยกเป็นสตริงต่อรายการ
+   * รายการที่ไม่เปลี่ยนจากจุดก่อนหน้าใช้สตริงเดียวกันร่วมกัน จุดย้อนกลับหนึ่งจุดจึงกินเพิ่มเฉพาะส่วนที่ถูกแก้
+   * ผลตอนย้อนกลับเหมือนเดิมทุกประการ (ต่อชิ้นกลับเป็น JSON ก้อนเดียวแล้ว parse) */
+  var lastPieces = null;
+  function encodeDb(d) {
+    var prev = lastPieces, keys = Object.keys(d), vals = [], pm = {}, flat = {};
+    keys.forEach(function (k) {
+      var v = d[k];
+      if (Array.isArray(v) && v.length > 20 && v.every(function (x) { return x && typeof x === 'object' && typeof x.id === 'string'; })) {
+        var old = prev && prev.maps[k], m = {};
+        vals.push(v.map(function (x) {
+          var str = JSON.stringify(x), o = old && old[x.id];
+          if (o === str) str = o;                 // เนื้อหาเท่าเดิม ใช้สตริงเดิมร่วมกัน
+          m[x.id] = str;
+          return str;
+        }));
+        pm[k] = m;
+      } else {
+        var sv = JSON.stringify(v);
+        if (prev && prev.flat[k] === sv) sv = prev.flat[k];
+        flat[k] = sv;
+        vals.push(sv);
+      }
+    });
+    lastPieces = { maps: pm, flat: flat };
+    return { keys: keys, vals: vals };
+  }
+  function decodeDb(e) {
+    return JSON.parse('{' + e.keys.map(function (k, i) {
+      var v = e.vals[i];
+      return JSON.stringify(k) + ':' + (typeof v === 'string' ? v : '[' + v.join(',') + ']');
+    }).join(',') + '}');
+  }
+  var UNDO_MAX = 25;
   function snapshot(label, params) {
     if (batchDepth) return;            // ชุดคำสั่งเดียวกันย้อนกลับได้ในครั้งเดียว
-    undoStack.push({ label: label, params: params || null, data: JSON.stringify(db) });
-    if (undoStack.length > 25) undoStack.shift();
+    undoStack.push({ label: label, params: params || null, data: encodeDb(db) });
+    while (undoStack.length > UNDO_MAX) undoStack.shift();
     redoStack.length = 0;              // QA-A — ทำอะไรใหม่หลังย้อนกลับ = ล้างประวัติทำซ้ำ
   }
 
@@ -1768,9 +1997,9 @@
     var s = undoStack.pop();
     if (!s) return null;
     autoQueue.length = 0;
-    redoStack.push({ label: s.label, params: s.params, data: JSON.stringify(db) });   // QA-A
+    redoStack.push({ label: s.label, params: s.params, data: encodeDb(db) });   // QA-A
     var me0 = db.currentUserId;                // D1 — ย้อนกลับไม่เปลี่ยนตัวคน
-    db = JSON.parse(s.data);
+    db = decodeDb(s.data);
     if (me0) db.currentUserId = me0;
     dropIndex();
     commit();
@@ -1784,9 +2013,9 @@
     var s = redoStack.pop();
     if (!s) return null;
     autoQueue.length = 0;
-    undoStack.push({ label: s.label, params: s.params, data: JSON.stringify(db) });
+    undoStack.push({ label: s.label, params: s.params, data: encodeDb(db) });
     var me0 = db.currentUserId;                // D1
-    db = JSON.parse(s.data);
+    db = decodeDb(s.data);
     if (me0) db.currentUserId = me0;
     dropIndex();
     commit();
@@ -1835,7 +2064,8 @@
     db.users.forEach(function (u) { i.user[u.id] = u; });
     /* QA-D — ผู้ใช้ตัวอย่างที่ล้างออกแล้ว: ความเห็น/ประวัติเก่ายังอ่านออกว่าใครทำ */
     (db.removedUsers || []).forEach(function (r) {
-      if (!i.user[r.id]) i.user[r.id] = { id: r.id, name: L('ผู้ใช้ตัวอย่าง (ลบแล้ว)'), email: '', color: '#9ca0a8',
+      /* D10 — คนจริงที่ผู้ดูแลลบ: ชื่อเดิม + (ลบแล้ว) */
+      if (!i.user[r.id]) i.user[r.id] = { id: r.id, name: r.kind === 'removed' && r.name ? r.name + ' ' + L('(ลบแล้ว)') : L('ผู้ใช้ตัวอย่าง (ลบแล้ว)'), email: '', color: '#9ca0a8',
         role: null, active: false, removed: true };
     });
     /* 4a — สมาชิกทีม { teamId: { userId: 'admin'|'member' } } ใช้คำนวณสิทธิ์ที่ได้ผ่านทีม */
@@ -2058,12 +2288,69 @@
       desc: 'ปล่อยให้วันของงานอื่นอยู่ที่เดิม แม้จะทับซ้อนกับงานที่เพิ่งเลื่อน' }
   ];
 
+  /* ตรวจเทคนิค B1 — วันหยุดราชการอยู่ที่เดียว ใช้ทั้งการเลื่อนงานที่รออยู่ วันทำงาน และหน้าภาระงาน
+   * เดิมตารางนี้อยู่ใน sprint4b.js ใช้แค่หน้าภาระงาน ตัวเลื่อนวันจึงข้ามแค่เสาร์อาทิตย์
+   * ค่าเริ่มต้นคือวันหยุดไทยปี 2026–2027 (รวมวันชดเชย) ผู้ดูแลแก้/เพิ่มปีถัดไปได้ที่ ตั้งค่า → ทั่วไป
+   * เก็บใน db.settings.holidays { 'YYYY-MM-DD': ชื่อ } — ไม่มีช่องนี้ = ใช้ค่าเริ่มต้น, {} = ไม่ใช้วันหยุด */
+  var TH_HOLIDAYS = {
+    '2026-01-01': 'วันขึ้นปีใหม่', '2026-01-02': 'วันหยุดพิเศษ', '2026-03-03': 'วันมาฆบูชา', '2026-04-06': 'วันจักรี',
+    '2026-04-13': 'วันสงกรานต์', '2026-04-14': 'วันสงกรานต์', '2026-04-15': 'วันสงกรานต์', '2026-05-01': 'วันแรงงาน',
+    '2026-05-04': 'วันฉัตรมงคล', '2026-06-01': 'ชดเชยวันวิสาขบูชา', '2026-06-03': 'วันเฉลิมฯ สมเด็จพระราชินี',
+    '2026-07-28': 'วันเฉลิมฯ ร.10', '2026-07-29': 'วันอาสาฬหบูชา', '2026-07-30': 'วันเข้าพรรษา', '2026-08-12': 'วันแม่แห่งชาติ',
+    '2026-10-13': 'วันคล้ายวันสวรรคต ร.9', '2026-10-23': 'วันปิยมหาราช', '2026-12-07': 'ชดเชยวันพ่อแห่งชาติ',
+    '2026-12-10': 'วันรัฐธรรมนูญ', '2026-12-31': 'วันสิ้นปี',
+    '2027-01-01': 'วันขึ้นปีใหม่', '2027-02-22': 'ชดเชยวันมาฆบูชา', '2027-04-06': 'วันจักรี', '2027-04-13': 'วันสงกรานต์',
+    '2027-04-14': 'วันสงกรานต์', '2027-04-15': 'วันสงกรานต์', '2027-05-03': 'ชดเชยวันแรงงาน', '2027-05-04': 'วันฉัตรมงคล',
+    '2027-05-20': 'วันวิสาขบูชา', '2027-06-03': 'วันเฉลิมฯ สมเด็จพระราชินี', '2027-07-19': 'วันอาสาฬหบูชา',
+    '2027-07-20': 'วันเข้าพรรษา', '2027-07-28': 'วันเฉลิมฯ ร.10', '2027-08-12': 'วันแม่แห่งชาติ',
+    '2027-10-13': 'วันคล้ายวันสวรรคต ร.9', '2027-10-25': 'ชดเชยวันปิยมหาราช', '2027-12-06': 'ชดเชยวันพ่อแห่งชาติ',
+    '2027-12-10': 'วันรัฐธรรมนูญ', '2027-12-31': 'วันสิ้นปี'
+  };
+  function holidayMap() {
+    var h = db && db.settings && db.settings.holidays;
+    return h && typeof h === 'object' && !Array.isArray(h) ? h : TH_HOLIDAYS;
+  }
+  /** ชื่อวันหยุดของวันนั้น หรือ '' ถ้าไม่ใช่วันหยุด */
+  function holidayName(iso) {
+    var h = holidayMap();
+    return Object.prototype.hasOwnProperty.call(h, iso) ? String(h[iso] || L('วันหยุด')) : '';
+  }
+  /** วันหยุดทั้งหมดเป็นข้อความ บรรทัดละ "YYYY-MM-DD ชื่อ" เรียงตามวัน (ใช้ในช่องแก้ของผู้ดูแล) */
+  function holidaysText() {
+    var h = holidayMap();
+    return Object.keys(h).sort().map(function (k) { return k + ' ' + h[k]; }).join('\n');
+  }
+  /** ผู้ดูแลตั้งวันหยุดจากข้อความ บรรทัดละ "YYYY-MM-DD ชื่อ" (ปี พ.ศ. ได้) ว่างทั้งหมด = กลับไปใช้ค่าเริ่มต้น
+   *  คืน { ok, n, bad: [บรรทัดที่อ่านไม่ออก] } */
+  function setHolidays(text) {
+    if (!isAdmin()) return denied('admin');
+    var out = {}, bad = [];
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      var s = line.trim();
+      if (!s) return;
+      var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s*(.*)$/);
+      var y = m ? +m[1] : 0;
+      if (y > 2400) y -= 543;
+      var d = m ? new Date(y, +m[2] - 1, +m[3]) : null;
+      if (!d || d.getFullYear() !== y || d.getMonth() !== +m[2] - 1 || d.getDate() !== +m[3]) { bad.push(s.slice(0, 60)); return; }
+      out[iso(d)] = String(m[4] || '').trim().slice(0, 60) || 'วันหยุด';
+    });
+    if (bad.length) return { ok: false, n: 0, bad: bad };
+    snapshot('ตั้งวันหยุด');
+    db.settings = db.settings || {};
+    if (Object.keys(out).length) db.settings.holidays = out;
+    else delete db.settings.holidays;
+    audit('settings.holidays', null, String(Object.keys(out).length));
+    commit();
+    return { ok: true, n: Object.keys(out).length, bad: [] };
+  }
+
   function isWorkday(iso, mode) {
     if (!mode || mode === 'all') return true;
     var d = new Date(iso + 'T00:00:00').getDay();       // 0 = อาทิตย์
-    if (mode === 'mon-fri') return d >= 1 && d <= 5;
-    if (mode === 'mon-sat') return d >= 1 && d <= 6;
-    return true;
+    if (mode === 'mon-fri' && !(d >= 1 && d <= 5)) return false;
+    if (mode === 'mon-sat' && !(d >= 1 && d <= 6)) return false;
+    return !holidayName(iso);                             // B1 — วันหยุดราชการไม่ใช่วันทำงาน
   }
 
   /** เลื่อนไปวันทำงานถัดไป ถ้าวันที่ให้มาเป็นวันหยุด */
@@ -4669,24 +4956,37 @@
     });
     /* อังกฤษ: ชื่อเต็ม หรือย่อ 3 ตัว (ยกเว้น Sun/Sat ที่ชนกับชื่อคน/บริษัทบ่อย ต้องเขียนเต็ม) */
     var EN_DOW = { sunday: 0, monday: 1, mon: 1, tuesday: 2, tue: 2, tues: 2, wednesday: 3, wed: 3, thursday: 4, thu: 4, thur: 4, thurs: 4, friday: 5, fri: 5, saturday: 6 };
-    take(/\b(?:(next)\s+)?(sunday|monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thur|thu|friday|fri|saturday)\b/i, function (x) {
+    /* ตรวจเทคนิค B3 — ชื่อเต็มใช้ได้ทุกตำแหน่ง แต่ชื่อย่อ 3–5 ตัว (mon, wed, fri…) ต้องอยู่ท้ายบรรทัดเท่านั้น
+     * เดิม "ติดต่อ Mon Ami ร้านอาหาร" โดนตัด Mon ไปเป็นวันจันทร์ */
+    take(/\b(?:(next)\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i, function (x) {
+      return dowDate(EN_DOW[x[2].toLowerCase()], !!x[1]);
+    });
+    take(/\b(?:(next)\s+)?(mon|tues|tue|wed|thurs|thur|thu|fri)\.?(?=\s*$)/i, function (x) {
       return dowDate(EN_DOW[x[2].toLowerCase()], !!x[1]);
     });
     var monAlt = QA_MON_FULL.concat(QA_MON_SHORT).map(function (s) { return s.split('.').join('[.]'); }).join('|');
-    function mkDate(d, mo) {
+    function mkDate(d, mo, yr) {
       d = +d; mo = +mo;
       if (d < 1 || d > 31 || mo < 1 || mo > 12) return null;
-      var y = new Date(t0 + 'T00:00:00').getFullYear();
+      var given = yr ? +yr : 0;
+      if (given > 2400) given -= 543;                         // B3 — ปี พ.ศ.
+      var y = given || new Date(t0 + 'T00:00:00').getFullYear();
       var c = new Date(y, mo - 1, d);
       if (c.getMonth() !== mo - 1) return null;              // 31 ก.พ. ฯลฯ — ไม่มีวันนี้จริง
-      if (iso(c) < t0) c = new Date(y + 1, mo - 1, d);
+      if (!given && iso(c) < t0) c = new Date(y + 1, mo - 1, d);
       return c.getMonth() === mo - 1 ? iso(c) : null;
     }
-    take(new RegExp('([0-9]{1,2}) *(' + monAlt + ')'), function (x) {
+    /* B3 — ปีที่พิมพ์ตามหลังเดือน (3 มีนาคม 2571 หรือ 2028) ถูกอ่านด้วย และไม่เหลือค้างในชื่องาน */
+    take(new RegExp('([0-9]{1,2}) *(' + monAlt + ')(?: *([0-9]{4})(?![0-9]))?'), function (x) {
       var mi = QA_MON_FULL.indexOf(x[2]); if (mi < 0) mi = QA_MON_SHORT.indexOf(x[2]);
-      return mkDate(x[1], mi + 1);
+      return mkDate(x[1], mi + 1, x[3]);
     });
-    take(/\s(\d{1,2})\/(\d{1,2})(?![\d\/])/, function (x) { return mkDate(x[1], x[2]); });
+    /* B3 — ตัวเลข d/m ที่ตามหลังคำอย่าง "เวอร์ชัน" "ข้อ" "หน้า" "ครั้งที่" เป็นเลขลำดับ/เศษส่วน ไม่ใช่วันที่ */
+    var NOT_DATE_BEFORE = /(เวอร์ชั่?น|ver\.?|v|ข้อ(ที่)?|หน้า(ที่)?|ครั้งที่|ชุดที่|ฉบับ(ที่)?|ห้อง|ชั้น|เลขที่|ซอย|หมู่(ที่)?|ตอนที่|บทที่|no\.?)\s*$/i;
+    take(/\s(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d\/])/, function (x) {
+      if (NOT_DATE_BEFORE.test(rest.slice(0, x.index))) return null;
+      return mkDate(x[1], x[2], x[3]);
+    });
     var name = rest.replace(/\s{2,}/g, ' ').trim();
     if (!name || (!assignee && !due && !secId)) return out;               // ไม่เจออะไร หรือเหลือชื่อว่าง = ไม่แตะ
     out.name = name;
@@ -4728,12 +5028,30 @@
    * รายสัปดาห์เลือกได้หลายวัน เช่น ทุกจันทร์กับพฤหัส — วันถัดไปในสัปดาห์เดียวกันก่อน
    * หมดสัปดาห์แล้วค่อยกระโดดไป N สัปดาห์ แล้วเริ่มที่วันแรกที่เลือกไว้
    */
+  /** B2 — วันของเดือนที่งานทำซ้ำรายเดือน/รายปียึดไว้
+   *  ใช้ anchorDay ที่จำไว้เฉพาะเมื่อวันของรอบนี้ยังเป็นค่าที่ถูกตัดมาจาก anchor (เช่น 28 ก.พ. จาก 31)
+   *  ถ้ามีคนย้ายวันครบกำหนดเองเป็นวันอื่น ก็ยึดวันใหม่นั้นแทน */
+  function recurAnchor(r, base) {
+    var b = new Date(base + 'T00:00:00'), bd = b.getDate();
+    var lastB = new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate();
+    var a = parseInt(r && r.anchorDay, 10);
+    return a >= 1 && a <= 31 && bd === Math.min(a, lastB) ? a : bd;
+  }
+
   function nextRecurDate(r, base) {
     var n = Math.max(1, parseInt(r.interval, 10) || 1);
     if (r.freq === 'daily') return addDays(base, n);
     if (r.freq === 'after') return addDays(today(), n);
-    if (r.freq === 'monthly') return addMonths(base, n);
-    if (r.freq === 'yearly') return addMonths(base, 12 * n);
+    if (r.freq === 'monthly' || r.freq === 'yearly') {
+      /* ตรวจเทคนิค B2 — ยึดวันที่ตั้งต้น (anchorDay) ไม่ใช่วันของรอบก่อน
+       * เดิม 31 ม.ค. → 28 ก.พ. → 28 มี.ค. → … ติด 28 ไปตลอด ตอนนี้ 31 ม.ค. → 28 ก.พ. → 31 มี.ค. → 30 เม.ย. */
+      var out = addMonths(base, r.freq === 'monthly' ? n : 12 * n);
+      var a = recurAnchor(r, base);
+      var od = new Date(out + 'T00:00:00');
+      var last = new Date(od.getFullYear(), od.getMonth() + 1, 0).getDate();
+      od.setDate(Math.min(a, last));
+      return iso(od);
+    }
     var days = (r.days || []).map(Number).filter(function (x) { return x >= 0 && x <= 6; })
       .sort(function (a, b) { return a - b; });
     if (!days.length) return addDays(base, 7 * n);
@@ -4848,6 +5166,8 @@
     var copy = copyTaskTree(t, o, t.parentId, shift);
     if (!t.dueOn && !t.startOn) copy.dueOn = next;
     copy.recur = clone(t.recur);
+    /* B2 — จำวันตั้งต้นของเดือนไว้กับรอบใหม่ (31 ม.ค. → รอบ 28 ก.พ. ยังจำ 31 ไว้ รอบถัดไปจึงกลับเป็น 31 มี.ค.) */
+    if (copy.recur && (copy.recur.freq === 'monthly' || copy.recur.freq === 'yearly')) copy.recur.anchorDay = recurAnchor(t.recur, base);
     copyMemberships(t.id, copy.id);
     mtCopyPlace(t, copy);
     t.recur = null;
@@ -5177,7 +5497,55 @@
     db.stories = db.stories.filter(function (s) { return !set[s.taskId]; });
     db.fieldValues = db.fieldValues.filter(function (v) { return !set[v.taskId]; });
     db.notifications = db.notifications.filter(function (n) { return !n.taskId || !set[n.taskId]; });
+    b.links = unlinkRefs(set);      // ตรวจรอบ 2 D13 — ฟิลด์อ้างอิง/เป้าหมายที่ชี้งานพวกนี้ (กู้คืนแล้วใส่กลับ)
     return b;
+  }
+
+  /* ---------- ตรวจรอบ 2 D13 — การอ้างอิงที่ค้างหลังลบ ----------
+   * ลบงาน/โปรเจกต์แล้ว รหัสยังค้างในค่าฟิลด์อ้างอิง (ref) ของงานอื่น ในเป้าหมาย (rel / ตัวชี้วัดจากโปรเจกต์)
+   * ในหมุดของทีม (นับรวมในเพดาน 20 หมุด) และในขอบเขตของรายงาน — ถอดออกแล้วจดไว้ในห่อถังขยะ กู้คืนแล้วใส่กลับ */
+  function unlinkRefs(set) {
+    var out = { refs: [], goalRel: [], goalMetric: [], pins: [], reports: [] };
+    var refF = {};
+    db.projects.forEach(function (p) { (p.fields || []).forEach(function (f) { if (f.type === 'ref') refF[f.id] = true; }); });
+    (db.fieldLib || []).forEach(function (f) { if (f.type === 'ref') refF[f.id] = true; });
+    (db.fieldValues || []).forEach(function (v) {
+      if (!refF[v.fieldId] || set[v.taskId]) return;
+      var arr = [].concat(v.value || []);
+      var keep = arr.filter(function (x) { if (set[x]) { out.refs.push({ taskId: v.taskId, fieldId: v.fieldId, id: x }); return false; } return true; });
+      if (keep.length !== arr.length) v.value = Array.isArray(v.value) ? keep : (keep[0] || null);
+    });
+    (db.goals || []).forEach(function (g) {
+      if (Array.isArray(g.rel)) g.rel = g.rel.filter(function (x) { if (set[x]) { out.goalRel.push({ g: g.id, id: x }); return false; } return true; });
+      if (g.metric && Array.isArray(g.metric.projects)) {
+        g.metric.projects = g.metric.projects.filter(function (x) { if (set[x]) { out.goalMetric.push({ g: g.id, id: x }); return false; } return true; });
+      }
+    });
+    (db.teams || []).forEach(function (tm) {
+      if (Array.isArray(tm.pins)) tm.pins = tm.pins.filter(function (x) { if (set[x]) { out.pins.push({ t: tm.id, id: x }); return false; } return true; });
+    });
+    (db.reports || []).forEach(function (r) {
+      if (r.scope && Array.isArray(r.scope.ids)) r.scope.ids = r.scope.ids.filter(function (x) { if (set[x]) { out.reports.push({ r: r.id, id: x }); return false; } return true; });
+    });
+    return out;
+  }
+  /** ใส่การอ้างอิงที่ unlinkRefs ถอดไว้กลับ เฉพาะที่ปลายทางยังอยู่ */
+  function relinkRefs(l) {
+    if (!l) return;
+    var byId = function (list, id) { return (list || []).filter(function (x) { return x.id === id; })[0]; };
+    (l.refs || []).forEach(function (x) {
+      var v = (db.fieldValues || []).filter(function (y) { return y.taskId === x.taskId && y.fieldId === x.fieldId; })[0];
+      if (!v) { if (task(x.taskId)) db.fieldValues.push({ taskId: x.taskId, fieldId: x.fieldId, value: [x.id] }); return; }
+      var arr = [].concat(v.value || []);
+      if (arr.indexOf(x.id) < 0) { arr.push(x.id); v.value = arr; }
+    });
+    (l.goalRel || []).forEach(function (x) { var g = byId(db.goals, x.g); if (g && Array.isArray(g.rel) && g.rel.indexOf(x.id) < 0) g.rel.push(x.id); });
+    (l.goalMetric || []).forEach(function (x) {
+      var g = byId(db.goals, x.g);
+      if (g && g.metric && Array.isArray(g.metric.projects) && g.metric.projects.indexOf(x.id) < 0) g.metric.projects.push(x.id);
+    });
+    (l.pins || []).forEach(function (x) { var t = byId(db.teams, x.t); if (t && Array.isArray(t.pins) && t.pins.indexOf(x.id) < 0) t.pins.push(x.id); });
+    (l.reports || []).forEach(function (x) { var r = byId(db.reports, x.r); if (r && r.scope && Array.isArray(r.scope.ids) && r.scope.ids.indexOf(x.id) < 0) r.scope.ids.push(x.id); });
   }
 
   /** เอาของในห่อกลับเข้าข้อมูล — ข้ามส่วนที่ที่อยู่เดิมไม่มีแล้ว */
@@ -5206,6 +5574,26 @@
     b.deps.forEach(function (x) {
       var t = db.tasks.filter(function (y) { return y.id === x.taskId; })[0];
       if (t && !t.dependsOn.some(function (d) { return d.id === x.dep.id; })) t.dependsOn.push(x.dep);
+    });
+    dropIndex();
+    relinkRefs(b.links);            // D13
+    /* ตรวจรอบ 2 D14 — ของที่กู้กลับมาอาจชี้ไปหาสิ่งที่ไม่มีแล้ว (คนถูกลบ งานที่ต้องรอถูกลบถาวร)
+     * และงานที่โปรเจกต์ถูกลบถาวรจะไม่อยู่ที่ไหนเลย — ไม่มีใครหาเจอ ให้ไปลง "งานของฉัน" ของคนที่กู้ */
+    var liveU = {}, liveT = {}, inProj = {};
+    db.users.forEach(function (u) { liveU[u.id] = true; });
+    db.tasks.forEach(function (t) { liveT[t.id] = true; });
+    db.memberships.forEach(function (m) { inProj[m.taskId] = true; });
+    db.tasks.forEach(function (t) {
+      if (!back[t.id]) return;
+      if (t.assigneeId && !liveU[t.assigneeId]) { t.assigneeId = null; t.assignedAt = null; t.assignedBy = null; }
+      t.followers = (t.followers || []).filter(function (u) { return liveU[u]; });
+      t.likes = (t.likes || []).filter(function (u) { return liveU[u]; });
+      if (t.approvers) { t.approvers = t.approvers.filter(function (u) { return liveU[u]; }); if (t.approvers.length < 2) t.approvers = null; }
+      t.dependsOn = (t.dependsOn || []).filter(function (x) { return x && liveT[x.id] && x.id !== t.id; });
+      if (!t.parentId && !inProj[t.id] && !t.assigneeId && db.currentUserId) {
+        t.assigneeId = db.currentUserId;
+        stampAssign(t);
+      }
     });
     return back;
   }
@@ -5314,6 +5702,8 @@
         var f = (db.portfolios || []).filter(function (x) { return x.id === fid; })[0];
         if (f && f.projectIds.indexOf(pid) < 0) f.projectIds.push(pid);
       });
+      dropIndex();
+      relinkRefs(it.data.links);    // D13
       audit('project.restore', it.data.project.name, 'กู้คืนจากถังขยะ');
       out.projectId = pid;
     } else if (it.kind === 'comment') {
@@ -6532,8 +6922,10 @@
     var inPf = (db.portfolios || []).filter(function (f) {
       return f.projectIds.indexOf(id) >= 0;
     }).map(function (f) { return f.id; });
+    var pset = {}; pset[id] = true;
     trashPush('project', _dp.name, id, {
-      project: clone(_dp), bundle: bundle, memberships: shared, portfolios: inPf
+      project: clone(_dp), bundle: bundle, memberships: shared, portfolios: inPf,
+      links: unlinkRefs(pset)       // ตรวจรอบ 2 D13 — หมุดของทีม เป้าหมาย รายงาน ฟิลด์อ้างอิง
     });
     db.memberships = db.memberships.filter(function (m) { return m.projectId !== id; });
     db.projects = db.projects.filter(function (p) { return p.id !== id; });
@@ -6563,6 +6955,9 @@
 
   function deleteSection(projectId, sectionId) {
     var p = project(projectId);
+    /* ตรวจรอบ 2 D13 — เดิมไม่กันโปรเจกต์ที่ไม่มี (พังที่ p.sections) และไม่ตรวจสิทธิ์ */
+    if (!p || !section(projectId, sectionId)) return false;
+    if (!can('structure') || !canInProject(projectId, 'edit')) { denied('structure'); return false; }
     if (p.sections.length <= 1) return false;
     snapshot('ลบเซกชัน');
     var fallback = p.sections.filter(function (s) { return s.id !== sectionId; })[0];
@@ -6572,6 +6967,16 @@
       }
     });
     p.sections = p.sections.filter(function (s) { return s.id !== sectionId; });
+    /* D13 — อัตโนมัติที่ใช้เซกชันนี้ (ทริกเกอร์ “ย้ายเข้า/ออก” หรือการกระทำ “ย้ายไปเซกชัน”) ปิดทันทีพร้อมบอกเหตุ
+     * เดิมปล่อยให้ error ซ้ำ 5 ครั้งจนถูกปิดเองโดยเจ้าของไม่รู้สาเหตุ */
+    (p.automations || []).forEach(function (a) {
+      var tr = a.trigger || {};
+      var uses = ((tr.type === 'moved' || tr.type === 'movedout') && tr.sec === sectionId) ||
+        (a.paths || []).map(function (x) { return x.acts || []; }).concat([a.els || []]).some(function (acts) {
+          return acts.some(function (x) { return x && x.type === 'section' && x.sec === sectionId; });
+        });
+      if (uses && a.on) { a.on = false; a.autoOff = 'ปิดอัตโนมัติ: เซกชันที่ใช้ถูกลบ'; }
+    });
     commit();
     return true;
   }
@@ -6978,7 +7383,7 @@
     if (!adminOnly()) return null;
     var id = attrs.id || uid('u');
     var existing = user(id);
-    if (existing) return existing;          // เลือกคนเดิมซ้ำ ไม่ต้องเพิ่มอีก
+    if (existing && !existing.removed) return existing;          // เลือกคนเดิมซ้ำ ไม่ต้องเพิ่มอีก
     if (emailProblem(attrs.email, id)) return null;   // Sprint 1B — ด่านสุดท้าย หน้าจอเตือนก่อนแล้ว
     attrs.email = String(attrs.email || '').trim();
     var u = {
@@ -6988,6 +7393,11 @@
       lastSeenAt: null
     };
     snapshot('เพิ่มสมาชิก');
+    /* D10 — ผู้ดูแลเพิ่มคนที่เคยลบกลับมา (รหัสเดิมหรืออีเมลเดิม) = ยกเลิกการห้ามเข้า */
+    var em = attrs.email.toLowerCase();
+    if (db.removedUsers) db.removedUsers = db.removedUsers.filter(function (r) {
+      return !(r && r.kind === 'removed' && (r.id === id || (em && String(r.email || '').toLowerCase() === em)));
+    });
     db.users.push(u);
     audit("user.add", u.name, '{email} · บทบาท {role}', { email: u.email, role: u.role });
     commit();
@@ -7001,13 +7411,12 @@
     if (!u) return false;
     if (u.role === 'admin' && adminCount() <= 1) return false;   // ต้องเหลือผู้ดูแลไว้เสมอ
     snapshot('ลบสมาชิก');
-    db.tasks.forEach(function (t) {
-      if (t.assigneeId === id) t.assigneeId = null;
-      t.followers = t.followers.filter(function (f) { return f !== id; });
-      t.likes = t.likes.filter(function (f) { return f !== id; });
-    });
-    db.notifications = db.notifications.filter(function (n) { return n.userId !== id; });
-    if (db.personal) delete db.personal[id];
+    /* ตรวจรอบ 2 D10 — เดิมล้างแค่ผู้รับผิดชอบ ผู้ติดตาม ไลก์ การแจ้งเตือน และข้อมูลส่วนตัว
+     * สิทธิ์ในโปรเจกต์ (projectMembers) สมาชิกทีม ผู้อนุมัติ เจ้าของ ฯลฯ ยังค้าง และล็อกอินกลับมาด้วยรหัสเดิม (u_+oid) ได้สิทธิ์คืนทันที
+     * ตอนนี้ล้างทุกที่ (scrubUserRefs) และจดลง removedUsers — ตัวซิงก์ไม่ยอมให้รหัสนี้เข้าอีกจนกว่าผู้ดูแลจะเพิ่มกลับ */
+    scrubUserRefs(db, (function () { var o = {}; o[id] = true; return o; })(), db.currentUserId);
+    db.removedUsers = (db.removedUsers || []).filter(function (r) { return r && r.id !== id; });
+    db.removedUsers.push({ id: id, kind: 'removed', name: u.name || '', email: u.email || '', at: new Date().toISOString(), by: db.currentUserId });
     db.users = db.users.filter(function (x) { return x.id !== id; });
     audit("user.remove", u.name, u.email);
     commit();
@@ -7025,8 +7434,42 @@
   }
 
   /** รับตัวตนจากบัญชีบริษัท เพิ่มถ้ายังไม่มี แล้วตั้งเป็นผู้ใช้ปัจจุบัน */
+  /* ตรวจเทคนิค D11 — ย้ายทุกการอ้างอิงจากรหัสคนเก่าไปรหัสใหม่ทั้งเอกสาร (ผู้รับผิดชอบ ผู้ติดตาม สมาชิกโปรเจกต์/ทีม
+   * ผู้อนุมัติ เจ้าของ หัวหน้า ค่าฟิลด์คน การกล่าวถึงในข้อความ ข้อมูลส่วนตัว ฯลฯ) แล้วรวมรายชื่อที่ซ้ำเหลือคนเดียว
+   * รหัสแบบ uid() ยาวและสุ่ม แทนแบบสตริงย่อยได้ปลอดภัย (ครอบคลุม @[ชื่อ](u_…) ในข้อความ) รหัสสั้นแทนเฉพาะที่ตรงทั้งค่า */
+  function rekeyUser(oldId, newId) {
+    if (!oldId || !newId || oldId === newId) return false;
+    var s = JSON.stringify(db);
+    s = /^u_[a-z0-9]+_[a-z0-9]{4,}$/i.test(oldId) ? s.split(oldId).join(newId)
+      : s.split('"' + oldId + '"').join('"' + newId + '"');
+    var next = JSON.parse(s), keep = null, out = [];
+    next.users.forEach(function (x) {
+      if (!x || x.id !== newId) { out.push(x); return; }
+      if (!keep) { keep = x; out.push(x); return; }
+      /* มีทั้งตัวจริง (เคยล็อกอิน) และตัวที่เพิ่มไว้ล่วงหน้า — เก็บตัวที่เคยล็อกอิน เติมช่องที่ขาดจากอีกตัว */
+      var real = keep.lastSeenAt ? keep : x, other = real === keep ? x : keep;
+      Object.keys(other).forEach(function (k) { if (real[k] == null || real[k] === '') real[k] = other[k]; });
+      out[out.indexOf(keep)] = real;
+      keep = real;
+    });
+    next.users = out;
+    db = next;
+    dropIndex();
+    return true;
+  }
+
   function adoptIdentity(p) {
     if (!p || !p.id) return null;
+    /* D11 — คนที่ผู้ดูแลเพิ่มไว้ล่วงหน้าด้วยอีเมล (รหัสสุ่ม ยังไม่เคยล็อกอิน) พอเจ้าตัวล็อกอินด้วย Microsoft
+     * ต้องเป็นคนเดียวกัน ไม่ใช่สร้างคนใหม่ที่อีเมลซ้ำ ไม่งั้นงานที่มอบไว้ล่วงหน้าไม่โผล่ใน "งานของฉัน" */
+    var em = String(p.email || '').trim().toLowerCase();
+    var placeholders = em ? db.users.filter(function (x) {
+      return x && x.id !== p.id && !x.lastSeenAt && !x.authBy && !x.sample && String(x.email || '').trim().toLowerCase() === em;
+    }) : [];
+    placeholders.forEach(function (ph) {
+      rekeyUser(ph.id, p.id);
+      audit('user.merge', p.name || p.email, ph.id + ' → ' + p.id);
+    });
     var u = user(p.id);
     if (!u) {
       u = { id: p.id, name: p.name || p.email, email: p.email || '',
@@ -7851,6 +8294,69 @@
   }
 
   /** ล้างข้อมูลตัวอย่างจากตอนเริ่มระบบ (ผู้ดูแลเท่านั้น · ย้อนกลับครั้งเดียว · มีบันทึกผู้ดูแล) */
+  /* ตรวจรอบ 2 D10 — ถอดคนออกจากทุกที่ที่อ้างถึงด้วยรหัส ใช้ร่วมกันระหว่างลบสมาชิกกับล้างข้อมูลตัวอย่าง
+   * ids = { userId: true } · heir = คนที่รับเป็นเจ้าของแทน (โปรเจกต์ พอร์ตโฟลิโอ เป้าหมาย)
+   * ไม่แตะประวัติ (stories.actorId, audit, timeEntries) — ยังต้องอ่านออกว่าใครทำ (index ใส่ชื่อจาก removedUsers)
+   * ไม่แตะอัตโนมัติ — ตัวตรวจ (autoProblem) ขึ้นป้าย "คนที่เลือกไม่อยู่แล้ว" ให้เจ้าของแก้เอง ดีกว่าแก้เงียบ ๆ
+   * คืนจำนวนจุดที่แก้ */
+  function scrubUserRefs(d, ids, heir) {
+    var n = 0;
+    function not(id) { return !ids[id]; }
+    function keep(list, pick) {
+      if (!Array.isArray(list)) return list;
+      var out = list.filter(function (x) { return not(pick ? pick(x) : x); });
+      n += list.length - out.length;
+      return out;
+    }
+    var personF = {};
+    (d.projects || []).forEach(function (p) { (p.fields || []).forEach(function (f) { if (f.type === 'person') personF[f.id] = true; }); });
+    (d.fieldLib || []).forEach(function (f) { if (f.type === 'person') personF[f.id] = true; });
+    (d.tasks || []).forEach(function (t) {
+      if (ids[t.assigneeId]) { t.assigneeId = null; t.assignedAt = null; t.assignedBy = null; n++; }
+      if (ids[t.assignedBy]) { t.assignedBy = null; n++; }
+      t.followers = keep(t.followers || []);
+      t.likes = keep(t.likes || []);
+      if (t.approvers) {
+        t.approvers = keep(t.approvers);
+        if (t.approvers.length < 2) t.approvers = null;
+      }
+      if (t.approvalVotes) Object.keys(t.approvalVotes).forEach(function (k) { if (ids[k]) { delete t.approvalVotes[k]; n++; } });
+    });
+    d.fieldValues = keep(d.fieldValues || [], function (v) { return personF[v.fieldId] && typeof v.value === 'string' ? v.value : null; });
+    (d.fieldValues || []).forEach(function (v) { if (personF[v.fieldId] && Array.isArray(v.value)) v.value = keep(v.value); });
+    d.projectMembers = keep(d.projectMembers || [], function (m) { return m.userId; });
+    (d.projects || []).forEach(function (p) {
+      if (ids[p.owner]) { p.owner = heir || null; n++; }
+      if (p.roles && typeof p.roles === 'object') Object.keys(p.roles).forEach(function (k) { if (ids[k]) { delete p.roles[k]; n++; } });
+      p.accessRequests = keep(p.accessRequests || [], function (r) { return r.userId; });
+      (p.forms || []).forEach(function (f) { if (ids[f.assignee]) { f.assignee = null; n++; } });
+    });
+    (d.portfolios || []).forEach(function (f) {
+      if (ids[f.owner]) { f.owner = heir || null; n++; }
+      if (f.members) f.members = keep(f.members, function (m) { return m && (m.u || m.userId) || m; });
+    });
+    (d.teams || []).forEach(function (t) { t.members = keep(t.members || [], function (m) { return m.u; }); });
+    (d.goals || []).forEach(function (g) {
+      if (ids[g.owner]) { g.owner = heir || null; n++; }
+      if (Array.isArray(g.members)) g.members = keep(g.members);
+    });
+    (d.projectTemplates || []).forEach(function (x) {
+      if (Array.isArray(x.editors)) x.editors = keep(x.editors);
+      if (Array.isArray(x.users)) x.users = keep(x.users);
+    });
+    (d.users || []).forEach(function (u) { if (ids[u.managerId]) { u.managerId = null; n++; } });
+    d.notifications = keep(d.notifications || [], function (x) { return x.userId; });
+    if (d.personal) Object.keys(ids).forEach(function (id) { if (d.personal[id]) { delete d.personal[id]; n++; } });
+    return n;
+  }
+
+  /** D10 — คนที่ผู้ดูแลลบออกแล้ว (ไม่ใช่ผู้ใช้ตัวอย่าง) ล็อกอินกลับเข้ามาเองไม่ได้ ผู้ดูแลต้องเพิ่มกลับ (addUser ด้วยอีเมลเดิม) */
+  function isRemovedUser(id) {
+    if (!id || !db) return false;
+    if ((db.users || []).some(function (u) { return u.id === id; })) return false;
+    return (db.removedUsers || []).some(function (r) { return r && r.id === id && r.kind === 'removed'; });
+  }
+
   function clearSampleData() {
     if (!isAdmin()) { denied('manage'); return null; }
     var sum = sampleSummary();
@@ -7887,31 +8393,8 @@
       (db.portfolios || []).forEach(function (f) {
         f.projectIds = (f.projectIds || []).filter(function (id) { return !projIds[id]; });
       });
-      /* คน: ถอดออกจากทุกที่ที่อ้างถึง */
-      var cur = db.currentUserId;
-      function not(id) { return !userIds[id]; }
-      db.tasks.forEach(function (t) {
-        if (userIds[t.assigneeId]) { t.assigneeId = null; t.assignedAt = null; t.assignedBy = null; }
-        if (userIds[t.assignedBy]) t.assignedBy = null;
-        t.followers = (t.followers || []).filter(not);
-        t.likes = (t.likes || []).filter(not);
-        if (t.approvers) {
-          t.approvers = t.approvers.filter(not);
-          if (t.approvers.length < 2) t.approvers = null;
-        }
-        if (t.approvalVotes) Object.keys(t.approvalVotes).forEach(function (k) { if (userIds[k]) delete t.approvalVotes[k]; });
-      });
-      db.projectMembers = db.projectMembers.filter(function (m) { return not(m.userId); });
-      db.projects.forEach(function (p) { if (userIds[p.owner]) p.owner = cur; });
-      (db.portfolios || []).forEach(function (f) {
-        if (userIds[f.owner]) f.owner = cur;
-        if (f.members) f.members = f.members.filter(function (m) { return not(m.u || m.userId || m); });
-      });
-      (db.teams || []).forEach(function (t) {
-        t.members = (t.members || []).filter(function (m) { return not(m.u); });
-      });
-      db.notifications = db.notifications.filter(function (n) { return not(n.userId); });
-      if (db.personal) Object.keys(userIds).forEach(function (id) { delete db.personal[id]; });
+      /* คน: ถอดออกจากทุกที่ที่อ้างถึง (ใช้ร่วมกับ removeUser — D10) */
+      scrubUserRefs(db, userIds, db.currentUserId);
       db.removedUsers = db.removedUsers || [];
       Object.keys(userIds).forEach(function (id) {
         db.removedUsers.push({ id: id });
@@ -8720,13 +9203,20 @@
   /** วันที่จากไฟล์ — 2026-11-25, 2026/11/25, 25/11/2026 หรือ 25/11/2569 (พ.ศ.) */
   function csvDate(v) {
     var s = String(v || '').trim();
+    /* ตรวจเทคนิค B4 — คืนเฉพาะวันที่มีอยู่จริง (31/02 = ไม่มีวัน ไม่ใช่ 3 มี.ค.)
+     * แบบ วัน/เดือน/ปี เป็นค่าเริ่มต้น ถ้าตัวที่สองเกิน 12 แปลว่าไฟล์เป็นแบบอเมริกา (เดือน/วัน/ปี) เช่นไฟล์ Asana ภาษาอังกฤษ */
+    function mk(y, mo, d) {
+      y = +y; mo = +mo; d = +d;
+      if (y > 2400) y -= 543;
+      var dt = new Date(y, mo - 1, d);
+      return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d ? iso(dt) : null;
+    }
     var m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-    if (m) return (+m[1] > 2400 ? +m[1] - 543 : m[1]) + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+    if (m) return mk(m[1], m[2], m[3]);
     m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
     if (m) {
-      var y = +m[3];
-      if (y > 2400) y -= 543;
-      return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+      if (+m[2] > 12 && +m[1] <= 12) return mk(m[3], m[1], m[2]);     // 11/25/2026
+      return mk(m[3], m[2], m[1]);                                     // 25/11/2026 หรือ 25/11/2569
     }
     return null;
   }
@@ -14381,6 +14871,8 @@
     WORK_DAYS: WORK_DAYS, DEP_SHIFT: DEP_SHIFT,
     projectCsv: projectCsv, importTasksCsv: importTasksCsv,
     isWorkday: isWorkday, nextWorkday: nextWorkday,
+    holidayName: holidayName, holidaysText: holidaysText, setHolidays: setHolidays,
+    cssColor: cssColor,
 
     get db() { return db; },
     storageKind: storage.kind,
@@ -14390,12 +14882,14 @@
     lastEditAt: function () { return lastEditAt; }, lastMerge: function () { return lastMergeInfo; },
     bgCall: function (fn) { return bgWrap(fn)(); },
     validateUpload: validateUpload, integrityIssues: integrityIssues, repairRefs: repairRefs,
+    repairIntegrity: repairIntegrity, integrityReport: integrityReport,
     saveBackup: saveBackup, listBackups: listBackups, restoreBackup: restoreBackup,
     logSyncProblem: logSyncProblem, syncLog: syncLog,
     wipeLocal: wipeLocal,
     onChange: onChange, commit: commit,
     snapshot: snapshot, undo: undo, canUndo: canUndo, redo: redo, canRedo: canRedo, undoLabel: undoLabel,
     saveError: saveError_,
+    flushPersist: flushPersist,
 
     uid: uid, today: today, addDays: addDays, addMonths: addMonths,
     iso: iso, clone: clone, daysBetween: daysBetween,
@@ -14499,7 +14993,7 @@
     saveTaskTemplate: saveTaskTemplate, applyTaskTemplate: applyTaskTemplate,
     deleteTaskTemplate: deleteTaskTemplate,
 
-    addUser: addUser, removeUser: removeUser, setCurrentUser: setCurrentUser,
+    addUser: addUser, removeUser: removeUser, isRemovedUser: isRemovedUser, setCurrentUser: setCurrentUser,
     adoptIdentity: adoptIdentity, ROLES: ROLES, ROLE_CAPS: ROLE_CAPS,
     PROJECT_ACCESS: PROJECT_ACCESS, projectMembers: projectMembers, projectAccess: projectAccess,
     visibleProjects: visibleProjects, canInProject: canInProject,
@@ -15920,6 +16414,27 @@
     }
     return { ok: true, src: s, host: host.id, hostLabel: host.label };
   }
+  /* ตรวจรอบ 2 S7 — ตรวจ src ซ้ำตอนแสดงผล (ค่าในไฟล์กลางถูกแก้มือได้) และให้สิทธิ์ sandbox ตามโฮสต์
+   * allow-same-origin ให้เฉพาะบริการในรายการที่ต้องใช้คุกกี้/ที่เก็บของตัวเองจริง (ล็อกอิน Google/Microsoft, ตัวเล่น YouTube, Figma …)
+   * ลิงก์เว็บทั่วไปไม่ได้ allow-same-origin — หน้าในกรอบเป็น origin ทึบ อ่านคุกกี้/ที่เก็บของใครไม่ได้
+   * ลิงก์ที่ชี้กลับมาโดเมนของแอปเอง (หรือ github.io เดียวกัน) ไม่ฝังเลย ไม่งั้นได้สิทธิ์เต็มของ Orbit */
+  var EMBED_SANDBOX_BASE = 'allow-scripts allow-popups allow-forms';
+  var EMBED_SAME_ORIGIN = { gdocs: 1, gdrive: 1, figma: 1, miro: 1, loom: 1, youtube: 1, m365: 1 };
+  /** { src, sandbox, allow, host } สำหรับวาด iframe หรือ null ถ้าไม่ควรโหลด */
+  function embedFrame(src) {
+    var e = embedSrc(src);
+    if (!e.ok || !/^https:\/\//i.test(e.src)) return null;
+    var h;
+    try { h = new URL(e.src).hostname.toLowerCase(); } catch (x) { return null; }
+    var here = String((global.location && global.location.hostname) || '').toLowerCase();
+    if (h === here) return null;
+    var same = !!EMBED_SAME_ORIGIN[e.host];
+    return {
+      src: e.src, host: e.host,
+      sandbox: EMBED_SANDBOX_BASE + (same ? ' allow-same-origin' : ''),
+      allow: same ? 'fullscreen; clipboard-write; encrypted-media; picture-in-picture' : 'fullscreen'
+    };
+  }
   function projectEmbeds(pid) { var p = project(pid); return p ? (p.embeds || []) : []; }
   function addEmbed(pid, name, raw) {
     var p = project(pid);
@@ -15955,7 +16470,7 @@
 
   var X4B3 = {
     withRemote: withRemote, attImgSrc: attImgSrc, inlineBlobs: inlineBlobs, replaceInlineBlobs: replaceInlineBlobs,
-    EMBED_HOSTS: EMBED_HOSTS, EMBED_MAX: EMBED_MAX, embedSrc: embedSrc, projectEmbeds: projectEmbeds,
+    EMBED_HOSTS: EMBED_HOSTS, EMBED_MAX: EMBED_MAX, embedSrc: embedSrc, embedFrame: embedFrame, projectEmbeds: projectEmbeds,
     addEmbed: addEmbed, removeEmbed: removeEmbed, renameEmbed: renameEmbed
   };
   Object.keys(X4B3).forEach(function (k) { global.Store[k] = X4B3[k]; });
