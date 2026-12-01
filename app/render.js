@@ -1352,7 +1352,10 @@
       return S.colWidth(projectId, c.wkey, c.w || COL_W);
     })).map(function (w) { return w + 'px'; }).join(' ') + ' 46px';
 
-    var h = '<div class="tbl-wrap"><div class="tbl" style="--tpl:' + tpl + '">';
+    /* ตรวจรอบ 2 (P1) — ใส่ความกว้างรวมตรง ๆ เบราว์เซอร์จะไม่ต้องไล่วัดแถวทั้งหมดเพื่อหา max-content ทุกครั้งที่แถวหนึ่งเปลี่ยน
+     * ค่าเท่ากับผลรวมของคอลัมน์ที่ตารางใช้อยู่แล้ว หน้าตาจึงเหมือนเดิม */
+    var tblW = tpl.split(' ').reduce(function (a, w) { return a + (parseFloat(w) || 0); }, 0);
+    var h = '<div class="tbl-wrap"><div class="tbl" style="--tpl:' + tpl + ';--tblw:' + tblW + 'px">';
 
     /* ---- หัวตาราง ---- */
     h += '<div class="tbl-head">';
