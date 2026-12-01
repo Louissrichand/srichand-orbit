@@ -99,3 +99,52 @@ test('D12: ข้อมูลตั้งต้นไม่ถูกแตะ', 
   S.replaceDb(JSON.parse(before));
   eq(S.integrityReport().n, 0);
 });
+
+/* ---------- D13 การอ้างอิงค้างหลังลบ ---------- */
+test('D13: ลบโปรเจกต์ถอดออกจากหมุดทีม เป้าหมาย รายงาน ฟิลด์อ้างอิง — กู้คืนแล้วกลับมาครบ', function () {
+  var d = S.db, pid = 'p_content';
+  d.teams = d.teams || [];
+  d.teams.push({ id: 'tm_d13', name: 'ทีม', members: [{ u: 'u_me', role: 'admin' }], pins: [pid, 'p_ops'] });
+  d.goals = d.goals || [];
+  d.goals.push({ id: 'g_d13', name: 'เป้า', owner: 'u_me', members: [], rel: [pid], metric: { src: 'projects', projects: [pid] } });
+  d.reports = d.reports || [];
+  d.reports.push({ id: 'r_d13', name: 'รายงาน', scope: { k: 'projects', ids: [pid], id: null }, share: { org: true, users: [], teams: [] }, widgets: [] });
+  d.projects[0].fields.push({ id: 'f_ref', name: 'อ้างอิง', type: 'ref', options: [] });
+  var t0 = S.tasksInProject('p_launch')[0].task.id;
+  d.fieldValues.push({ taskId: t0, fieldId: 'f_ref', value: [pid] });
+  S.deleteProject(pid);
+  var tm = S.db.teams.filter(function (x) { return x.id === 'tm_d13'; })[0], g = S.db.goals.filter(function (x) { return x.id === 'g_d13'; })[0];
+  var r = S.db.reports.filter(function (x) { return x.id === 'r_d13'; })[0];
+  var fv = S.db.fieldValues.filter(function (v) { return v.taskId === t0 && v.fieldId === 'f_ref'; })[0];
+  eq(tm.pins, ['p_ops'], 'หมุดทีม');
+  eq(g.rel, [], 'goal rel');
+  eq(g.metric.projects, [], 'goal metric');
+  eq(r.scope.ids, [], 'report scope');
+  eq(fv.value, [], 'ref field');
+  var it = S.db.trash.filter(function (x) { return x.kind === 'project' && x.data.project.id === pid; })[0];
+  ok(S.restoreTrash(it.id).ok, 'กู้คืนได้');
+  eq(tm.pins.indexOf(pid) >= 0 && g.rel.indexOf(pid) >= 0 && g.metric.projects.indexOf(pid) >= 0 && r.scope.ids.indexOf(pid) >= 0, true, 'กลับมาครบ');
+  eq(S.db.fieldValues.filter(function (v) { return v.taskId === t0 && v.fieldId === 'f_ref'; })[0].value, [pid]);
+});
+
+test('D13: ลบงานถอดออกจากฟิลด์อ้างอิงของงานอื่น กู้คืนแล้วกลับมา', function () {
+  var d = S.db, ts = S.tasksInProject('p_launch'), a = ts[0].task.id, b = ts[1].task.id;
+  d.projects[0].fields.push({ id: 'f_ref2', name: 'อ้างอิง', type: 'ref', options: [] });
+  d.fieldValues.push({ taskId: a, fieldId: 'f_ref2', value: [b] });
+  S.deleteTask(b);
+  eq(S.db.fieldValues.filter(function (v) { return v.taskId === a && v.fieldId === 'f_ref2'; })[0].value, []);
+  var it = S.db.trash.filter(function (x) { return x.kind !== 'project' && x.data && x.data.tasks && x.data.tasks.some(function (t) { return t.id === b; }); })[0];
+  ok(S.restoreTrash(it.id).ok);
+  eq(S.db.fieldValues.filter(function (v) { return v.taskId === a && v.fieldId === 'f_ref2'; })[0].value, [b]);
+});
+
+test('D13: ลบเซกชันปิดอัตโนมัติที่ใช้เซกชันนั้นพร้อมบอกเหตุ และไม่พังเมื่อไม่พบโปรเจกต์', function () {
+  var p = S.project('p_launch');
+  var au = p.automations.filter(function (a) { return a.trigger && a.trigger.sec === 's_l4'; })[0];
+  ok(au && au.on, 'มีอัตโนมัติที่ใช้ s_l4');
+  ok(S.deleteSection('p_launch', 's_l4'));
+  eq(au.on, false);
+  ok(/เซกชัน/.test(au.autoOff || ''));
+  eq(S.deleteSection('p_nope', 's_x'), false);
+  eq(S.deleteSection('p_launch', 's_nope'), false);
+});

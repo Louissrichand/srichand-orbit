@@ -5296,7 +5296,55 @@
     db.stories = db.stories.filter(function (s) { return !set[s.taskId]; });
     db.fieldValues = db.fieldValues.filter(function (v) { return !set[v.taskId]; });
     db.notifications = db.notifications.filter(function (n) { return !n.taskId || !set[n.taskId]; });
+    b.links = unlinkRefs(set);      // ตรวจรอบ 2 D13 — ฟิลด์อ้างอิง/เป้าหมายที่ชี้งานพวกนี้ (กู้คืนแล้วใส่กลับ)
     return b;
+  }
+
+  /* ---------- ตรวจรอบ 2 D13 — การอ้างอิงที่ค้างหลังลบ ----------
+   * ลบงาน/โปรเจกต์แล้ว รหัสยังค้างในค่าฟิลด์อ้างอิง (ref) ของงานอื่น ในเป้าหมาย (rel / ตัวชี้วัดจากโปรเจกต์)
+   * ในหมุดของทีม (นับรวมในเพดาน 20 หมุด) และในขอบเขตของรายงาน — ถอดออกแล้วจดไว้ในห่อถังขยะ กู้คืนแล้วใส่กลับ */
+  function unlinkRefs(set) {
+    var out = { refs: [], goalRel: [], goalMetric: [], pins: [], reports: [] };
+    var refF = {};
+    db.projects.forEach(function (p) { (p.fields || []).forEach(function (f) { if (f.type === 'ref') refF[f.id] = true; }); });
+    (db.fieldLib || []).forEach(function (f) { if (f.type === 'ref') refF[f.id] = true; });
+    (db.fieldValues || []).forEach(function (v) {
+      if (!refF[v.fieldId] || set[v.taskId]) return;
+      var arr = [].concat(v.value || []);
+      var keep = arr.filter(function (x) { if (set[x]) { out.refs.push({ taskId: v.taskId, fieldId: v.fieldId, id: x }); return false; } return true; });
+      if (keep.length !== arr.length) v.value = Array.isArray(v.value) ? keep : (keep[0] || null);
+    });
+    (db.goals || []).forEach(function (g) {
+      if (Array.isArray(g.rel)) g.rel = g.rel.filter(function (x) { if (set[x]) { out.goalRel.push({ g: g.id, id: x }); return false; } return true; });
+      if (g.metric && Array.isArray(g.metric.projects)) {
+        g.metric.projects = g.metric.projects.filter(function (x) { if (set[x]) { out.goalMetric.push({ g: g.id, id: x }); return false; } return true; });
+      }
+    });
+    (db.teams || []).forEach(function (tm) {
+      if (Array.isArray(tm.pins)) tm.pins = tm.pins.filter(function (x) { if (set[x]) { out.pins.push({ t: tm.id, id: x }); return false; } return true; });
+    });
+    (db.reports || []).forEach(function (r) {
+      if (r.scope && Array.isArray(r.scope.ids)) r.scope.ids = r.scope.ids.filter(function (x) { if (set[x]) { out.reports.push({ r: r.id, id: x }); return false; } return true; });
+    });
+    return out;
+  }
+  /** ใส่การอ้างอิงที่ unlinkRefs ถอดไว้กลับ เฉพาะที่ปลายทางยังอยู่ */
+  function relinkRefs(l) {
+    if (!l) return;
+    var byId = function (list, id) { return (list || []).filter(function (x) { return x.id === id; })[0]; };
+    (l.refs || []).forEach(function (x) {
+      var v = (db.fieldValues || []).filter(function (y) { return y.taskId === x.taskId && y.fieldId === x.fieldId; })[0];
+      if (!v) { if (task(x.taskId)) db.fieldValues.push({ taskId: x.taskId, fieldId: x.fieldId, value: [x.id] }); return; }
+      var arr = [].concat(v.value || []);
+      if (arr.indexOf(x.id) < 0) { arr.push(x.id); v.value = arr; }
+    });
+    (l.goalRel || []).forEach(function (x) { var g = byId(db.goals, x.g); if (g && Array.isArray(g.rel) && g.rel.indexOf(x.id) < 0) g.rel.push(x.id); });
+    (l.goalMetric || []).forEach(function (x) {
+      var g = byId(db.goals, x.g);
+      if (g && g.metric && Array.isArray(g.metric.projects) && g.metric.projects.indexOf(x.id) < 0) g.metric.projects.push(x.id);
+    });
+    (l.pins || []).forEach(function (x) { var t = byId(db.teams, x.t); if (t && Array.isArray(t.pins) && t.pins.indexOf(x.id) < 0) t.pins.push(x.id); });
+    (l.reports || []).forEach(function (x) { var r = byId(db.reports, x.r); if (r && r.scope && Array.isArray(r.scope.ids) && r.scope.ids.indexOf(x.id) < 0) r.scope.ids.push(x.id); });
   }
 
   /** เอาของในห่อกลับเข้าข้อมูล — ข้ามส่วนที่ที่อยู่เดิมไม่มีแล้ว */
@@ -5326,6 +5374,8 @@
       var t = db.tasks.filter(function (y) { return y.id === x.taskId; })[0];
       if (t && !t.dependsOn.some(function (d) { return d.id === x.dep.id; })) t.dependsOn.push(x.dep);
     });
+    dropIndex();
+    relinkRefs(b.links);            // D13
     return back;
   }
 
@@ -5433,6 +5483,8 @@
         var f = (db.portfolios || []).filter(function (x) { return x.id === fid; })[0];
         if (f && f.projectIds.indexOf(pid) < 0) f.projectIds.push(pid);
       });
+      dropIndex();
+      relinkRefs(it.data.links);    // D13
       audit('project.restore', it.data.project.name, 'กู้คืนจากถังขยะ');
       out.projectId = pid;
     } else if (it.kind === 'comment') {
@@ -6651,8 +6703,10 @@
     var inPf = (db.portfolios || []).filter(function (f) {
       return f.projectIds.indexOf(id) >= 0;
     }).map(function (f) { return f.id; });
+    var pset = {}; pset[id] = true;
     trashPush('project', _dp.name, id, {
-      project: clone(_dp), bundle: bundle, memberships: shared, portfolios: inPf
+      project: clone(_dp), bundle: bundle, memberships: shared, portfolios: inPf,
+      links: unlinkRefs(pset)       // ตรวจรอบ 2 D13 — หมุดของทีม เป้าหมาย รายงาน ฟิลด์อ้างอิง
     });
     db.memberships = db.memberships.filter(function (m) { return m.projectId !== id; });
     db.projects = db.projects.filter(function (p) { return p.id !== id; });
@@ -6682,6 +6736,9 @@
 
   function deleteSection(projectId, sectionId) {
     var p = project(projectId);
+    /* ตรวจรอบ 2 D13 — เดิมไม่กันโปรเจกต์ที่ไม่มี (พังที่ p.sections) และไม่ตรวจสิทธิ์ */
+    if (!p || !section(projectId, sectionId)) return false;
+    if (!can('structure') || !canInProject(projectId, 'edit')) { denied('structure'); return false; }
     if (p.sections.length <= 1) return false;
     snapshot('ลบเซกชัน');
     var fallback = p.sections.filter(function (s) { return s.id !== sectionId; })[0];
@@ -6691,6 +6748,16 @@
       }
     });
     p.sections = p.sections.filter(function (s) { return s.id !== sectionId; });
+    /* D13 — อัตโนมัติที่ใช้เซกชันนี้ (ทริกเกอร์ “ย้ายเข้า/ออก” หรือการกระทำ “ย้ายไปเซกชัน”) ปิดทันทีพร้อมบอกเหตุ
+     * เดิมปล่อยให้ error ซ้ำ 5 ครั้งจนถูกปิดเองโดยเจ้าของไม่รู้สาเหตุ */
+    (p.automations || []).forEach(function (a) {
+      var tr = a.trigger || {};
+      var uses = ((tr.type === 'moved' || tr.type === 'movedout') && tr.sec === sectionId) ||
+        (a.paths || []).map(function (x) { return x.acts || []; }).concat([a.els || []]).some(function (acts) {
+          return acts.some(function (x) { return x && x.type === 'section' && x.sec === sectionId; });
+        });
+      if (uses && a.on) { a.on = false; a.autoOff = 'ปิดอัตโนมัติ: เซกชันที่ใช้ถูกลบ'; }
+    });
     commit();
     return true;
   }

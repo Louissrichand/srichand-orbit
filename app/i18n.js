@@ -3033,6 +3033,7 @@
     'ไม่พบหัวหน้าของ {who} — ใช้เจ้าของโปรเจกต์ {owner} แทน': 'No manager set for {who} — used project owner {owner} instead',
     'งานนี้ไม่มีผู้รับผิดชอบ — ใช้เจ้าของโปรเจกต์ {owner} แทนหัวหน้า': 'Task has no assignee — used project owner {owner} instead of a manager',
     'ไม่พบหัวหน้าของผู้รับผิดชอบ และโปรเจกต์ยังไม่ได้ตั้งเจ้าของ': 'No manager for the assignee and the project has no owner',
+    'ปิดอัตโนมัติ: เซกชันที่ใช้ถูกลบ': 'Auto-disabled: the section it uses was deleted',
     'ปิดอัตโนมัติ: ผิดพลาดซ้ำ 5 ครั้ง': 'Auto-disabled: failed 5 times in a row',
     'อัตโนมัติ “{a}” ถูกปิดเองเพราะผิดพลาดซ้ำ 5 ครั้ง': 'Automation “{a}” was turned off after failing 5 times in a row',
   };
