@@ -1539,16 +1539,23 @@
    */
   function guardRemote(base, remote, opts) {
     if (!remote || typeof remote !== 'object') return { doc: remote, alerts: [], changed: false };
+    opts = opts || {};
     var doc = remote;
     var detected = detectPermChanges(base, doc, opts);
+    /* รวมบันทึกผู้ดูแล/การแจ้งเตือนในเครื่องเข้าไฟล์กลาง เฉพาะเมื่อข้อมูลในเครื่องเป็นสำเนาของไฟล์องค์กรนี้
+     * (มีรุ่นตั้งต้นจากการซิงก์ มีงานค้างส่ง หรือแคชทีมเป็นของคนที่ล็อกอินอยู่ — sync.js ส่ง opts.localIsOrg มา)
+     * ข้อมูลตัวอย่าง/โหมดเครื่องเดียวที่เพิ่งเข้าโหมดทีมครั้งแรก ห้ามรวม ไม่งั้นบันทึกในเครื่องขึ้นไฟล์กลางแล้วลบไม่ได้อีก (เพิ่มอย่างเดียว) */
+    var useLocal = !!db && (opts.localIsOrg != null ? !!opts.localIsOrg : !!base);
+    var localAudit = useLocal && Array.isArray(db.audit) ? db.audit : null;
+    var localAlerts = useLocal ? (db.permAlerts || []) : [];
     var known = {};
-    (doc.permAlerts || []).concat((db && db.permAlerts) || []).forEach(function (a) { if (a && a.id) known[a.id] = true; });
+    (doc.permAlerts || []).concat(localAlerts).forEach(function (a) { if (a && a.id) known[a.id] = true; });
     var fresh = detected.filter(function (a) { return !known[a.id]; });
     var aBefore = JSON.stringify((doc.audit || []).map(function (a) { return a && a.id; }));
-    if (db && Array.isArray(db.audit)) doc.audit = auditUnion(doc.audit, db.audit);
+    if (localAudit) doc.audit = auditUnion(doc.audit, localAudit);
     var aAfter = JSON.stringify((doc.audit || []).map(function (a) { return a && a.id; }));
     var pBefore = (doc.permAlerts || []).length;
-    var merged = alertUnion(doc.permAlerts, alertUnion((db && db.permAlerts) || [], fresh));
+    var merged = alertUnion(doc.permAlerts, alertUnion(localAlerts, fresh));
     var changed = aBefore !== aAfter || fresh.length > 0 || merged.length !== pBefore;
     if (merged.length || doc.permAlerts) doc.permAlerts = merged;
     if (fresh.length) console.warn('Orbit: พบการเปลี่ยนสิทธิ์ที่ไม่มีบันทึกผู้ดูแลรองรับ', fresh.map(function (a) { return a.kind + ' ' + a.ref; }));

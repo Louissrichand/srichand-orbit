@@ -87,14 +87,22 @@
   }
 
   /* H3 — ตรวจการเปลี่ยนสิทธิ์ในไฟล์กลางเทียบกับรุ่นตั้งต้น (Store.guardRemote) ก่อนใช้
-   * ไม่มีรุ่นตั้งต้น (เปิดครั้งแรกในเครื่องนี้) = เทียบไม่ได้ ยังคืนบันทึกผู้ดูแล/รวมการแจ้งเตือนตามปกติ */
+   * ไม่มีรุ่นตั้งต้น (เปิดครั้งแรกในเครื่องนี้) = เทียบไม่ได้
+   * บันทึกผู้ดูแล/การแจ้งเตือนในเครื่องรวมเข้าไฟล์กลางเฉพาะเมื่อข้อมูลในเครื่องเป็นสำเนาของไฟล์นี้ (localIsOrgCopy) */
+  function localIsOrgCopy() {
+    if (base || readPending()) return true;
+    var me = A && A.profile ? A.profile() : null;
+    var owner = null;
+    try { owner = global.localStorage.getItem('orbit.teamCache'); } catch (e) { owner = null; }
+    return !!(me && owner && owner === me.id);
+  }
   function guard(res, normalized) {
     if (!S.guardRemote || !res || !res.db) return null;
     try {
       var remote = normalized || S.normalizeDoc(res.db);
       var rj = JSON.stringify(remote);
       var by = res.meta && res.meta.lastModifiedBy && res.meta.lastModifiedBy.user;
-      var g = S.guardRemote(baseDoc(), remote, { by: by ? (by.displayName || by.email || null) : null });
+      var g = S.guardRemote(baseDoc(), remote, { by: by ? (by.displayName || by.email || null) : null, localIsOrg: localIsOrgCopy() });
       g.remoteJson = rj;
       /* ผู้ดูแลที่เปิดอยู่เห็นทันที (รายการเต็มอยู่ที่ Store.permAlerts() สำหรับหน้าผู้ดูแล) */
       if (g.alerts.length && S.isAdmin && S.isAdmin() && global.Orbit && global.Orbit.toast) {

@@ -185,3 +185,30 @@ test('H3: คนที่เพิ่มไว้ล่วงหน้าล็�
   var al = S.detectPermChanges(base, S.normalizeDoc(S.db));
   eq(JSON.stringify(al), '[]');
 });
+
+test('H3: ซิงก์ครั้งแรกจากข้อมูลตัวอย่าง — บันทึก/การแจ้งเตือนในเครื่องไม่ขึ้นไฟล์กลาง · สำเนาองค์กรเดิมยังรวมแบบเพิ่มอย่างเดียว', function () {
+  S.db.audit.push({ id: 'a_demo_local', at: new Date().toISOString(), actorId: 'u_me', action: 'user.role', target: 'demo', ref: 'u_nan' });
+  S.db.permAlerts = [{ id: 'pa_demo_local', at: new Date().toISOString(), kind: 'user.role', ref: 'u_nan', name: 'demo', from: 'member', to: 'admin', status: 'open' }];
+  var remote = psBase();
+  remote.audit = [{ id: 'a_org_only', at: new Date().toISOString(), actorId: 'u_me', action: 'org.lang', target: 'th' }];
+  remote.permAlerts = [];
+  var ids = function (d) { return (d.audit || []).map(function (a) { return a.id; }); };
+  /* ไม่มีรุ่นตั้งต้น ไม่บอกว่าเป็นสำเนาองค์กร = รับของไฟล์กลางตามนั้น */
+  var g = S.guardRemote(null, psClone(remote));
+  eq(ids(g.doc), ['a_org_only']);
+  eq((g.doc.permAlerts || []).length, 0);
+  eq(g.changed, false);
+  var g1 = S.guardRemote(null, psClone(remote), { localIsOrg: false });
+  eq(ids(g1.doc), ['a_org_only']);
+  eq(g1.changed, false);
+  /* ตัวซิงก์บอกว่าเป็นสำเนาองค์กรนี้ (มีงานค้างส่ง/แคชเป็นของคนที่ล็อกอิน) = รวมเหมือนเดิม */
+  var g2 = S.guardRemote(null, psClone(remote), { localIsOrg: true });
+  ok(ids(g2.doc).indexOf('a_demo_local') >= 0);
+  ok(g2.doc.permAlerts.some(function (a) { return a.id === 'pa_demo_local'; }));
+  eq(g2.changed, true);
+  /* มีรุ่นตั้งต้น (ซิงก์รอบถัดไป) และ opts.localIsOrg บังคับไม่รวม */
+  var g3 = S.guardRemote(psBase(), psClone(remote));
+  ok(ids(g3.doc).indexOf('a_demo_local') >= 0, 'รอบสอง: บันทึกที่ถูกลบจากไฟล์กลางถูกคืน');
+  var g4 = S.guardRemote(psBase(), psClone(remote), { localIsOrg: false });
+  ok(ids(g4.doc).indexOf('a_demo_local') < 0);
+});

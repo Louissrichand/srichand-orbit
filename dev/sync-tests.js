@@ -693,6 +693,38 @@
     check('ordinary edit no alert', S.permAlerts({ open: true }).length === 2);
   });
 
+  /* ---------- H3 ซิงก์ครั้งแรกจากข้อมูลตัวอย่าง: บันทึกผู้ดูแล/การแจ้งเตือนในเครื่องห้ามขึ้นไฟล์กลาง · ซิงก์รอบถัดไปยังเพิ่มอย่างเดียว ---------- */
+  add('H3-first', async function () {
+    var org = orgDoc();
+    org.audit = [{ id: 'a_org_only', at: new Date().toISOString(), actorId: 'u_me', action: 'org.lang', target: 'th' }];
+    org.permAlerts = [];
+    var owner0 = null;
+    try { owner0 = global.localStorage.getItem('orbit.teamCache'); global.localStorage.removeItem('orbit.teamCache'); } catch (e) {}
+    try {
+      await fresh({ doc: org, before: function () {
+        S.db.audit = (S.db.audit || []).concat([{ id: 'a_demo_local', at: new Date().toISOString(), actorId: 'u_me', action: 'user.role', target: 'demo', ref: 'u_nan' }]);
+        S.db.permAlerts = [{ id: 'pa_demo_local', at: new Date().toISOString(), kind: 'user.role', ref: 'u_nan', name: 'demo', from: 'member', to: 'admin', status: 'open', by: null }];
+      } });
+      var ids = function (d) { return (d.audit || []).map(function (a) { return a.id; }); };
+      check('demo audit not in local copy', ids(S.db).indexOf('a_demo_local') < 0, ids(S.db).join(','));
+      check('demo audit not pushed', ids(FC.doc()).indexOf('a_demo_local') < 0, ids(FC.doc()).join(','));
+      check('demo alert not pushed', !(FC.doc().permAlerts || []).some(function (a) { return a.id === 'pa_demo_local'; }));
+      check('org audit kept', ids(S.db).indexOf('a_org_only') >= 0);
+      /* รอบถัดไป: บันทึกที่เกิดในทีมแล้วถูกลบจากไฟล์กลาง ยังถูกคืน (เพิ่มอย่างเดียว) */
+      S.setOrgLang('en'); S.setOrgLang('th');
+      await settle();
+      var mine = ids(FC.doc()).filter(function (k) { return k !== 'a_org_only'; });
+      check('team audit pushed', mine.length >= 2, mine.length);
+      FC.remoteEdit(function (d) { d.audit = (d.audit || []).filter(function (a) { return a.id === 'a_org_only'; }); });
+      await Y.pollOnce();
+      await settle();
+      var back = ids(FC.doc());
+      check('second sync restores team audit (append-only)', mine.every(function (k) { return back.indexOf(k) >= 0; }), back.join(','));
+    } finally {
+      try { if (owner0) global.localStorage.setItem('orbit.teamCache', owner0); } catch (e) {}
+    }
+  });
+
   /* ---------- adm-share: เปลี่ยนเป็นส่วนตัว (เพิ่มคนทำงาน) เชิญหลายคน และโอนงานทั้งหมด → ไฟล์กลางมีบันทึกรองรับ ไม่มีการแจ้งเตือนสิทธิ์ ---------- */
   add('share-perm', async function () {
     await fresh();
