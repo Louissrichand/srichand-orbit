@@ -61,18 +61,27 @@
         redirectUri: redirectUri(),
         navigateToLoginRequestUrl: false
       },
-      cache: { cacheLocation: 'localStorage', storeAuthStateInCookie: false }
+      /* ตรวจรอบ 2 S5 — เก็บโทเคนใน sessionStorage (อยู่แค่แท็บนี้ ปิดแท็บ/เบราว์เซอร์แล้วหาย)
+       * เดิมอยู่ใน localStorage ถ้ามี XSS หรือเว็บอื่นบน origin เดียวกัน (github.io — S8) จะอ่านโทเคนที่มีสิทธิ์ทุกไฟล์ได้นานถึง 24 ชั่วโมง
+       * ผลข้างเคียง: แท็บใหม่/เปิดเบราว์เซอร์ใหม่ต้องได้โทเคนใหม่ — ลองเงียบ ๆ ด้วย ssoSilent + loginHint ก่อน (silentSso)
+       * ไม่ได้ (เบราว์เซอร์บล็อกคุกกี้ของ Microsoft ใน iframe) จึงขึ้นหน้าเข้าสู่ระบบ กดครั้งเดียวด้วยบัญชีเดิม ไม่ต้องเลือกบัญชี */
+      cache: { cacheLocation: 'sessionStorage' },
+      system: { iframeHashTimeout: 8000 }
     });
 
     return app.initialize()
-      .then(function () { return app.handleRedirectPromise(); })
+      .then(function () { purgeLegacyCache(); return app.handleRedirectPromise(); })
       .then(function (result) {
         if (result && result.account) account = result.account;
         else {
           var all = app.getAllAccounts();
-          if (all.length) account = all[0];
+          if (all.length) account = pickAccount(all);
         }
-        if (account) app.setActiveAccount(account);
+        if (account) return account;
+        return silentSso();
+      })
+      .then(function () {
+        if (account) { app.setActiveAccount(account); rememberHint(account); }
         else purgeLocal(true);   // ไม่มีบัญชี (เพิ่งออกจากระบบ) = เก็บกวาดโทเคนที่ตกค้าง
         ready = true;
         return !!account;
@@ -84,10 +93,49 @@
       });
   }
 
+  var HINT = 'orbit.auth.hint';
+  function readHint() { try { return global.localStorage.getItem(HINT) || ''; } catch (e) { return ''; } }
+  /* จำแค่ชื่อบัญชี (อีเมล) ไม่ใช่โทเคน ไว้เป็น loginHint ของแท็บ/รอบถัดไป ออกจากระบบแล้วลบทิ้ง (purgeLocal) */
+  function rememberHint(acc) {
+    try { if (acc && acc.username) global.localStorage.setItem(HINT, acc.username); } catch (e) { /* ไม่มีที่เก็บ */ }
+  }
+  /* มีหลายบัญชีในแคชของแท็บ: เลือกบัญชีที่ตรงกับที่จำไว้ ไม่ใช่ตัวแรกเสมอ */
+  function pickAccount(all) {
+    var hint = readHint().toLowerCase();
+    var hit = hint && all.filter(function (a) { return String(a.username || '').toLowerCase() === hint; })[0];
+    return hit || all[0];
+  }
+
+  /** S5 — แท็บใหม่ไม่มีโทเคน: ขอเงียบ ๆ จาก Microsoft ด้วยบัญชีที่เคยเข้า (ไม่มี hint = ไม่ลอง ให้คนกดเข้าสู่ระบบเอง) */
+  function silentSso() {
+    var hint = readHint();
+    if (!hint || !app.ssoSilent) return Promise.resolve(null);
+    return app.ssoSilent({ scopes: SCOPES, loginHint: hint })
+      .then(function (r) { if (r && r.account) account = r.account; return account; })
+      .catch(function (e) {
+        /* ต้องโต้ตอบ / บล็อกคุกกี้ / หมดเวลา — ไม่ใช่ข้อผิดพลาด แค่ให้คนกดเข้าสู่ระบบ (signIn ใช้ hint เดิม ไม่ต้องเลือกบัญชี) */
+        console.info('Orbit: เข้าสู่ระบบแบบเงียบไม่สำเร็จ ต้องกดเข้าสู่ระบบ', e && (e.errorCode || e.message));
+        return null;
+      });
+  }
+
+  /** โทเคนรุ่นเก่าที่เคยเก็บใน localStorage (ก่อน S5) ลบทิ้งทุกครั้งที่เริ่ม */
+  function purgeLegacyCache() { clearMsal(global.localStorage); }
+  function clearMsal(store) {
+    try {
+      Object.keys(store).forEach(function (k) {
+        if (/^msal\./i.test(k) || k.indexOf('login.windows.net') >= 0 || k.indexOf('login.microsoftonline.com') >= 0) store.removeItem(k);
+      });
+    } catch (e) { /* ไม่มีที่เก็บ */ }
+  }
+
   function signIn() {
     if (!app) return Promise.reject(new Error('ยังไม่ได้ตั้งค่าการเข้าสู่ระบบ'));
     /* เคยล็อกอินในเครื่องนี้แล้ว (แค่หมดอายุ) ใช้บัญชีเดิมเลย ไม่ต้องเลือกบัญชีซ้ำ */
     if (account) return reauth();
+    /* S5 — เคยเข้าในเบราว์เซอร์นี้ (แท็บใหม่/รอบใหม่) ใช้บัญชีเดิม ไม่ต้องเลือกบัญชีซ้ำ */
+    var hint = readHint();
+    if (hint) return app.loginRedirect({ scopes: SCOPES, loginHint: hint });
     return app.loginRedirect({ scopes: SCOPES, prompt: 'select_account' });
   }
 
@@ -97,11 +145,7 @@
     try {
       if (!alsoMsal) ['orbit.drafts', 'orbit.sync.pending', 'orbit.msphoto.v1', 'orbit.auth.hint'].forEach(function (k) { global.localStorage.removeItem(k); });
       if (!alsoMsal) global.sessionStorage.removeItem('orbit.viewAs');
-      if (alsoMsal) {
-        Object.keys(global.localStorage).forEach(function (k) {
-          if (/^msal\./i.test(k) || k.indexOf('login.windows.net') >= 0 || k.indexOf('login.microsoftonline.com') >= 0) global.localStorage.removeItem(k);
-        });
-      }
+      if (alsoMsal) { clearMsal(global.localStorage); clearMsal(global.sessionStorage); }
     } catch (e) { /* ไม่มีที่เก็บ */ }
   }
 
@@ -150,7 +194,7 @@
   function reauth() {
     if (!app) return Promise.reject(new Error('ยังไม่ได้ตั้งค่าการเข้าสู่ระบบ'));
     var hint = account ? account.username : '';
-    try { if (hint) global.localStorage.setItem('orbit.auth.hint', hint); } catch (e) { /* ไม่มีที่เก็บ */ }
+    try { if (hint) global.localStorage.setItem(HINT, hint); } catch (e) { /* ไม่มีที่เก็บ */ }
     return app.loginRedirect(hint ? { scopes: SCOPES, loginHint: hint } : { scopes: SCOPES, prompt: 'select_account' });
   }
 
