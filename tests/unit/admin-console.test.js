@@ -139,3 +139,25 @@ test('fileStats: ไฟล์ที่เป็นลิงก์ไม่นั
   ok(st.linked >= 1 && st.embedded >= 1);
   eq(st.total, st.linked + st.embedded);
 });
+
+test('หัวหน้า: ผู้ชม/บุคคลภายนอก/บัญชีที่ปิดเป็นหัวหน้าไม่ได้ ทั้ง setManager และ bulkAddUsers (บอกในสรุป)', function () {
+  fresh();
+  asRole('admin');
+  var usr = function (id) { return S.db.users.filter(function (u) { return u.id === id; })[0]; };
+  usr('u_ploy').role = 'viewer';
+  usr('u_tor').role = 'guest';
+  eq(S.setManager('u_nan', 'u_ploy'), false, 'ผู้ชม');
+  eq(S.setManager('u_nan', 'u_tor'), false, 'บุคคลภายนอก');
+  usr('u_tor').role = 'member'; usr('u_tor').active = false;
+  eq(S.setManager('u_nan', 'u_tor'), false, 'บัญชีที่ปิด');
+  usr('u_tor').active = true;
+  eq(S.setManager('u_nan', 'u_tor'), true);
+  eq(S.setManager('u_nan', null), true, 'เอาหัวหน้าออกได้เสมอ');
+  var ploy = usr('u_ploy');
+  var p = S.parseBulkMembers('v@x.com, ผู้ชม, , ผู้ชม\nkid@x.com, ลูก, , , v@x.com\nkid2@x.com, ลูก2, , , ' + ploy.email, 'member');
+  var res = S.bulkAddUsers(p.rows, 'member');
+  eq(res.added.length, 3);
+  eq(res.managers, 0);
+  eq(res.managerSkipped.sort(), ['v@x.com', String(ploy.email).toLowerCase()].sort());
+  ok(S.db.users.filter(function (u) { return u.email === 'kid@x.com'; })[0].managerId == null);
+});

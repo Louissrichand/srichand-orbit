@@ -188,6 +188,7 @@
         (res.teamsCreated.length ? '<li>' + esc(L('สร้างทีมใหม่ {n} ทีม', { n: res.teamsCreated.length })) + ': <em>' + esc(res.teamsCreated.slice(0, 8).join(', ')) + '</em></li>' : '') +
         (res.managers ? '<li>' + esc(L('ตั้งหัวหน้า {n} คน', { n: res.managers })) + '</li>' : '') +
         (res.managerMissing && res.managerMissing.length ? '<li>' + esc(L('ไม่พบอีเมลหัวหน้า {n} รายการ', { n: res.managerMissing.length })) + ': <em>' + esc(res.managerMissing.slice(0, 6).join(', ')) + '</em></li>' : '') +
+        (res.managerSkipped && res.managerSkipped.length ? '<li class="warn">' + esc(L('ไม่ได้ตั้งหัวหน้า {n} รายการ — ผู้ชม บุคคลภายนอก หรือบัญชีที่ปิดเป็นหัวหน้าไม่ได้', { n: res.managerSkipped.length })) + ': <em>' + esc(res.managerSkipped.slice(0, 6).join(', ')) + '</em></li>' : '') +
         '<li>' + esc(L('ข้าม (มีอยู่แล้วหรือซ้ำ) {n} รายการ', { n: res.dup.length })) + (res.dup.length ? ': <em>' + esc(res.dup.slice(0, 8).join(', ')) + '</em>' : '') + '</li>' +
         '<li>' + esc(L('อีเมลไม่ถูกต้อง {n} รายการ', { n: res.bad.length })) + (res.bad.length ? ': <em>' + esc(res.bad.slice(0, 8).join(', ')) + '</em>' : '') + '</li></ul>' +
         '<div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + esc(L('ปิด')) + '</button></div>';

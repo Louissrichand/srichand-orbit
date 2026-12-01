@@ -93,6 +93,7 @@
     'อ่านบทบาทไม่ออก {n} บรรทัด ใช้บทบาทเริ่มต้นแทน': 'Could not read the role on {n} lines — using the default role', 'บรรทัด {l} “{t}”': 'line {l} “{t}”',
     'ข้าม (มีอยู่แล้วหรืออีเมลไม่ถูกต้อง) {n} รายการ': 'Skipped (already exists or invalid email): {n}', 'เพิ่มสมาชิก {n} คน': 'Add {n} members',
     'ตั้งหัวหน้า {n} คน': 'Manager set for {n}', 'ไม่พบอีเมลหัวหน้า {n} รายการ': 'Manager email not found: {n}',
+    'ไม่ได้ตั้งหัวหน้า {n} รายการ — ผู้ชม บุคคลภายนอก หรือบัญชีที่ปิดเป็นหัวหน้าไม่ได้': 'Manager not set for {n} — viewers, guests and deactivated accounts can’t be managers',
     // Customize
     'ปรับแต่งโปรเจกต์': 'Customize project', 'ฟิลด์': 'Fields', 'เซกชัน': 'Sections', 'กฎอัตโนมัติ': 'Rules', 'แบบฟอร์ม': 'Forms', 'เทมเพลตงาน': 'Task templates', 'การแจ้งเตือนของโปรเจกต์': 'Project notifications',
     'ดูได้อย่างเดียว — เฉพาะเจ้าของ/ผู้ดูแลโปรเจกต์ที่แก้โครงสร้างได้': 'View only — only project owners/admins can change the structure',

@@ -2430,9 +2430,7 @@
         '<span class="asg-tx"><b>' + R.esc(u ? u.name : L('ไม่มีหัวหน้า')) + '</b>' + (u && u.email ? '<em>' + R.esc(u.email) + '</em>' : '') + '</span>' +
         (on ? '<span class="asg-on">' + I('check', 14) + '</span>' : '') + '</button>';
     };
-    var people = S.orgPeople().filter(function (x) {
-      return ids.indexOf(x.id) < 0 && x.active !== false && x.role !== 'viewer' && x.role !== 'guest';
-    });
+    var people = S.orgPeople().filter(function (x) { return ids.indexOf(x.id) < 0 && S.canBeManager(x); });   // กติกาเดียวกับ Store.setManager
     var h = '<div class="asg-head"><b>' + R.esc(one ? L('หัวหน้าของ {n}', { n: one.name }) : L('หัวหน้าของ {n} คนที่เลือก', { n: ids.length })) + '</b>' +
       '<button class="asg-x" data-act="asg-close" title="' + R.esc(L('ปิด')) + '">' + I('close', 13) + '</button></div>' +
       '<div class="asg-search"><input class="pop-filter asg-q" type="search" autocomplete="off" placeholder="' + R.esc(L('ค้นหาชื่อหรืออีเมล')) +

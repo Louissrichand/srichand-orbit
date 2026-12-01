@@ -8697,9 +8697,15 @@
     return changed;
   }
 
+  /** เป็นหัวหน้าได้ไหม — กติกาเดียวกับตัวเลือกบนจอ (managerPop): ใช้งานอยู่ ไม่ใช่ผู้ชม/บุคคลภายนอก */
+  function canBeManager(m) {
+    return !!m && !m.removed && m.active !== false && m.role !== 'viewer' && m.role !== 'guest';
+  }
+
   function setManager(userId, managerId) {
     var u = user(userId), m = managerId ? user(managerId) : null;
     if (!u || !isAdmin() || (managerId && !m) || managerId === userId) return false;
+    if (m && !canBeManager(m)) return false;
     snapshot('ตั้งหัวหน้า');
     u.managerId = m ? m.id : null;
     audit('user.manager', u.name, m ? m.name : '—');
@@ -15738,7 +15744,7 @@
     accessRequestFor: accessRequestFor,
     canAnswerAccess: canAnswerAccess, answerAccess: answerAccess, accessOwner: accessOwner,
     convertToProject: convertToProject,
-    setStaleDays: setStaleDays, runStaleCheck: runStaleCheck, setManager: setManager, setUserName: setUserName, subRollup: subRollup, missingRequiredFields: missingRequiredFields, setRequiredFields: setRequiredFields, setNextMeeting: setNextMeeting, setOrgLang: setOrgLang, setOrgPrivacy: setOrgPrivacy, slipOverdue: slipOverdue, createMeetingPage: createMeetingPage, openTasksInSections: openTasksInSections, carryOpenToNext: carryOpenToNext, bulkAddToProject: bulkAddToProject, bulkMoveSection: bulkMoveSection, bulkSetField: bulkSetField,
+    setStaleDays: setStaleDays, runStaleCheck: runStaleCheck, setManager: setManager, canBeManager: canBeManager, setUserName: setUserName, subRollup: subRollup, missingRequiredFields: missingRequiredFields, setRequiredFields: setRequiredFields, setNextMeeting: setNextMeeting, setOrgLang: setOrgLang, setOrgPrivacy: setOrgPrivacy, slipOverdue: slipOverdue, createMeetingPage: createMeetingPage, openTasksInSections: openTasksInSections, carryOpenToNext: carryOpenToNext, bulkAddToProject: bulkAddToProject, bulkMoveSection: bulkMoveSection, bulkSetField: bulkSetField,
     bulkAddFollowers: bulkAddFollowers, bulkAddTag: bulkAddTag, bulkDependOn: bulkDependOn,
     bulkMerge: bulkMerge,
 
@@ -17802,7 +17808,7 @@
   /* ---------- Sprint 4c - เพิ่มสมาชิกหลายคนพร้อมกัน (อีเมลทีละบรรทัด / CSV) ----------
    * rows [{email, name, team}] -> { added:[], dup:[], bad:[] } ใช้ addUser/emailProblem ชุดเดิม ย้อนกลับได้ทีเดียว */
   function bulkAddUsers(rows, role) {
-    var out = { added: [], dup: [], bad: [], teamsCreated: [], managers: 0, managerMissing: [] };
+    var out = { added: [], dup: [], bad: [], teamsCreated: [], managers: 0, managerMissing: [], managerSkipped: [] };
     if (!isAdmin()) { denied('members'); return out; }
     var seen = {}, wantMgr = [];
     batch('เพิ่มสมาชิกหลายคน', null, function () {
@@ -17833,6 +17839,8 @@
       wantMgr.forEach(function (x) {
         var m = db.users.filter(function (y) { return String(y.email || '').trim().toLowerCase() === x.em; })[0];
         if (!m || m.id === x.u.id) { out.managerMissing.push(x.em); return; }
+        /* ผู้ชม/บุคคลภายนอก/บัญชีที่ปิด เป็นหัวหน้าไม่ได้ (เหมือน setManager) — บอกในสรุป */
+        if (!canBeManager(m)) { out.managerSkipped.push(x.em); return; }
         x.u.managerId = m.id;
         audit('user.manager', x.u.name, m.name);
         out.managers++;
