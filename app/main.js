@@ -2558,7 +2558,9 @@
     var canManage = S.canAddMembers(projectId);
     var lockedByAdmin = p.locked && !S.isAdmin();
     var canEdit = canManage && !lockedByAdmin;
-    var canTeam = canManage && S.can('structure');
+    var canTeam = S.canShareWithTeam(projectId);          // ด่านเดียวกับชั้นข้อมูล (admin ผ่านทีม = ผู้ดูแลระบบเท่านั้น)
+    var rank = { view: 1, comment: 2, edit: 3, admin: 4 };
+    var gcap = rank[S.accessGrantCap(projectId)] || 0;       // H2 — ให้ได้ไม่เกินสิทธิ์ของคนให้
     var shared = S.teamsOfProject(projectId);
 
     var h = '<div class="sh-modal"><h2>' + esc(L('แชร์ {p}', { p: p.name })) + '</h2>';
@@ -2590,23 +2592,25 @@
       });
       h += '</div></div>';
       /* ระดับที่ทุกคนที่เลือกได้ไม่เกินเพดาน — สูงกว่านั้นปิดไว้ (B) */
-      var top = 0, rank = { view: 1, comment: 2, edit: 3, admin: 4 }, capped = [];
-      sel.forEach(function (id) { top = Math.max(top, rank[S.accessCeiling(id)] || 0); });
+      var top = 0, capped = [];
+      sel.forEach(function (id) { top = Math.max(top, rank[S.accessCap(id)] || 0); });
+      if (!sel.length) top = 4;
+      top = Math.min(top, gcap);
       var lvl = (state.shareSel && state.shareSel.pid === projectId && state.shareSel.lvl) || 'edit';
-      if (sel.length && (rank[lvl] || 0) > top) lvl = S.PROJECT_ACCESS.filter(function (a) { return rank[a.id] === top; })[0].id;
-      sel.forEach(function (id) { if ((rank[S.accessCeiling(id)] || 0) < (rank[lvl] || 0)) capped.push(id); });
+      if ((rank[lvl] || 0) > top) lvl = (S.PROJECT_ACCESS.filter(function (a) { return rank[a.id] === top; })[0] || { id: 'view' }).id;
+      sel.forEach(function (id) { if ((rank[S.accessCap(id)] || 0) < (rank[lvl] || 0)) capped.push(id); });
       h += '<div class="sh-inv-row"><select id="shLevel" class="sh-level" data-act="share-level"' + d + ' aria-label="' + esc(L('ให้สิทธิ์ระดับ')) + '">';
       S.PROJECT_ACCESS.forEach(function (a) {
-        var off = sel.length && (rank[a.id] || 0) > top;
+        var off = (rank[a.id] || 0) > top, overMe = (rank[a.id] || 0) > gcap;
         h += '<option value="' + a.id + '"' + (a.id === lvl ? ' selected' : '') + (off ? ' disabled' : '') + '>' +
-          esc(L(a.label)) + (off ? ' — ' + esc(L('เกินบทบาทในองค์กร')) : '') + '</option>';
+          esc(L(a.label)) + (off ? ' — ' + esc(overMe ? L('เกินสิทธิ์ของคุณ') : L('เกินบทบาทในองค์กร')) : '') + '</option>';
       });
       h += '</select><button class="btn btn-primary" data-act="share-invite"' + d + (sel.length ? '' : ' disabled') + '>' +
         esc(L('เชิญ')) + (sel.length > 1 ? ' (' + sel.length + ')' : '') + '</button></div>';
       if (capped.length) {
         h += '<p class="sh-note">' + I('alert', 13) + ' ' + esc(L('{names} จะได้ ‘{lvl}’ ตามบทบาทในองค์กร', {
           names: capped.map(function (id) { return S.user(id).name; }).join(', '),
-          lvl: L(accessLabel(S.accessCeiling(capped[0]))) })) + '</p>';
+          lvl: L(accessLabel(S.accessCap(capped[0]))) })) + '</p>';
       }
       h += '</div>';
     }
@@ -2646,7 +2650,9 @@
       h += '<div class="pa-row"><span class="hproj-ic" style="background:' + esc(t.color) + '22">' + esc(t.icon) + '</span>' +
         '<div class="grow"><b>' + esc(t.name) + ' <span class="sh-tag">' + esc(L('ทีม')) + '</span></b><em>' +
         esc(L('{n} สมาชิก', { n: t.members.length })) + '</em></div>' +
-        (canTeam ? optSelect('team-share-set', S.PROJECT_ACCESS.map(function (a) { return [a.id, L(a.label)]; }), x.access,
+        (canTeam && S.canShareWithTeam(projectId, x.access) ? optSelect('team-share-set', S.PROJECT_ACCESS.filter(function (a) {
+            return a.id === x.access || S.canShareWithTeam(projectId, a.id);
+          }).map(function (a) { return [a.id, L(a.label)]; }), x.access,
             ' data-p="' + esc(projectId) + '" data-t="' + esc(t.id) + '" data-re="share" aria-label="' + esc(L('สิทธิ์ของทีม')) + '"') +
           '<button class="icon-btn" data-act="share-team-drop"' + d + ' data-t="' + esc(t.id) + '" title="' + esc(L('เลิกแชร์ให้ทีม')) +
           '" aria-label="' + esc(L('เลิกแชร์ให้ทีม')) + '">' + I('close', 14) + '</button>'
@@ -2693,7 +2699,7 @@
         h += '<div class="sh-inv-row"><select id="shTeam" class="sh-level">' + freeTeams.map(function (t) {
           return '<option value="' + esc(t.id) + '">' + esc(t.name) + '</option>';
         }).join('') + '</select><select id="shTeamLvl" class="sh-level" aria-label="' + esc(L('สิทธิ์ของทีม')) + '">' +
-          S.PROJECT_ACCESS.map(function (a) {
+          S.PROJECT_ACCESS.filter(function (a) { return S.canShareWithTeam(projectId, a.id); }).map(function (a) {
             return '<option value="' + a.id + '"' + (a.id === 'edit' ? ' selected' : '') + '>' + esc(L(a.label)) + '</option>';
           }).join('') + '</select><button class="btn" data-act="share-team-add"' + d + '>' + esc(L('แชร์')) + '</button></div>';
         h += '<p class="prj-note">' + esc(L('สมาชิกของทีมได้สิทธิ์ตามที่เลือก บวกเพิ่มจากสิทธิ์ที่มีอยู่แล้ว (ใช้ระดับที่สูงที่สุด) โปรเจกต์ปิดก็เห็นได้ถ้าแชร์ให้ทีม')) + '</p>';
@@ -7071,22 +7077,33 @@
       var f = inp.files[0];
       if (!f) return;
       var fr = new FileReader();
-      fr.onload = function () {
-        try {
-          S.importJSON(fr.result);
-          closeModal();
-          state.route = { type: 'home' };
-          state.openTaskId = null;
-          clearSel();
-          renderAll();
-          toast(L('กู้คืนข้อมูลสำเร็จ'));
-        } catch (e) {
-          toast(L('ไฟล์ไม่ถูกต้อง:') + ' ' + e.message);
-        }
-      };
+      fr.onload = function () { confirmRestore(fr.result, L('ไฟล์ไม่ถูกต้อง:')); };
       fr.readAsText(f);
     });
     inp.click();
+  }
+
+  /* QA-1 — กู้คืนจากไฟล์/วางข้อความ: ตรวจก่อน (ต้องยังมีผู้ดูแล คนที่กดต้องยังเป็นผู้ดูแล ข้อมูลผ่านการตรวจ)
+   * แล้วถามยืนยันพร้อมสรุปจำนวน เหมือนปุ่มล้างข้อมูล — เดิมกู้ทันทีโดยไม่ถาม */
+  function confirmRestore(text, badPrefix) {
+    var chk = S.previewImport(text);
+    if (!chk.ok) { toast(badPrefix + ' ' + chk.errors.join(' · ')); return; }
+    var sm = chk.summary;
+    var body = L('จะแทนข้อมูลทั้งหมดในระบบด้วยข้อมูลชุดนี้: ผู้ใช้ {u} คน · โปรเจกต์ {p} · งาน {t} (ตอนนี้มี {cu} · {cp} · {ct}) แนะนำให้ดาวน์โหลดสำรองของตอนนี้ไว้ก่อน',
+      { u: sm.users, p: sm.projects, t: sm.tasks, cu: sm.now.users, cp: sm.now.projects, ct: sm.now.tasks });
+    if (chk.warnings.length) body += ' — ' + L('ข้อควรระวัง:') + ' ' + chk.warnings.join(', ');
+    askConfirm(L('กู้คืนข้อมูลจากสำรองนี้?'), body, function () {
+      try {
+        S.importJSON(text);
+        state.route = { type: 'home' };
+        state.openTaskId = null;
+        clearSel();
+        renderAll();
+        toast(L('กู้คืนข้อมูลสำเร็จ'));
+      } catch (e) {
+        toast(badPrefix + ' ' + e.message);
+      }
+    }, { ok: L('แทนข้อมูลทั้งหมด') });
   }
 
   function copyText(text, okMsg) {
@@ -12798,16 +12815,19 @@
         var ah2 = '';
         /* adm-share B — ระดับที่เกินเพดานของบทบาทในองค์กรเลือกไม่ได้ (ผู้ชมได้สูงสุดดูอย่างเดียว บุคคลภายนอกสูงสุดแก้ไขได้) */
         var paRank = { view: 1, comment: 2, edit: 3, admin: 4 };
-        var paCeil = paRank[S.accessCeiling(uid2)] || 4, paU = S.user(uid2);
+        var paCeil = paRank[S.accessCap(uid2)] || 4, paU = S.user(uid2);
+        var paGrant = paRank[S.accessGrantCap(pid)] || 0;       // H2 — ให้ได้ไม่เกินสิทธิ์ของคนให้
         var paCur = (S.memberAccessInfo(pid, uid2) || {}).granted;
         S.PROJECT_ACCESS.forEach(function (a) {
-          var off = (paRank[a.id] || 0) > paCeil;
+          var overMe = (paRank[a.id] || 0) > paGrant;
+          var off = (paRank[a.id] || 0) > paCeil || overMe;
           ah2 += '<button class="role-opt' + (a.id === paCur ? ' on' : '') + '"' + (off
-            ? ' disabled title="' + R.esc(L('บทบาทในองค์กรของ {name} คือ ‘{role}’ จึงให้ระดับนี้ไม่ได้ เปลี่ยนบทบาทได้ที่ จัดการองค์กร',
+            ? ' disabled title="' + R.esc(overMe ? L('ให้สิทธิ์เกินระดับของคุณเองไม่ได้')
+              : L('บทบาทในองค์กรของ {name} คือ ‘{role}’ จึงให้ระดับนี้ไม่ได้ เปลี่ยนบทบาทได้ที่ จัดการองค์กร',
                 { name: paU ? paU.name : '', role: R.roleLabel(paU && paU.role) })) + '"'
             : ' data-act="set-access" data-id="' + R.esc(pid) + '" data-user="' + R.esc(uid2) + '" data-a="' + a.id + '"') + '>' +
             I(a.id === 'admin' ? 'shield' : a.id === 'view' ? 'search' : 'users') +
-            '<span><b>' + L(a.label) + '</b><em>' + (off ? R.esc(L('เกินบทบาทในองค์กร')) : L(a.desc)) + '</em></span></button>';
+            '<span><b>' + L(a.label) + '</b><em>' + (off ? R.esc(overMe ? L('เกินสิทธิ์ของคุณ') : L('เกินบทบาทในองค์กร')) : L(a.desc)) + '</em></span></button>';
         });
         openPop(el, ah2);
         break;
@@ -13862,6 +13882,15 @@
         closePops();
         var srU = S.user(id), srRole = el.dataset.role, srId = id;
         var srOpen = S.openTasksOf(id).length;
+        /* QA-3 — ผู้ดูแลลดสิทธิ์ตัวเอง เดิมเกิดทันทีและกลับมาเองไม่ได้ ถามก่อน */
+        if (srU && srId === S.db.currentUserId && srU.role === 'admin' && srRole !== 'admin') {
+          askConfirm(L('ลดสิทธิ์ผู้ดูแลของตัวเอง?'),
+            L('คุณจะเสียสิทธิ์ผู้ดูแลระบบทันที (จัดการสมาชิก สิทธิ์ สำรองข้อมูล) และตั้งกลับเองไม่ได้ ต้องให้ผู้ดูแลคนอื่นตั้งให้ใหม่'), function () {
+              if (!S.setRole(srId, srRole)) toast(L('ต้องมีผู้ดูแลอย่างน้อยหนึ่งคน'));
+              renderAll();
+            }, { ok: L('ลดสิทธิ์ตัวเอง') });
+          break;
+        }
         /* Sprint 1B — เปลี่ยนเป็นดูอย่างเดียวทั้งที่ยังมีงานค้าง = งานติดอยู่กับคนที่ติ๊กเสร็จไม่ได้แล้ว
          * ถามก่อน บอกจำนวนงาน และให้เลือกโอนงานไปพร้อมกันได้เลย */
         if (srU && srRole === 'viewer' && srU.role !== 'viewer' && srOpen) {
@@ -14135,17 +14164,7 @@
       case 'do-paste-import': {
         var pb = document.getElementById('pasteBox');
         if (!pb.value.trim()) { toast(L('ยังไม่ได้วางข้อมูล')); break; }
-        try {
-          S.importJSON(pb.value);
-          closeModal();
-          state.route = { type: 'home' };
-          state.openTaskId = null;
-          clearSel();
-          renderAll();
-          toast(L('กู้คืนข้อมูลสำเร็จ'));
-        } catch (err2) {
-          toast(L('ข้อมูลไม่ถูกต้อง:') + ' ' + err2.message);
-        }
+        confirmRestore(pb.value, L('ข้อมูลไม่ถูกต้อง:'));
         break;
       }
       case 'reset':

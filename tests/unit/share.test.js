@@ -189,9 +189,12 @@ test('F: applyHandover โอนทุกอย่างให้คนเดี
   eq(S.project('p_ops').automations[0].els[0].user, 'u_ploy');
   eq(S.handoverPlan('u_nan').total, 0);
   var lines = S.db.audit.slice(auditN);
-  eq(lines.length, 1);
-  eq(lines[0].action, 'user.handover');
-  eq(lines[0].detailParams.tm, 1);
+  var sum = lines.filter(function (a) { return a.action === 'user.handover'; });
+  eq(sum.length, 1, 'บรรทัดสรุปบรรทัดเดียว');
+  eq([sum[0].detailParams.tm, sum[0].ref], [1, 'u_ploy']);
+  /* การเปลี่ยนสิทธิ์แต่ละอย่างมีบันทึกพร้อม ref ให้ตัวตรวจไฟล์กลาง */
+  eq(lines.filter(function (a) { return a.action !== 'user.handover'; }).map(function (a) { return a.action + ' ' + a.ref; }).sort(),
+    ['project.owner p_content', 'team.member tm:tm_a|u_ploy']);
   S.undo();
   eq(S.task(x.task.id).assigneeId, 'u_nan');
   eq(S.project('p_ops').forms[0].assignee, 'u_nan');
@@ -205,4 +208,32 @@ test('F: เลือกโอนบางชนิดได้ · เฉพา�
   eq(S.project('p_content').owner, 'u_nan');
   asRole('member');
   eq(S.applyHandover('u_nan', 'u_ploy'), null);
+});
+
+/* ---- ไฟล์กลาง: การเปลี่ยนสิทธิ์จากงานชุดนี้มีบันทึกผู้ดูแลรองรับ เครื่องอื่นต้องไม่ขึ้นการแจ้งเตือนสิทธิ์ ---- */
+function shGuard(run) {
+  var base = S.normalizeDoc(JSON.parse(JSON.stringify(S.db)));
+  run();
+  var after = S.normalizeDoc(JSON.parse(JSON.stringify(S.db)));
+  return S.detectPermChanges(base, after).map(function (a) { return a.kind + ' ' + a.ref; });
+}
+
+test('ไฟล์กลาง: เปลี่ยนเป็นส่วนตัว (เพิ่มคนทำงานเป็นสมาชิก) ไม่ขึ้นการแจ้งเตือนสิทธิ์', function () {
+  shTasksOf('p_launch').filter(function (x) { return !x.completed; })[0].assigneeId = 'u_tor';
+  var al = shGuard(function () { ok(S.setProjectVisibility('p_launch', 'private')); });
+  ok(S.projectMembers('p_launch').some(function (m) { return m.userId === 'u_tor'; }), 'เพิ่มแล้ว');
+  eq(al, []);
+});
+
+test('ไฟล์กลาง: เชิญหลายคน และโอนงานทั้งหมด (เจ้าของ ผู้ดูแลโปรเจกต์ ผู้ดูแลทีม) ไม่ขึ้นการแจ้งเตือนสิทธิ์', function () {
+  eq(shGuard(function () { S.inviteToProject('p_launch', ['u_nan', 'u_ploy'], 'edit'); }), []);
+  shSetupHandover();
+  S.setProjectVisibility('p_content', 'private');
+  eq(shGuard(function () { ok(S.applyHandover('u_nan', 'u_tor')); }), []);
+});
+
+test('ไฟล์กลาง: ล็อกอินครั้งแรกนอกโดเมน (บุคคลภายนอก) ไม่ขึ้นการแจ้งเตือนสิทธิ์', function () {
+  S.setOrgDomains('srichand.co.th');
+  shUser('u_me').lastSeenAt = new Date().toISOString();
+  eq(shGuard(function () { eq(S.adoptIdentity({ id: 'u_dom9', name: 'Ext', email: 'x@agency.com' }).role, 'guest'); }), []);
 });
