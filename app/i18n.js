@@ -610,6 +610,7 @@
     'เข้าสู่ระบบไม่สำเร็จ': 'Sign-in failed',
     'เริ่มระบบเข้าสู่ระบบไม่สำเร็จ': 'Could not start sign-in',
     'เข้าถึงที่เก็บข้อมูลส่วนกลางไม่ได้': 'Could not reach the shared storage',
+    'โปรเจกต์ปิดซ่อนจากหน้าจอของคนอื่นเท่านั้น ข้อมูลยังอยู่ในไฟล์ข้อมูลกลางที่ทุกคนในทีมดาวน์โหลด ห้ามใส่ข้อมูลลับ (เช่น วาระประชุมผู้บริหาร โปรเจกต์ NPD) จนกว่าจะย้ายไปเซิร์ฟเวอร์ที่บังคับสิทธิ์จริง': 'A private project is only hidden from other people’s screens. Its data is still in the shared data file that everyone on the team downloads. Do not put confidential work here (e.g. executive meeting agendas, NPD projects) until Orbit moves to a server that enforces access.',
     'ซ่อมข้อมูลอัตโนมัติตอนโหลดล่าสุด {n} จุด': 'Last automatic data repair on load: {n} fixes',
     'บัญชีนี้ถูกผู้ดูแลระบบนำออกจาก Orbit แล้ว ถ้าต้องใช้งานต่อ กรุณาติดต่อผู้ดูแลระบบให้เพิ่มกลับ': 'This account was removed from Orbit by an administrator. Ask an administrator to add you back if you still need access.',
     'บัญชีนี้ไม่มีสิทธิ์เข้าถึงที่เก็บข้อมูล': 'This account cannot access the storage location',
