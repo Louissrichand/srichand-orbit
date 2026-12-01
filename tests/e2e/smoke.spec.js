@@ -77,10 +77,10 @@ test.describe('smoke', () => {
     await expect.poll(completed).toBe(false);
   });
 
-  test('สวิตช์ปิดฟีเจอร์: ปิด Gantt ใน flags แล้วขึ้น "ปิดใช้งานชั่วคราว" ส่วนอื่นใช้ได้', async ({ page }) => {
+  test('สวิตช์ปิดฟีเจอร์: ปิดพอร์ตโฟลิโอใน flags แล้วขึ้น "ปิดใช้งานชั่วคราว" ส่วนอื่นใช้ได้', async ({ page }) => {
     await page.route('**/flags.json*', (route) =>
-      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ gantt: false }) }));
-    await page.goto('/?demo=1&flags=off#/project/p_launch/gantt');
+      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ portfolios: false }) }));
+    await page.goto('/?demo=1&flags=off#/portfolios');
     await expect(page.locator('#view .err-card.off')).toContainText('ปิดใช้งานชั่วคราว');
     await page.evaluate(() => { window.location.hash = '#/project/p_launch/board'; });
     await expect(page.locator('#view .err-card')).toHaveCount(0);
