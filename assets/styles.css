@@ -6411,3 +6411,11 @@ body.sb-collapsed .sidebar:has(.sb-single) .sb-rail, body.sb-auto .sidebar:has(.
 .sb-fold.closed .sb-sec-tog svg { transform: rotate(-90deg); }
 .sb-fold.closed .sb-sec-list { display: none; }
 .sb-fold .sb-label > .sb-labelbtn, .sb-fold .sb-label > .sb-label-t { flex: 1 1 auto; min-width: 0; text-align: left; justify-content: flex-start; }
+/* UX ตรวจซ้ำ #1 — ช่องพิมพ์เริ่มเป็น <div><br></div> ไม่ใช่ว่างจริง :empty จึงไม่ติด — ถือว่าว่างด้วย แล้ววางป้ายทับบรรทัดแรก */
+.rte:has(> div:only-child > br:only-child), .rte:has(> br:only-child) { position: relative; }
+.rte:has(> div:only-child > br:only-child)::before, .rte:has(> br:only-child)::before {
+  content: attr(data-placeholder); color: var(--fg-faint); pointer-events: none;
+  position: absolute; left: 0; top: 0; right: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rte-notes:has(> div:only-child > br:only-child)::before, .rte-notes:has(> br:only-child)::before { left: 10px; top: 8px; right: 10px; }
+.rte-compose:has(> div:only-child > br:only-child)::before, .rte-compose:has(> br:only-child)::before { left: 10px; top: 7px; right: 10px; }
