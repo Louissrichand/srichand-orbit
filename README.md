@@ -1,5 +1,8 @@
 # Orbit
 
+[![CI](https://github.com/Louissrichand/srichand-orbit/actions/workflows/ci.yml/badge.svg)](https://github.com/Louissrichand/srichand-orbit/actions/workflows/ci.yml)
+
+
 ระบบจัดการงานแบบ Asana สำหรับใช้เองในทีม — HTML/CSS/JavaScript ล้วน ไม่มี build step ไม่มี dependency
 
 ## ลองใช้
@@ -398,3 +401,13 @@ Capacity planning แบบจองคน (allocation/placeholder) และ Bu
 4. แจ้งเตือนเข้า Teams เมื่อถูกมอบหมายงาน (Graph มี API ให้แล้ว)
 
 โครงสร้างตอนนี้รองรับข้อ 1–2 อยู่แล้ว เพราะการบันทึกถูกซ่อนไว้หลังสองฟังก์ชันนั้น
+
+## คุณภาพและความเสถียร
+
+- **CI** (`.github/workflows/ci.yml`) รันทุก push/PR: `node --check` ทุกไฟล์, ESLint แบบเบา, เทสต์หน่วย (`node tests/run.js`) และ smoke E2E ด้วย Playwright
+  แอปจริงยังไม่มี dependency — `package.json` มีไว้ให้เครื่องมือตรวจเท่านั้น
+- **เทสต์ในเบราว์เซอร์** (เครื่องที่ไม่มี Node): เปิด `tests/browser.html` ผ่านเว็บเซิร์ฟเวอร์ (เช่น `serve.ps1`) จะรันชุดเทสต์หน่วยชุดเดียวกัน
+- **ปิดฟีเจอร์ฉุกเฉิน**: แก้ `flags.json` ที่รากของ repo (เช่น `"gantt": false`) แล้ว commit — ผู้ใช้เปิดแอปครั้งถัดไปจะเห็น "ปิดใช้งานชั่วคราว" แทนฟีเจอร์นั้น
+  ฟีเจอร์ที่ปิดได้: `automations`, `gantt`, `portfolios`, `asanaImport`, `embeds`
+- **ข้อผิดพลาด**: ส่วนไหนวาดไม่ได้จะขึ้นกล่อง "ส่วนนี้มีปัญหา" พร้อมปุ่มลองใหม่ และจดบันทึกไว้ดู/คัดลอกได้ที่หน้า ผู้ดูแล → บันทึกข้อผิดพลาด
+- **เลขรุ่นและประวัติการเปลี่ยนแปลง**: ตั้งค่า → บัญชี → เกี่ยวกับแอป · [CHANGELOG.md](CHANGELOG.md)

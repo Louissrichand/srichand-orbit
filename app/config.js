@@ -32,6 +32,11 @@ window.OrbitConfig = {
   // ที่อยู่ไฟล์ในไลบรารีเอกสาร
   filePath: 'Orbit Project/orbit-db.json',
 
+  /* ---- สวิตช์ปิดฟีเจอร์ ----
+   * ค่าเริ่มต้น (เปิดทั้งหมด) — ไฟล์ flags.json ที่รากของเว็บ (ถ้ามี) ชนะค่าตรงนี้
+   * ปิดฟีเจอร์ที่พังได้ทันทีโดยแก้ flags.json บรรทัดเดียว ไม่ต้องแก้โค้ด */
+  flags: { automations: true, gantt: true, portfolios: true, asanaImport: true, embeds: true },
+
   /* ---- พฤติกรรมการซิงก์ ---- */
 
   // หน่วงก่อนส่งขึ้น หลังหยุดแก้ (มิลลิวินาที)

@@ -19,3 +19,9 @@ orbit-login-steps.jpg
 # แพ็กเกจของ API — ติดตั้งตอน build บน GitHub Actions
 api/node_modules/
 api/local.settings.json
+
+# เครื่องมือทดสอบ (devDependencies เท่านั้น — แอปไม่มี dependency)
+node_modules/
+test-results/
+playwright-report/
+package-lock.json
