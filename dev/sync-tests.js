@@ -537,10 +537,14 @@
     try { await S.restoreBackup(0); } catch (e) { rej++; }
     check('member cannot list/restore', rej === 2);
     meU.role = 'admin';
-    // ออกจากระบบล้างสำรอง
+    // ออกจากระบบล้างสำรอง — หยุดซิงก์ก่อนเหมือนตอนออกจากระบบจริง และรอการเขียนสำรองของการส่งครั้งก่อน (IndexedDB) ให้จบ
+    // เดิมการเขียนที่ค้างจบหลัง wipeLocal แล้วสร้างรายการสำรองกลับมา ผ่านบ้างไม่ผ่านบ้าง
+    Y.stop();
+    await wait(300);
     S.wipeLocal();
-    await wait(50);
-    var raw = await S.kv.get('backups');
+    var raw = null;
+    /* IndexedDB ลบช้าในรอบแรกของหน้า (เดิมรอ 50ms ตายตัว ผ่านบ้างไม่ผ่านบ้าง) — รอจนว่าง ไม่เกิน 2 วินาที */
+    for (var bw = 0; bw < 40; bw++) { await wait(50); raw = await S.kv.get('backups'); if (!raw || !raw.length) break; }
     check('sign-out wipes backups', !raw || !raw.length);
   });
 
