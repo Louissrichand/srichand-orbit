@@ -126,7 +126,13 @@
   }
 
   var ME = { id: 'u_me', name: 'ฉัน', email: 'you@example.com', oid: 'me' };
+  var saved = null;          // ของจริงก่อนเปลี่ยนเป็นตัวปลอม — คืนตอนจบชุด (uninstall)
+  var CFG_KEYS = ['pushDelayMs', 'retryBaseMs', 'retryMaxWaitMs', 'pollMs', 'uploadSessionBytes', 'uploadChunkBytes'];
   function install() {
+    if (!saved) {
+      saved = { fetch: global.fetch, token: A.token, profile: A.profile, cfg: {} };
+      CFG_KEYS.forEach(function (k) { saved.cfg[k] = { has: Object.prototype.hasOwnProperty.call(cfg, k), v: cfg[k] }; });
+    }
     global.fetch = fakeFetch;
     A.token = function () { return Promise.resolve('fake-token'); };
     A.profile = function () { return ME; };
@@ -790,6 +796,20 @@
     } finally { cfg.uploadSessionBytes = 0; cfg.uploadChunkBytes = 0; }
   });
 
+  /** คืนของจริงทั้งหมด (fetch, OrbitAuth.token/profile, ค่าตั้งเวลา) แล้วล้างข้อมูลกลับเป็นตัวอย่าง
+   *  เดิมจบชุดแล้ว OrbitAuth.profile() ปลอมยังค้าง และ u_me ยังมี authBy: microsoft จากไฟล์กลางจำลอง */
+  function uninstall() {
+    Y.stop(true);
+    if (saved) {
+      global.fetch = saved.fetch;
+      A.token = saved.token;
+      A.profile = saved.profile;
+      CFG_KEYS.forEach(function (k) { if (saved.cfg[k].has) cfg[k] = saved.cfg[k].v; else delete cfg[k]; });
+      saved = null;
+    }
+    S.wipeLocal();
+  }
+
   async function run(ids) {
     results.length = 0;
     ids = ids || order;
@@ -798,10 +818,10 @@
       try { await tests[cur](); }
       catch (e) { check('threw', false, String(e && e.stack || e)); }
     }
-    Y.stop();
+    uninstall();
     var fails = results.filter(function (r) { return !r.pass; });
     return { total: results.length, failed: fails.length, fails: fails };
   }
 
-  global.SyncTests = { run: run, results: results, FC: FC, install: install, fresh: fresh, settle: settle, wait: wait, add: add, check: check };
+  global.SyncTests = { run: run, results: results, FC: FC, install: install, uninstall: uninstall, fresh: fresh, settle: settle, wait: wait, add: add, check: check };
 })(window);
