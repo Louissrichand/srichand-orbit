@@ -69,10 +69,10 @@
       system: { iframeHashTimeout: 8000 }
     });
 
+    var multi = false;   // หลายบัญชีในแคชและเลือกไม่ได้ = ไม่เดา ไม่ล้าง ไม่ลองเข้าแบบเงียบ
     return app.initialize()
       .then(function () { purgeLegacyCache(); return app.handleRedirectPromise(); })
       .then(function (result) {
-        var multi = false;
         if (result && result.account) account = result.account;
         else {
           /* ตรวจรอบ 2 (P5) — เดิมหยิบ getAllAccounts()[0] ซึ่งเป็นบัญชีไหนก็ได้ที่ค้างในแคช (เครื่องใช้ร่วมกันแล้วเข้าผิดคน)
