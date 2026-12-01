@@ -73,10 +73,50 @@
   /** ใช้ไฟล์กลางที่โหลดมาแทนข้อมูลในเครื่อง แล้วจำรุ่นนั้นไว้เป็นฐาน คืน false ถ้าไฟล์มาจากแอปรุ่นใหม่กว่า */
   function applyRemote(res) {
     if (tooNew(res.db)) { markOutdated(); return false; }
-    S.replaceDb(res.db);
+    var g = guard(res);
+    S.replaceDb(g ? g.doc : res.db);
     C.useETag(res.meta && res.meta.eTag);
-    setBase(S.snapshotJSON(), res.meta && res.meta.eTag);
+    if (g && g.changed) {
+      /* H3 — คืนบันทึกผู้ดูแลที่ไฟล์กลางลบทิ้ง/จดการแจ้งเตือนสิทธิ์: ฐานคือไฟล์ที่รับมาจริง แล้วส่งของเราขึ้นไป */
+      setBase(g.remoteJson, res.meta && res.meta.eTag);
+      schedulePush();
+    } else {
+      setBase(S.snapshotJSON(), res.meta && res.meta.eTag);
+    }
     return true;
+  }
+
+  /* H3 — ตรวจการเปลี่ยนสิทธิ์ในไฟล์กลางเทียบกับรุ่นตั้งต้น (Store.guardRemote) ก่อนใช้
+   * ไม่มีรุ่นตั้งต้น (เปิดครั้งแรกในเครื่องนี้) = เทียบไม่ได้
+   * บันทึกผู้ดูแล/การแจ้งเตือนในเครื่องรวมเข้าไฟล์กลางเฉพาะเมื่อข้อมูลในเครื่องเป็นสำเนาของไฟล์นี้ (localIsOrgCopy) */
+  function localIsOrgCopy() {
+    if (base || readPending()) return true;
+    var me = A && A.profile ? A.profile() : null;
+    var owner = null;
+    try { owner = global.localStorage.getItem('orbit.teamCache'); } catch (e) { owner = null; }
+    return !!(me && owner && owner === me.id);
+  }
+  function guard(res, normalized) {
+    if (!S.guardRemote || !res || !res.db) return null;
+    try {
+      var remote = normalized || S.normalizeDoc(res.db);
+      var rj = JSON.stringify(remote);
+      var by = res.meta && res.meta.lastModifiedBy && res.meta.lastModifiedBy.user;
+      var g = S.guardRemote(baseDoc(), remote, { by: by ? (by.displayName || by.email || null) : null, localIsOrg: localIsOrgCopy() });
+      g.remoteJson = rj;
+      /* ผู้ดูแลที่เปิดอยู่เห็นทันที (รายการเต็มอยู่ที่ Store.permAlerts() ในแท็บสิทธิ์และความปลอดภัย) */
+      if (g.alerts.length && S.isAdmin && S.isAdmin() && global.Orbit && global.Orbit.toast) {
+        var L = global.I18N ? global.I18N.t : function (s) { return s; };
+        var n = g.alerts.length;
+        setTimeout(function () {
+          global.Orbit.toast(L('พบการเปลี่ยนสิทธิ์ในไฟล์กลางที่ไม่มีบันทึกผู้ดูแลรองรับ {n} รายการ — ตรวจและย้อนกลับได้ที่ จัดการองค์กร → สิทธิ์และความปลอดภัย', { n: n }));
+        }, 0);
+      }
+      return g;
+    } catch (e) {
+      console.error('Orbit: ตรวจการเปลี่ยนสิทธิ์ไม่สำเร็จ', e);
+      return null;
+    }
   }
 
   /* ฐานของการรวมเก็บใน IndexedDB ด้วย รีโหลดกลางคัน (เช่นเข้าสู่ระบบหมดอายุ) แล้วยังรวมแบบสามทางได้
@@ -92,6 +132,9 @@
     var remote = S.normalizeDoc(res.db);
     var rj = JSON.stringify(remote);
     var at = res.meta && Date.parse(res.meta.lastModifiedDateTime);
+    var g = guard(res, JSON.parse(rj));                  // H3 — ตรวจก่อนรวม (ใช้ฐานเดียวกับการรวม)
+    if (g) remote = g.doc;
+    if (g && g.changed && !pushing) schedulePush();
     var merged = S.mergeDocs(baseDoc(), JSON.parse(S.snapshotJSON()), remote,
       { mineAt: S.lastEditAt ? S.lastEditAt() : 0, theirsAt: at || 0 });
     S.replaceDb(merged);
@@ -163,6 +206,8 @@
             mergeRemote(res);
             return null;
           }
+          /* H3 — ฐานที่จำไว้จากรอบก่อน (IndexedDB) ใช้เทียบหาการเปลี่ยนสิทธิ์ที่เกิดระหว่างที่เครื่องนี้ไม่ได้เปิด */
+          if (!base && saved && saved.json) base = saved.json;
           applyRemote(res);
           return null;
         }

@@ -9,6 +9,95 @@
   'use strict';
 
   var EN = {
+    // จัดการองค์กร — การแจ้งเตือนเรื่องสิทธิ์
+    'ข้ามรายการที่ว่างหรือเสีย {n} รายการ': 'skipping {n} empty or invalid item(s)',
+    'การเปลี่ยนสิทธิ์': 'Permission changes', 'ข้อมูลตัวอย่าง': 'Sample data', 'ผู้ใช้ที่ไม่อยู่ในรายชื่อ': 'a user no longer in the list',
+    'เลิกแชร์': 'not shared', 'ทุกคนที่แก้โครงสร้างได้': 'Everyone who can edit project structure',
+    'ย้อนการเปลี่ยนสิทธิ์แล้ว': 'Permission change reverted', 'รับทราบแล้ว': 'Acknowledged',
+    'ย้อนรายการนี้ไม่ได้ (ข้อมูลเปลี่ยนไปแล้ว) กด “ไม่ต้องทำอะไร” ถ้าตรวจแล้ว': 'This one cannot be reverted (the data has changed since). Use “No action needed” once checked',
+    'ได้เปลี่ยนเจ้าของโปรเจกต์': 'changed the project owner of', 'ได้เปลี่ยนบทบาทในทีม': 'changed a team role in', 'ได้ตอบคำขอเข้าทีม': 'answered a join request for',
+    'ถูกตั้งเป็นผู้ดูแลระบบอัตโนมัติ (กู้ระบบ)': 'was made admin automatically (recovery)', 'ได้ย้อนการเปลี่ยนสิทธิ์ของ': 'reverted a permission change for',
+    'ได้รับทราบการเปลี่ยนสิทธิ์ของ': 'acknowledged a permission change for',
+    '{name}: บทบาทในองค์กรถูกเปลี่ยนจาก {from} เป็น {to}': '{name}: organization role changed from {from} to {to}',
+    '{name}: บัญชีถูก{to}': '{name}: account {to}', 'มีคนถูกเพิ่มเข้าองค์กร: {name}': 'Someone was added to the organization: {name}',
+    '{name} ที่เคยถูกลบ กลับเข้ามาในองค์กร': '{name}, who had been removed, is back in the organization', '{name} ถูกลบออกจากองค์กร': '{name} was removed from the organization',
+    '{name} ถูกเอาออกจากรายชื่อคนที่ถูกลบ (ล็อกอินกลับเข้ามาได้อีก)': '{name} was taken off the removed list (can sign in again)',
+    'ได้สิทธิ์ในโปรเจกต์: {name} ({to})': 'Got project access: {name} ({to})', 'สิทธิ์ในโปรเจกต์เปลี่ยน: {name} จาก {from} เป็น {to}': 'Project access changed: {name} from {from} to {to}',
+    'ถูกถอดสิทธิ์ในโปรเจกต์: {name} (เดิม {from})': 'Project access removed: {name} (was {from})', 'เจ้าของโปรเจกต์ {name} เปลี่ยนจาก {from} เป็น {to}': 'Owner of {name} changed from {from} to {to}',
+    'โปรเจกต์ {name} ถูก{to}': 'Project {name} was {to}', 'การมองเห็นโปรเจกต์ {name} เปลี่ยนจาก {from} เป็น {to}': 'Visibility of {name} changed from {from} to {to}',
+    'การแชร์โปรเจกต์ให้ทีมเปลี่ยน: {name} ({from} → {to})': 'Team sharing changed: {name} ({from} → {to})', 'ถูกเพิ่มเข้าทีม: {name} ({to})': 'Added to a team: {name} ({to})',
+    'ถูกถอดออกจากทีม: {name}': 'Removed from a team: {name}', 'บทบาทในทีมเปลี่ยน: {name} จาก {from} เป็น {to}': 'Team role changed: {name} from {from} to {to}',
+    'บันทึกการทำงาน {name} รายการถูกลบจากไฟล์กลาง (Orbit คืนให้แล้ว)': '{name} audit entries were deleted from the shared file (Orbit restored them)',
+    '{name} ถูกตั้งเป็นผู้ดูแลระบบอัตโนมัติ เพราะในข้อมูลไม่มีผู้ดูแลที่ใช้งานอยู่': '{name} was made admin automatically because the data had no active admin',
+    'การเปิด/ปิดบัญชี': 'account activation', 'การเพิ่มคน': 'adding a person', 'การเพิ่มคนที่เคยถูกลบกลับ': 're-adding a removed person', 'การลบคน': 'removing a person',
+    'รายชื่อคนที่ถูกลบ': 'removed list', 'การเพิ่มสิทธิ์ในโปรเจกต์': 'project access added', 'การเปลี่ยนสิทธิ์ในโปรเจกต์': 'project access changed',
+    'การถอดสิทธิ์ในโปรเจกต์': 'project access removed', 'การล็อกโปรเจกต์': 'project lock', 'การมองเห็นโปรเจกต์': 'project visibility',
+    'การแชร์โปรเจกต์ให้ทีม': 'team sharing', 'การเพิ่มเข้าทีม': 'added to team', 'การถอดออกจากทีม': 'removed from team', 'บทบาทในทีม': 'team role',
+    'บันทึกการทำงานที่ถูกลบ': 'deleted audit entries', 'การกู้ผู้ดูแลระบบ': 'admin recovery', 'เปิดใช้งาน': 'activated', 'ล็อก': 'locked',
+    'การเปลี่ยนสิทธิ์: {name}': 'Permission change: {name}',
+    'การเปลี่ยนสิทธิ์ที่มาจากไฟล์กลางโดยไม่มีผู้ดูแลเป็นคนทำ ตรวจแล้วกดย้อนกลับได้': 'Permission changes that arrived in the shared file without an admin making them. Check them and revert if needed',
+    'ไม่มีการแจ้งเตือนที่ต้องตรวจ': 'Nothing to review', 'มากับไฟล์ที่ส่งโดย {w}': 'came with the file saved by {w}', 'ไม่ต้องทำอะไร': 'No action needed',
+    'ตรวจแล้ว {n} รายการ (ดูได้ในบันทึกการทำงาน)': '{n} already reviewed (see the audit log)',
+    // จัดการองค์กร (Admin console)
+    'ดูได้อย่างเดียว': 'Can view', 'การเข้าระบบและการสร้าง': 'Sign-in and creation',
+    'จัดการองค์กร': 'Admin console', 'จัดการใน จัดการองค์กร': 'Manage in Admin console',
+    'สิทธิ์และความปลอดภัย': 'Permissions & security', 'ใช้งาน': 'Active', 'ผู้ชม': 'Viewer',
+    'จัดการสมาชิก ทีม และเห็นทุกโปรเจกต์ รวมโปรเจกต์ส่วนตัว': 'Manages members and teams, and sees every project including private ones',
+    'สร้างโปรเจกต์ได้ ทำงานได้ตามสิทธิ์ที่ได้ในแต่ละโปรเจกต์': 'Can create projects; works within the access given in each project',
+    'เห็นเฉพาะโปรเจกต์ที่ถูกเชิญ สร้างโปรเจกต์ไม่ได้': 'Sees only projects they are invited to; cannot create projects',
+    'เปิดดูโปรเจกต์ที่เข้าถึงได้ แก้และแสดงความเห็นไม่ได้ แม้ถูกเชิญด้วยสิทธิ์แก้ไข': 'Can open projects they can access; cannot edit or comment, even if invited with edit access',
+    'ได้ตั้งหัวหน้าของ': 'set the manager of', 'ได้แก้ชื่อที่แสดงเป็น': 'changed the display name to', 'ได้กู้คืนข้อมูลจากสำรองอัตโนมัติ': 'restored data from an automatic backup',
+    'เฉพาะผู้ดูแลระบบ': 'Admins only',
+    'สมาชิก ({n})': 'Members ({n})', 'ทีม ({n})': 'Teams ({n})', 'บันทึกการทำงาน ({n})': 'Audit log ({n})', 'คนที่ถูกลบ ({n})': 'Removed people ({n})',
+    'การเพิ่มหรือลบที่นี่ไม่ได้ให้หรือถอนสิทธิ์เข้าถึงข้อมูล ต้องทำบนไซต์ SharePoint คู่กันเสมอ': 'Adding or removing people here does not grant or revoke data access — always do the same on the SharePoint site',
+    'Orbit บังคับสิทธิ์จริงไม่ได้ ถ้าต้องการให้ใครแก้ไม่ได้จริง ต้องตั้งสิทธิ์บน SharePoint ด้วย': 'Orbit cannot enforce access by itself — to truly stop someone editing, set their SharePoint access too',
+    'อ่านวิธี': 'How to', 'ทุกบทบาท': 'All roles', 'ส่งออกรายชื่อ CSV': 'Export members CSV', 'ทำกับคนที่เลือก': 'Actions for selected people',
+    'เลือก {n} คน': '{n} selected', 'เพิ่มเข้าทีม': 'Add to team', 'เลือกทั้งหมด': 'Select all', 'ไม่พบสมาชิกที่ตรงกับตัวกรอง': 'No members match these filters',
+    'เลือก {n}': 'Select {n}', 'บทบาทของ {n}: {r}': 'Role of {n}: {r}', 'ตัวเลือกของ {n}': 'Options for {n}',
+    'ลบเมื่อ {d} โดย {w}': 'Removed {d} by {w}', 'เพิ่มกลับ': 'Add back', 'ได้': 'Yes', 'ไม่ได้': 'No',
+    'แต่ละบทบาททำอะไรได้บ้าง': 'What each role can do',
+    'สิทธิ์มี 2 ชั้น: บทบาทในองค์กรคือเพดาน สิทธิ์ในโปรเจกต์กำหนดว่าทำอะไรได้ในโปรเจกต์นั้น แต่จะไม่เกินเพดาน': 'Access has 2 layers: the organization role is the ceiling; project access decides what someone can do in that project, but never above the ceiling',
+    'ทำอะไรได้': 'Can', 'ดูงาน': 'View tasks', 'แก้งาน': 'Edit tasks',
+    '* บุคคลภายนอกเห็นเฉพาะโปรเจกต์ที่ถูกเชิญ · ✓ ทำได้เมื่อสิทธิ์ในโปรเจกต์นั้นอนุญาตด้วย (ผู้ดูแลโปรเจกต์ / แก้ไขได้ / แสดงความเห็นได้ / ดูได้อย่างเดียว)': '* Guests see only projects they are invited to · ✓ applies when the project access allows it too (Project admin / Can edit / Can comment / Can view)',
+    'ค่าเริ่มต้นขององค์กร': 'Organization defaults', 'ใช้กับคนที่ยังไม่เคยเลือกภาษาเอง': 'Used for people who have not picked a language',
+    'คนสร้างเปลี่ยนได้ตอนสร้างโปรเจกต์': 'The creator can change it when creating a project',
+    'ให้เฉพาะผู้ดูแลระบบปรับแต่ง/แชร์พอร์ตโฟลิโอ': 'Only admins can customize/share portfolios',
+    'เมื่อเปิด เฉพาะผู้ดูแลระบบที่เปลี่ยนฟิลด์ คอลัมน์ การแชร์ สมาชิก และเก็บพอร์ตได้ คนอื่นยังดูและโพสต์อัปเดตสถานะได้': 'When on, only admins can change fields, columns, sharing, members and archive portfolios. Others can still view and post status updates',
+    'เปิดไซต์ SharePoint ของทีม → ตั้งค่า (รูปเฟือง) → สิทธิ์ของไซต์': 'Open the team SharePoint site → Settings (gear) → Site permissions',
+    'เพิ่มหรือแก้คนนั้นให้เป็น “อ่าน” (Read) แทน “แก้ไข” (Edit)': 'Add or change that person to “Read” instead of “Edit”',
+    'ใน Orbit ตั้งบทบาทของเขาเป็น “ผู้ชม” ให้หน้าจอตรงกัน': 'In Orbit, set their role to “Viewer” so the screens match',
+    'การเพิ่มหรือลบสมาชิกใน Orbit ไม่ได้ให้หรือถอนสิทธิ์บน SharePoint ต้องทำคู่กันเสมอ': 'Adding or removing members in Orbit does not change SharePoint access — always do both',
+    'การแจ้งเตือนเรื่องสิทธิ์ ({n})': 'Permission alerts ({n})', 'ยังไม่มีการแจ้งเตือนเรื่องสิทธิ์': 'No permission alerts yet', 'ย้อนการเปลี่ยนแปลง': 'Revert', 'ย้อนการเปลี่ยนแปลงแล้ว': 'Change reverted',
+    'ในไฟล์ข้อมูล': 'In the data file', '{p} โปรเจกต์ · {t} งาน · {u} สมาชิก': '{p} projects · {t} tasks · {u} members', 'ไฟล์แนบในงาน': 'Task attachments',
+    '{n} ไฟล์ — ฝังในไฟล์ข้อมูล {e} ไฟล์ ({s}) · เป็นลิงก์/บนไดรฟ์ {l} ไฟล์': '{n} files — {e} embedded in the data file ({s}) · {l} links/on the drive',
+    '{n} ไฟล์ — เป็นลิงก์/บนไดรฟ์ทั้งหมด ไม่มีไฟล์ฝังในไฟล์ข้อมูล': '{n} files — all links/on the drive, none embedded in the data file',
+    'เบราว์เซอร์นี้ไม่อนุญาตให้เก็บข้อมูล ข้อมูลจะหายเมื่อรีเฟรชหน้า กด “ดาวน์โหลดสำรอง” ก่อนปิดหน้า': 'This browser does not allow storage — data is lost on refresh. Use “Download backup” before closing',
+    'กู้คืนและล้างข้อมูล': 'Restore and reset', 'กู้คืนจะแทนที่ข้อมูลปัจจุบันทั้งหมด ดาวน์โหลดสำรองไว้ก่อนทุกครั้ง': 'Restoring replaces all current data — always download a backup first',
+    'ไปที่ จัดการองค์กร → ข้อมูลและสำรอง': 'Go to Admin console → Data & backup',
+    'ค่าเริ่มต้นขององค์กร (ภาษา ความเป็นส่วนตัวของโปรเจกต์ใหม่) อยู่ที่ จัดการองค์กร → สิทธิ์และความปลอดภัย': 'Organization defaults (language, new-project privacy) are in Admin console → Permissions & security',
+    'หัวหน้าของ {n} คนที่เลือก': 'Manager of {n} selected people', 'หัวหน้า (ไม่บังคับ)': 'Manager (optional)', 'ทีม (ไม่บังคับ)': 'Team (optional)', '— ไม่ระบุ —': '— None —',
+    'ลบ {name} ออกจากองค์กร': 'Remove {name} from the organization',
+    'งานที่ยังไม่เสร็จ {n} งานจะโอนให้คนที่เลือกด้านล่าง ชื่อจะหายจากรายชื่อสมาชิก ทีม และโปรเจกต์ทั้งหมด': '{n} open tasks will be handed to the person below. Their name is removed from members, teams and all projects',
+    'ไม่มีงานที่ยังไม่เสร็จ ชื่อจะหายจากรายชื่อสมาชิก ทีม และโปรเจกต์ทั้งหมด': 'No open tasks. Their name is removed from members, teams and all projects',
+    'ถ้าแค่พักงานหรือลาออก แนะนำ ‘ปิดบัญชี’ แทน ประวัติและชื่อในความเห็นจะยังอยู่': 'If they are on leave or have left, ‘Deactivate’ is better — their history and names in comments stay',
+    'ปิดบัญชีแทน': 'Deactivate instead', 'ปิดบัญชี': 'Deactivate', 'โอนงานแล้วลบออก': 'Hand over and remove', 'ลบออกจากองค์กร': 'Remove from organization',
+    'มีงานที่ยังไม่เสร็จอยู่ {n} งาน บทบาทผู้ชมติ๊กเสร็จหรือแก้งานของตัวเองไม่ได้ งานจะค้างอยู่กับเขา': '{n} open tasks. Viewers cannot complete or edit their own tasks, so these would be stuck with them',
+    'ใส่อีเมลก่อน': 'Enter an email first', 'ลบ “{name}” ออกจากองค์กรแล้ว': 'Removed “{name}” from the organization',
+    'โอนงาน {n} งาน': 'handed over {n} tasks', 'งาน {n} งานไม่มีผู้รับผิดชอบ': '{n} tasks are unassigned',
+    'ตั้งหัวหน้าให้ {n} คนแล้ว': 'Manager set for {n} people', 'เปลี่ยนบทบาท {n} คนเป็น {r}': 'Changed {n} people to {r}', 'ข้ามบัญชีของคุณเอง': 'skipped your own account',
+    'เพิ่ม {n} คนเข้าทีม {t} แล้ว': 'Added {n} people to {t}', 'ส่งออกรายชื่อสมาชิกเป็น CSV': 'Exported the member list as CSV',
+    'เพิ่มกลับไม่ได้ อีเมลนี้อาจมีอยู่แล้วในรายชื่อ': 'Could not add back — this email may already be in the list',
+    'เพิ่ม “{name}” กลับเข้าองค์กรแล้ว (บทบาทสมาชิก)': 'Added “{name}” back to the organization (Member)',
+    'เปลี่ยน “{name}” เป็นผู้ชม?': 'Change “{name}” to Viewer?',
+    '{name} มีงานที่ยังไม่เสร็จ {n} งาน บทบาทผู้ชมติ๊กเสร็จหรือแก้งานเหล่านี้ไม่ได้อีก': '{name} has {n} open tasks. Viewers can no longer complete or edit them',
+    'รูปแบบ: อีเมล, ชื่อ, ทีม, บทบาท, อีเมลหัวหน้า — บทบาทและหัวหน้าไม่บังคับ บทบาทพิมพ์ไทยหรืออังกฤษได้ (เช่น สมาชิก / member)': 'Format: email, name, team, role, manager email — role and manager are optional; role can be Thai or English (e.g. สมาชิก / member)',
+    'หรืออัปโหลดไฟล์ CSV (คอลัมน์เดียวกัน)': 'Or upload a CSV file (same columns)', 'บทบาทเริ่มต้น (ใช้กับบรรทัดที่ไม่ได้ระบุบทบาท)': 'Default role (for lines without a role)',
+    'ตรวจก่อนเพิ่ม': 'Review', 'ตรวจก่อนเพิ่มสมาชิก': 'Review before adding', 'จะเพิ่ม {n} คน': 'Will add {n} people', 'จะสร้างทีมใหม่: {t}': 'Will create new teams: {t}',
+    'อ่านบทบาทไม่ออก {n} บรรทัด ใช้บทบาทเริ่มต้นแทน': 'Could not read the role on {n} lines — using the default role', 'บรรทัด {l} “{t}”': 'line {l} “{t}”',
+    'ข้าม (มีอยู่แล้วหรืออีเมลไม่ถูกต้อง) {n} รายการ': 'Skipped (already exists or invalid email): {n}',
+    'ข้าม (มีอยู่แล้ว ซ้ำในรายการ หรืออีเมลไม่ถูกต้อง) {n} รายการ': 'Skipped (already exists, duplicate in the list, or invalid email): {n}', 'เพิ่มสมาชิก {n} คน': 'Add {n} members',
+    'ตั้งหัวหน้า {n} คน': 'Manager set for {n}', 'ไม่พบอีเมลหัวหน้า {n} รายการ': 'Manager email not found: {n}',
+    'ไม่ได้ตั้งหัวหน้า {n} รายการ — ผู้ชม บุคคลภายนอก หรือบัญชีที่ปิดเป็นหัวหน้าไม่ได้': 'Manager not set for {n} — viewers, guests and deactivated accounts can’t be managers',
     // Customize
     'ปรับแต่งโปรเจกต์': 'Customize project', 'ฟิลด์': 'Fields', 'เซกชัน': 'Sections', 'กฎอัตโนมัติ': 'Rules', 'แบบฟอร์ม': 'Forms', 'เทมเพลตงาน': 'Task templates', 'การแจ้งเตือนของโปรเจกต์': 'Project notifications',
     'ดูได้อย่างเดียว — เฉพาะเจ้าของ/ผู้ดูแลโปรเจกต์ที่แก้โครงสร้างได้': 'View only — only project owners/admins can change the structure',
@@ -442,7 +531,7 @@
     'ไฟล์ไม่ถูกรูปแบบ': 'Unrecognised file format',
     'ล้างข้อมูลทั้งหมดและเริ่มใหม่?\nแนะนำให้ดาวน์โหลดสำรองก่อน':
       'Erase everything and start over?\nDownload a backup first.',
-    'ดาวน์โหลดไฟล์สำรองแล้ว': 'Backup downloaded',
+    'ดาวน์โหลดไฟล์สำรองแล้ว': 'Backup downloaded', 'ดาวน์โหลดบันทึกการทำงาน (CSV) แล้ว': 'Audit log downloaded (CSV)', 'ดาวน์โหลดรายชื่อสมาชิก (CSV) แล้ว': 'Member list downloaded (CSV)',
     'บันทึกไฟล์สำรองแล้ว': 'Backup saved',
     'ยกเลิกการบันทึก': 'Save cancelled',
     'กำลังรอการยืนยันอยู่ ลองใหม่อีกครั้ง': 'A prompt is already open — try again',
@@ -2566,6 +2655,12 @@
     '{name} มีงานที่ยังไม่เสร็จ {n} งาน บทบาทดูอย่างเดียวติ๊กเสร็จหรือแก้งานเหล่านี้ไม่ได้อีก': '{name} has [n|{n} open task|{n} open tasks]. As view only, they can no longer complete or edit them',
     'โอนงานก่อน แล้วเปลี่ยนบทบาท': 'Hand over tasks, then change role',
     'เปลี่ยนบทบาทโดยไม่โอนงาน': 'Change role without handing over',
+    'โอนงานของ {name} ก่อน แล้วเปลี่ยนบทบาท': 'Hand over {name}’s tasks first, then change roles',
+    'เปลี่ยนเฉพาะคนที่ไม่มีงานค้าง ({n} คน)': 'Change only people with no open tasks ({n})',
+    'โอนงานของคนที่เหลือได้จากเมนู ⋯ ของแต่ละคน': 'Hand over the others’ tasks from each person’s ⋯ menu',
+    'เปลี่ยนทั้งหมดโดยไม่โอนงาน': 'Change everyone without handing over',
+    'เปลี่ยน {n} คนเป็นผู้ชม?': 'Make {n} people viewers?',
+    '{names} มีงานที่ยังไม่เสร็จรวม {n} งาน บทบาทผู้ชมติ๊กเสร็จหรือแก้งานเหล่านี้ไม่ได้อีก': '{names} have {n} open tasks in total. Viewers can’t complete or edit them.',
     'รูปแบบอีเมลไม่ถูกต้อง': 'That email address doesn’t look right',
     'อีเมลนี้มีอยู่แล้วในรายชื่อ ({name})': 'This email is already in the list ({name})',
     /* ออกจากระบบในโหมดเครื่องเดียว */
@@ -3050,6 +3145,40 @@
     'อัตโนมัติ “{a}” ถูกปิดเองเพราะผิดพลาดซ้ำ 5 ครั้ง': 'Automation “{a}” was turned off after failing 5 times in a row',
   };
 
+  /* ตรวจความปลอดภัยรอบสิทธิ์ผู้ดูแล (H1–H3, QA-1, QA-3, L4) — แยกเป็นก้อนต่อท้าย ไม่ชนกับคำแปลที่เพิ่มในก้อนหลัก */
+  (function (add) { Object.keys(add).forEach(function (k) { if (!(k in EN)) EN[k] = add[k]; }); })({
+    'ไม่มีรายการ {k} ในข้อมูลนี้': 'This data has no {k} list',
+    'ข้อมูลนี้ไม่มีผู้ดูแลระบบที่ใช้งานอยู่ กู้คืนแล้วจะไม่มีใครจัดการระบบได้': 'This data has no active admin — after restoring nobody could manage Orbit',
+    'ข้อมูลนี้ไม่มีบัญชีของคุณ กู้คืนแล้วคุณจะเข้าระบบไม่ได้': 'Your account is not in this data — after restoring you could not sign in',
+    'บัญชีของคุณในข้อมูลนี้ไม่ใช่ผู้ดูแลระบบที่ใช้งานอยู่ กู้คืนแล้วคุณจะเสียสิทธิ์ผู้ดูแล': 'Your account in this data is not an active admin — restoring would remove your admin access',
+    'ข้อมูลไม่ผ่านการตรวจความถูกต้อง': 'The data failed the integrity check',
+    'อ่านข้อมูลไม่ได้ — ไม่ใช่ JSON': 'Could not read the data — it is not JSON',
+    'กู้คืนข้อมูลจากสำรอง — ผู้ใช้ {u} · โปรเจกต์ {p} · งาน {t}': 'Restored from backup — {u} users · {p} projects · {t} tasks',
+    'จะแทนข้อมูลทั้งหมดในระบบด้วยข้อมูลชุดนี้: ผู้ใช้ {u} คน · โปรเจกต์ {p} · งาน {t} (ตอนนี้มี {cu} · {cp} · {ct}) แนะนำให้ดาวน์โหลดสำรองของตอนนี้ไว้ก่อน':
+      'This replaces all data in Orbit with this backup: {u} users · {p} projects · {t} tasks (now {cu} · {cp} · {ct}). Download a backup of the current data first.',
+    'ข้อควรระวัง:': 'Watch out:',
+    'กู้คืนข้อมูลจากสำรองนี้?': 'Restore from this backup?',
+    'แทนข้อมูลทั้งหมด': 'Replace all data',
+    'ลดสิทธิ์ผู้ดูแลของตัวเอง?': 'Remove your own admin role?',
+    'คุณจะเสียสิทธิ์ผู้ดูแลระบบทันที (จัดการสมาชิก สิทธิ์ สำรองข้อมูล) และตั้งกลับเองไม่ได้ ต้องให้ผู้ดูแลคนอื่นตั้งให้ใหม่':
+      'You lose admin access right away (members, permissions, backups) and cannot give it back to yourself — another admin has to restore it',
+    'ลดสิทธิ์ตัวเอง': 'Remove my admin role',
+    '{from} → {to}': '{from} → {to}',
+    '{who} → {v}': '{who} → {v}',
+    'อนุมัติให้ {who} เข้าทีม': 'Approved {who} to join the team',
+    'ปฏิเสธคำขอของ {who}': 'Declined {who}’s request',
+    'ไม่มีผู้ดูแลที่ใช้งานอยู่ในข้อมูล — ตั้ง {who} เป็นผู้ดูแลเพื่อกู้ระบบ': 'No active admin in the data — made {who} an admin to recover',
+    'ย้อนการเปลี่ยนสิทธิ์ {k}': 'Reverted permission change {k}',
+    'รับทราบการเปลี่ยนสิทธิ์ {k}': 'Acknowledged permission change {k}',
+    'ย้อนกลับการเปลี่ยนสิทธิ์ {k}': 'Undid permission change {k}',
+    'ย้อนกลับการเปลี่ยนสิทธิ์ {n} รายการ': 'Undid {n} permission changes',
+    'ย้อนการเปลี่ยนสิทธิ์': 'Revert permission change',
+    'รับทราบการแจ้งเตือนสิทธิ์': 'Acknowledge permission alert',
+    'เปลี่ยนเจ้าของโปรเจกต์': 'Change project owner',
+    'พบการเปลี่ยนสิทธิ์ในไฟล์กลางที่ไม่มีบันทึกผู้ดูแลรองรับ {n} รายการ — ตรวจและย้อนกลับได้ที่ จัดการองค์กร → สิทธิ์และความปลอดภัย':
+      '{n} permission change(s) in the shared file have no matching admin log entry — review and revert them in Admin console → Permissions & security'
+  });
+
   /* ข้อความที่เก็บไว้ในบันทึก/การแจ้งเตือนเก่าเป็นคีย์ไทยเดิมที่เรียกเซกชันว่า "คอลัมน์"
    * เปลี่ยนคำเรียกแล้ว (Sprint 3) จึงผูกคีย์เก่าไว้กับคำแปลเดียวกัน ข้อมูลเก่าในภาษาอังกฤษไม่กลายเป็นภาษาไทย */
   Object.keys(EN).forEach(function (k) {
@@ -3066,6 +3195,74 @@
       if (!(old in EN)) EN[old] = EN[k];
     });
   });
+
+  /* adm-share — หน้าต่างแชร์ เพดานสิทธิ์ เปลี่ยนเป็นส่วนตัว โดเมนอีเมล ใครสร้างได้ รายการโอนงาน */
+  var EN_SHARE = {
+    'แชร์': 'Share', 'แชร์…': 'Share…', 'แชร์ {p}': 'Share {p}', 'แชร์โปรเจกต์': 'Share project',
+    '{lvl} (จำกัดโดยบทบาท)': '{lvl} (limited by role)',
+    'บทบาทในองค์กรของ {name} คือ ‘{role}’ จึงแก้ไขไม่ได้ แม้จะให้สิทธิ์ ‘{lvl}’ ในโปรเจกต์ เปลี่ยนบทบาทได้ที่ จัดการองค์กร':
+      '{name}’s organization role is ‘{role}’, so they can’t edit even with ‘{lvl}’ access in this project. Change the role in Admin console.',
+    'บทบาทในองค์กรของ {name} คือ ‘{role}’ จึงจัดการโปรเจกต์ไม่ได้ แม้จะให้สิทธิ์ ‘{lvl}’ ในโปรเจกต์ เปลี่ยนบทบาทได้ที่ จัดการองค์กร':
+      '{name}’s organization role is ‘{role}’, so they can’t manage the project even with ‘{lvl}’ access. Change the role in Admin console.',
+    'บทบาทในองค์กรของ {name} คือ ‘{role}’ จึงให้ระดับนี้ไม่ได้ เปลี่ยนบทบาทได้ที่ จัดการองค์กร':
+      '{name}’s organization role is ‘{role}’, so this level isn’t available. Change the role in Admin console.',
+    'เอาออก': 'Remove', 'เพิ่มอีก…': 'Add more…', 'เชิญด้วยชื่อหรืออีเมล': 'Invite by name or email',
+    'ทุกคนเป็นสมาชิกแล้ว': 'Everyone is already a member', 'เกินบทบาทในองค์กร': 'above their organization role',
+    'เชิญ': 'Invite', '{names} จะได้ ‘{lvl}’ ตามบทบาทในองค์กร': '{names} will get ‘{lvl}’ because of their organization role',
+    'ทุกคนในองค์กร': 'Everyone in the organization',
+    'โปรเจกต์นี้เปิดให้ทั้งองค์กร พนักงานทุกคนเห็นและแก้ไขงานได้': 'This project is open to the whole organization — every employee can see and edit tasks',
+    'เจ้าของ': 'Owner', 'เข้าไม่ได้': 'No access', 'สิทธิ์ของทีม': 'Team access', 'เลิกแชร์ให้ทีม': 'Stop sharing with team',
+    'การเข้าถึง': 'Access', 'ส่วนตัว เห็นเฉพาะสมาชิก': 'Private — members only', 'แชร์ให้ทีม': 'Share with a team',
+    'แชร์ให้ทุกทีมแล้ว': 'Shared with every team',
+    'เปลี่ยนเป็นส่วนตัว?': 'Make private?', 'เปลี่ยนเป็นส่วนตัว': 'Make private',
+    'คนที่ทำงานอยู่ {n} คน ({names}) จะถูกเพิ่มเป็นสมาชิกให้ คนอื่นในองค์กรจะมองไม่เห็นโปรเจกต์นี้':
+      '{n} people working here ({names}) will be added as members. Others in the organization won’t see this project.',
+    'คนอื่นในองค์กรจะมองไม่เห็นโปรเจกต์นี้': 'Others in the organization won’t see this project.',
+    'เปลี่ยนเป็นส่วนตัวแล้ว': 'Project is now private', 'เปิดให้ทั้งองค์กรแล้ว': 'Project is now open to the organization',
+    'เลือกคนที่จะเชิญก่อน': 'Pick people to invite first', 'เชิญ {n} คนเข้าโปรเจกต์แล้ว': 'Invited {n} people to the project',
+    '{n} คนได้สิทธิ์ตามบทบาทในองค์กร': '{n} limited by organization role',
+    'ส่วนตัว — เห็นเฉพาะสมาชิก': 'Private — members only', 'สมาชิก {n} คน: {who}': 'Members ({n}): {who}',
+    'เชิญคุณเข้าโปรเจกต์ {p}': 'invited you to project {p}',
+    'เปลี่ยนเป็นโปรเจกต์ปิด · เพิ่มคนที่ทำงานอยู่ {n} คนเป็นสมาชิก': 'Made private · added {n} people working here as members',
+    'เชิญเข้าโปรเจกต์': 'Invite to project',
+    /* D โดเมนอีเมล */
+    /* 'จัดการองค์กร' และ 'สิทธิ์และความปลอดภัย' อยู่ใน EN แล้ว (Admin console) */
+    'โดเมนอีเมลของบริษัท': 'Company email domains', 'คนนอกโดเมนเข้ามาเป็นบุคคลภายนอก': 'People outside these domains join as guests',
+    'ใช้กับคนที่เข้าระบบครั้งแรกเท่านั้น คนที่อยู่แล้วไม่เปลี่ยน': 'Applies to first sign-in only; existing people don’t change',
+    'ยังไม่ได้ตั้ง — ทุกคนที่เข้าระบบครั้งแรกเป็นสมาชิก': 'Not set — everyone signing in for the first time becomes a member',
+    'คั่นหลายโดเมนด้วยจุลภาค': 'Separate several domains with commas',
+    'โดเมนไม่ถูกต้อง: {d}': 'Invalid domain: {d}', 'บันทึกโดเมนแล้ว: {d}': 'Domains saved: {d}',
+    'ล้างโดเมนแล้ว ทุกคนที่เข้าครั้งแรกเป็นสมาชิก': 'Domains cleared — everyone signing in for the first time becomes a member',
+    'ตั้งโดเมนอีเมลของบริษัท': 'Set company email domains', 'ได้ตั้งโดเมนอีเมลของบริษัทเป็น': 'set company email domains to',
+    '{email} · อีเมลไม่อยู่ในโดเมนของบริษัท จึงเป็นบุคคลภายนอก': '{email} · email is outside the company domains, so joined as a guest',
+    '{name} ({email}) เข้าระบบครั้งแรกเป็นบุคคลภายนอก เพราะอีเมลไม่อยู่ในโดเมนของบริษัท':
+      '{name} ({email}) signed in for the first time as a guest because the email is outside the company domains',
+    /* E ใครสร้างได้ */
+    'ใครสร้างโปรเจกต์ได้': 'Who can create projects', 'ใครสร้างทีมได้': 'Who can create teams',
+    'สมาชิกทุกคน': 'All members', 'เฉพาะผู้ดูแลระบบ': 'Admins only',
+    'รวมการคัดลอกโปรเจกต์ ใช้เทมเพลต และแปลงงานเป็นโปรเจกต์': 'Includes duplicating projects, using templates and converting tasks to projects',
+    'ผู้ดูแลระบบสร้างได้เสมอ': 'Admins can always create them', 'บันทึกแล้ว': 'Saved',
+    'ผู้ดูแลระบบตั้งให้เฉพาะผู้ดูแลระบบสร้างโปรเจกต์ได้': 'An admin has set project creation to admins only',
+    'ผู้ดูแลระบบตั้งให้เฉพาะผู้ดูแลระบบสร้างทีมได้': 'An admin has set team creation to admins only',
+    'ตั้งสิทธิ์สร้างโปรเจกต์': 'Set who can create projects', 'ตั้งสิทธิ์สร้างทีม': 'Set who can create teams',
+    'ได้ตั้งคนที่สร้างโปรเจกต์ได้เป็น': 'set who can create projects to', 'ได้ตั้งคนที่สร้างทีมได้เป็น': 'set who can create teams to',
+    /* F รายการโอนงาน */
+    'ลบสมาชิกและโอนงานต่อ': 'Remove member and hand over work', 'สิ่งที่จะโอน': 'What will be handed over',
+    '{name} ยังรับผิดชอบอยู่ {n} รายการ โอนให้คนที่ยังใช้งานอยู่ ไม่งั้นคำขอสิทธิ์ การอนุมัติ และงานจากฟอร์มจะค้าง':
+      '{name} is still responsible for {n} items. Hand them to an active person, or access requests, approvals and form submissions will get stuck.',
+    'งานที่ยังไม่เสร็จ {n} งาน': '{n} open tasks', 'อนุมัติที่รออยู่ {n} งาน': '{n} pending approvals',
+    'เจ้าของ/ผู้ดูแลโปรเจกต์ {n} โปรเจกต์': 'Owner/admin of {n} projects', 'ผู้ดูแลทีม {n} ทีม': 'Team admin of {n} teams',
+    'เจ้าของพอร์ตโฟลิโอ {n} พอร์ต': 'Owner of {n} portfolios', 'เจ้าของเป้าหมาย {n} เป้าหมาย': 'Owner of {n} goals',
+    'ผู้รับเรื่องจากฟอร์ม {n} ฟอร์ม': 'Assignee of {n} forms', 'กฎอัตโนมัติที่มอบงานให้ {n} กฎ': '{n} rules that assign to them',
+    'โอนงานแล้วลบ': 'Hand over and remove', 'เกินสิทธิ์ของคุณ': 'above your own access',
+    'ให้สิทธิ์เกินระดับของคุณเองไม่ได้': 'You can’t grant more than your own access', 'โอนอื่น ๆ อีก {n} รายการ': '{n} other items handed over',
+    'ลบออกจากรายชื่อแล้ว': 'Removed from the list',
+    'รับช่วงการอนุมัติต่อจาก {who}': 'Took over the approval from {who}',
+    'โอนความรับผิดชอบ {n} รายการ จาก {who} มาให้คุณ': 'handed {n} responsibilities from {who} to you',
+    'โอนให้ {who}: งาน {t} · อนุมัติ {a} · โปรเจกต์ {p} · ทีม {tm} · พอร์ตโฟลิโอ {pf} · เป้าหมาย {g} · ฟอร์ม {f} · กฎอัตโนมัติ {r}':
+      'Handed to {who}: tasks {t} · approvals {a} · projects {p} · teams {tm} · portfolios {pf} · goals {g} · forms {f} · rules {r}'
+  };
+  Object.keys(EN_SHARE).forEach(function (k) { if (!(k in EN)) EN[k] = EN_SHARE[k]; });
 
   var lang = 'th';
 

@@ -126,7 +126,13 @@
   }
 
   var ME = { id: 'u_me', name: 'ฉัน', email: 'you@example.com', oid: 'me' };
+  var saved = null;          // ของจริงก่อนเปลี่ยนเป็นตัวปลอม — คืนตอนจบชุด (uninstall)
+  var CFG_KEYS = ['pushDelayMs', 'retryBaseMs', 'retryMaxWaitMs', 'pollMs', 'uploadSessionBytes', 'uploadChunkBytes'];
   function install() {
+    if (!saved) {
+      saved = { fetch: global.fetch, token: A.token, profile: A.profile, cfg: {} };
+      CFG_KEYS.forEach(function (k) { saved.cfg[k] = { has: Object.prototype.hasOwnProperty.call(cfg, k), v: cfg[k] }; });
+    }
     global.fetch = fakeFetch;
     A.token = function () { return Promise.resolve('fake-token'); };
     A.profile = function () { return ME; };
@@ -420,6 +426,10 @@
     var member = S.db.users.filter(function (u) { return u.id !== adminId && u.role !== 'admin'; })[0];
     var other = S.db.users.filter(function (u) { return u.id !== adminId && u.id !== member.id; })[0];
     var pid = S.db.projects[0].id, nUsers = S.db.users.length, nProj = S.db.projects.filter(function (p) { return !p.trashed; }).length;
+    /* M2 — ยังล็อกอินบัญชีบริษัทค้างอยู่ (มี profile) สลับผู้ใช้ทดสอบไม่ได้ แม้ตัวซิงก์หยุดแล้ว · โหมดเครื่องเดียวจริงไม่มี profile */
+    check('signed in: test switch refused', S.setCurrentUser(member.id) === false);
+    var realProfile = A.profile;
+    A.profile = function () { return null; };
     check('local test switch works', S.setCurrentUser(member.id) === true && S.me().id === member.id);
     check('member: setRole(self, admin) refused', !S.setRole(member.id, 'admin') && S.user(member.id).role !== 'admin');
     check('member: removeUser refused', !S.removeUser(other.id) && S.db.users.length === nUsers);
@@ -430,7 +440,8 @@
     var threw = false; try { S.importJSON(JSON.stringify(S.db)); } catch (e) { threw = true; }
     check('member: importJSON refused', threw);
     check('member: reset refused', S.reset() === false && !!S.project(pid));
-    S.setCurrentUser(adminId);
+    check('back to origin admin', S.setCurrentUser(adminId) === true);    // กลับบัญชีต้นทางได้เสมอ
+    A.profile = realProfile;
     check('admin: setRole allowed', S.setRole(member.id, 'guest') === true && S.user(member.id).role === 'guest');
     S.setRole(member.id, 'member');
     // โหมดทีม: ล้างข้อมูล (เป็นข้อมูลตัวอย่าง) ไม่ได้ แม้เป็นผู้ดูแล
@@ -526,10 +537,14 @@
     try { await S.restoreBackup(0); } catch (e) { rej++; }
     check('member cannot list/restore', rej === 2);
     meU.role = 'admin';
-    // ออกจากระบบล้างสำรอง
+    // ออกจากระบบล้างสำรอง — หยุดซิงก์ก่อนเหมือนตอนออกจากระบบจริง และรอการเขียนสำรองของการส่งครั้งก่อน (IndexedDB) ให้จบ
+    // เดิมการเขียนที่ค้างจบหลัง wipeLocal แล้วสร้างรายการสำรองกลับมา ผ่านบ้างไม่ผ่านบ้าง
+    Y.stop();
+    await wait(300);
     S.wipeLocal();
-    await wait(50);
-    var raw = await S.kv.get('backups');
+    var raw = null;
+    /* IndexedDB ลบช้าในรอบแรกของหน้า (เดิมรอ 50ms ตายตัว ผ่านบ้างไม่ผ่านบ้าง) — รอจนว่าง ไม่เกิน 2 วินาที */
+    for (var bw = 0; bw < 40; bw++) { await wait(50); raw = await S.kv.get('backups'); if (!raw || !raw.length) break; }
     check('sign-out wipes backups', !raw || !raw.length);
   });
 
@@ -658,6 +673,90 @@
     check('report available', S.integrityReport().n >= 0);
   });
 
+  /* ---------- H3 ไฟล์กลางถูกแก้ตรง ๆ: ยกบทบาท + ลบบันทึกผู้ดูแล → จับได้ คืนบันทึก ผู้ดูแลย้อนกลับได้ ---------- */
+  add('H3-perm', async function () {
+    await fresh();
+    S.setOrgLang('en'); S.setOrgLang('th');          // ให้มีบันทึกผู้ดูแลในไฟล์กลาง
+    await settle();
+    var nAudit = (FC.doc().audit || []).length;
+    check('audit on server', nAudit >= 2, nAudit);
+    FC.remoteEdit(function (d) {
+      d.users.filter(function (u) { return u.id === 'u_nan'; })[0].role = 'admin';
+      d.projectMembers = (d.projectMembers || []).concat([{ projectId: d.projects[0].id, userId: 'u_tor', access: 'admin' }]);
+      d.audit = [];
+    });
+    await Y.pollOnce();
+    await settle();
+    var al = S.permAlerts({ open: true });
+    var kinds = al.map(function (a) { return a.kind; }).sort().join(',');
+    check('alerts recorded', kinds === 'audit.delete,pm.add,user.role', kinds);
+    check('audit restored locally', (S.db.audit || []).length >= nAudit, (S.db.audit || []).length);
+    check('restored audit + alerts pushed', (FC.doc().audit || []).length >= nAudit && (FC.doc().permAlerts || []).length === 3 && Y.state.status === 'synced', Y.state.status);
+    var role = al.filter(function (a) { return a.kind === 'user.role'; })[0];
+    check('admin revert', S.revertPermAlert(role.id) === true && S.role('u_nan') === 'member');
+    await settle();
+    check('revert pushed', FC.doc().users.filter(function (u) { return u.id === 'u_nan'; })[0].role === 'member');
+    /* เครื่องนี้รับไฟล์เดิมซ้ำ ไม่จดซ้ำ */
+    FC.remoteEdit(function (d) { d.tasks[0].name = 'แก้งานธรรมดา'; });
+    await Y.pollOnce();
+    check('no duplicate alerts', (S.db.permAlerts || []).length === 3, (S.db.permAlerts || []).length);
+    check('ordinary edit no alert', S.permAlerts({ open: true }).length === 2);
+  });
+
+  /* ---------- H3 ซิงก์ครั้งแรกจากข้อมูลตัวอย่าง: บันทึกผู้ดูแล/การแจ้งเตือนในเครื่องห้ามขึ้นไฟล์กลาง · ซิงก์รอบถัดไปยังเพิ่มอย่างเดียว ---------- */
+  add('H3-first', async function () {
+    var org = orgDoc();
+    org.audit = [{ id: 'a_org_only', at: new Date().toISOString(), actorId: 'u_me', action: 'org.lang', target: 'th' }];
+    org.permAlerts = [];
+    var owner0 = null;
+    try { owner0 = global.localStorage.getItem('orbit.teamCache'); global.localStorage.removeItem('orbit.teamCache'); } catch (e) {}
+    try {
+      await fresh({ doc: org, before: function () {
+        S.db.audit = (S.db.audit || []).concat([{ id: 'a_demo_local', at: new Date().toISOString(), actorId: 'u_me', action: 'user.role', target: 'demo', ref: 'u_nan' }]);
+        S.db.permAlerts = [{ id: 'pa_demo_local', at: new Date().toISOString(), kind: 'user.role', ref: 'u_nan', name: 'demo', from: 'member', to: 'admin', status: 'open', by: null }];
+      } });
+      var ids = function (d) { return (d.audit || []).map(function (a) { return a.id; }); };
+      check('demo audit not in local copy', ids(S.db).indexOf('a_demo_local') < 0, ids(S.db).join(','));
+      check('demo audit not pushed', ids(FC.doc()).indexOf('a_demo_local') < 0, ids(FC.doc()).join(','));
+      check('demo alert not pushed', !(FC.doc().permAlerts || []).some(function (a) { return a.id === 'pa_demo_local'; }));
+      check('org audit kept', ids(S.db).indexOf('a_org_only') >= 0);
+      /* รอบถัดไป: บันทึกที่เกิดในทีมแล้วถูกลบจากไฟล์กลาง ยังถูกคืน (เพิ่มอย่างเดียว) */
+      S.setOrgLang('en'); S.setOrgLang('th');
+      await settle();
+      var mine = ids(FC.doc()).filter(function (k) { return k !== 'a_org_only'; });
+      check('team audit pushed', mine.length >= 2, mine.length);
+      FC.remoteEdit(function (d) { d.audit = (d.audit || []).filter(function (a) { return a.id === 'a_org_only'; }); });
+      await Y.pollOnce();
+      await settle();
+      var back = ids(FC.doc());
+      check('second sync restores team audit (append-only)', mine.every(function (k) { return back.indexOf(k) >= 0; }), back.join(','));
+    } finally {
+      try { if (owner0) global.localStorage.setItem('orbit.teamCache', owner0); } catch (e) {}
+    }
+  });
+
+  /* ---------- adm-share: เปลี่ยนเป็นส่วนตัว (เพิ่มคนทำงาน) เชิญหลายคน และโอนงานทั้งหมด → ไฟล์กลางมีบันทึกรองรับ ไม่มีการแจ้งเตือนสิทธิ์ ---------- */
+  add('share-perm', async function () {
+    await fresh();
+    var base = S.normalizeDoc(JSON.parse(JSON.stringify(FC.doc())));
+    var pid = S.db.projects[0].id, pid2 = S.db.projects[1].id;
+    var open = S.tasksInProject(pid).map(function (x) { return x.task; }).filter(function (t) { return !t.completed; });
+    S.updateTask(open[0].id, { assigneeId: 'u_tor' });
+    check('privatize ok', S.setProjectVisibility(pid, 'private') === true);
+    check('worker auto-added', S.projectMembers(pid).some(function (m) { return m.userId === 'u_tor'; }));
+    check('invite ok', !!S.inviteToProject(pid, ['u_ploy'], 'comment'));
+    S.setProjectVisibility(pid2, 'private');
+    S.setProjectOwner(pid2, 'u_nan');
+    S.setProjectMember(pid2, 'u_nan', 'admin');
+    var ho = S.applyHandover('u_nan', 'u_ploy');
+    check('handover ok', !!ho && ho.total > 0, JSON.stringify(ho));
+    await settle();
+    var remote = S.normalizeDoc(JSON.parse(JSON.stringify(FC.doc())));
+    var al = S.detectPermChanges(base, remote).map(function (a) { return a.kind + ' ' + a.ref; });
+    check('pushed doc raises no permission alert', al.length === 0, al.join(', '));
+    check('no local alerts', S.permAlerts({ open: true }).length === 0);
+  });
+
   /* ---------- ตรวจรอบ 2 D19 429/503 → รอตาม Retry-After แล้วลองใหม่เอง ---------- */
   add('D19', async function () {
     await fresh();
@@ -701,6 +800,20 @@
     } finally { cfg.uploadSessionBytes = 0; cfg.uploadChunkBytes = 0; }
   });
 
+  /** คืนของจริงทั้งหมด (fetch, OrbitAuth.token/profile, ค่าตั้งเวลา) แล้วล้างข้อมูลกลับเป็นตัวอย่าง
+   *  เดิมจบชุดแล้ว OrbitAuth.profile() ปลอมยังค้าง และ u_me ยังมี authBy: microsoft จากไฟล์กลางจำลอง */
+  function uninstall() {
+    Y.stop(true);
+    if (saved) {
+      global.fetch = saved.fetch;
+      A.token = saved.token;
+      A.profile = saved.profile;
+      CFG_KEYS.forEach(function (k) { if (saved.cfg[k].has) cfg[k] = saved.cfg[k].v; else delete cfg[k]; });
+      saved = null;
+    }
+    S.wipeLocal();
+  }
+
   async function run(ids) {
     results.length = 0;
     ids = ids || order;
@@ -709,10 +822,10 @@
       try { await tests[cur](); }
       catch (e) { check('threw', false, String(e && e.stack || e)); }
     }
-    Y.stop();
+    uninstall();
     var fails = results.filter(function (r) { return !r.pass; });
     return { total: results.length, failed: fails.length, fails: fails };
   }
 
-  global.SyncTests = { run: run, results: results, FC: FC, install: install, fresh: fresh, settle: settle, wait: wait, add: add, check: check };
+  global.SyncTests = { run: run, results: results, FC: FC, install: install, uninstall: uninstall, fresh: fresh, settle: settle, wait: wait, add: add, check: check };
 })(window);

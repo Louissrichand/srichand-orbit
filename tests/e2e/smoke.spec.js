@@ -14,7 +14,11 @@ const ROUTES = [
   ['งานของฉัน', '#/mytasks'],
   ['กล่องแจ้งเตือน', '#/inbox'],
   ['พอร์ตโฟลิโอ', '#/portfolios'],
-  ['ผู้ดูแล', '#/admin']
+  ['จัดการองค์กร: สมาชิก', '#/admin/members'],
+  ['จัดการองค์กร: ทีม', '#/admin/teams'],
+  ['จัดการองค์กร: สิทธิ์และความปลอดภัย', '#/admin/security'],
+  ['จัดการองค์กร: ข้อมูลและสำรอง', '#/admin/data'],
+  ['จัดการองค์กร: บันทึกการทำงาน', '#/admin/audit']
 ];
 
 /* ข้อผิดพลาดโหลดทรัพยากรภายนอก (CDN ของ MSAL, ฟอนต์) ไม่ใช่บั๊กของแอป */
@@ -102,8 +106,8 @@ test.describe('smoke', () => {
     await expect(page.locator('#view .err-card')).toHaveCount(0);
     await expect(page.locator('#view .tr').first()).toBeVisible();
 
-    /* ข้อผิดพลาดถูกจดและขึ้นในหน้าผู้ดูแล แล้วล้างให้เทสต์จบสะอาด */
-    await page.evaluate(() => { window.location.hash = '#/admin'; });
+    /* ข้อผิดพลาดถูกจดและขึ้นในหน้า จัดการองค์กร → ข้อมูลและสำรอง แล้วล้างให้เทสต์จบสะอาด */
+    await page.evaluate(() => { window.location.hash = '#/admin/data'; });
     await expect(page.locator('#errlogSec .errlog li').first()).toContainText('จำลองมุมมองพัง');
     await page.locator('[data-act="errlog-clear"]').click();
     await expect(page.locator('#errlogSec .errlog li')).toHaveCount(0);

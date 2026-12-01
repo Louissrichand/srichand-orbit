@@ -95,7 +95,7 @@
     var toast = api.toast;
     api.needs('write:task', ['apv-people', 'apv-people-save']);
     api.needs('self', ['rm-open', 'rm-pick', 'rm-custom', 'rm-custom-ok', 'rm-del']);
-    api.needs('manage', ['bulk-invite', 'bulk-invite-go']);
+    api.needs('manage', ['bulk-invite', 'bulk-invite-go', 'bulk-invite-back', 'bulk-invite-confirm']);
 
     function reminderSet(tid, iso) {
       if (S.addReminder(tid, iso)) { api.closeModal(); api.renderAll(); toast(L('ตั้งเตือนแล้ว {t}', { t: R.fmtExact(iso) }), L('ย้อนกลับ'), 'undo'); }
@@ -117,34 +117,89 @@
       return h;
     }
 
-    /* ---------- เพิ่มสมาชิกหลายคน ---------- */
+    /* ---------- เพิ่มสมาชิกหลายคน ----------
+     * จัดการองค์กร (ข้อ 5) — บรรทัดละคน "อีเมล, ชื่อ, ทีม, บทบาท, อีเมลหัวหน้า" (บทบาท/หัวหน้าไม่บังคับ บทบาทพิมพ์ไทยหรืออังกฤษได้)
+     * เลือกบทบาทเริ่มต้นพร้อมคำอธิบาย แล้วดูตัวอย่างก่อนยืนยัน (จะสร้างทีมใหม่อะไรบ้าง บทบาทที่อ่านไม่ออก คนที่ข้าม) */
+    var biDraft = null;           // { text, role, rows, badRole, newTeams } ไว้กด "แก้ไข" กลับมาแล้วข้อความไม่หาย
     function inviteModal() {
+      var d = biDraft || { text: '', role: 'member' };
       var h = '<h2>' + esc(L('เพิ่มสมาชิกหลายคน')) + '</h2>' +
-        '<div class="field"><label>' + esc(L('อีเมล (หนึ่งบรรทัดต่อหนึ่งคน)')) + '</label>' +
-        '<textarea id="biText" class="inp" rows="6" placeholder="somchai@example.com&#10;somying@example.com, Somying, Design"></textarea>' +
-        '<div class="fld-hint">' + esc(L('รูปแบบ: อีเมล, ชื่อที่แสดง, ทีม (ชื่อและทีมไม่บังคับ)')) + '</div></div>' +
-        '<div class="field"><label>' + esc(L('หรืออัปโหลดไฟล์ CSV (คอลัมน์: อีเมล, ชื่อ, ทีม)')) + '</label><input id="biFile" type="file" accept=".csv,text/csv"></div>' +
-        '<div class="field"><label>' + esc(L('บทบาทที่จะให้')) + '</label><select id="biRole" class="inp">';
-      S.ROLES.forEach(function (r) { h += '<option value="' + r.id + '"' + (r.id === 'member' ? ' selected' : '') + '>' + esc(L(r.label)) + '</option>'; });
-      return h + '</select></div><div class="modal-note">' + esc(L('กรอกอีเมลให้ตรงกับบัญชีบริษัท ไม่งั้นตอนเจ้าตัวล็อกอินจะกลายเป็นคนละรายการ')) + '</div>' +
+        '<div class="field"><label for="biText">' + esc(L('อีเมล (หนึ่งบรรทัดต่อหนึ่งคน)')) + '</label>' +
+        '<textarea id="biText" class="inp" rows="6" placeholder="somchai@example.com, สมชาย ใจดี, ฝ่ายขาย, สมาชิก, boss@example.com&#10;somying@example.com, Somying, Design">' + esc(d.text) + '</textarea>' +
+        '<div class="fld-hint">' + esc(L('รูปแบบ: อีเมล, ชื่อ, ทีม, บทบาท, อีเมลหัวหน้า — บทบาทและหัวหน้าไม่บังคับ บทบาทพิมพ์ไทยหรืออังกฤษได้ (เช่น สมาชิก / member)')) + '</div></div>' +
+        '<div class="field"><label for="biFile">' + esc(L('หรืออัปโหลดไฟล์ CSV (คอลัมน์เดียวกัน)')) + '</label><input id="biFile" type="file" accept=".csv,text/csv"></div>' +
+        '<div class="field"><label id="biRoleLbl">' + esc(L('บทบาทเริ่มต้น (ใช้กับบรรทัดที่ไม่ได้ระบุบทบาท)')) + '</label><div class="bi-roles" role="radiogroup" aria-labelledby="biRoleLbl">';
+      S.ROLES.forEach(function (r) {
+        h += '<label class="bi-role"><input type="radio" name="biRole" value="' + r.id + '"' + (r.id === d.role ? ' checked' : '') + '>' +
+          '<span><b>' + esc(L(r.label)) + '</b><em>' + esc(L(r.desc)) + '</em></span></label>';
+      });
+      return h + '</div></div><div class="modal-note">' + esc(L('กรอกอีเมลให้ตรงกับบัญชีบริษัท ไม่งั้นตอนเจ้าตัวล็อกอินจะกลายเป็นคนละรายการ')) + '</div>' +
         '<div class="modal-acts"><button class="btn" data-act="close-modal">' + esc(L('ยกเลิก')) + '</button>' +
-        '<button class="btn btn-primary" data-act="bulk-invite-go">' + esc(L('เพิ่มสมาชิก')) + '</button></div>';
+        '<button class="btn btn-primary" data-act="bulk-invite-go">' + esc(L('ตรวจก่อนเพิ่ม')) + '</button></div>';
     }
-    function rowsFromText(txt, isCsv) {
-      var rows = isCsv ? S.parseCsv(txt) : String(txt).split(/\r?\n/).map(function (l) { return l.split(/[,\t;]/); });
-      return rows.map(function (r) { return r.map(function (c) { return String(c || '').trim(); }); })
-        .filter(function (r) { return r[0]; })
-        .filter(function (r, i) { return !(i === 0 && r[0].indexOf('@') < 0 && isCsv); })      // แถวหัวตาราง
-        .map(function (r) { return { email: r[0], name: r[1] || '', team: r[2] || '' }; });
+    function pickedRole() {
+      var r = document.querySelector('input[name="biRole"]:checked');
+      return r ? r.value : 'member';
     }
-    function inviteRun(rows) {
+    /** หน้าตรวจก่อนเพิ่ม */
+    /** แถวที่จะถูกข้าม: มีอยู่แล้ว/อีเมลผิด หรืออีเมลซ้ำกับบรรทัดก่อนหน้าในไฟล์เดียวกัน (ตรงกับที่ Store.bulkAddUsers ข้ามจริง) */
+    function skipRows(rows) {
+      var seen = {}, out = [];
+      rows.forEach(function (r) {
+        var k = String(r.email || '').trim().toLowerCase();
+        if (S.emailProblem(r.email)) out.push(r);
+        else if (seen[k]) out.push(r);
+        else seen[k] = true;
+      });
+      return out;
+    }
+    function previewModal(d) {
+      var skip = skipRows(d.rows);
+      var addN = d.rows.length - skip.length;
+      var h = '<h2>' + esc(L('ตรวจก่อนเพิ่มสมาชิก')) + '</h2><ul class="bi-sum">' +
+        '<li><b>' + esc(L('จะเพิ่ม {n} คน', { n: addN })) + '</b></li>' +
+        (d.newTeams.length ? '<li>' + esc(L('จะสร้างทีมใหม่: {t}', { t: d.newTeams.join(', ') })) + '</li>' : '') +
+        (d.badRole.length ? '<li class="warn">' + esc(L('อ่านบทบาทไม่ออก {n} บรรทัด ใช้บทบาทเริ่มต้นแทน', { n: d.badRole.length })) + ': <em>' +
+          esc(d.badRole.slice(0, 5).map(function (x) { return L('บรรทัด {l} “{t}”', { l: x.line, t: x.text }); }).join(', ')) + '</em></li>' : '') +
+        (skip.length ? '<li>' + esc(L('ข้าม (มีอยู่แล้ว ซ้ำในรายการ หรืออีเมลไม่ถูกต้อง) {n} รายการ', { n: skip.length })) + ': <em>' + esc(skip.slice(0, 6).map(function (r) { return r.email; }).join(', ')) + '</em></li>' : '') +
+        '</ul>';
+      if (d.rows.length) {
+        h += '<div class="bi-prev"><table><thead><tr><th>' + esc(L('อีเมล')) + '</th><th>' + esc(L('ชื่อ')) + '</th><th>' + esc(L('บทบาท')) + '</th><th>' +
+          esc(L('ทีม')) + '</th><th>' + esc(L('หัวหน้า')) + '</th></tr></thead><tbody>';
+        d.rows.slice(0, 20).forEach(function (r) {
+          h += '<tr' + (skip.indexOf(r) >= 0 ? ' class="is-skip"' : '') + '><td>' + esc(r.email) + '</td><td>' + esc(r.name || r.email.split('@')[0]) + '</td><td>' +
+            esc(R.roleLabel(r.role)) + '</td><td>' + esc(r.team || '—') + '</td><td>' + esc(r.managerEmail || '—') + '</td></tr>';
+        });
+        h += '</tbody></table>' + (d.rows.length > 20 ? '<div class="ho-more">+' + (d.rows.length - 20) + ' ' + esc(L('อื่น ๆ')) + '</div>' : '') + '</div>';
+      }
+      return h + '<div class="modal-acts"><button class="btn" data-act="bulk-invite-back">' + esc(L('แก้ไข')) + '</button>' +
+        '<button class="btn btn-primary" data-act="bulk-invite-confirm"' + (addN ? '' : ' disabled') + '>' + esc(L('เพิ่มสมาชิก {n} คน', { n: addN })) + '</button></div>';
+    }
+    function invitePreview(text, role, fileText) {
+      var p = S.parseBulkMembers(text, role, false);
+      if (fileText) {
+        var q = S.parseBulkMembers(fileText, role, true);
+        p.rows = p.rows.concat(q.rows);
+        p.badRole = p.badRole.concat(q.badRole);
+        q.newTeams.forEach(function (t) {
+          if (!p.newTeams.some(function (x) { return x.toLowerCase() === t.toLowerCase(); })) p.newTeams.push(t);
+        });
+      }
+      biDraft = { text: text, role: role, rows: p.rows, badRole: p.badRole, newTeams: p.newTeams };
+      if (!p.rows.length) { toast(L('ยังไม่มีอีเมลให้เพิ่ม')); return; }
+      api.openModal(previewModal(biDraft));
+    }
+    function inviteRun(rows, role) {
       if (!rows.length) { toast(L('ยังไม่มีอีเมลให้เพิ่ม')); return; }
-      var role = document.getElementById('biRole').value;
       var res = S.bulkAddUsers(rows, role);
+      biDraft = null;
       api.renderAll();
       var h = '<h2>' + esc(L('สรุปการเพิ่มสมาชิก')) + '</h2><ul class="bi-sum">' +
         '<li>' + esc(L('เพิ่มแล้ว {n} คน', { n: res.added.length })) + '</li>' +
         (res.teamsCreated.length ? '<li>' + esc(L('สร้างทีมใหม่ {n} ทีม', { n: res.teamsCreated.length })) + ': <em>' + esc(res.teamsCreated.slice(0, 8).join(', ')) + '</em></li>' : '') +
+        (res.managers ? '<li>' + esc(L('ตั้งหัวหน้า {n} คน', { n: res.managers })) + '</li>' : '') +
+        (res.managerMissing && res.managerMissing.length ? '<li>' + esc(L('ไม่พบอีเมลหัวหน้า {n} รายการ', { n: res.managerMissing.length })) + ': <em>' + esc(res.managerMissing.slice(0, 6).join(', ')) + '</em></li>' : '') +
+        (res.managerSkipped && res.managerSkipped.length ? '<li class="warn">' + esc(L('ไม่ได้ตั้งหัวหน้า {n} รายการ — ผู้ชม บุคคลภายนอก หรือบัญชีที่ปิดเป็นหัวหน้าไม่ได้', { n: res.managerSkipped.length })) + ': <em>' + esc(res.managerSkipped.slice(0, 6).join(', ')) + '</em></li>' : '') +
         '<li>' + esc(L('ข้าม (มีอยู่แล้วหรือซ้ำ) {n} รายการ', { n: res.dup.length })) + (res.dup.length ? ': <em>' + esc(res.dup.slice(0, 8).join(', ')) + '</em>' : '') + '</li>' +
         '<li>' + esc(L('อีเมลไม่ถูกต้อง {n} รายการ', { n: res.bad.length })) + (res.bad.length ? ': <em>' + esc(res.bad.slice(0, 8).join(', ')) + '</em>' : '') + '</li></ul>' +
         '<div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + esc(L('ปิด')) + '</button></div>';
@@ -197,17 +252,20 @@
           }, function () { toast(L('โหลดตัวอ่าน Excel ไม่สำเร็จ ลองใช้ CSV แทน หรือตรวจการเชื่อมต่ออินเทอร์เน็ต')); });
           return true;
         }
-        case 'bulk-invite': api.openModal(inviteModal()); return true;
+        case 'bulk-invite': biDraft = null; api.openModal(inviteModal()); return true;
+        case 'bulk-invite-back': api.openModal(inviteModal()); return true;
         case 'bulk-invite-go': {
-          var txt = document.getElementById('biText').value, f = document.getElementById('biFile').files[0];
-          var rows = rowsFromText(txt, false);
-          if (!f) { inviteRun(rows); return true; }
+          var txt = document.getElementById('biText').value, f = document.getElementById('biFile').files[0], brole = pickedRole();
+          if (!f) { invitePreview(txt, brole, ''); return true; }
           var fr = new FileReader();
-          fr.onload = function () { inviteRun(rows.concat(rowsFromText(String(fr.result || ''), true))); };
+          fr.onload = function () { invitePreview(txt, brole, String(fr.result || '')); };
           fr.onerror = function () { toast(L('อ่านไฟล์ไม่สำเร็จ')); };
           fr.readAsText(f, 'utf-8');
           return true;
         }
+        case 'bulk-invite-confirm':
+          if (biDraft) inviteRun(biDraft.rows, biDraft.role);
+          return true;
       }
       return false;
     });
