@@ -5942,6 +5942,19 @@
     commit();
     return true;
   }
+  /* Customize — ย้ายลำดับฟิลด์ของโปรเจกต์ (เฉพาะคนแก้โครงสร้างได้ ย้อนกลับได้) */
+  function reorderField(projectId, fieldId, toIndex) {
+    var p = project(projectId);
+    if (!p || !canStructureProject(projectId)) return false;
+    var i = -1;
+    (p.fields || []).forEach(function (f, idx) { if (f.id === fieldId) i = idx; });
+    toIndex = Math.max(0, Math.min(p.fields.length - 1, toIndex));
+    if (i < 0 || i === toIndex) return false;
+    snapshot('ย้ายลำดับฟิลด์');
+    p.fields.splice(toIndex, 0, p.fields.splice(i, 1)[0]);
+    commit();
+    return true;
+  }
   /* ---------- 2b — ทำสำเนาคอลัมน์ รูปปก และเพิ่มงานต่อจากแถว ---------- */
 
   var SEC_DUP_KEYS = ['assignee', 'dates', 'notes', 'subtasks', 'tags', 'followers', 'attachments', 'fields'];
@@ -13754,7 +13767,7 @@
     deleteProject: deleteProject, duplicateProject: duplicateProject, projectFirstDate: projectFirstDate,
     setProjectStatus: setProjectStatus, statusLog: statusLog, archiveProject: archiveProject,
     addSection: addSection, renameSection: renameSection,
-    setStaleMoveTo: setStaleMoveTo, mergeFields: mergeFields, mergeFieldsPreview: mergeFieldsPreview, deleteSection: deleteSection, moveSection: moveSection, addSections: addSections, reorderSection: reorderSection,
+    setStaleMoveTo: setStaleMoveTo, mergeFields: mergeFields, mergeFieldsPreview: mergeFieldsPreview, deleteSection: deleteSection, moveSection: moveSection, addSections: addSections, reorderSection: reorderSection, reorderField: reorderField,
     projectUsesPriority: projectUsesPriority, taskShowsPriority: taskShowsPriority, setProjectUsePriority: setProjectUsePriority,
     addField: addField, renameField: renameField, deleteField: deleteField,
     colWidth: colWidth, setColWidth: setColWidth, resetColWidths: resetColWidths,

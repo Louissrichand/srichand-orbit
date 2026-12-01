@@ -9,6 +9,20 @@
   'use strict';
 
   var EN = {
+    // Customize
+    'ปรับแต่งโปรเจกต์': 'Customize project', 'ฟิลด์': 'Fields', 'เซกชัน': 'Sections', 'กฎอัตโนมัติ': 'Rules', 'แบบฟอร์ม': 'Forms', 'เทมเพลตงาน': 'Task templates', 'การแจ้งเตือนของโปรเจกต์': 'Project notifications',
+    'ดูได้อย่างเดียว — เฉพาะเจ้าของ/ผู้ดูแลโปรเจกต์ที่แก้โครงสร้างได้': 'View only — only project owners/admins can change the structure',
+    'ใช้ฟิลด์ความสำคัญ': 'Use the Priority field', 'โผล่ในแผงงาน คอลัมน์รายการ และตัวกรองของโปรเจกต์นี้': 'Shows in the task pane, list column and filters of this project',
+    'เปิด': 'On', 'ปิด': 'Off', 'จากคลัง': 'From library', 'ลากเพื่อเรียงลำดับ': 'Drag to reorder',
+    'ซ่อนคอลัมน์นี้ในรายการ': 'Hide this column in the list', 'แสดงคอลัมน์นี้ในรายการ': 'Show this column in the list',
+    'คอลัมน์ในตัว ({n})': 'Built-in columns ({n})',
+    'ลำดับฟิลด์เป็นของโปรเจกต์ (ทุกคนเห็นตรงกัน) ส่วนตา = แสดง/ซ่อนคอลัมน์ในมุมมองรายการของคุณเอง': 'Field order belongs to the project (everyone sees the same). The eye shows/hides the column in your own list view',
+    'ตา = แสดง/ซ่อนคอลัมน์ในมุมมองรายการของคุณเอง การแก้ฟิลด์ทำได้เฉพาะเจ้าของ/ผู้ดูแลโปรเจกต์': 'The eye shows/hides the column in your own list view. Only project owners/admins can edit fields',
+    'เพิ่มฟิลด์': 'Add field', '{n} ฟิลด์': '{n} fields', 'เพิ่มเซกชัน': 'Add section',
+    'จัดการกฎและเทมเพลต': 'Manage rules and templates', 'เลือกเทมเพลตกฎ': 'Pick a rule template', 'เปิดอยู่ {n}/{t}': '{n}/{t} on', 'กฎที่เปิดอยู่': 'Active rules',
+    'จัดการแบบฟอร์ม': 'Manage forms', 'ดูแบบฟอร์ม': 'View forms', '{n} ฟอร์ม': '{n} forms', 'ไม่มี': 'None',
+    'เตือนงานไม่มีความเคลื่อนไหว': 'Stale-task reminders',
+    'ย้ายลำดับฟิลด์แล้ว': 'Field moved', 'ย้ายลำดับเซกชันแล้ว': 'Section moved', 'เปิดฟิลด์ความสำคัญแล้ว': 'Priority field on', 'ปิดฟิลด์ความสำคัญแล้ว': 'Priority field off',
     // UX review (Nov 2026)
     'ไม่พบ “{n}” งานนี้จะเป็นของคุณ': 'No one named “{n}” — this task will be yours',
     'พิมพ์ @ชื่อ หรือวันที่ (พรุ่งนี้ ศุกร์ 5 ธ.ค.) ต่อท้ายชื่องานได้': 'Add @name or a date (tomorrow, Fri, 5 Dec) after the task name',
