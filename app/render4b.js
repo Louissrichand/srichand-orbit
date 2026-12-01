@@ -106,7 +106,7 @@
       '<div class="wl-nav"><button class="btn btn-sm btn-ghost" data-act="wl-nav" data-d="-1" title="' + L('ก่อนหน้า') + '">' + I('arrowLeft', 14) + '</button>' +
       '<button class="btn btn-sm" data-act="wl-nav" data-d="0">' + L('วันนี้') + '</button>' +
       '<button class="btn btn-sm btn-ghost" data-act="wl-nav" data-d="1" title="' + L('ถัดไป') + '">' + I('arrowRight', 14) + '</button></div>' +
-      '<span class="wl-range">' + esc(fmtDate(d.from)) + ' – ' + esc(fmtDate(d.to)) + '</span><span class="grow"></span>';
+      '<span class="wl-range">' + esc(R.fmtRange(d.from, d.to)) + '</span><span class="grow"></span>';
     if (scope.kind === 'all') {
       h += sel('wl-team', [['', L('ทุกคนที่เห็นได้')]].concat(S.visibleTeams().map(function (t) { return [t.id, L('ทีม {t}', { t: t.name })]; })), scope.team || '');
     }
@@ -230,7 +230,7 @@
 
   /* ====================== ไทม์ชีต ====================== */
   function tsState(id) { return S.TS_STATES.filter(function (x) { return x.id === id; })[0] || S.TS_STATES[0]; }
-  function weekLabel(w) { return fmtDate(w) + ' – ' + fmtDate(S.addDays(w, 6)); }
+  function weekLabel(w) { return R.fmtRange(w, S.addDays(w, 6)); }     // adm-share G — วันที่จริง ไม่ใช่ เมื่อวาน/วันนี้
 
   function tsGridHtml(g, editable, ui) {
     var cats = S.timeCats();

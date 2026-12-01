@@ -7119,6 +7119,8 @@
   /* ---------- projects ---------- */
 
   function createProject(attrs) {
+    /* adm-share E — ผู้ดูแลระบบจำกัดได้ว่าใครสร้างโปรเจกต์ได้ ปฏิเสธที่ชั้นข้อมูลด้วย ไม่พึ่งปุ่มที่ซ่อนอย่างเดียว */
+    if (!canCreateProject()) { denied('create-project'); return null; }
     snapshot('สร้างโปรเจกต์');
     var p = createProjectRaw(attrs);
     audit("project.create", p.name);
@@ -7280,6 +7282,7 @@
     if (!opts || typeof opts !== 'object') opts = { tasks: !!opts };
     var src = project(id);
     if (!src) return null;
+    if (!canCreateProject()) { denied('create-project'); return null; }     // adm-share E
     snapshot('คัดลอกโปรเจกต์');
     var p = clone(src);
     p.id = uid('p');
@@ -7994,13 +7997,16 @@
       if (p.name) u.name = p.name;
       if (p.email) u.email = p.email;
     }
+    var _outside = false;
     if (!u.role) {
       /* คนแรกที่ล็อกอินจริงได้เป็นผู้ดูแล ตรงกับขั้นตอนที่ให้ฝ่าย IT เข้าก่อน
        * นับเฉพาะคนที่เคยล็อกอิน (มี lastSeenAt) ผู้ใช้ตัวอย่างไม่นับ */
       var hasRealAdmin = db.users.some(function (x) {
         return x.id !== u.id && x.role === 'admin' && x.lastSeenAt;
       });
-      u.role = hasRealAdmin ? 'member' : 'admin';
+      /* adm-share D — ตั้งโดเมนอีเมลของบริษัทไว้ คนนอกโดเมนได้บทบาทบุคคลภายนอก (ไม่ตั้ง = สมาชิกเหมือนเดิม) */
+      u.role = hasRealAdmin ? firstLoginRole(u.email) : 'admin';
+      _outside = hasRealAdmin && u.role === 'guest';
     }
     /* L4 — ไฟล์กลางไม่มีผู้ดูแลที่ใช้งานอยู่เลย (เช่นถูกลด/ปิดหมด): ทางกู้คือยกคนที่ล็อกอินอยู่ตอนนี้
      * แต่ไม่ทำเงียบ ๆ — ลงบันทึก user.admin-recover และการแจ้งเตือนสิทธิ์ให้ผู้ดูแลเห็น */
@@ -8016,7 +8022,13 @@
     db.currentUserId = u.id;
     u.authBy = "microsoft";
     /* ผู้ทำกับเป้าหมายเป็นคนเดียวกัน จึงไม่ต้องใส่ชื่อซ้ำ */
-    audit(_first ? "auth.first-login" : "auth.login", null, u.email, null, u.id);
+    if (_outside) {
+      audit('auth.first-login', null, '{email} · อีเมลไม่อยู่ในโดเมนของบริษัท จึงเป็นบุคคลภายนอก', { email: u.email }, u.id);
+      notifyOnly(null, db.users.filter(function (x) { return x.id !== u.id && x.role === 'admin' && x.active !== false; })
+        .map(function (x) { return x.id; }),
+        '{name} ({email}) เข้าระบบครั้งแรกเป็นบุคคลภายนอก เพราะอีเมลไม่อยู่ในโดเมนของบริษัท', 'access',
+        { name: u.name, email: u.email }, false, { route: 'admin' });
+    } else audit(_first ? "auth.first-login" : "auth.login", null, u.email, null, u.id);
     commit();
     return u;
   }
@@ -8040,7 +8052,7 @@
       desc: 'จัดการสมาชิกและสิทธิ์ในโปรเจกต์ได้ (การลบโปรเจกต์เป็นของผู้ดูแลระบบ)' },
     { id: 'edit',    label: 'แก้ไขได้',        desc: 'สร้างและแก้งาน จัดโครงสร้างโปรเจกต์ได้' },
     { id: 'comment', label: 'แสดงความเห็นได้', desc: 'ดูและคอมเมนต์ได้ แต่แก้งานไม่ได้' },
-    { id: 'view',    label: 'ดูอย่างเดียว',    desc: 'เปิดดูได้ แก้และคอมเมนต์ไม่ได้' }
+    { id: 'view',    label: 'ดูได้อย่างเดียว',    desc: 'เปิดดูได้ แก้และคอมเมนต์ไม่ได้' }
   ];
   var ACCESS_RANK = { view: 1, comment: 2, edit: 3, admin: 4 };
 
@@ -8124,14 +8136,24 @@
     /* ด่านเดียวกับปุ่มในหน้าต่างสมาชิก (ผู้ดูแลระบบ/ผู้ดูแลโปรเจกต์) — เปิดโปรเจกต์ปิดให้ทั้งองค์กร
      * ก็คือการให้ทุกคนเห็น จึงต้องผ่านด่านเดียวกับการเพิ่มสมาชิก */
     if (!p || !canAddMembers(projectId)) return false;
+    /* adm-share C — เดิมกดครั้งเดียวคนที่ทำงานอยู่ (ผู้รับผิดชอบ ผู้ติดตาม คนที่เพิ่งแก้) หลุดออกจากโปรเจกต์ทันที
+     * ตอนนี้เพิ่มเขาเป็นสมาชิก "แก้ไขได้" (ไม่เกินเพดานของบทบาท) ในจุดย้อนกลับเดียวกับการเปลี่ยน หน้าจอถามยืนยันก่อน */
+    var keep = visibility === 'private' && p.visibility !== 'private' ? privatizePlan(projectId) : [];
     snapshot('เปลี่ยนความเป็นส่วนตัว');
     p.visibility = visibility === 'private' ? 'private' : 'org';
+    /* แต่ละคนลงบันทึก project.member (ref pm:โปรเจกต์|คน) — เครื่องอื่นจะเห็นว่ามีบันทึกรองรับ ไม่ขึ้นการแจ้งเตือนสิทธิ์ */
+    keep.forEach(function (x) {
+      setMemberRaw(projectId, x.user.id, x.access);
+      audit('project.member', p.name, x.user.name + ' → ' + x.access, null, 'pm:' + projectId + '|' + x.user.id);
+    });
     /* ปิดโปรเจกต์แล้วต้องมีสมาชิกอย่างน้อยหนึ่งคน ไม่งั้นจะไม่มีใครเข้าได้อีก */
     if (p.visibility === 'private' && !projectMembers(projectId).length) {
       setMemberRaw(projectId, db.currentUserId, 'admin');
     }
     audit('project.visibility', p.name,
-      p.visibility === 'private' ? 'เปลี่ยนเป็นโปรเจกต์ปิด' : 'เปลี่ยนเป็นเปิดให้ทั้งองค์กร', null, projectId);
+      p.visibility !== 'private' ? 'เปลี่ยนเป็นเปิดให้ทั้งองค์กร'
+        : keep.length ? 'เปลี่ยนเป็นโปรเจกต์ปิด · เพิ่มคนที่ทำงานอยู่ {n} คนเป็นสมาชิก' : 'เปลี่ยนเป็นโปรเจกต์ปิด',
+      keep.length ? { n: keep.length } : null, projectId);
     commit();
     return true;
   }
@@ -10215,6 +10237,7 @@
   function convertToProject(taskId) {
     var t = task(taskId);
     if (!t) return null;
+    if (!canCreateProject()) { denied('create-project'); return null; }     // adm-share E
     var homes = projectsOfTask(rootOf(t).id).map(function (x) { return x.project; });
     var secret = !homes.length || homes.some(function (h) { return h.visibility === 'private'; });
     return batch('แปลงงานเป็นโปรเจกต์', null, function () {
@@ -12495,6 +12518,7 @@
   function useProjectTemplate(id, o) {
     var tpl = projectTemplate(id);
     if (!tpl || !ptCanUse(tpl) || !can('structure')) return null;
+    if (!canCreateProject()) { denied('create-project'); return null; }     // adm-share E
     o = o || {};
     var d = clone(tpl.data || {});
     var start = /^\d{4}-\d\d-\d\d$/.test(o.start || '') ? o.start : today();
@@ -14375,6 +14399,7 @@
   function createTeam(attrs) {
     attrs = attrs || {};
     if (!can('structure')) return null;
+    if (!canCreateTeam()) { denied('create-team'); return null; }     // adm-share E — ค่าเริ่มต้น: เฉพาะผู้ดูแลระบบ
     var name = String(attrs.name || '').trim();
     if (!name) return null;
     snapshot('สร้างทีม');
@@ -17852,7 +17877,7 @@
     admin: 'admin', administrator: 'admin', 'ผู้ดูแลระบบ': 'admin', 'ผู้ดูแล': 'admin', 'แอดมิน': 'admin',
     member: 'member', 'สมาชิก': 'member',
     guest: 'guest', external: 'guest', 'บุคคลภายนอก': 'guest',
-    viewer: 'viewer', 'read-only': 'viewer', readonly: 'viewer', 'ผู้ชม': 'viewer', 'ดูอย่างเดียว': 'viewer'
+    viewer: 'viewer', 'read-only': 'viewer', readonly: 'viewer', 'ผู้ชม': 'viewer', 'ดูอย่างเดียว': 'viewer', 'ดูได้อย่างเดียว': 'viewer'
   };
   function roleFromText(s) {
     var k = String(s == null ? '' : s).trim().toLowerCase();
@@ -17952,6 +17977,313 @@
     fileStats: fileStats
   };
   Object.keys(XADM).forEach(function (k) { global.Store[k] = XADM[k]; });
+
+  /* ---------- แชร์และสิทธิ์ (adm-share) ----------
+   * B  เพดานตามบทบาทองค์กร — สิทธิ์ในโปรเจกต์ที่ให้ไว้เกินเพดานไม่มีผลจริง (ผู้ชมแก้ไม่ได้แม้ให้ "แก้ไขได้")
+   * C  เปลี่ยนเป็นส่วนตัวแล้วคนที่ทำงานอยู่ไม่หลุด (เพิ่มเป็นสมาชิกให้ในจุดย้อนกลับเดียวกัน)
+   * D  โดเมนอีเมลของบริษัท — ล็อกอินครั้งแรกนอกโดเมน = บุคคลภายนอก
+   * E  ใครสร้างโปรเจกต์/ทีมได้
+   * F  รายการสิ่งที่ต้องโอนตอนปิดบัญชี/ลบ และโอนทั้งหมดในครั้งเดียว */
+
+  /* ---- B เพดาน ---- ใช้ accessCap ตัวเดียวกับด่านสิทธิ์ (guest สูงสุด "แก้ไขได้" viewer ดูอย่างเดียว) — บัญชีที่ปิด = ไม่มีเพดาน (null) */
+  function accessCeiling(userId) {
+    var u = user(userId);
+    if (!u || u.active === false) return null;
+    return accessCap(userId);
+  }
+  function capAccess(userId, access) {
+    var c = accessCeiling(userId);
+    if (!c || !ACCESS_RANK[access]) return access;
+    return (ACCESS_RANK[access] || 0) > (ACCESS_RANK[c] || 0) ? c : access;
+  }
+  /** สิทธิ์ที่ให้ไว้ในรายชื่อ เทียบกับสิทธิ์ที่ใช้ได้จริง { granted, ceiling, effective, capped } */
+  function memberAccessInfo(projectId, userId) {
+    var m = projectMembers(projectId).filter(function (x) { return x.userId === userId; })[0];
+    var granted = m ? m.access : null, ceiling = accessCeiling(userId);
+    var effective = granted ? capAccess(userId, granted) : null;
+    return { granted: granted, ceiling: ceiling, effective: effective, capped: !!granted && effective !== granted };
+  }
+
+  /** เชิญหลายคนเข้าโปรเจกต์ในครั้งเดียว — แต่ละคนได้ไม่เกินเพดานของตัวเอง ย้อนกลับได้ครั้งเดียว
+   *  @returns { added: [user], capped: [{ user, access }] } หรือ null ถ้าไม่มีสิทธิ์ */
+  function inviteToProject(projectId, userIds, access) {
+    var p = project(projectId);
+    if (!p || !ACCESS_RANK[access]) return null;
+    if (!canAddMembers(projectId)) { denied('members'); return null; }
+    /* H2 — ให้ได้ไม่เกินสิทธิ์ของคนเชิญเอง (grantCap) */
+    if ((ACCESS_RANK[access] || 0) > (ACCESS_RANK[grantCap(projectId)] || 0)) { denied('members'); return null; }
+    var out = { added: [], capped: [] }, seen = {};
+    var list = [].concat(userIds || []).filter(function (id) {
+      var u = user(id);
+      if (!u || u.active === false || seen[id]) return false;
+      seen[id] = true;
+      return true;
+    });
+    if (!list.length) return out;
+    batch('เชิญเข้าโปรเจกต์', null, function () {
+      list.forEach(function (id) {
+        var u = user(id), a = capAccess(id, access);
+        setMemberRaw(projectId, id, a);
+        audit('project.member', p.name, u.name + ' → ' + a, null, 'pm:' + projectId + '|' + id);
+        out.added.push(u);
+        if (a !== access) out.capped.push({ user: u, access: a });
+      });
+      notifyOnly(null, list, 'เชิญคุณเข้าโปรเจกต์ {p}', 'activity', { p: p.name }, false, { projectId: projectId, route: 'p-overview' });
+    });
+    return out;
+  }
+
+  /* ---- C ก่อนเปลี่ยนเป็นส่วนตัว ----
+   * คนที่จะหลุดคือคนที่ตอนนี้เห็นโปรเจกต์เพราะเปิดทั้งองค์กรอย่างเดียว (ไม่ใช่สมาชิก ไม่ใช่ผู้ดูแลระบบ ไม่ได้สิทธิ์ผ่านทีม)
+   * และกำลังทำงานอยู่: ถูกมอบงานที่ยังไม่เสร็จ ติดตามโปรเจกต์ หรือแก้/คอมเมนต์ในโปรเจกต์ใน 30 วันที่ผ่านมา
+   * @returns [{ user, access, why: ['assignee'|'follower'|'editor'] }] */
+  var RECENT_EDIT_DAYS = 30;
+  function privatizePlan(projectId) {
+    var p = project(projectId);
+    if (!p || p.visibility === 'private') return [];
+    var why = {}, order = [];
+    var add = function (uid0, k) {
+      if (!uid0) return;
+      if (!why[uid0]) { why[uid0] = []; order.push(uid0); }
+      if (why[uid0].indexOf(k) < 0) why[uid0].push(k);
+    };
+    var ids = {};
+    tasksInProject(projectId).forEach(function (x) { treeIds(x.task.id, ids); });
+    Object.keys(ids).forEach(function (tid) {
+      var t = task(tid);
+      if (t && !t.completed) add(t.assigneeId, 'assignee');
+    });
+    orgPeople().forEach(function (u) { if (projFollowing(projectId, u.id)) add(u.id, 'follower'); });
+    var since = Date.now() - RECENT_EDIT_DAYS * 86400000;
+    db.stories.forEach(function (s) {
+      if (ids[s.taskId] && s.actorId && !s.sys && (Date.parse(s.createdAt) || 0) >= since) add(s.actorId, 'editor');
+    });
+    (p.statusLog || []).forEach(function (s) { if ((Date.parse(s.at) || 0) >= since) add(s.by, 'editor'); });
+    var members = {};
+    projectMembers(projectId).forEach(function (m) { members[m.userId] = true; });
+    var viaTeam = function (uid0) {
+      return (p.teams || []).some(function (s) { return isTeamMember(s.id, uid0); });
+    };
+    return order.map(function (uid0) {
+      var u = user(uid0);
+      if (!u || u.active === false || u.role === 'admin' || u.role === 'guest') return null;
+      if (members[uid0] || viaTeam(uid0)) return null;
+      return { user: u, access: capAccess(uid0, 'edit'), why: why[uid0] };
+    }).filter(Boolean);
+  }
+
+  /* ---- D โดเมนอีเมลของบริษัท ---- */
+  var DOMAIN_RE = /^(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+  function normDomain(s) { return String(s || '').trim().toLowerCase().replace(/^\*?@/, '').replace(/^\*\./, '').replace(/\.$/, ''); }
+  function orgDomains() {
+    var l = db.settings && db.settings.orgDomains;
+    return Array.isArray(l) ? l.filter(function (d) { return typeof d === 'string' && DOMAIN_RE.test(d); }) : [];
+  }
+  /** แยกข้อความ (คั่นด้วยจุลภาค เว้นวรรค หรือขึ้นบรรทัด) เป็นโดเมน { ok: [...], bad: [...] } */
+  function parseDomains(input) {
+    var raw = Array.isArray(input) ? input : String(input || '').split(/[\s,;]+/);
+    var ok = [], bad = [];
+    raw.forEach(function (x) {
+      var d = normDomain(x);
+      if (!d) return;
+      if (!DOMAIN_RE.test(d)) { if (bad.indexOf(String(x).trim()) < 0) bad.push(String(x).trim()); return; }
+      if (ok.indexOf(d) < 0) ok.push(d);
+    });
+    return { ok: ok, bad: bad };
+  }
+  /** ผู้ดูแลระบบตั้งรายชื่อโดเมน (ว่าง = ทุกโดเมนเป็นสมาชิกเหมือนเดิม) — มีโดเมนที่ผิดรูปแบบ = ไม่บันทึกเลย */
+  function setOrgDomains(input) {
+    if (!adminOnly()) return { ok: false, bad: [] };
+    var r = parseDomains(input);
+    if (r.bad.length) return { ok: false, bad: r.bad };
+    snapshot('ตั้งโดเมนอีเมลของบริษัท');
+    db.settings = db.settings || {};
+    db.settings.orgDomains = r.ok;
+    audit('settings.orgDomains', r.ok.join(', ') || '—');
+    commit();
+    return { ok: true, domains: r.ok, bad: [] };
+  }
+  function emailInOrg(email) {
+    var ds = orgDomains();
+    if (!ds.length) return true;
+    var dom = String(email || '').trim().toLowerCase().split('@')[1] || '';
+    return ds.some(function (d) { return dom === d || (dom.length > d.length && dom.slice(-d.length - 1) === '.' + d); });
+  }
+  /** บทบาทของคนที่ล็อกอินครั้งแรก (ไม่ใช่คนแรกของระบบ และผู้ดูแลไม่ได้เพิ่มไว้ล่วงหน้า) */
+  function firstLoginRole(email) { return emailInOrg(email) ? 'member' : 'guest'; }
+
+  /* ---- E ใครสร้างโปรเจกต์/ทีมได้ ---- ค่าเริ่มต้นตามเจ้าของระบบ: โปรเจกต์ = สมาชิกทุกคน ทีม = เฉพาะผู้ดูแลระบบ */
+  var CREATE_DEFAULT = { project: 'members', team: 'admins' };
+  function createPolicy(kind) {
+    var v = db.settings && db.settings[kind === 'team' ? 'createTeam' : 'createProject'];
+    return v === 'members' || v === 'admins' ? v : CREATE_DEFAULT[kind === 'team' ? 'team' : 'project'];
+  }
+  function canCreateProject() { return can('structure') && (createPolicy('project') !== 'admins' || isAdmin()); }
+  function canCreateTeam() { return can('structure') && (createPolicy('team') !== 'admins' || isAdmin()); }
+  function setCreatePolicy(kind, v) {
+    if (!adminOnly()) return false;
+    if ((kind !== 'project' && kind !== 'team') || (v !== 'members' && v !== 'admins')) return false;
+    var key = kind === 'team' ? 'createTeam' : 'createProject';
+    snapshot(kind === 'team' ? 'ตั้งสิทธิ์สร้างทีม' : 'ตั้งสิทธิ์สร้างโปรเจกต์');
+    db.settings = db.settings || {};
+    db.settings[key] = v;
+    audit('settings.' + key, v === 'admins' ? 'เฉพาะผู้ดูแลระบบ' : 'สมาชิกทุกคน');
+    commit();
+    return true;
+  }
+
+  /* ---- F รายการสิ่งที่ผูกกับคนหนึ่ง (ก่อนปิดบัญชี/ลบ) ----
+   * tasks      งานที่ยังไม่เสร็จที่เขารับผิดชอบ (ไม่รวมงานขออนุมัติที่รอเขาตัดสิน — อยู่ใน approvals)
+   * approvals  งานขออนุมัติที่รอเขาตัดสินอยู่
+   * projects   โปรเจกต์ที่เป็นเจ้าของหรือผู้ดูแลโปรเจกต์
+   * teams      ทีมที่เขาเป็นผู้ดูแลทีมคนเดียว
+   * portfolios / goals  ที่เป็นเจ้าของ (เป้าหมายที่ปิดแล้วไม่นับ)
+   * forms      ฟอร์มที่ส่งเรื่องมาให้เขา · rules  กฎอัตโนมัติที่มอบงานให้เขา */
+  var HANDOVER_KINDS = ['tasks', 'approvals', 'projects', 'teams', 'portfolios', 'goals', 'forms', 'rules'];
+  function waitingOn(t, uid0) {
+    return t.type === 'approval' && !t.completed && (t.approval || 'pending') === 'pending' &&
+      approverIds(t).indexOf(uid0) >= 0 && !(t.approvalVotes && t.approvalVotes[uid0]);
+  }
+  function ruleActs(a) {
+    var out = [];
+    (a.paths || []).forEach(function (x) { (x.acts || []).forEach(function (y) { out.push(y); }); });
+    (a.els || []).forEach(function (y) { out.push(y); });
+    (a.acts || []).forEach(function (y) { out.push(y); });
+    return out;
+  }
+  function ruleAssignsTo(a, uid0) {
+    return ruleActs(a).some(function (x) {
+      return x && x.type === 'assign' && (x.user === uid0 || (x.list || []).indexOf(uid0) >= 0);
+    });
+  }
+  function handoverPlan(userId) {
+    var plan = { tasks: [], approvals: [], projects: [], teams: [], portfolios: [], goals: [], forms: [], rules: [], total: 0 };
+    if (!user(userId)) return plan;
+    db.tasks.forEach(function (t) {
+      if (waitingOn(t, userId)) plan.approvals.push(t);
+      else if (t.assigneeId === userId && !t.completed) plan.tasks.push(t);
+    });
+    plan.projects = projectRolesOf(userId);
+    plan.teams = teams().filter(function (t) {
+      var ad = teamAdminsOf(t);
+      return ad.length === 1 && ad[0] === userId;
+    });
+    plan.portfolios = (db.portfolios || []).filter(function (f) { return f.owner === userId; });
+    plan.goals = (db.goals || []).filter(function (g) { return g.owner === userId && !g.closed; });
+    db.projects.forEach(function (p) {
+      (p.forms || []).forEach(function (f) {
+        if (f.assignee === userId) plan.forms.push({ id: p.id + ':' + f.id, project: p, form: f });
+      });
+      (p.automations || []).forEach(function (a) {
+        if (ruleAssignsTo(a, userId)) plan.rules.push({ id: p.id + ':' + a.id, project: p, rule: a });
+      });
+    });
+    HANDOVER_KINDS.forEach(function (k) { plan.total += plan[k].length; });
+    return plan;
+  }
+  function swapId(list, from, to) {
+    var out = [];
+    (list || []).forEach(function (x) { var y = x === from ? to : x; if (out.indexOf(y) < 0) out.push(y); });
+    return out;
+  }
+  /**
+   * โอนทุกอย่างในรายการให้คนเดียวในครั้งเดียว (ย้อนกลับได้ครั้งเดียว บันทึกผู้ดูแลบรรทัดเดียวพร้อมจำนวน)
+   * @param plan  ไม่ส่ง = ทั้งหมด · { kind: true|false|[รายการที่เลือก] } = เฉพาะที่เลือก (ตรวจกับรายการล่าสุดอีกครั้ง)
+   * @returns { tasks, approvals, projects, teams, portfolios, goals, forms, rules, total } หรือ null
+   */
+  function applyHandover(fromId, toId, plan) {
+    if (!adminOnly()) return null;
+    var from = user(fromId), to = user(toId);
+    if (!from || !to || fromId === toId || to.active === false) return null;
+    var fresh = handoverPlan(fromId);
+    var pick = function (k) {
+      if (!plan) return fresh[k];
+      var want = plan[k];
+      if (want === true) return fresh[k];
+      if (!Array.isArray(want)) return [];
+      var ids = {};
+      want.forEach(function (x) { ids[x && x.id ? x.id : x] = true; });
+      return fresh[k].filter(function (x) { return ids[x.id]; });
+    };
+    var n = { total: 0 };
+    HANDOVER_KINDS.forEach(function (k) { n[k] = 0; });
+    var nowIso = new Date().toISOString();
+    var logTo = function (t, key) {
+      db.stories.push({ id: uid('st'), taskId: t.id, actorId: db.currentUserId, type: 'log', text: key,
+        params: { who: from.name }, createdAt: nowIso });
+    };
+    batch('โอนงานต่อ', null, function () {
+      pick('tasks').forEach(function (t) {
+        mtForget(t.id, t.assigneeId);
+        t.assigneeId = to.id;
+        stampAssign(t);
+        t.followers = t.followers || [];
+        if (t.followers.indexOf(to.id) < 0) t.followers.push(to.id);
+        logTo(t, 'รับช่วงงานต่อจาก {who}');
+        n.tasks++;
+      });
+      pick('approvals').forEach(function (t) {
+        if (t.assigneeId === fromId) { mtForget(t.id, t.assigneeId); t.assigneeId = to.id; stampAssign(t); }
+        if (t.approvers) t.approvers = swapId(t.approvers, fromId, to.id);
+        t.followers = t.followers || [];
+        if (t.followers.indexOf(to.id) < 0) t.followers.push(to.id);
+        logTo(t, 'รับช่วงการอนุมัติต่อจาก {who}');
+        n.approvals++;
+      });
+      /* ทุกการเปลี่ยนสิทธิ์ลงบันทึกผู้ดูแลพร้อม ref ที่ตัวตรวจไฟล์กลางใช้ (เครื่องอื่นจะไม่ขึ้นการแจ้งเตือนสิทธิ์) */
+      pick('projects').forEach(function (p) {
+        if (p.owner === fromId) setProjectOwner(p.id, to.id, true);
+        var wasAdmin = projectMembers(p.id).some(function (m) { return m.userId === fromId && m.access === 'admin'; });
+        if (wasAdmin || p.visibility === 'private') {
+          var lvl = capAccess(to.id, 'admin');
+          setMemberRaw(p.id, to.id, lvl);
+          audit('project.member', p.name, to.name + ' → ' + lvl, null, 'pm:' + p.id + '|' + to.id);
+        }
+        n.projects++;
+      });
+      pick('teams').forEach(function (t) {
+        var m = t.members.filter(function (x) { return x.u === to.id; })[0];
+        if (m) m.role = 'admin'; else t.members.push({ u: to.id, role: 'admin' });
+        audit(m ? 'team.role' : 'team.member', t.name, m ? '{who} → {v}' : to.name, m ? { who: to.name, v: 'admin' } : null, 'tm:' + t.id + '|' + to.id);
+        n.teams++;
+      });
+      pick('portfolios').forEach(function (f) { f.owner = to.id; n.portfolios++; });
+      pick('goals').forEach(function (g) {
+        g.owner = to.id;
+        if (Array.isArray(g.members) && g.members.indexOf(to.id) < 0) g.members.push(to.id);
+        n.goals++;
+      });
+      pick('forms').forEach(function (x) { x.form.assignee = to.id; n.forms++; });
+      pick('rules').forEach(function (x) {
+        ruleActs(x.rule).forEach(function (a) {
+          if (!a || a.type !== 'assign') return;
+          if (a.user === fromId) a.user = to.id;
+          if (Array.isArray(a.list)) a.list = swapId(a.list, fromId, to.id);
+        });
+        n.rules++;
+      });
+      HANDOVER_KINDS.forEach(function (k) { n.total += n[k]; });
+      if (!n.total) return;
+      var work = n.tasks + n.approvals;
+      var first = pick('tasks')[0] || pick('approvals')[0];
+      if (work) notifyOnly(first ? first.id : null, [to.id], 'โอนงานที่ยังไม่เสร็จ {n} งาน จาก {who} มาให้คุณ', 'assigned', { n: work, who: from.name });
+      if (n.total > work) notifyOnly(null, [to.id], 'โอนความรับผิดชอบ {n} รายการ จาก {who} มาให้คุณ', 'activity',
+        { n: n.total - work, who: from.name }, false, { route: 'mytasks' });
+      audit('user.handover', from.name,
+        'โอนให้ {who}: งาน {t} · อนุมัติ {a} · โปรเจกต์ {p} · ทีม {tm} · พอร์ตโฟลิโอ {pf} · เป้าหมาย {g} · ฟอร์ม {f} · กฎอัตโนมัติ {r}',
+        { who: to.name, t: n.tasks, a: n.approvals, p: n.projects, tm: n.teams, pf: n.portfolios, g: n.goals, f: n.forms, r: n.rules }, to.id);
+    });
+    return n;
+  }
+
+  var X_SHARE = {
+    accessCeiling: accessCeiling, capAccess: capAccess, memberAccessInfo: memberAccessInfo, inviteToProject: inviteToProject,
+    privatizePlan: privatizePlan,
+    orgDomains: orgDomains, parseDomains: parseDomains, setOrgDomains: setOrgDomains, emailInOrg: emailInOrg, firstLoginRole: firstLoginRole,
+    createPolicy: createPolicy, canCreateProject: canCreateProject, canCreateTeam: canCreateTeam, setCreatePolicy: setCreatePolicy,
+    handoverPlan: handoverPlan, applyHandover: applyHandover, HANDOVER_KINDS: HANDOVER_KINDS
+  };
+  Object.keys(X_SHARE).forEach(function (k) { global.Store[k] = X_SHARE[k]; });
 
 
   /* ---------- D4 — งานเบื้องหลังส่วนตัวไม่ส่งไฟล์ขึ้นทันที (ดู bgWrap) ----------

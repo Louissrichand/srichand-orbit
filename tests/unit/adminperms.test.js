@@ -130,6 +130,7 @@ test('H1: สมาชิกแชร์โปรเจกต์ปิดที�
   var p = S.project('p_ops');
   p.visibility = 'private'; p.locked = true;
   apPm('p_ops', 'u_nan', 'edit');
+  S.db.settings.createTeam = 'members';     // adm-share E — ค่าเริ่มต้นทีม = เฉพาะผู้ดูแลระบบ เทสต์นี้ต้องให้สมาชิกสร้างได้
   apAs('u_nan');
   var t = S.createTeam({ name: 'ทีมลับ' });
   ok(t, 'สมาชิกสร้างทีมได้');
@@ -143,6 +144,7 @@ test('H1: แชร์ให้ทีมได้ไม่เกินสิท�
   var p = S.project('p_ops');
   p.visibility = 'private'; p.locked = false;
   apPm('p_ops', 'u_nan', 'admin');
+  S.db.settings.createTeam = 'members';     // adm-share E
   apAs('u_nan');
   var t = S.createTeam({ name: 'ทีม' });
   eq(S.shareProjectWithTeam('p_ops', t.id, 'admin'), false, 'ผู้ดูแลโปรเจกต์ให้ admin ผ่านทีมไม่ได้');

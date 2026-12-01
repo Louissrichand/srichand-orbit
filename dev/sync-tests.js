@@ -693,6 +693,28 @@
     check('ordinary edit no alert', S.permAlerts({ open: true }).length === 2);
   });
 
+  /* ---------- adm-share: เปลี่ยนเป็นส่วนตัว (เพิ่มคนทำงาน) เชิญหลายคน และโอนงานทั้งหมด → ไฟล์กลางมีบันทึกรองรับ ไม่มีการแจ้งเตือนสิทธิ์ ---------- */
+  add('share-perm', async function () {
+    await fresh();
+    var base = S.normalizeDoc(JSON.parse(JSON.stringify(FC.doc())));
+    var pid = S.db.projects[0].id, pid2 = S.db.projects[1].id;
+    var open = S.tasksInProject(pid).map(function (x) { return x.task; }).filter(function (t) { return !t.completed; });
+    S.updateTask(open[0].id, { assigneeId: 'u_tor' });
+    check('privatize ok', S.setProjectVisibility(pid, 'private') === true);
+    check('worker auto-added', S.projectMembers(pid).some(function (m) { return m.userId === 'u_tor'; }));
+    check('invite ok', !!S.inviteToProject(pid, ['u_ploy'], 'comment'));
+    S.setProjectVisibility(pid2, 'private');
+    S.setProjectOwner(pid2, 'u_nan');
+    S.setProjectMember(pid2, 'u_nan', 'admin');
+    var ho = S.applyHandover('u_nan', 'u_ploy');
+    check('handover ok', !!ho && ho.total > 0, JSON.stringify(ho));
+    await settle();
+    var remote = S.normalizeDoc(JSON.parse(JSON.stringify(FC.doc())));
+    var al = S.detectPermChanges(base, remote).map(function (a) { return a.kind + ' ' + a.ref; });
+    check('pushed doc raises no permission alert', al.length === 0, al.join(', '));
+    check('no local alerts', S.permAlerts({ open: true }).length === 0);
+  });
+
   /* ---------- ตรวจรอบ 2 D19 429/503 → รอตาม Retry-After แล้วลองใหม่เอง ---------- */
   add('D19', async function () {
     await fresh();

@@ -2463,6 +2463,43 @@
     var n = e.key === 'ArrowDown' ? (i < 0 ? 0 : Math.min(vis.length - 1, i + 1)) : (i <= 0 ? -1 : i - 1);
     if (n < 0) pop.querySelector('.asg-q').focus(); else vis[n].focus();
   }, true);
+  /* adm-share A — ช่องค้นหาคนในหน้าต่างแชร์: พิมพ์กรองรายชื่อ · Enter = เลือกคนแรกที่ตรง · Backspace ในช่องว่าง = เอาชิปสุดท้ายออก */
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (!el || !el.classList || !el.classList.contains('sh-q')) return;
+    var q = el.value.trim().toLowerCase(), box = el.closest('.sh-invite');
+    if (!box) return;
+    box.classList.toggle('open', !!q);          // รายชื่อขึ้นเมื่อเริ่มพิมพ์ (หรือกดที่ช่อง) ไม่บังรายชื่อสมาชิกตั้งแต่เปิดหน้าต่าง
+    Array.prototype.forEach.call(box.querySelectorAll('.sh-opt'), function (b) {
+      b.style.display = !q || (b.dataset.q || '').indexOf(q) >= 0 ? '' : 'none';
+    });
+  });
+  document.addEventListener('keydown', function (e) {
+    var el = e.target;
+    if (!el || !el.classList || !el.classList.contains('sh-q')) return;
+    var box = el.closest('.sh-invite');
+    if (e.key === 'Escape' && box.classList.contains('open')) { e.preventDefault(); e.stopPropagation(); box.classList.remove('open'); return; }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      box.classList.add('open');
+      var vis = Array.prototype.filter.call(box.querySelectorAll('.sh-opt'), function (b) { return b.style.display !== 'none'; });
+      if (vis[0]) vis[0].focus();
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault(); e.stopPropagation();
+      var first = Array.prototype.filter.call(box.querySelectorAll('.sh-opt'), function (b) { return b.style.display !== 'none'; })[0];
+      if (first && el.value.trim()) first.click();
+    } else if (e.key === 'Backspace' && !el.value) {
+      var chips = box.querySelectorAll('.sh-chip button');
+      if (chips.length) { e.preventDefault(); chips[chips.length - 1].click(); }
+    }
+  }, true);
+  document.addEventListener('click', function (e) {
+    var el = e.target, box = el && el.closest && el.closest('.sh-invite');
+    if (el && el.classList && el.classList.contains('sh-q') && box) box.classList.add('open');
+    else if (!box) Array.prototype.forEach.call(document.querySelectorAll('.sh-invite.open'), function (b) { b.classList.remove('open'); });
+  });
   document.addEventListener('input', function (e) {
     var el = e.target;
     if (!el || !el.classList || !el.classList.contains('pop-filter')) return;
@@ -2536,110 +2573,192 @@
     return h;
   }
 
-  /** ตั้งความเป็นส่วนตัวและสมาชิกของโปรเจกต์ */
+  /* ---------- adm-share A — หน้าต่าง "แชร์ {โปรเจกต์}" แบบ Asana ----------
+   * เดิมสิทธิ์ของโปรเจกต์ซ่อนอยู่ในเมนู ⋯ (สองรายการแยกกัน: "ใครเข้าถึงโปรเจกต์นี้ได้" กับ "แชร์ให้ทีม…")
+   * และโปรเจกต์ที่เปิดทั้งองค์กรไม่โชว์รายชื่อสมาชิกเลย ตอนนี้รวมเป็นหน้าต่างเดียว เปิดจากปุ่ม "แชร์" บนหัวโปรเจกต์
+   *   1) เชิญ — ค้นหาคนได้หลายคน เลือกระดับ แล้วกด "เชิญ"
+   *   2) สมาชิกของโปรเจกต์ — โชว์เสมอ (รวมโปรเจกต์ที่เปิดทั้งองค์กร) ระดับของแต่ละคน ถอดออก และทีมที่แชร์ให้
+   *   3) การเข้าถึง — เปิดทั้งองค์กร/ส่วนตัว และแชร์ให้ทีม
+   * โชว์เฉพาะปุ่มที่คนเปิดใช้ได้จริง (canAddMembers / แก้โครงสร้างได้ / ผู้ดูแลระบบสำหรับล็อก)
+   * adm-share B — สิทธิ์ที่ให้เกินเพดานของบทบาท (ผู้ชมที่ได้ "แก้ไขได้") แสดงตามที่ใช้ได้จริง พร้อมคำอธิบาย */
+  function accessText(info) {
+    return info.capped ? L('{lvl} (จำกัดโดยบทบาท)', { lvl: L(accessLabel(info.effective)) }) : L(accessLabel(info.granted));
+  }
+  function cappedTip(u, info) {
+    var p = { name: u.name, role: R.roleLabel(u.role), lvl: L(accessLabel(info.granted)) };
+    return info.effective === 'view'
+      ? L('บทบาทในองค์กรของ {name} คือ ‘{role}’ จึงแก้ไขไม่ได้ แม้จะให้สิทธิ์ ‘{lvl}’ ในโปรเจกต์ เปลี่ยนบทบาทได้ที่ จัดการองค์กร', p)
+      : L('บทบาทในองค์กรของ {name} คือ ‘{role}’ จึงจัดการโปรเจกต์ไม่ได้ แม้จะให้สิทธิ์ ‘{lvl}’ ในโปรเจกต์ เปลี่ยนบทบาทได้ที่ จัดการองค์กร', p);
+  }
+  function shareSelOf(projectId) {
+    var s = state.shareSel;
+    if (!s || s.pid !== projectId) return [];
+    return s.ids.filter(function (id) { var u = S.user(id); return u && u.active !== false; });
+  }
   function projectAccessModal(projectId) {
     var p = S.project(projectId);
     if (!p) return '';
+    var esc = R.esc, d = ' data-id="' + esc(projectId) + '"';
     var priv = p.visibility === 'private';
-    var members = S.projectMembers(projectId);
-    /* ด่านเดียวกับ NEEDS 'members' และชั้นข้อมูล — ผู้ดูแลระบบ หรือผู้ดูแลโปรเจกต์ (ที่ไม่ได้ล็อกรายชื่อ)
-     * เดิมหน้าต่างคิดเองอีกแบบ (รวมบทบาทดูอย่างเดียวที่บังเอิญเป็นผู้ดูแลโปรเจกต์) ปุ่มจึงโผล่แต่กดไม่ได้ */
+    var members = S.projectMembers(projectId).filter(function (m) { return !!S.user(m.userId); });
+    /* ด่านเดียวกับ NEEDS 'members' และชั้นข้อมูล — ผู้ดูแลระบบ หรือผู้ดูแลโปรเจกต์ (ที่ไม่ได้ล็อกรายชื่อ) */
     var canManage = S.canAddMembers(projectId);
     var lockedByAdmin = p.locked && !S.isAdmin();
+    var canEdit = canManage && !lockedByAdmin;
+    var canTeam = S.canShareWithTeam(projectId);          // ด่านเดียวกับชั้นข้อมูล (admin ผ่านทีม = ผู้ดูแลระบบเท่านั้น)
+    var rank = { view: 1, comment: 2, edit: 3, admin: 4 };
+    var gcap = rank[S.accessGrantCap(projectId)] || 0;       // H2 — ให้ได้ไม่เกินสิทธิ์ของคนให้
+    var shared = S.teamsOfProject(projectId);
 
-    var h = '<h2>' + L('ใครเข้าถึงโปรเจกต์นี้ได้') + '</h2>';
-    h += '<div class="pa-name">' + R.esc(p.icon) + ' ' + R.esc(p.name) + '</div>';
+    var h = '<div class="sh-modal"><h2>' + esc(L('แชร์ {p}', { p: p.name })) + '</h2>';
 
-    /* ---- ความเป็นส่วนตัว ---- */
-    h += '<div class="pa-vis">';
+    /* ---- 1) เชิญ ---- */
+    if (canEdit) {
+      var sel = shareSelOf(projectId);
+      var memberIds = {};
+      members.forEach(function (m) { memberIds[m.userId] = true; });
+      var cand = S.orgPeople().filter(function (u) {
+        return u.active !== false && !memberIds[u.id] && sel.indexOf(u.id) < 0 && u.id !== S.db.currentUserId;
+      });
+      h += '<div class="sh-invite"><div class="sh-field"><div class="sh-box">';
+      sel.forEach(function (id) {
+        var u = S.user(id);
+        h += '<span class="sh-chip">' + R.avatar(u, 'sm') + '<span>' + esc(u.name) + '</span>' +
+          '<button data-act="share-unpick"' + d + ' data-user="' + esc(id) + '" title="' + esc(L('เอาออก')) + '" aria-label="' +
+          esc(L('เอาออก')) + '">' + I('close', 11) + '</button></span>';
+      });
+      h += '<input id="shQ" class="sh-q" type="search" autocomplete="off" placeholder="' +
+        esc(sel.length ? L('เพิ่มอีก…') : L('เชิญด้วยชื่อหรืออีเมล')) + '" aria-label="' + esc(L('เชิญด้วยชื่อหรืออีเมล')) + '"></div>';
+      h += '<div class="sh-sugg" role="listbox">';
+      if (!cand.length) h += '<div class="sh-none">' + esc(L('ทุกคนเป็นสมาชิกแล้ว')) + '</div>';
+      cand.forEach(function (u) {
+        var tag = u.role === 'guest' || u.role === 'viewer' ? '<span class="sh-role">' + esc(R.roleLabel(u.role)) + '</span>' : '';
+        h += '<button class="sh-opt" data-act="share-pick"' + d + ' data-user="' + esc(u.id) + '" data-q="' +
+          esc((u.name + ' ' + (u.email || '')).toLowerCase()) + '">' + R.avatar(u, 'sm') +
+          '<span class="grow"><b>' + esc(u.name) + '</b><em>' + esc(u.email || '') + '</em></span>' + tag + '</button>';
+      });
+      h += '</div></div>';
+      /* ระดับที่ทุกคนที่เลือกได้ไม่เกินเพดาน — สูงกว่านั้นปิดไว้ (B) */
+      var top = 0, capped = [];
+      sel.forEach(function (id) { top = Math.max(top, rank[S.accessCap(id)] || 0); });
+      if (!sel.length) top = 4;
+      top = Math.min(top, gcap);
+      var lvl = (state.shareSel && state.shareSel.pid === projectId && state.shareSel.lvl) || 'edit';
+      if ((rank[lvl] || 0) > top) lvl = (S.PROJECT_ACCESS.filter(function (a) { return rank[a.id] === top; })[0] || { id: 'view' }).id;
+      sel.forEach(function (id) { if ((rank[S.accessCap(id)] || 0) < (rank[lvl] || 0)) capped.push(id); });
+      h += '<div class="sh-inv-row"><select id="shLevel" class="sh-level" data-act="share-level"' + d + ' aria-label="' + esc(L('ให้สิทธิ์ระดับ')) + '">';
+      S.PROJECT_ACCESS.forEach(function (a) {
+        var off = (rank[a.id] || 0) > top, overMe = (rank[a.id] || 0) > gcap;
+        h += '<option value="' + a.id + '"' + (a.id === lvl ? ' selected' : '') + (off ? ' disabled' : '') + '>' +
+          esc(L(a.label)) + (off ? ' — ' + esc(overMe ? L('เกินสิทธิ์ของคุณ') : L('เกินบทบาทในองค์กร')) : '') + '</option>';
+      });
+      h += '</select><button class="btn btn-primary" data-act="share-invite"' + d + (sel.length ? '' : ' disabled') + '>' +
+        esc(L('เชิญ')) + (sel.length > 1 ? ' (' + sel.length + ')' : '') + '</button></div>';
+      if (capped.length) {
+        h += '<p class="sh-note">' + I('alert', 13) + ' ' + esc(L('{names} จะได้ ‘{lvl}’ ตามบทบาทในองค์กร', {
+          names: capped.map(function (id) { return S.user(id).name; }).join(', '),
+          lvl: L(accessLabel(S.accessCap(capped[0]))) })) + '</p>';
+      }
+      h += '</div>';
+    }
+
+    /* ---- 2) สมาชิกของโปรเจกต์ (โชว์เสมอ) ---- */
+    h += '<div class="pa-head">' + esc(L('สมาชิกของโปรเจกต์')) + '<span>' + esc(L('{n} คน', { n: members.length })) + '</span></div>';
+    h += '<div class="pa-list">';
+    if (!priv) {
+      h += '<div class="pa-row sh-org"><span class="sh-ico">' + I('building', 15) + '</span><div class="grow"><b>' +
+        esc(L('ทุกคนในองค์กร')) + '</b><em>' + esc(L('โปรเจกต์นี้เปิดให้ทั้งองค์กร พนักงานทุกคนเห็นและแก้ไขงานได้')) +
+        '</em></div><span class="acc-pill static">' + esc(L(accessLabel('edit'))) + '</span></div>';
+    }
+    var owner = p.owner && S.user(p.owner);
+    if (owner && !members.some(function (m) { return m.userId === owner.id; })) {
+      var oa = S.projectAccess(projectId, owner.id);
+      h += '<div class="pa-row">' + R.avatar(owner) + '<div class="grow"><b>' + esc(owner.name) +
+        ' <span class="sh-tag">' + esc(L('เจ้าของ')) + '</span></b><em>' + esc(owner.email || '') + '</em></div>' +
+        '<span class="acc-pill static">' + esc(oa ? L(accessLabel(oa)) : L('เข้าไม่ได้')) + '</span></div>';
+    }
+    if (!members.length && priv) h += '<div class="pa-empty">' + esc(L('ยังไม่มีสมาชิก ยังไม่มีใครเข้าโปรเจกต์นี้ได้')) + '</div>';
+    members.forEach(function (m) {
+      var u = S.user(m.userId), info = S.memberAccessInfo(projectId, m.userId);
+      var tip = info.capped ? cappedTip(u, info) : '';
+      h += '<div class="pa-row' + (u.active === false ? ' is-off' : '') + '">' + R.avatar(u) +
+        '<div class="grow"><b>' + esc(u.name) + (p.owner === u.id ? ' <span class="sh-tag">' + esc(L('เจ้าของ')) + '</span>' : '') +
+        (u.active === false ? ' <span class="sh-tag">' + esc(L('ปิดใช้งาน')) + '</span>' : '') + '</b>' +
+        '<em>' + esc(u.email || '') + '</em></div>' +
+        '<button class="acc-pill' + (info.capped ? ' capped' : '') + '"' + (tip ? ' title="' + esc(tip) + '"' : '') +
+        (canEdit ? ' data-act="pick-access"' + d + ' data-user="' + esc(m.userId) + '"' : ' disabled') + '>' +
+        (info.capped ? I('alert', 12) + ' ' : '') + esc(accessText(info)) + (canEdit ? ' ' + I('chevronDown', 12) : '') + '</button>' +
+        (canEdit ? '<button class="icon-btn" data-act="drop-member"' + d + ' data-user="' + esc(m.userId) + '" title="' +
+          esc(L('ถอดออกจากโปรเจกต์')) + '" aria-label="' + esc(L('ถอดออกจากโปรเจกต์')) + '">' + I('close', 14) + '</button>' : '') +
+        '</div>';
+    });
+    shared.forEach(function (x) {
+      var t = x.team;
+      h += '<div class="pa-row"><span class="hproj-ic" style="background:' + esc(t.color) + '22">' + esc(t.icon) + '</span>' +
+        '<div class="grow"><b>' + esc(t.name) + ' <span class="sh-tag">' + esc(L('ทีม')) + '</span></b><em>' +
+        esc(L('{n} สมาชิก', { n: t.members.length })) + '</em></div>' +
+        (canTeam && S.canShareWithTeam(projectId, x.access) ? optSelect('team-share-set', S.PROJECT_ACCESS.filter(function (a) {
+            return a.id === x.access || S.canShareWithTeam(projectId, a.id);
+          }).map(function (a) { return [a.id, L(a.label)]; }), x.access,
+            ' data-p="' + esc(projectId) + '" data-t="' + esc(t.id) + '" data-re="share" aria-label="' + esc(L('สิทธิ์ของทีม')) + '"') +
+          '<button class="icon-btn" data-act="share-team-drop"' + d + ' data-t="' + esc(t.id) + '" title="' + esc(L('เลิกแชร์ให้ทีม')) +
+          '" aria-label="' + esc(L('เลิกแชร์ให้ทีม')) + '">' + I('close', 14) + '</button>'
+          : '<span class="acc-pill static">' + esc(L(accessLabel(x.access))) + '</span>') + '</div>';
+    });
+    h += '</div>';
+    if (lockedByAdmin) {
+      h += '<div class="pa-note">' + I('shield', 14) + '<span>' +
+        esc(L('โปรเจกต์นี้ถูกล็อก เฉพาะผู้ดูแลระบบเท่านั้นที่เพิ่มหรือถอดสมาชิกได้')) + '</span></div>';
+    } else if (!canManage) {
+      h += '<div class="pa-note">' + I('shield', 14) + '<span>' +
+        esc(L('เฉพาะผู้ดูแลโปรเจกต์หรือผู้ดูแลระบบเท่านั้นที่เพิ่มหรือถอดสมาชิกได้')) + '</span></div>';
+    }
+
+    /* ---- 3) การเข้าถึง ---- */
+    h += '<div class="pa-head">' + esc(L('การเข้าถึง')) + '</div><div class="pa-vis">';
     [['org', 'เปิดให้ทั้งองค์กร', 'พนักงานทุกคนเห็นและเข้าทำงานได้', 'users'],
-     ['private', 'ปิด เห็นเฉพาะคนที่เชิญ', 'ไม่ขึ้นในเมนูของคนอื่น และเปิดจากลิงก์ตรงก็ไม่ได้', 'shield']
+     ['private', 'ส่วนตัว เห็นเฉพาะสมาชิก', 'ไม่ขึ้นในเมนูของคนอื่น และเปิดจากลิงก์ตรงก็ไม่ได้', 'shield']
     ].forEach(function (o) {
       var on = (o[0] === 'private') === priv;
       h += '<button class="pa-opt' + (on ? ' on' : '') + '"' +
-        (canManage ? ' data-act="set-visibility" data-id="' + R.esc(projectId) +
-          '" data-v="' + o[0] + '"' : ' disabled') + '>' +
-        I(o[3], 17) + '<span><b>' + L(o[1]) + '</b><em>' + L(o[2]) + '</em></span>' +
+        (canManage && !on ? ' data-act="set-visibility"' + d + ' data-v="' + o[0] + '"' : (on ? ' aria-pressed="true"' : ' disabled')) + '>' +
+        I(o[3], 17) + '<span><b>' + esc(L(o[1])) + '</b><em>' + esc(L(o[2])) + '</em></span>' +
         (on ? I('check', 15) : '') + '</button>';
     });
     h += '</div>';
-    /* ตรวจรอบ 2 D15 — บอกตรง ๆ ว่า "ปิด" คือซ่อนบนหน้าจอเท่านั้น ข้อมูลยังอยู่ในไฟล์กลางที่ทุกเครื่องดาวน์โหลด
-     * (บังคับสิทธิ์จริงต้องรอเซิร์ฟเวอร์ใน Phase 5) คนจะได้ไม่ย้ายวาระลับมาไว้ที่นี่เพราะเข้าใจผิด */
+    /* ตรวจรอบ 2 D15 — บอกตรง ๆ ว่า "ส่วนตัว" คือซ่อนบนหน้าจอเท่านั้น (บังคับสิทธิ์จริงรอเซิร์ฟเวอร์ใน Phase 5) */
     if (priv) {
       h += '<p class="prj-note pa-priv-warn">' + I('alert', 13) + ' ' +
-        R.esc(L('โปรเจกต์ปิดซ่อนจากหน้าจอของคนอื่นเท่านั้น ข้อมูลยังอยู่ในไฟล์ข้อมูลกลางที่ทุกคนในทีมดาวน์โหลด ห้ามใส่ข้อมูลลับ (เช่น วาระประชุมผู้บริหาร โปรเจกต์ NPD) จนกว่าจะย้ายไปเซิร์ฟเวอร์ที่บังคับสิทธิ์จริง')) + '</p>';
-    }
-
-    if (priv) {
-      /* ---- ล็อก ---- */
-      h += '<label class="pa-lock' + (p.locked ? ' on' : '') + '">' +
-        '<input type="checkbox" data-act="toggle-lock" data-id="' + R.esc(projectId) + '"' +
-        (p.locked ? ' checked' : '') + (S.isAdmin() ? '' : ' disabled') + '>' +
-        '<span><b>' + L('ล็อกรายชื่อสมาชิก') + '</b><em>' +
-        L('สมาชิกเชิญคนเพิ่มเองไม่ได้ ต้องให้ผู้ดูแลระบบทำเท่านั้น') + '</em></span></label>';
-
-      /* ---- รายชื่อสมาชิก ---- */
-      h += '<div class="pa-head">' + L('สมาชิกของโปรเจกต์') +
-        '<span>' + members.length + ' ' + L('คน') + '</span></div>';
-
-      if (!members.length) {
-        h += '<div class="pa-empty">' + L('ยังไม่มีสมาชิก ยังไม่มีใครเข้าโปรเจกต์นี้ได้') + '</div>';
-      } else {
-        h += '<div class="pa-list">';
-        members.forEach(function (m) {
-          var u = S.user(m.userId);
-          if (!u) return;
-          h += '<div class="pa-row">' + R.avatar(u) +
-            '<div class="grow"><b>' + R.esc(u.name) + '</b>' +
-            '<em>' + R.esc(u.email || '') + '</em></div>' +
-            '<button class="acc-pill" ' +
-              (canManage && !lockedByAdmin ? 'data-act="pick-access" data-id="' + R.esc(projectId) +
-                '" data-user="' + R.esc(m.userId) + '"' : 'disabled') + '>' +
-              L(accessLabel(m.access)) + ' ' + I('chevronDown', 12) + '</button>' +
-            (canManage && !lockedByAdmin
-              ? '<button class="icon-btn" data-act="drop-member" data-id="' + R.esc(projectId) +
-                '" data-user="' + R.esc(m.userId) + '" title="' + L('ถอดออกจากโปรเจกต์') + '">' +
-                I('close', 14) + '</button>'
-              : '') +
-            '</div>';
-        });
-        h += '</div>';
-      }
-
-      if (lockedByAdmin) {
-        h += '<div class="pa-note">' + I('shield', 14) + '<span>' +
-          L('โปรเจกต์นี้ถูกล็อก เฉพาะผู้ดูแลระบบเท่านั้นที่เพิ่มหรือถอดสมาชิกได้') + '</span></div>';
-      } else if (canManage) {
-        h += '<div class="field" style="margin-top:12px"><label>' + L('เพิ่มสมาชิกใหม่') + '</label>' +
-          '<select id="paUser">';
-        S.orgPeople().filter(function (u) {
-          return u.active !== false &&
-                 !members.some(function (m) { return m.userId === u.id; });
-        }).forEach(function (u) {
-          h += '<option value="' + R.esc(u.id) + '">' + R.esc(u.name) +
-            (u.email ? ' — ' + R.esc(u.email) : '') + '</option>';
-        });
-        h += '</select></div>';
-        h += '<div class="field"><label>' + L('ให้สิทธิ์ระดับ') + '</label><select id="paAccess">';
-        S.PROJECT_ACCESS.forEach(function (a) {
-          h += '<option value="' + a.id + '"' + (a.id === 'edit' ? ' selected' : '') + '>' +
-            L(a.label) + ' — ' + L(a.desc) + '</option>';
-        });
-        h += '</select></div>';
-        h += '<button class="btn btn-primary" style="width:100%" data-act="add-project-member" ' +
-          'data-id="' + R.esc(projectId) + '">' + L('เพิ่มเข้าโปรเจกต์') + '</button>';
-      } else {
-        /* สมาชิกทั่วไปเห็นรายชื่อได้ แต่ต้องรู้ว่าถ้าจะเพิ่มคนต้องไปขอใคร */
-        h += '<div class="pa-note">' + I('shield', 14) + '<span>' +
-          L('เฉพาะผู้ดูแลโปรเจกต์หรือผู้ดูแลระบบเท่านั้นที่เพิ่มหรือถอดสมาชิกได้') + '</span></div>';
+        esc(L('โปรเจกต์ปิดซ่อนจากหน้าจอของคนอื่นเท่านั้น ข้อมูลยังอยู่ในไฟล์ข้อมูลกลางที่ทุกคนในทีมดาวน์โหลด ห้ามใส่ข้อมูลลับ (เช่น วาระประชุมผู้บริหาร โปรเจกต์ NPD) จนกว่าจะย้ายไปเซิร์ฟเวอร์ที่บังคับสิทธิ์จริง')) + '</p>';
+      if (S.isAdmin() || p.locked) {
+        h += '<label class="pa-lock' + (p.locked ? ' on' : '') + '">' +
+          '<input type="checkbox" data-act="toggle-lock"' + d + (p.locked ? ' checked' : '') + (S.isAdmin() ? '' : ' disabled') + '>' +
+          '<span><b>' + esc(L('ล็อกรายชื่อสมาชิก')) + '</b><em>' +
+          esc(L('สมาชิกเชิญคนเพิ่มเองไม่ได้ ต้องให้ผู้ดูแลระบบทำเท่านั้น')) + '</em></span></label>';
       }
     }
+    if (canTeam) {
+      var freeTeams = S.visibleTeams().filter(function (t) { return !shared.some(function (x) { return x.team.id === t.id; }); });
+      h += '<div class="sh-team"><label class="opt-lbl" for="shTeam">' + esc(L('แชร์ให้ทีม')) + '</label>';
+      if (!freeTeams.length) {
+        h += '<p class="prj-note">' + esc(S.visibleTeams().length ? L('แชร์ให้ทุกทีมแล้ว') : L('ยังไม่มีทีม')) + '</p>';
+      } else {
+        h += '<div class="sh-inv-row"><select id="shTeam" class="sh-level">' + freeTeams.map(function (t) {
+          return '<option value="' + esc(t.id) + '">' + esc(t.name) + '</option>';
+        }).join('') + '</select><select id="shTeamLvl" class="sh-level" aria-label="' + esc(L('สิทธิ์ของทีม')) + '">' +
+          S.PROJECT_ACCESS.filter(function (a) { return S.canShareWithTeam(projectId, a.id); }).map(function (a) {
+            return '<option value="' + a.id + '"' + (a.id === 'edit' ? ' selected' : '') + '>' + esc(L(a.label)) + '</option>';
+          }).join('') + '</select><button class="btn" data-act="share-team-add"' + d + '>' + esc(L('แชร์')) + '</button></div>';
+        h += '<p class="prj-note">' + esc(L('สมาชิกของทีมได้สิทธิ์ตามที่เลือก บวกเพิ่มจากสิทธิ์ที่มีอยู่แล้ว (ใช้ระดับที่สูงที่สุด) โปรเจกต์ปิดก็เห็นได้ถ้าแชร์ให้ทีม')) + '</p>';
+      }
+      h += '</div>';
+    }
 
-    h += '<div class="modal-note" style="margin-top:16px">' +
-      L('สิทธิ์ในโปรเจกต์กำหนดว่าแต่ละคนเห็นและแก้อะไรได้ใน Orbit') +     // Sprint 1A — ภาษาคนใช้ ไม่พูดถึงฐานข้อมูล/เซิร์ฟเวอร์
-      '</div>';
-    h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
-    return h;
+    /* ---- แถบปุ่มติดล่าง ---- */
+    h += '<div class="modal-acts sh-acts"><button class="btn btn-ghost" data-act="copy-project-link"' + d + '>' + I('link', 14) + ' ' +
+      esc(L('คัดลอกลิงก์โปรเจกต์')) + '</button><span class="grow"></span>' +
+      '<button class="btn btn-primary" data-act="close-modal">' + esc(L('เสร็จแล้ว')) + '</button></div>';
+    return h + '</div>';
   }
 
   function accessLabel(id) {
@@ -2665,11 +2784,11 @@
     var canCreate = S.canCreateTask(projectId);
     var canAdm = S.canStructureProject(projectId);   /* Pre-pilot B — เจ้าของ/ผู้ดูแลโปรเจกต์/ผู้ดูแลระบบ */
     if (canAdm) h += item('project-settings', 'settings', L('ตั้งค่าโปรเจกต์'));
-    h += item('project-access', 'shield', L('ใครเข้าถึงโปรเจกต์นี้ได้')) ;
+    /* adm-share A — "ใครเข้าถึงโปรเจกต์นี้ได้" กับ "แชร์ให้ทีม…" รวมเป็นหน้าต่างแชร์เดียว (ปุ่ม "แชร์" บนหัวโปรเจกต์ก็เปิดอันเดียวกัน) */
+    h += item('project-access', 'users', L('แชร์…'));
     if (canStruct) {
       h += item('project-look', 'pencil', L('ตั้งสีและไอคอน'));
       h += item('add-to-portfolio', 'star', L('เพิ่มเข้าพอร์ตโฟลิโอ'));
-      h += item('team-share', 'users', L('แชร์ให้ทีม…'));
     }
     h += '<div class="pop-sep"></div>';
     if (canStruct) h += item('update-status', 'flag', L('อัปเดตสถานะโปรเจกต์'));
@@ -2679,7 +2798,7 @@
     h += item('proj-notify-menu', 'bell', L('การแจ้งเตือนของโปรเจกต์นี้'));
     h += item('copy-project-link', 'link', L('คัดลอกลิงก์โปรเจกต์'));
     if (canStruct) {
-      h += item('dup-project', 'copy', L('คัดลอกโปรเจกต์'));
+      if (S.canCreateProject()) h += item('dup-project', 'copy', L('คัดลอกโปรเจกต์'));     // adm-share E
       h += item('pt-save', 'star', L('บันทึกเป็นเทมเพลตโปรเจกต์…'));
     }
     if (S.can('write') && S.canInProject(projectId, 'edit')) {      // Sprint 3
@@ -3168,7 +3287,7 @@
       (t.recur && canW ? item('stop-recur', 'repeat', L('หยุดทำซ้ำ')) : '') +
       (S.isActive() ? item('rm-open', 'bell', L('เตือนฉัน…')) : '') +
       (canW ? item('save-template', 'star', L('บันทึกเป็นเทมเพลต')) : '') +
-      (!t.parentId && canW ? item('to-project', 'grid', L('แปลงเป็นโปรเจกต์…')) : '') +
+      (!t.parentId && canW && S.canCreateProject() ? item('to-project', 'grid', L('แปลงเป็นโปรเจกต์…')) : '') +
       item('copy-link', 'link', L('คัดลอกลิงก์ของงานนี้')) +
       (S.manualAutomationsFor(taskId).length ? item('auto-run-pick', 'bolt', L('รันอัตโนมัติ…')) : '') +
       (canW ? '<button class="btn btn-danger" data-act="delete-task" data-id="' + q + '">' + I('trash', 14) + ' ' + L('ลบงาน') + '</button>' : '') +
@@ -6702,7 +6821,17 @@
     var staff = others.filter(function (x) { return x.role !== 'guest'; });
     var guests = others.filter(function (x) { return x.role === 'guest'; });
     var showGuests = !!state.hoGuests;
-    var roles = S.projectRolesOf(userId);
+    /* adm-share F — ทุกอย่างที่ผูกกับคนนี้ (งาน อนุมัติที่รออยู่ โปรเจกต์ ทีมที่เป็นผู้ดูแลคนเดียว พอร์ตโฟลิโอ เป้าหมาย ฟอร์ม กฎอัตโนมัติ)
+     * เดิมโอนแค่งานกับโปรเจกต์ ที่เหลือค้างอยู่กับบัญชีที่ปิด/ลบแล้วโดยไม่มีใครรู้ — ตอนนี้เห็นครบและโอนให้คนเดียวในคลิกเดียว */
+    var plan = S.handoverPlan(userId);
+    var full = !!(withDisable || opts.role || opts.remove);
+    var nm = function (o) { return o.name || (o.form && o.form.name) || (o.rule && o.rule.name) || ''; };
+    var KINDS = [
+      ['tasks', 'งานที่ยังไม่เสร็จ {n} งาน'], ['approvals', 'อนุมัติที่รออยู่ {n} งาน'],
+      ['projects', 'เจ้าของ/ผู้ดูแลโปรเจกต์ {n} โปรเจกต์'], ['teams', 'ผู้ดูแลทีม {n} ทีม'],
+      ['portfolios', 'เจ้าของพอร์ตโฟลิโอ {n} พอร์ต'], ['goals', 'เจ้าของเป้าหมาย {n} เป้าหมาย'],
+      ['forms', 'ผู้รับเรื่องจากฟอร์ม {n} ฟอร์ม'], ['rules', 'กฎอัตโนมัติที่มอบงานให้ {n} กฎ']
+    ];
 
     var rm = !!opts.remove;
     var h = '<h2>' + (rm ? R.esc(L('ลบ {name} ออกจากองค์กร', { name: u.name })) : withDisable ? L('ปิดบัญชีและโอนงานต่อ') : opts.role ? L('เปลี่ยนบทบาทและโอนงานต่อ') : L('โอนงานต่อ')) + '</h2>';
@@ -6720,14 +6849,14 @@
     }
 
     if (!rm) h += '<div class="prj-warn">' + I('alert', 15) + '<span>' + (!list.length
-      ? L('{name} เป็นเจ้าของหรือผู้ดูแลอยู่ {n} โปรเจกต์ โอนให้คนที่ยังใช้งานอยู่ ไม่งั้นคำขอสิทธิ์และการจัดการสมาชิกจะค้าง',
-        { name: u.name, n: roles.length })
+      ? L('{name} ยังรับผิดชอบอยู่ {n} รายการ โอนให้คนที่ยังใช้งานอยู่ ไม่งั้นคำขอสิทธิ์ การอนุมัติ และงานจากฟอร์มจะค้าง',
+        { name: u.name, n: plan.total })
       : opts.role === 'viewer'
       ? L('มีงานที่ยังไม่เสร็จอยู่ {n} งาน บทบาทผู้ชมติ๊กเสร็จหรือแก้งานของตัวเองไม่ได้ งานจะค้างอยู่กับเขา', { n: list.length })
       : L('มีงานที่ยังไม่เสร็จอยู่ {n} งาน ถ้าปล่อยไว้กับบัญชีที่ปิดแล้ว จะไม่มีใครได้รับแจ้งและงานจะค้างเงียบ ๆ',
         { n: list.length })) + '</span></div>';
 
-    var askTo = !rm || list.length || roles.length;
+    var askTo = !rm || list.length || plan.total;
     if (askTo) {
     h += '<div class="field" style="margin-top:14px"><label for="hoTo">' + L('โอนให้ใคร') + '</label>' +
       '<select id="hoTo">';
@@ -6750,12 +6879,22 @@
         (showGuests ? ' checked' : '') + '> ' +
         R.esc(L('แสดงบุคคลภายนอกในรายชื่อ ({n} คน) — ไม่แนะนำ', { n: guests.length })) + '</label>';
     }
-    /* โปรเจกต์ที่คนนี้เป็นเจ้าของ/ผู้ดูแล — ติ๊กไว้เป็นค่าเริ่มต้นตอนปิดบัญชี ไม่งั้นโปรเจกต์ปิดอาจไม่มีผู้ดูแลที่เข้าได้ */
-    if (roles.length && (withDisable || opts.role || rm)) {
-      h += '<label class="ho-guests"><input type="checkbox" id="hoProjects" checked> ' +
-        R.esc(L('โอนความเป็นเจ้าของ/ผู้ดูแลโปรเจกต์ {n} โปรเจกต์ให้คนเดียวกัน ({p})', {
-          n: roles.length, p: roles.slice(0, 3).map(function (p) { return p.name; }).join(', ') + (roles.length > 3 ? '…' : '') })) +
-        '</label>';
+
+    /* สิ่งที่จะโอน — ปิดบัญชี/ลบ/เปลี่ยนบทบาท ติ๊กไว้ทุกชนิด · ปุ่มโอนงานในแถว ติ๊กไว้แค่งานกับอนุมัติ
+     * ช่องโปรเจกต์คง id="hoProjects" ไว้ให้ทางเดิม (หน้าต่างถามเรื่องคนนอกโปรเจกต์ → กลับมาหน้านี้) */
+    if (plan.total) {
+      h += '<label class="opt-lbl">' + L('สิ่งที่จะโอน') + '</label><div class="ho-kinds">';
+      KINDS.forEach(function (k) {
+        var items = plan[k[0]];
+        if (!items.length) return;
+        var on = full || k[0] === 'tasks' || k[0] === 'approvals';
+        var names = items.slice(0, 3).map(nm).filter(Boolean);
+        h += '<label class="ho-kind"><input type="checkbox" class="ho-k" data-k="' + k[0] + '"' +
+          (k[0] === 'projects' ? ' id="hoProjects"' : '') + (on ? ' checked' : '') + '><span class="grow"><b>' +
+          R.esc(L(k[1], { n: items.length })) + '</b>' +
+          (names.length ? '<em>' + R.esc(names.join(', ') + (items.length > 3 ? ' …' : '')) + '</em>' : '') + '</span></label>';
+      });
+      h += '</div>';
     }
 
     }
@@ -6775,7 +6914,7 @@
 
     h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
       '<button class="btn ' + (rm ? 'btn-danger' : 'btn-primary') + '" data-act="do-handover" data-id="' + R.esc(userId) +
-      '" data-off="' + (withDisable ? '1' : '0') + '" data-role="' + R.esc(opts.role || '') + '" data-rm="' + (rm ? '1' : '0') + '">' +
+      '" data-off="' + (withDisable ? '1' : '0') + '" data-role="' + R.esc(opts.role || '') + '"' + (rm ? ' data-remove="1"' : '') + '>' +
       (rm ? (list.length ? L('โอนงานแล้วลบออก') : L('ลบออกจากองค์กร')) : withDisable ? L('โอนงานแล้วปิดบัญชี') : opts.role ? L('โอนงานแล้วเปลี่ยนบทบาท') : L('โอนงาน')) + '</button></div>';
     return h;
   }
@@ -8929,12 +9068,25 @@
       pfViewChanged();
       return true;
     }
+    if (act === 'set-create-policy') {       // adm-share E — ใครสร้างโปรเจกต์/ทีมได้
+      if (S.setCreatePolicy(el.dataset.kind, el.value)) {
+        renderAll();
+        toast(L('บันทึกแล้ว'), L('ย้อนกลับ'), 'undo');
+      } else renderAll();
+      return true;
+    }
+    if (act === 'share-level') {        // adm-share A — จำระดับที่เลือกไว้ตอนเพิ่ม/เอาคนออกจากรายการเชิญ
+      if (state.shareSel && state.shareSel.pid === el.dataset.id) state.shareSel.lvl = el.value;
+      else state.shareSel = { pid: el.dataset.id, ids: [], lvl: el.value };
+      return true;
+    }
     if (act === 'team-share-set') {
+      var tsReOpen = el.dataset.re === 'share' ? projectAccessModal : teamShareHtml;     // adm-share A — จากหน้าต่างแชร์
       if (S.shareProjectWithTeam(el.dataset.p, el.dataset.t, el.value || null)) {
-        openModal(teamShareHtml(el.dataset.p));
+        openModal(tsReOpen(el.dataset.p));
         renderAll();
         toast(el.value ? L('แชร์ให้ทีมแล้ว') : L('เลิกแชร์ให้ทีมแล้ว'), L('ย้อนกลับ'), 'undo');
-      } else { denyToast(); openModal(teamShareHtml(el.dataset.p)); }
+      } else { denyToast(); openModal(tsReOpen(el.dataset.p)); }
       return true;
     }
     return change4a2 ? change4a2(act, el) : false;
@@ -9532,7 +9684,11 @@
      * ผู้ดูแลโปรเจกต์ด้วย กดแล้วโดนปฏิเสธ ตอนนี้ใช้ S.canAddMembers ตัวเดียวกับหน้าต่าง ตัวเลือก
      * "เพิ่มเป็นสมาชิก" ตอนมอบงานให้คนนอก และชั้นข้อมูล (ผู้ดูแลระบบ หรือผู้ดูแลโปรเจกต์ที่ไม่ได้ล็อก)
      * ล็อกรายชื่อยังเป็นของผู้ดูแลระบบ (manage) ตามคำอธิบายของปุ่มล็อก */
-    put('members', ['set-visibility', 'add-project-member', 'pick-access', 'set-access', 'drop-member']);
+    put('members', ['set-visibility', 'add-project-member', 'pick-access', 'set-access', 'drop-member', 'share-invite']);
+    /* adm-share A — หน้าต่างแชร์: เลือกคน/ระดับเป็นแค่ร่างบนจอ · แชร์ให้ทีม = แก้โครงสร้าง (store ตรวจซ้ำ) */
+    put('self', ['share-pick', 'share-unpick', 'share-level']);
+    put('manage', ['org-domains-save', 'set-create-policy']);      // adm-share D+E — store ตรวจซ้ำ (adminOnly)
+    put('structure', ['share-team-add', 'share-team-drop']);
     /* งานย่อยในแผงงาน — เดิมเป็น comment คนที่แสดงความเห็นได้จึงตั้งวัน/มอบงานย่อยได้ทั้งที่แก้งานไม่ได้
      * ปุ่มที่เปิดเมนู (sub-dates/sub-assign) ซ่อนในแผงงานแล้ว ตัวที่แก้ค่าจริงต้องแก้งานย่อยนั้นได้ */
     put('write:task', ['set-sub-assignee', 'sub-start', 'sub-due', 'sub-clear-dates']);
@@ -9584,6 +9740,11 @@
       toast(L('งานขออนุมัติต้องให้ผู้อนุมัติตัดสิน — กดอนุมัติหรือปฏิเสธแล้วงานจะปิดให้เอง'));
       return;
     }
+    /* adm-share E — ผู้ดูแลระบบจำกัดการสร้างไว้ */
+    if (why === 'create-project' || why === 'create-team') {
+      toast(why === 'create-team' ? L('ผู้ดูแลระบบตั้งให้เฉพาะผู้ดูแลระบบสร้างทีมได้') : L('ผู้ดูแลระบบตั้งให้เฉพาะผู้ดูแลระบบสร้างโปรเจกต์ได้'));
+      return;
+    }
     /* บทบาทเขียนได้อยู่แล้ว แต่ติดสิทธิ์ของโปรเจกต์/งาน — บอกให้ตรงจุด ไม่ใช่โทษบทบาท */
     if (state.route.type !== 'project' && S.can('write')) {
       toast(L('คุณไม่มีสิทธิ์แก้ไขในโปรเจกต์หรืองานนี้'));
@@ -9624,7 +9785,16 @@
     else if (need === "members") {
       ok = S.canAddMembers(el.dataset.id || (state.route.type === "project" ? state.route.id : null));
     }
-    else if (act === 'new-project' || act === 'create-project') ok = S.can('structure');   // Sprint 3 — โปรเจกต์ใหม่ไม่เกี่ยวกับสิทธิ์ในโปรเจกต์ที่เปิดอยู่ (เดิมคนดูอย่างเดียวในโปรเจกต์หนึ่งสร้างโปรเจกต์ใหม่ไม่ได้)
+    /* adm-share E — ใครสร้างโปรเจกต์/ทีมได้ ตามที่ผู้ดูแลระบบตั้ง (ทุกทาง: ปุ่ม + หน้าแรก คัดลอก เทมเพลต แปลงงาน) */
+    else if (act === 'new-project' || act === 'create-project' || act === 'dup-project' || act === 'dup-project-go' ||
+             act === 'to-project' || act === 'pf-newproj' || act === 'pt-use') {
+      ok = S.canCreateProject();
+      if (!ok && S.can('structure')) { toast(L('ผู้ดูแลระบบตั้งให้เฉพาะผู้ดูแลระบบสร้างโปรเจกต์ได้')); return false; }
+    }
+    else if (act === 'team-new') {
+      ok = S.canCreateTeam();
+      if (!ok && S.can('structure')) { toast(L('ผู้ดูแลระบบตั้งให้เฉพาะผู้ดูแลระบบสร้างทีมได้')); return false; }
+    }   // Sprint 3 — โปรเจกต์ใหม่ไม่เกี่ยวกับสิทธิ์ในโปรเจกต์ที่เปิดอยู่ (เดิมคนดูอย่างเดียวในโปรเจกต์หนึ่งสร้างโปรเจกต์ใหม่ไม่ได้)
     else if (need === "structure") {
       /* การแก้โครงสร้างเกิดขึ้นในบริบทของโปรเจกต์ที่เปิดอยู่
        * จึงต้องผ่านสิทธิ์ของโปรเจกต์นั้นด้วย ไม่ใช่แค่บทบาทระดับองค์กร */
@@ -11975,6 +12145,9 @@
         if (el.dataset.route === 'mytasks') {
           state.route = { type: 'mytasks' }; clearSel(); renderAll(); break;
         }
+        if (el.dataset.route === 'admin' && S.isAdmin()) {     // adm-share D — คนนอกโดเมนเข้าระบบครั้งแรก
+          state.route = { type: 'admin' }; clearSel(); renderAll(); break;
+        }
         /* 4a — ทีม/พอร์ตโฟลิโอ/เป้าหมาย route = 'team:<id>[:แท็บ]' */
         if (openRoute4a(el.dataset.route)) break;
         /* ประกาศพาไปหน้าประกาศ การรายงานสถานะพาไปหน้าภาพรวมของโปรเจกต์ */
@@ -12576,10 +12749,81 @@
       /* --- สิทธิ์รายโปรเจกต์ --- */
       /* ปิดเมนูโปรเจกต์ก่อน ไม่งั้นเมนูลอยค้างอยู่หลังหน้าต่าง (แบบเดียวกับฟอร์ม/เทมเพลตที่เปิดจากเมนูเดียวกัน) */
       case 'project-access': closePops(); openModal(projectAccessModal(id || state.route.id)); break;
-      case 'set-visibility':
-        S.setProjectVisibility(id, el.dataset.v);
+      case 'set-visibility': {
+        /* adm-share C — เดิมกดครั้งเดียวเปลี่ยนเป็นส่วนตัวทันที คนที่ทำงานอยู่ (ผู้รับผิดชอบ ผู้ติดตาม คนที่เพิ่งแก้) หลุดออก
+         * ตอนนี้ถามก่อนและบอกว่าใครจะถูกเพิ่มเป็นสมาชิกให้ (ชั้นข้อมูลเพิ่มให้ในจุดย้อนกลับเดียวกับการเปลี่ยน) */
+        var svPid = id, svV = el.dataset.v, svP = S.project(id);
+        var svDo = function () {
+          if (!S.setProjectVisibility(svPid, svV)) { denyToast(); return; }
+          if (document.querySelector('.sh-modal')) openModal(projectAccessModal(svPid));
+          renderAll();
+          toast(svV === 'private' ? L('เปลี่ยนเป็นส่วนตัวแล้ว') : L('เปิดให้ทั้งองค์กรแล้ว'), L('ย้อนกลับ'), 'undo');
+        };
+        if (svV !== 'private' || !svP || svP.visibility === 'private') { svDo(); break; }
+        var svPlan = S.privatizePlan(svPid);
+        var svNames = svPlan.map(function (x) { return x.user.name; });
+        askConfirm(L('เปลี่ยนเป็นส่วนตัว?'), svPlan.length
+          ? L('คนที่ทำงานอยู่ {n} คน ({names}) จะถูกเพิ่มเป็นสมาชิกให้ คนอื่นในองค์กรจะมองไม่เห็นโปรเจกต์นี้',
+              { n: svPlan.length, names: svNames.slice(0, 6).join(', ') + (svNames.length > 6 ? ' …' : '') })
+          : L('คนอื่นในองค์กรจะมองไม่เห็นโปรเจกต์นี้'), svDo, { ok: L('เปลี่ยนเป็นส่วนตัว'), safe: true });
+        askBack = function () { openModal(projectAccessModal(svPid)); };
+        break;
+      }
+      /* adm-share A — เลือกคนที่จะเชิญได้หลายคน (ชิป) แล้วกด "เชิญ" ครั้งเดียว */
+      case 'share-pick':
+      case 'share-unpick': {
+        var spSel = state.shareSel && state.shareSel.pid === id ? state.shareSel : { pid: id, ids: [], lvl: null };
+        var spU = el.dataset.user;
+        spSel.ids = spSel.ids.filter(function (x) { return x !== spU; });
+        if (act === 'share-pick') spSel.ids.push(spU);
+        state.shareSel = spSel;
+        openModal(projectAccessModal(id));
+        var spQ = document.getElementById('shQ');
+        if (spQ) setTimeout(function () { spQ.focus(); }, 50);
+        break;
+      }
+      case 'share-invite': {
+        var siSel = state.shareSel && state.shareSel.pid === id ? state.shareSel.ids : [];
+        var siLvl = (document.getElementById('shLevel') || {}).value || 'edit';
+        if (!siSel.length) { toast(L('เลือกคนที่จะเชิญก่อน')); break; }
+        var siRes = S.inviteToProject(id, siSel, siLvl);
+        if (!siRes) break;
+        state.shareSel = null;
         openModal(projectAccessModal(id));
         renderAll();
+        toast(L('เชิญ {n} คนเข้าโปรเจกต์แล้ว', { n: siRes.added.length }) + (siRes.capped.length
+          ? ' · ' + L('{n} คนได้สิทธิ์ตามบทบาทในองค์กร', { n: siRes.capped.length }) : ''), L('ย้อนกลับ'), 'undo');
+        break;
+      }
+      case 'share-team-add': {
+        var stT = (document.getElementById('shTeam') || {}).value, stL = (document.getElementById('shTeamLvl') || {}).value || 'edit';
+        if (!stT) break;
+        if (!S.shareProjectWithTeam(id, stT, stL)) { denyToast(); break; }
+        openModal(projectAccessModal(id));
+        renderAll();
+        toast(L('แชร์ให้ทีมแล้ว'), L('ย้อนกลับ'), 'undo');
+        break;
+      }
+      case 'org-domains-save': {       // adm-share D — โดเมนอีเมลของบริษัท
+        var odEl = document.getElementById('orgDomains');
+        var odRes = S.setOrgDomains(odEl ? odEl.value : '');
+        if (!odRes.ok) {
+          if (odRes.bad && odRes.bad.length) {
+            toast(L('โดเมนไม่ถูกต้อง: {d}', { d: odRes.bad.join(', ') }));
+            if (odEl) odEl.focus();
+          }
+          break;
+        }
+        renderAll();
+        toast(odRes.domains.length ? L('บันทึกโดเมนแล้ว: {d}', { d: odRes.domains.join(', ') }) : L('ล้างโดเมนแล้ว ทุกคนที่เข้าครั้งแรกเป็นสมาชิก'),
+          L('ย้อนกลับ'), 'undo');
+        break;
+      }
+      case 'share-team-drop':
+        if (!S.shareProjectWithTeam(id, el.dataset.t, null)) { denyToast(); break; }
+        openModal(projectAccessModal(id));
+        renderAll();
+        toast(L('เลิกแชร์ให้ทีมแล้ว'), L('ย้อนกลับ'), 'undo');
         break;
       case 'toggle-lock':
         S.setProjectLocked(id, el.checked);
@@ -12598,11 +12842,21 @@
         if (popIsOpenFor(el)) { closePops(); break; }
         var pid = id, uid2 = el.dataset.user;
         var ah2 = '';
+        /* adm-share B — ระดับที่เกินเพดานของบทบาทในองค์กรเลือกไม่ได้ (ผู้ชมได้สูงสุดดูอย่างเดียว บุคคลภายนอกสูงสุดแก้ไขได้) */
+        var paRank = { view: 1, comment: 2, edit: 3, admin: 4 };
+        var paCeil = paRank[S.accessCap(uid2)] || 4, paU = S.user(uid2);
+        var paGrant = paRank[S.accessGrantCap(pid)] || 0;       // H2 — ให้ได้ไม่เกินสิทธิ์ของคนให้
+        var paCur = (S.memberAccessInfo(pid, uid2) || {}).granted;
         S.PROJECT_ACCESS.forEach(function (a) {
-          ah2 += '<button class="role-opt" data-act="set-access" data-id="' + R.esc(pid) +
-            '" data-user="' + R.esc(uid2) + '" data-a="' + a.id + '">' +
+          var overMe = (paRank[a.id] || 0) > paGrant;
+          var off = (paRank[a.id] || 0) > paCeil || overMe;
+          ah2 += '<button class="role-opt' + (a.id === paCur ? ' on' : '') + '"' + (off
+            ? ' disabled title="' + R.esc(overMe ? L('ให้สิทธิ์เกินระดับของคุณเองไม่ได้')
+              : L('บทบาทในองค์กรของ {name} คือ ‘{role}’ จึงให้ระดับนี้ไม่ได้ เปลี่ยนบทบาทได้ที่ จัดการองค์กร',
+                { name: paU ? paU.name : '', role: R.roleLabel(paU && paU.role) })) + '"'
+            : ' data-act="set-access" data-id="' + R.esc(pid) + '" data-user="' + R.esc(uid2) + '" data-a="' + a.id + '"') + '>' +
             I(a.id === 'admin' ? 'shield' : a.id === 'view' ? 'search' : 'users') +
-            '<span><b>' + L(a.label) + '</b><em>' + L(a.desc) + '</em></span></button>';
+            '<span><b>' + L(a.label) + '</b><em>' + (off ? R.esc(overMe ? L('เกินสิทธิ์ของคุณ') : L('เกินบทบาทในองค์กร')) : L(a.desc)) + '</em></span></button>';
         });
         openPop(el, ah2);
         break;
@@ -13498,7 +13752,7 @@
          * งานที่ผูกกับบัญชีที่เข้าไม่ได้จะเงียบไปจนกว่าจะเลยกำหนด */
         /* Sprint 1B — เป็นเจ้าของ/ผู้ดูแลโปรเจกต์อยู่ก็ต้องโอนก่อนเหมือนงาน (คำขอสิทธิ์จะไปตกที่บัญชีที่ปิด) */
         state.hoGuests = false;
-        if (S.openTasksOf(id).length || S.projectRolesOf(id).length) { openModal(handoverModal(id, true)); break; }
+        if (S.handoverPlan(id).total) { openModal(handoverModal(id, true)); break; }     // adm-share F — ทุกอย่างที่ผูกกับเขา ไม่ใช่แค่งาน/โปรเจกต์
         var duId = id;
         askConfirm(L('ปิดใช้งานบัญชีของ “{name}”?', { name: du.name }),
           L('เขาจะเข้าระบบไม่ได้ทันที แต่งานที่มอบหมายไว้ยังอยู่ครบ'), function () {
@@ -13518,28 +13772,36 @@
         var toSel = document.getElementById('hoTo');
         var to = toSel ? toSel.value : '';
         var alsoOff = el.dataset.off === '1';
-        var alsoRm = el.dataset.rm === '1';            // จัดการองค์กร — โอนงานแล้วลบออกจากองค์กร
+        var alsoRm = el.dataset.remove === '1';        // จัดการองค์กร / adm-share — โอนงานแล้วลบออกจากองค์กร (removeUser อยู่ใน batch เดียวกัน)
         var rmName = alsoRm && S.user(id) ? S.user(id).name : '';
         var newRole = el.dataset.role || '';
         var withProj = !!(document.getElementById('hoProjects') || {}).checked;
         var hoFrom = id;
         var toU = to ? S.user(to) : null;
+        /* adm-share F — ชนิดที่ติ๊กไว้ในรายการ "สิ่งที่จะโอน" (ไม่มีรายการ = ไม่มีอะไรต้องโอน) */
+        var hoKinds = {};
+        Array.prototype.forEach.call(document.querySelectorAll('.ho-k'), function (c) { hoKinds[c.dataset.k] = !!c.checked; });
         /* โปรเจกต์ปิดที่มีงานที่จะโอน แต่คนรับไม่ได้เป็นสมาชิก — เขาจะเห็นงานเหล่านั้นทั้งงานเพราะกลายเป็นผู้รับผิดชอบ */
-        var hoOut = toU ? S.handoverOutsiders(hoFrom, to, withProj) : [];
+        var hoOut = toU && (hoKinds.tasks || hoKinds.approvals) ? S.handoverOutsiders(hoFrom, to, withProj) : [];
         var doHo = function (access) {
-          var moved = 0, projN = 0, failed = false;
+          var moved = 0, projN = 0, otherN = 0, failed = false;
           /* Sprint 1B — โอนงาน โอนบทบาทในโปรเจกต์ และปิดบัญชี/เปลี่ยนบทบาท อยู่ในจุดย้อนกลับเดียว
            * (รวมการเพิ่มคนรับเป็นสมาชิกโปรเจกต์ปิด หรือบันทึก "ให้ … เห็นงานนี้" ตามที่เลือก) */
           S.batch('โอนงานต่อ', null, function () {
             if (access) hoOut.forEach(function (x) { S.revealTo([], [to], access, x.project.id); });
-            moved = S.handoverTasks(hoFrom, to || null);
+            /* adm-share F — โอนทุกชนิดที่ติ๊กไว้ให้คนเดียว (S.applyHandover บันทึกผู้ดูแลบรรทัดเดียวพร้อมจำนวน) */
+            if (to) {
+              var hoRes = S.applyHandover(hoFrom, to, hoKinds) || { tasks: 0, approvals: 0, projects: 0, total: 0 };
+              moved = hoRes.tasks + hoRes.approvals;
+              projN = hoRes.projects;
+              otherN = hoRes.total - moved - projN;
+            } else if (hoKinds.tasks || hoKinds.approvals) moved = S.handoverTasks(hoFrom, null);
             var hoLogged = {};             // งานที่อยู่หลายโปรเจกต์ปิด ลงประวัติครั้งเดียวพอ
             if (!access) hoOut.forEach(function (x) {
               var fresh = x.taskIds.filter(function (tid) { return !hoLogged[tid]; });
               fresh.forEach(function (tid) { hoLogged[tid] = true; });
               if (fresh.length) S.revealTo(fresh, [to], null, x.project.id);
             });
-            if (withProj && to) projN = S.handoverProjects(hoFrom, to);
             if (alsoOff && !S.setActive(hoFrom, false)) failed = true;
             if (newRole && !S.setRole(hoFrom, newRole)) failed = true;
             if (alsoRm && !failed && !S.removeUser(hoFrom)) failed = true;
@@ -13563,6 +13825,7 @@
             : newRole ? L('โอนงาน {n} งาน และเปลี่ยนบทบาทแล้ว', { n: moved })
             : L('โอนงาน {n} งานแล้ว', { n: moved });
           if (projN) msg += ' · ' + L('โอนผู้ดูแล {n} โปรเจกต์', { n: projN });
+          if (otherN) msg += ' · ' + L('โอนอื่น ๆ อีก {n} รายการ', { n: otherN });
           toast(msg, L('ย้อนกลับ'), 'undo');
         };
         /* คนรับไม่ได้เป็นสมาชิกโปรเจกต์ปิดที่มีงานที่จะโอน — เดิมโอนเงียบ ๆ ตอนนี้ให้เลือก
