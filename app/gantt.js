@@ -296,7 +296,7 @@
         '<span class="g-caret"></span>' +
         '<span class="g-c-name"' + (r.depth ? ' style="padding-left:16px"' : '') + '>' +
         R.checkbox(t) +
-        '<span class="g-nm">' + (t.type === 'milestone' ? I('diamond', 10) + ' ' : '') + esc(t.name) + '</span>' +
+        '<span class="g-nm">' + esc(t.name) + '</span>' +
         /* เจ้าของคำขอ — กดรูปผู้รับผิดชอบ = เลือกคน (แบบ Asana) ไม่ใช่เปิดงาน */
         '<span class="asg-cell" data-act="edit-cell" data-cell="assignee" data-id="' + esc(t.id) + '" title="' + esc(L('ผู้รับผิดชอบ')) + '">' + R.avatar(S.user(t.assigneeId), 'sm') + '</span></span>';
 
