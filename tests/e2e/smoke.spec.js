@@ -1,0 +1,111 @@
+/* Smoke E2E: เปิดแอปโหมดสาธิต (?demo=1 ใช้ได้เฉพาะ localhost — เครื่องเดียว ไม่ต้องล็อกอิน)
+ * แล้วเดินผ่านหน้าหลักทุกหน้า + เพิ่มงาน + เปิดแผงงาน + ติ๊กเสร็จ/ย้อนกลับ
+ * ล้มเหลวเมื่อ: มี error ในคอนโซล, มี exception ที่ไม่ถูกดัก, หรือมีส่วนไหนขึ้นกล่อง "ส่วนนี้มีปัญหา" */
+'use strict';
+
+const { test, expect } = require('@playwright/test');
+
+const ROUTES = [
+  ['รายการ', '#/project/p_launch/list'],
+  ['บอร์ด', '#/project/p_launch/board'],
+  ['Gantt', '#/project/p_launch/gantt'],
+  ['ไทม์ไลน์', '#/project/p_launch/timeline'],
+  ['ปฏิทิน', '#/project/p_launch/calendar'],
+  ['งานของฉัน', '#/mytasks'],
+  ['กล่องแจ้งเตือน', '#/inbox'],
+  ['พอร์ตโฟลิโอ', '#/portfolios'],
+  ['ผู้ดูแล', '#/admin']
+];
+
+/* ข้อผิดพลาดโหลดทรัพยากรภายนอก (CDN ของ MSAL, ฟอนต์) ไม่ใช่บั๊กของแอป */
+const IGNORED = /Failed to load resource|net::ERR_|msal-browser|jsdelivr|^\[Orbit\]/i;   // [Orbit] = กล่องกันพังจดไว้เอง (เทสต์กล่องพังตั้งใจให้เกิด)
+
+test.describe('smoke', () => {
+  let problems;
+
+  test.beforeEach(async ({ page }) => {
+    problems = [];
+    page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error' && !IGNORED.test(m.text())) problems.push('console.error: ' + m.text());
+    });
+    await page.goto('/?demo=1#/project/p_launch/list');
+    await expect(page.locator('#sidebar')).not.toBeEmpty();
+    await expect(page.locator('#view .tr').first()).toBeVisible();
+  });
+
+  test.afterEach(async ({ page }) => {
+    const logged = await page.evaluate(() => (window.OrbitGuard ? window.OrbitGuard.list() : []));
+    expect(logged, 'บันทึกข้อผิดพลาดของแอปต้องว่าง').toEqual([]);
+    expect(problems, 'ต้องไม่มี error ในคอนโซล').toEqual([]);
+  });
+
+  test('เปิดทุกมุมมอง/หน้าหลักได้โดยไม่มีส่วนไหนพัง', async ({ page }) => {
+    for (const [name, hash] of ROUTES) {
+      await page.evaluate((h) => { window.location.hash = h; }, hash);
+      await page.waitForFunction((h) => window.location.hash.indexOf(h) === 0, hash);
+      /* รอให้เนื้อหาหน้านั้นวาดเสร็จ: ในหน้าต้องมีข้อความและไม่มีการ์ดพัง */
+      await page.waitForFunction(() => document.getElementById('view').innerText.trim().length > 10);
+      await expect(page.locator('#view .err-card'), name).toHaveCount(0);
+      await expect(page.locator('#sidebar .err-card'), name + ' (แถบข้าง)').toHaveCount(0);
+    }
+  });
+
+  test('เพิ่มงานในแถวเพิ่ม -> เปิดแผงงาน -> ติ๊กเสร็จ -> ย้อนกลับ', async ({ page }) => {
+    const title = 'งานทดสอบ smoke ' + Date.now();
+    await page.locator('#view .add-row[data-act="inline-add"]').first().click();
+    const input = page.locator('.inline-add-input');
+    await expect(input).toBeVisible();
+    await input.fill(title);
+    await input.press('Enter');
+
+    const row = page.locator('#view .tr', { hasText: title });
+    await expect(row).toHaveCount(1);
+    const id = await row.getAttribute('data-id');
+
+    await row.locator('.td-name').first().click();
+    await expect(page.locator('#drawer.open')).toBeVisible();
+    await expect(page.locator('#drawer .err-card')).toHaveCount(0);
+
+    const completed = () => page.evaluate((tid) => window.Store.task(tid).completed, id);
+    expect(await completed()).toBe(false);
+
+    await page.locator('#drawer .dw-done-btn').click();
+    await expect.poll(completed).toBe(true);
+
+    await page.locator('#toast [data-act="undo"]').click();
+    await expect.poll(completed).toBe(false);
+  });
+
+  test('สวิตช์ปิดฟีเจอร์: ปิดพอร์ตโฟลิโอใน flags แล้วขึ้น "ปิดใช้งานชั่วคราว" ส่วนอื่นใช้ได้', async ({ page }) => {
+    await page.route('**/flags.json*', (route) =>
+      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ portfolios: false }) }));
+    await page.goto('/?demo=1&flags=off#/portfolios');
+    await expect(page.locator('#view .err-card.off')).toContainText('ปิดใช้งานชั่วคราว');
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/board'; });
+    await expect(page.locator('#view .err-card')).toHaveCount(0);
+    await expect(page.locator('#view')).not.toBeEmpty();
+  });
+
+  test('กล่องกันพัง: วาดมุมมองพัง -> ขึ้นการ์ด + จดบันทึก + ลองใหม่แล้วกลับมาปกติ', async ({ page }) => {
+    await page.evaluate(() => {
+      window.__listView = window.Render.listView;
+      window.Render.listView = () => { throw new Error('smoke: จำลองมุมมองพัง'); };
+      window.location.hash = '#/project/p_launch/board';
+    });
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/list'; });
+    await expect(page.locator('#view .err-card')).toContainText('ส่วนนี้มีปัญหา');
+    await expect(page.locator('#sidebar')).not.toBeEmpty();      // ส่วนอื่นของแอปยังอยู่
+
+    await page.evaluate(() => { window.Render.listView = window.__listView; });
+    await page.locator('#view [data-act="err-retry"]').click();
+    await expect(page.locator('#view .err-card')).toHaveCount(0);
+    await expect(page.locator('#view .tr').first()).toBeVisible();
+
+    /* ข้อผิดพลาดถูกจดและขึ้นในหน้าผู้ดูแล แล้วล้างให้เทสต์จบสะอาด */
+    await page.evaluate(() => { window.location.hash = '#/admin'; });
+    await expect(page.locator('#errlogSec .errlog li').first()).toContainText('จำลองมุมมองพัง');
+    await page.locator('[data-act="errlog-clear"]').click();
+    await expect(page.locator('#errlogSec .errlog li')).toHaveCount(0);
+  });
+});

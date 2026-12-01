@@ -1,0 +1,8 @@
+{
+  "_note": "สวิตช์ปิดฟีเจอร์ — เปลี่ยน true เป็น false เพื่อปิดฟีเจอร์ทันทีที่ผู้ใช้เปิดแอปครั้งถัดไป (ไม่ต้อง deploy โค้ด)",
+  "automations": true,
+  "gantt": true,
+  "portfolios": true,
+  "asanaImport": true,
+  "embeds": true
+}

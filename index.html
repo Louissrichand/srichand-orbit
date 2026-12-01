@@ -2,6 +2,8 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
+<!-- นโยบายความปลอดภัยของเนื้อหา: สคริปต์รันได้เฉพาะไฟล์ของแอปเองกับ CDN ที่ล็อกเวอร์ชันและ SRI ไว้ (ไม่มี inline script จึงบล็อก onerror= / javascript: ได้) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com https://*.sharepoint.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Orbit</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23B32240'/%3E%3Ccircle cx='16' cy='16.8' r='7.5' fill='none' stroke='white' stroke-width='2.9'/%3E%3Cellipse cx='16' cy='16.8' rx='11.4' ry='4.3' fill='none' stroke='white' stroke-width='2' transform='rotate(-24 16 16.8)'/%3E%3Ccircle cx='24.6' cy='7.7' r='2.75' fill='white'/%3E%3C/svg%3E">
@@ -38,8 +40,10 @@
 <div class="gate" id="gate" hidden></div>
 
 <!-- ไลบรารีเข้าสู่ระบบของ Microsoft ถ้าโหลดไม่ได้ แอปจะทำงานแบบเครื่องเดียวต่อไป -->
-<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@5.19.0/lib/msal-browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@5.19.0/lib/msal-browser.min.js" integrity="sha384-qs7M3Udxuqq/qWl4lNINBuEwFG4OHX8EPGXXvrX7lNDPbBe/2eqLs2kfPLjMlZJU" crossorigin="anonymous"></script>
 
+<script src="app/errlog.js"></script>
+<script src="app/flags.js"></script>
 <script src="app/config.js"></script>
 <script src="app/i18n.js"></script>
 <script src="app/icons.js"></script>
@@ -63,6 +67,7 @@
 <script src="app/sprint4b.js"></script>
 <script src="app/sprint4c.js"></script>
 <script src="app/autos2.js"></script>
+<script src="app/customize.js"></script>
 <script src="app/main.js"></script>
 </body>
 </html>

@@ -431,7 +431,14 @@
     });
   }
 
+  /* กล่องกันพัง — วาดส่วนไหนพัง โชว์การ์ด "ส่วนนี้มีปัญหา" พร้อมปุ่มลองใหม่ ส่วนที่เหลือของแอปยังใช้ได้ */
   function renderViewBody() {
+    return global.OrbitGuard.guard('view', renderViewBodyRaw, function () {
+      $view.innerHTML = global.OrbitGuard.card('view');
+    });
+  }
+
+  function renderViewBodyRaw() {
     var r = state.route;
     var body = '';
     if (r.type !== 'home') state.home.edit = false;   /* Pre-pilot B — ออกจากหน้าแรกแล้วปิดโหมดปรับแต่ง */
@@ -457,7 +464,7 @@
       var v = viewFor(r.id);
       if (r.view === 'board') body = R.boardView(r.id, v, state.sel);
       else if (r.view === 'timeline') body = R.timelineView(r.id, v, state.tlZoom);
-      else if (r.view === 'gantt') body = ganttLegendBar(r.id, v) +
+      else if (r.view === 'gantt') body = !global.OrbitFlags.on('gantt') ? global.OrbitFlags.offCard('gantt') : ganttLegendBar(r.id, v) +
         R.ganttView(r.id, v, state.ganttCollapsed, v.q);
       else if (r.view === 'calendar') body = R.projectCalendar(r.id, v, calxGet('p:' + r.id).anchor);
       else if (r.view === 'dashboard') body = R.dashboardView(r.id);
@@ -467,6 +474,8 @@
       else if (r.view === 'pages') body = R.pagesView(r.id, r.page, pageUi());
       else if (EXT.projViews[r.view]) body = EXT.projViews[r.view](r.id, r);       // 4b — ภาระงาน สื่อฝัง
       else body = R.listView(r.id, v, state.sel, { subOpen: state.subOpen, cursor: state.cursor });
+    } else if ((r.type === 'portfolio' || r.type === 'portfolios') && !global.OrbitFlags.on('portfolios')) {
+      body = global.OrbitFlags.offCard('portfolios');
     } else if (r.type === 'portfolio') {
       if (!S.portfolio(r.id)) { state.route = { type: 'home' }; return renderAll(); }
       if (r.sv && !S.pfSavedView(r.id, r.sv)) { delete r.sv; r.view = 'list'; }
@@ -657,6 +666,19 @@
         '">' + I('close', 16) + '</button>') + '</div>';
   }
 
+  /* UX ตรวจซ้ำ #2 — บนมือถือปุ่ม "บันทึกมุมมอง ▾" ล้นแถบเครื่องมือ ย้ายมาไว้บนสุดของแผ่น "⚙ มุมมอง" (เห็นเฉพาะจอเล็ก)
+   * อ่านสถานะจากปุ่มบนแถบเครื่องมือที่วาดไว้แล้ว — ใช้กติกาเดียวกันว่ามุมมองเปลี่ยนหรือยัง */
+  function optSaveBlock() {
+    var b = document.querySelector('.vtb [data-act="sv-menu"]');
+    if (!b) return '';
+    var sid = b.dataset.id, base = sid === '__base', can = !!b.dataset.can;
+    return '<div class="opt-save-m"><div class="opt-lbl">' + L('มุมมองนี้มีการเปลี่ยนแปลง') + '</div>' +
+      (can ? '<button class="btn btn-sm btn-primary" data-act="' + (base ? 'sv-save-base' : 'sv-update') + '" data-id="' + R.esc(sid) + '">' +
+        L('บันทึกให้ทุกคนในโปรเจกต์') + '</button>' : '') +
+      (S.can('structure') ? '<button class="btn btn-sm" data-act="save-view">' + L('บันทึกเป็นแท็บใหม่') + '</button>' : '') +
+      '<button class="btn btn-sm btn-ghost" data-act="' + (base ? 'reset-view' : 'sv-discard') + '" data-id="' + R.esc(sid) + '">' +
+      L('ล้างการเปลี่ยนแปลง') + '</button></div>';
+  }
   function optPanelHtml() {
     var id = state.route.id;
     var p = S.project(id);
@@ -856,7 +878,7 @@
     var curSv = state.route.sv ? S.savedView(id, state.route.sv) : null;
 
     h += optHead(curSv ? curSv.name : vname);
-    h += '<div class="opt-body">';
+    h += '<div class="opt-body">' + optSaveBlock();
     h += '<div class="opt-namerow">' +
       '<div><label class="opt-lbl">' + L('ไอคอน') + '</label>' +
       '<input class="opt-icon" id="gvIcon" maxlength="2" value="' + esc(curSv ? curSv.icon : (state.viewIcon || '📊')) + '"></div>' +
@@ -1183,11 +1205,12 @@
     if (S.me() && !S.notepadPage() && S.ensureNotepadPage()) return;
     /* Sprint 1A — ไปหน้าอื่นแล้วล้างหมวดที่แตะดูไว้ทิ้ง (เดิมแค่ไม่ใช้ แต่ยังค้างในสถานะ) */
     if (state.navPick && state.navPick.key !== R.routeKey(state.route)) state.navPick = null;
-    $sidebar.innerHTML = R.sidebar(state.route, state.navPick);
-    renderTopbar();
+    global.OrbitGuard.guard('sidebar', function () { $sidebar.innerHTML = R.sidebar(state.route, state.navPick); },
+      function () { $sidebar.innerHTML = global.OrbitGuard.card('sidebar'); });
+    global.OrbitGuard.guard('topbar', renderTopbar, function () { $topbar.innerHTML = ''; });
     renderViewBody();
     renderDrawer();
-    renderPill();
+    global.OrbitGuard.guard('pill', renderPill);
     if (!skipHash) syncHash();
   }
 
@@ -1359,6 +1382,16 @@
   };
 
   function renderDrawer() {
+    return global.OrbitGuard.guard('drawer', renderDrawerRaw, function () {
+      drawerRendering = false;
+      $drawer.innerHTML = global.OrbitGuard.card('drawer', { close: true });
+      $drawer.classList.add('open');
+      $dwBack.classList.add('open');
+      $drawer.setAttribute('aria-hidden', 'false');
+    });
+  }
+
+  function renderDrawerRaw() {
     /* UX#3 — จอ < 1440 เปิดแผงงาน = แถบข้ายยุบเหลือราง (ชั่วคราว ไม่จำ) ปิดแผงแล้วกลับมาเหมือนเดิม */
     document.body.classList.toggle('sb-auto', !!(state.openTaskId && S.task(state.openTaskId)) && global.innerWidth < 1440);
     if (state.openTaskId && S.task(state.openTaskId)) {
@@ -1411,6 +1444,13 @@
   }
 
   S.onChange(function () { renderAll(); noticeNewInbox(); });
+
+  /* ข้อผิดพลาดที่ไม่มีใครดัก: แจ้งแบบไม่บล็อก (errlog.js จำกัดนาทีละครั้ง) */
+  global.OrbitGuard.notify = function (msg) { toast(msg); };
+  /* สวิตช์ปิดฟีเจอร์ (flags.json) เพิ่งดึงมาและค่าเปลี่ยน — วาดใหม่ให้ตรงกัน */
+  global.addEventListener('orbit:flags', function () { renderAll(); });
+  /** ฟีเจอร์ถูกปิดไหม — ปิดอยู่จะขึ้น toast "ปิดใช้งานชั่วคราว" แล้วคืน true */
+  function flagOff(name) { return global.OrbitFlags.blocked(name, toast); }
 
   /** style.background คืนเป็น rgb() — แปลงกลับเป็น hex ให้เก็บลงข้อมูล */
   function rgbToHex(v) {
@@ -3595,7 +3635,7 @@
     var t = S.task(taskId);
     var h = '<h2>' + L('มอบสำเนาให้หลายคน') + '</h2>' +
       '<p class="prj-note">' + (t.assigneeId
-        ? L('ทุกคนที่เลือกจะได้งาน “{t}” เป็นของตัวเองคนละชิ้น งานเดิมยังอยู่กับผู้รับผิดชอบคนเดิม', { t: t.name })
+        ? L('ทุกคนที่เลือกจะได้งาน “{t}” เป็นของตัวเองคนละชิ้น งานเดิมยังอยู่กับผู้รับผิดชอบคนเดิม', { t: R.esc(t.name) })
         : L('คนแรกที่เลือกได้งานนี้ไป คนที่เหลือได้สำเนาคนละชิ้น')) + '</p><div class="dup-grid people">';
     S.orgPeople().forEach(function (u) {
       if (u.active === false || u.id === t.assigneeId) return;
@@ -3647,7 +3687,7 @@
   function fieldFormatModal(projectId, fieldId) {
     var f = (S.project(projectId).fields || []).filter(function (x) { return x.id === fieldId; })[0];
     if (!f) return '';
-    return '<h2>' + L('รูปแบบตัวเลขของ “{f}”', { f: f.name }) + '</h2>' + numberFormatFields(f.format) +
+    return '<h2>' + L('รูปแบบตัวเลขของ “{f}”', { f: R.esc(f.name) }) + '</h2>' + numberFormatFields(f.format) +
       '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
       '<button class="btn btn-primary" data-act="do-field-format" data-project="' + R.esc(projectId) +
       '" data-field="' + R.esc(fieldId) + '">' + L('บันทึก') + '</button></div>';
@@ -3764,7 +3804,7 @@
       h += '<div class="pop-sep"></div>' +
         '<button data-act="pick-tag" data-id="' + R.esc(taskId) + '" data-tag="' +
         R.esc(q.trim()) + '">' + I('plus', 14) +
-        '<span class="grow">' + L('สร้างแท็ก “{t}”', { t: q.trim() }) + '</span></button>';
+        '<span class="grow">' + L('สร้างแท็ก “{t}”', { t: R.esc(q.trim()) }) + '</span></button>';
     }
     return h + '</div>';
   }
@@ -3801,7 +3841,8 @@
     /* UX#4 — มุมมองที่เปิดเป็นแท็บอยู่แล้ว ติ๊ก ✓ “มีแล้ว” (หน้า/สื่อฝังเพิ่มได้หลายอัน ไม่ติ๊ก) */
     var open = S.projectViews(projectId) || [];
     var item = function (x) {
-      var has = x[0] !== 'page' && x[0] !== 'embed' && open.indexOf(x[0]) >= 0;
+      var pgTab = ((S.project(projectId) || {}).pages || []).some(function (g) { return g.tab; });
+      var has = x[0] === 'page' ? (pgTab || open.indexOf('pages') >= 0) : x[0] !== 'embed' && open.indexOf(x[0]) >= 0;   // UX ตรวจซ้ำ #3 — มีแท็บหน้าอยู่แล้วก็ติ๊ก
       return '<button class="at-item' + (has ? ' has' : '') + '" data-act="tab-add" data-id="' + R.esc(projectId) + '" data-kind="' + x[0] + '">' +
         '<svg class="at-ic" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">' + ATI[x[0]] + '</svg>' +
         '<span class="at-tx"><b>' + R.esc(L(x[1])) + (has ? ' <span class="at-has">✓ ' + R.esc(L('มีแล้ว')) + '</span>' : '') +
@@ -4616,6 +4657,7 @@
   /* ---------- รายการ + ประวัติ ---------- */
 
   function openAuto(pid, opts) {
+    if (flagOff('automations')) return;
     opts = opts || {};
     state.auto = { pid: pid, tab: opts.tab || (S.automations(pid).length ? 'list' : 'gallery'),   /* UX#13 — ยังไม่มีกฎ = เปิดที่เทมเพลตก่อน */ sec: opts.sec || null, edit: null };
     openModal(autoModalHtml(), true);
@@ -6412,6 +6454,10 @@
         R.esc((global.OrbitConfig && global.OrbitConfig.orgName) || 'Srichand') + '</span>' +
         '<span class="chip">' + (team ? L('โหมดทีม') : L('โหมดเครื่องเดียว')) + '</span></div>';
 
+      h += '<label class="opt-lbl">' + L('เกี่ยวกับแอป') + '</label>' +
+        '<div class="opt-base"><span class="grow">Orbit ' + R.esc(global.ORBIT_VERSION || '') + '</span>' +
+        '<span class="chip" title="' + R.esc(L('ประวัติการเปลี่ยนแปลง: CHANGELOG.md')) + '">' + R.esc((global.OrbitConfig && global.OrbitConfig.orgName) || '') + '</span></div>';
+
       h += '<label class="opt-lbl">' + L('อีเมลที่ใช้เข้าระบบ') + '</label>' +
         '<div class="opt-base">' + I('signIn', 15) + '<span class="grow">' +
         R.esc(me ? me.email : '-') + '</span>' + R.authTag(me) + '</div>';
@@ -8198,7 +8244,7 @@
   }
   function teamAddMemberHtml(tid) {
     var t = S.team(tid);
-    var h = '<h2>' + L('เพิ่มสมาชิกเข้า {t}', { t: t.name }) + '</h2><div class="pf-pick">';
+    var h = '<h2>' + L('เพิ่มสมาชิกเข้า {t}', { t: R.esc(t.name) }) + '</h2><div class="pf-pick">';
     var rest = S.orgPeople().filter(function (u) { return u.active !== false && !t.members.some(function (m) { return m.u === u.id; }); });
     if (!rest.length) h += '<p class="prj-note">' + L('ทุกคนอยู่ในทีมนี้แล้ว') + '</p>';
     rest.forEach(function (u) {
@@ -8221,7 +8267,7 @@
   }
   function teamShareHtml(pid) {
     var p = S.project(pid);
-    var h = '<h2>' + L('แชร์ {p} ให้ทีม', { p: p.name }) + '</h2><p class="prj-note">' +
+    var h = '<h2>' + L('แชร์ {p} ให้ทีม', { p: R.esc(p.name) }) + '</h2><p class="prj-note">' +
       L('สมาชิกของทีมได้สิทธิ์ตามที่เลือก บวกเพิ่มจากสิทธิ์ที่มีอยู่แล้ว (ใช้ระดับที่สูงที่สุด) โปรเจกต์ปิดก็เห็นได้ถ้าแชร์ให้ทีม') + '</p>';
     var list = S.visibleTeams();
     if (!list.length) h += '<div class="ovw-empty">' + L('ยังไม่มีทีม สร้างได้จากแถบซ้ายที่หัวข้อ “ทีม”') + '</div>';
@@ -12362,6 +12408,7 @@
         break;
       case 'import-asana':   // Autos+Import — คำแนะนำสั้น ๆ แล้วเลือกไฟล์ → ตัวนำเข้า CSV เดิมพร้อมค่าตั้งต้นของ Asana
         closePops();
+        if (flagOff('asanaImport')) break;
         openModal(asanaGuideModal(id || state.route.id));
         break;
       /* --- สิทธิ์รายโปรเจกต์ --- */
@@ -12765,9 +12812,10 @@
         break;
       }
       /* รันเอง — จากเมนูงาน หรือหลายงานที่เลือก */
-      case 'auto-run-pick': openModal(autoRunModal([id])); break;
-      case 'auto-bulk': closePops(); openModal(autoRunModal(selectedIds(), state.route.type === 'project' ? state.route.id : null)); break;
+      case 'auto-run-pick': if (flagOff('automations')) break; openModal(autoRunModal([id])); break;
+      case 'auto-bulk': closePops(); if (flagOff('automations')) break; openModal(autoRunModal(selectedIds(), state.route.type === 'project' ? state.route.id : null)); break;
       case 'auto-run': {
+        if (flagOff('automations')) break;
         var arIds = String(el.dataset.ids || '').split(',').filter(Boolean);
         var arA = S.automation(projectId, el.dataset.auto);
         var arN = S.runAutomation(projectId, el.dataset.auto, arIds);
@@ -13381,6 +13429,12 @@
         if (S.setActive(id, true)) { renderAll(); toast(L('เปิดใช้งานบัญชีอีกครั้งแล้ว')); }
         break;
 
+      /* กล่องกันพัง + บันทึกข้อผิดพลาด (errlog.js) */
+      case 'err-retry': renderAll(); break;
+      case 'err-copy': copyText(global.OrbitGuard.dump(5), L('คัดลอกรายละเอียดแล้ว ส่งให้ผู้ดูแลได้เลย')); break;
+      case 'errlog-copy': copyText(global.OrbitGuard.dump(), L('คัดลอกบันทึกข้อผิดพลาดแล้ว')); break;
+      case 'errlog-clear': global.OrbitGuard.clear(); renderAll(); toast(L('ล้างบันทึกข้อผิดพลาดแล้ว')); break;
+
       case 'audit-group':
         state.auditFilter.group = el.dataset.g || '';
         renderAll();
@@ -13506,7 +13560,7 @@
           break;
         }
         var leave = function () {
-          if (global.OrbitSync) global.OrbitSync.stop();
+          if (global.OrbitSync) global.OrbitSync.stop(true);     // ตรวจเทคนิค D6 — ล้างงานค้างส่งด้วย
           S.wipeLocal();
           if (global.OrbitPhotos) global.OrbitPhotos.clear();
           setLocalOnly(false);
@@ -13518,6 +13572,7 @@
           toast(L('กำลังบันทึกงานที่ค้างก่อนออกจากระบบ…'));
           global.OrbitSync.flush().then(function (ok) {
             if (ok) leave();
+            else if (global.OrbitSync.state.status === 'conflict') toast(L('ข้อมูลชนกันอยู่ เลือกวิธีแก้ในเมนูซิงก์ก่อนออกจากระบบ'));
             else toast(L('บันทึกงานที่ค้างไม่สำเร็จ ยังไม่ออกจากระบบ ลองใหม่อีกครั้ง'));
           });
         } else {
@@ -13557,8 +13612,8 @@
         break;
       case 'sync-keep-mine':
         closePops();
-        global.OrbitSync.resolveKeepMine().then(function () {
-          toast(L('เขียนทับข้อมูลส่วนกลางด้วยงานของคุณแล้ว'));
+        global.OrbitSync.resolveKeepMine().then(function (ok) {
+          if (ok) toast(L('เขียนทับข้อมูลส่วนกลางด้วยงานของคุณแล้ว'));
           renderAll();
         });
         break;
@@ -14039,7 +14094,7 @@
     if (act === 'asana-file') {
       var asF = el.files && el.files[0], asPid = el.dataset.id;
       el.value = '';
-      if (asF) startCsvFile(asPid, asF, 'asana');
+      if (asF && !flagOff('asanaImport')) startCsvFile(asPid, asF, 'asana');
       return;
     }
     if (act === 'csv-map') {
@@ -15634,7 +15689,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
    * แล้วได้เครื่องมือชุดเดียวกับที่ main.js ใช้ (หน้าต่าง ถามผู้ใช้ ตารางสิทธิ์ เส้นทาง) ผ่าน api ด้านล่าง
    * main.js จึงไม่ต้องโตขึ้นอีกทุกครั้งที่มีหน้าใหม่ */
   var EXT_API = {
-    state: state, S: S, R: R, L: L, I: I, esc: esc,
+    state: state, S: S, R: R, L: L, I: I, esc: esc, viewFor: viewFor,
     renderAll: renderAll, renderViewBody: renderViewBody, renderTopbar: renderTopbar, refreshView: refreshView,
     openModal: openModal, closeModal: closeModal, toast: toast,
     quickParse: quickParse, quickHint: quickHint,

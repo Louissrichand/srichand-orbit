@@ -508,7 +508,7 @@
     if (canEd) h += '<button class="btn btn-sm" data-act="emb-add" data-id="' + esc(pid) + '"' + (list.length >= S.EMBED_MAX ? ' disabled' : '') + '>' + I('plus', 13) + ' ' + L('ฝังลิงก์') + '</button>';
     h += '<span class="grow"></span>';
     if (cur) {
-      h += '<a class="btn btn-sm btn-ghost" href="' + esc(cur.url) + '" target="_blank" rel="noopener noreferrer">' + I('arrowRight', 13) + ' ' + L('เปิดในแท็บใหม่') + '</a>';
+      h += '<a class="btn btn-sm btn-ghost" href="' + R.href(cur.url) + '" target="_blank" rel="noopener noreferrer">' + I('arrowRight', 13) + ' ' + L('เปิดในแท็บใหม่') + '</a>';
       if (canEd) h += '<button class="btn btn-sm btn-ghost" data-act="emb-rename" data-id="' + esc(pid) + '" data-e="' + esc(cur.id) + '" title="' + L('เปลี่ยนชื่อ') + '">' + I('pencil', 13) + '</button>' +
         '<button class="btn btn-sm btn-ghost" data-act="emb-del" data-id="' + esc(pid) + '" data-e="' + esc(cur.id) + '" title="' + L('เอาออก') + '">' + I('trash', 13) + '</button>';
     }
@@ -518,8 +518,10 @@
         '<p class="muted">' + esc(S.EMBED_HOSTS.map(function (x) { return x.label; }).join(' · ')) + '</p></div></div>';
     }
     /* sandbox: ให้สคริปต์ของบริการนั้นทำงานในกรอบของมันเอง แต่เปิดหน้าต่างใหม่หรือพาแท็บนี้ไปที่อื่นไม่ได้ */
-    h += '<div class="emb-frame"><iframe src="' + esc(cur.src) + '" title="' + esc(cur.name) + '" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" ' +
-      'sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-presentation allow-downloads" ' +
+    var embSrc = /^https:\/\//i.test(cur.src || '') ? cur.src : 'about:blank';   // ไม่ใช่ https (javascript:, data:) ไม่โหลด
+    var embRef = /^https:\/\/www\.youtube-nocookie\.com\//.test(embSrc) ? 'strict-origin-when-cross-origin' : 'no-referrer';   // YouTube ต้องมี origin ไม่งั้นขึ้น error 153
+    h += '<div class="emb-frame"><iframe src="' + esc(embSrc) + '" title="' + esc(cur.name) + '" loading="lazy" referrerpolicy="' + embRef + '" ' +
+      'sandbox="allow-scripts allow-same-origin allow-popups allow-forms" ' +
       'allow="fullscreen; clipboard-write; encrypted-media; picture-in-picture"></iframe></div>' +
       '<p class="emb-note">' + esc(L('ถ้ากรอบว่าง แปลว่าไฟล์ยังไม่ได้แชร์ให้คนที่เปิดดู หรือบริการนั้นไม่ยอมให้ฝัง — กด “เปิดในแท็บใหม่”')) + '</p></div>';
     return h;

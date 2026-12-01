@@ -4,8 +4,7 @@
  * ใช้ eTag คุมการเขียนทับ: ถ้ามีคนแก้ก่อนเรา Graph จะตอบ 412 แทนที่จะเขียนทับเงียบ ๆ
  *
  * ข้อจำกัดที่ตั้งใจรับไว้ในเวอร์ชันนี้:
- * เก็บทั้งฐานข้อมูลเป็นไฟล์เดียว ไม่ได้แยกรายงาน จึงไม่มีการรวมการแก้ไขอัตโนมัติ
- * ถ้าสองคนแก้พร้อมกันจริง ๆ ระบบจะหยุดแล้วถามผู้ใช้ ไม่ทิ้งงานใครเงียบ ๆ
+ * เก็บทั้งฐานข้อมูลเป็นไฟล์เดียว ไม่ได้แยกรายงาน ไฟล์นี้แค่อ่าน/เขียน ส่วนการรวมงานเมื่อชนกันอยู่ใน sync.js
  */
 (function (global) {
   'use strict';
@@ -78,11 +77,14 @@
   }
 
   /** อ่านข้อมูลทั้งก้อน คืน null ถ้ายังไม่มีไฟล์ (ยังไม่เคยใช้งาน) */
+  /* ตรวจเทคนิค D2 — อ่านอย่างเดียว ไม่เปลี่ยน eTag ที่ถืออยู่
+   * เดิมตั้ง eTag เป็นรุ่นใหม่ก่อนดาวน์โหลดเสร็จ ถ้าผู้ใช้แก้งานระหว่างนั้น ตัวซิงก์จะไม่เอาข้อมูลชุดนี้มาใช้
+   * แต่ eTag ใหม่ค้างอยู่ รอบถัดไปจึงส่งทับงานของเพื่อนได้โดยไม่เจอ 412
+   * ตอนนี้ผู้เรียกต้องเรียก useETag(res.meta.eTag) เองเมื่อเอาข้อมูลชุดนั้นมาใช้จริงแล้วเท่านั้น */
   function load() {
     return stat().then(function (meta) {
       if (!meta) { itemId = null; eTag = null; return null; }
       itemId = meta.id;
-      eTag = meta.eTag;
       return call('/drives/' + driveId + '/items/' + itemId + '/content')
         .then(function (res) {
           if (!res.ok) throw new Error('อ่านไฟล์ไม่สำเร็จ ' + res.status);
@@ -98,7 +100,8 @@
   /** สร้างไฟล์ครั้งแรก */
   function create(json) {
     return resolveDrive().then(function (id) {
-      return call('/drives/' + id + '/root:/' + enc(filePath()) + ':/content', {
+      /* ตรวจเทคนิค D18 — ถ้ามีไฟล์อยู่แล้ว (ถูกย้ายกลับมา หรือสองคนตั้งค่าพร้อมกัน) ต้องไม่เขียนทับด้วยองค์กรเปล่า */
+      return call('/drives/' + id + '/root:/' + enc(filePath()) + ':/content?@microsoft.graph.conflictBehavior=fail', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: json
@@ -114,11 +117,11 @@
    * เขียนทับด้วย eTag ที่ถืออยู่
    * ถ้ามีคนแก้ก่อน Graph ตอบ 412 -> โยน error ที่มี conflict = true
    */
-  function push(json) {
+  function push(json, tag) {
     if (!itemId) return create(json);
     return call('/drives/' + driveId + '/items/' + itemId + '/content', {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'If-Match': eTag },
+      headers: { 'Content-Type': 'application/json', 'If-Match': tag || eTag },
       body: json
     }).then(function (res) {
       if (res.status === 412 || res.status === 409) {
@@ -195,9 +198,11 @@
       });
   }
   function reset() { driveId = null; itemId = null; eTag = null; }
+  /** ยืนยันว่าข้อมูลในเครื่องตอนนี้ต่อยอดจากรุ่นนี้ของไฟล์กลาง (ดู load) */
+  function useETag(t) { eTag = t || null; }
 
   global.OrbitCloud = {
-    load: load, push: push, forcePush: forcePush,
+    load: load, push: push, forcePush: forcePush, useETag: useETag,
     remoteChanged: remoteChanged, lastEditor: lastEditor,
     stat: stat, reset: reset, searchPeople: searchPeople,
     get eTag() { return eTag; },

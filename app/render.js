@@ -21,6 +21,12 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  /* ลิงก์ที่ผู้ใช้ใส่ รับเฉพาะ http(s) mailto blob data (ไฟล์แนบ) ที่เหลือ เช่น javascript: ตกเป็น # */
+  function href(u) {
+    u = String(u == null ? "" : u).trim();
+    return esc(/^(https?:\/\/|mailto:|blob:|data:)/i.test(u) ? u : "#");
+  }
+
   function initials(name) {
     var n = (name || '?').trim();
     var parts = n.split(/\s+/);
@@ -652,8 +658,8 @@
         h += '<button class="btn btn-ghost nm4c" data-act="set-next-meeting" title="' + esc(L('ตั้งวันประชุมครั้งถัดไป…')) + '">' + I('calendar', 13) + '<span class="hide-sm"> ' + esc(L('ประชุมครั้งถัดไป {d}', { d: fmtDate(nmP.nextMeeting) })) + '</span></button>';
       }
       h += followBtn('project', route.id);            // Sprint 2B — ติดตามโปรเจกต์ (เดิมซ่อนอยู่ใน ⋯)
-      /* UX#13 — ปุ่ม "ปรับแต่ง" บนหัวโปรเจกต์ (แบบ Asana) เปิดหน้ากฎอัตโนมัติ */
-      if (S.canStructureProject(route.id)) h += '<button class="btn btn-ghost tb-customize" data-act="auto-open" data-id="' + esc(route.id) + '">' + I('bolt', 14) + ' <span>' + L('ปรับแต่ง') + '</span></button>';
+      /* UX#13 — ปุ่ม "ปรับแต่ง" บนหัวโปรเจกต์ (แบบ Asana) เปิดแผงปรับแต่งด้านขวา (app/customize.js) — คนแก้โครงสร้างไม่ได้เห็นแบบอ่านอย่างเดียว */
+      h += '<button class="btn btn-ghost tb-customize" data-act="cz-open" data-id="' + esc(route.id) + '">' + I('settings', 14) + ' <span>' + L('ปรับแต่ง') + '</span></button>';
       h += '<button class="btn btn-ghost" data-act="project-menu" data-id="' +
            esc(route.id) + '" title="' + L('เมนูโปรเจกต์') + '">' + I('more') + '</button>';
     } else if (route.type === 'mytasks') {
@@ -852,7 +858,7 @@
         '" data-act="g-group" title="' + L('จัดกลุ่ม') + '">' +
         I('grid', 13) + '<span>' + L('จัดกลุ่ม') + (opts.groupLabel ? ': ' + esc(opts.groupLabel) : '') + '</span></button>';
     }
-    h += SEP + '<button class="vtb-btn" data-act="g-options" title="' + L('ตัวเลือก') + '">' +
+    h += SEP + '<button class="vtb-btn' + (opts.dirty ? ' has-dirty' : '') + '" data-act="g-options" title="' + L('ตัวเลือก') + '">' +
       I('settings', 14) + '<span class="m2a-hide">' + L('ตัวเลือก') + '</span><span class="m2a-show">' + L('มุมมอง') + '</span></button>';
     /* Sprint 2A — มือถือซ่อนช่องติ๊กเลือกหลายงาน (กันกดพลาดกับวงกลมทำเสร็จ) เข้าโหมดเลือกจากปุ่มนี้หรือกดค้างที่แถว */
     if (kind === 'list' || kind === 'board') h += selectModeBtn();
@@ -3287,7 +3293,7 @@
       I('plus', 12) + ' ' + L('เพิ่มลิงก์') + '</button>' : '') + '</h3>';
     if (!t.resources.length) h += '<div class="ovw-empty">' + L('ลิงก์เอกสาร คู่มือ หรือไดรฟ์ที่ทีมใช้ร่วมกัน') + '</div>';
     t.resources.forEach(function (r) {
-      h += '<div class="kr-row">' + I('link', 14) + '<a class="grow" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.name) + '</a>' +
+      h += '<div class="kr-row">' + I('link', 14) + '<a class="grow" href="' + href(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.name) + '</a>' +
         (member || manage ? '<button class="icon-btn" data-act="team-res-del" data-id="' + esc(tid) + '" data-r="' + esc(r.id) + '" title="' +
           L('เอาออก') + '">' + I('close', 13) + '</button>' : '') + '</div>';
     });
@@ -4244,7 +4250,7 @@
       h += '<div class="filesv-row">' + I('paperclip', 14) +
         '<span class="grow">' +
         (r.att.url
-          ? '<a href="' + esc(r.att.url) + '" target="_blank" rel="noopener noreferrer">' +
+          ? '<a href="' + href(r.att.url) + '" target="_blank" rel="noopener noreferrer">' +
             esc(r.att.name) + '</a>' + remoteBtns(r.att)
           : '<b>' + esc(r.att.name) + '</b>') +
         '<em>' + (by ? esc(by.name) + ' · ' : '') +
@@ -5478,8 +5484,8 @@
       var inline = /^data:/.test(a.url || '');
       h += '<div class="att-row">' + I('paperclip', 14) + '<span class="nm">' +
         (a.url
-          ? '<a href="' + esc(a.url) + '"' +
-            (inline ? ' download="' + esc(a.name) + '"' : ' target="_blank" rel="noopener"') +
+          ? '<a href="' + href(a.url) + '"' +
+            (inline ? ' download="' + esc(a.name) + '"' : ' target="_blank" rel="noopener noreferrer"') +
             '>' + esc(a.name) + '</a>' + remoteBtns(a)
           : esc(a.name)) + '</span>' +
         (a.size ? '<span class="att-size">' + esc(fmtBytes(a.size)) + '</span>' : '') +
@@ -6276,6 +6282,9 @@
     }
     h += '</section>';
 
+    /* ---- บันทึกข้อผิดพลาดของเครื่องนี้ (errlog.js) ---- */
+    if (global.OrbitGuard) h += global.OrbitGuard.adminSection();
+
     h += '</div>';
     return h;
   }
@@ -6297,7 +6306,7 @@
 
   function fileLink(a) {
     var inl = /^data:/.test(a.url || '');
-    return '<a href="' + esc(a.url) + '"' + (inl ? ' download="' + esc(a.name) + '"' : ' target="_blank" rel="noopener noreferrer"') +
+    return '<a href="' + href(a.url) + '"' + (inl ? ' download="' + esc(a.name) + '"' : ' target="_blank" rel="noopener noreferrer"') +
       '>' + esc(a.name) + '</a>' + remoteBtns(a);
   }
   /** 4b — ไฟล์บน SharePoint/OneDrive: ปุ่มดาวน์โหลดผ่าน Graph (ลิงก์ชื่อไฟล์เปิดในไดรฟ์) */
@@ -6706,7 +6715,7 @@
     adminView: adminView, roleLabel: roleLabel, authTag: authTag,
     teamReady: teamReady, syncChip: syncChip, syncMenu: syncMenu, disabledScreen: disabledScreen,
     accountBlock: accountBlock, accountMenu: accountMenu, gateScreen: gateScreen,
-    esc: esc, avatar: avatar, initials: initials,
+    esc: esc, href: href, avatar: avatar, initials: initials,
     fmtDate: fmtDate, fmtWhen: fmtWhen, fmtExact: fmtExact, whenTag: whenTag,
     yearTag: yearTag, dateParams: dateParams, labelParams: labelParams, localizeIso: localizeIso, notifText: notifText,   // Sprint 1C
     prio: prio, taskType: taskType, approvalState: approvalState,

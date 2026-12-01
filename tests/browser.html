@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Orbit — เทสต์หน่วย (เบราว์เซอร์)</title>
+<style>body{font:14px/1.5 system-ui,sans-serif;margin:24px}.ok{color:#15803d}.fail{color:#b91c1c}pre{white-space:pre-wrap}</style>
+</head>
+<body>
+<h1>Orbit — เทสต์หน่วย</h1>
+<p>รันชุดเดียวกับ <code>node tests/run.js</code> แต่ในเบราว์เซอร์ (ใช้ตรวจเทสต์ในเครื่องที่ไม่มี Node) — ใช้ localStorage จำลองในหน่วยความจำ ไม่แตะข้อมูลแอป</p>
+<pre id="out">กำลังรัน…</pre>
+<script>
+/* localStorage จำลอง ก่อนโหลดไฟล์ของแอป เพื่อไม่ให้เทสต์เขียนทับข้อมูลที่ origin เดียวกัน */
+(function () {
+  var mem = {};
+  var fake = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+    setItem: function (k, v) { mem[k] = String(v); },
+    removeItem: function (k) { delete mem[k]; },
+    clear: function () { mem = {}; }
+  };
+  Object.defineProperty(window, 'localStorage', { configurable: true, value: fake });
+})();
+</script>
+<script src="harness.js"></script>
+<script src="../app/errlog.js"></script>
+<script src="../app/flags.js"></script>
+<script src="../app/config.js"></script>
+<script src="../app/i18n.js"></script>
+<script src="../app/store.js"></script>
+<script src="setup.js"></script>
+<script src="unit/dates.test.js"></script>
+<script src="unit/quickadd.test.js"></script>
+<script src="unit/recur.test.js"></script>
+<script src="unit/deps.test.js"></script>
+<script src="unit/automations.test.js"></script>
+<script src="unit/permissions.test.js"></script>
+<script src="unit/migrate.test.js"></script>
+<script src="unit/csv.test.js"></script>
+<script src="unit/guard.test.js"></script>
+<script src="unit/registry.test.js"></script>
+<script>
+(function () {
+  var res = window.__runTests();
+  window.__results = res;
+  var out = document.getElementById('out');
+  out.innerHTML = res.results.map(function (r) {
+    return '<span class="' + (r.ok ? 'ok' : 'fail') + '">' + (r.ok ? 'ok   ' : 'FAIL ') + r.name + '</span>' + (r.ok ? '' : '\n       ' + r.error);
+  }).join('\n') + '\n\n' + res.passed + ' ผ่าน, ' + res.failed + ' ไม่ผ่าน';
+})();
+</script>
+</body>
+</html>

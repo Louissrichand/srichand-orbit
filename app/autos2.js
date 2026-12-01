@@ -214,8 +214,8 @@
     });
     (r.moves || []).forEach(function (m) {
       var t = S.task(m.t), pj = S.project(m.p);
-      rows.push('<li><b>' + esc(t ? t.name : '') + '</b> · ' + (m.added ? L('เพิ่มเข้าโปรเจกต์ “{p}”', { p: pj ? pj.name : '' })
-        : L('ย้ายไปเซกชัน “{s}”', { s: c.auSecName(m.p, m.to) })) + '</li>');
+      rows.push('<li><b>' + esc(t ? t.name : '') + '</b> · ' + (m.added ? L('เพิ่มเข้าโปรเจกต์ “{p}”', { p: esc(pj ? pj.name : '') })
+        : L('ย้ายไปเซกชัน “{s}”', { s: esc(c.auSecName(m.p, m.to)) })) + '</li>');
     });
     (r.fvs || []).forEach(function (x) {
       var f = ((p && p.fields) || []).filter(function (y) { return y.id === x.f; })[0], t = S.task(x.t);
@@ -357,7 +357,7 @@
         '<div class="au2-card-btns"><button class="btn btn-sm btn-ghost" data-act="auto-tpl-prev" data-v="' + i + '">' + L('ดูตัวอย่าง') + '</button>' +
         (canEdit ? '<button class="btn btn-sm btn-primary" data-act="auto-tpl" data-v="' + i + '">' + L('ใช้เทมเพลตนี้') + '</button>' : '') + '</div>';
       if (tplPrev && tplPrev.pid === pid && tplPrev.i === i) {
-        h += '<div class="au2-dry"><div class="au2-sh">' + (tplPrev.tid ? L('ตัวอย่างกับงาน “{t}” (ไม่ได้บันทึกอะไร)', { t: tplPrev.name }) : L('ยังไม่มีงานที่เปิดอยู่ในโปรเจกต์นี้ให้ลอง')) + '</div>' +
+        h += '<div class="au2-dry"><div class="au2-sh">' + (tplPrev.tid ? L('ตัวอย่างกับงาน “{t}” (ไม่ได้บันทึกอะไร)', { t: esc(tplPrev.name) }) : L('ยังไม่มีงานที่เปิดอยู่ในโปรเจกต์นี้ให้ลอง')) + '</div>' +
           (tplPrev.res ? dryResult(pid, { res: tplPrev.res }) : '') + '</div>';
       }
       h += '</div>';

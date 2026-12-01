@@ -12,8 +12,8 @@ $base = Split-Path -Parent $MyInvocation.MyCommand.Path
 function ReadUtf8($p) { [System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8) }
 
 # ลำดับต้องตรงกับ index.html — ตัวหลังเรียกใช้ตัวหน้า
-$files = @('config.js', 'i18n.js', 'icons.js', 'auth.js', 'msphotos.js', 'store.js', 'files.js',
-           'cloud.js', 'sync.js', 'richtext.js', 'charts.js', 'render.js', 'render4b.js', 'gantt.js', 'touch.js', 'pwa.js', 'ui4b.js', 'ui4b2.js', 'mobile.js', 'exec2c.js', 'sprint4b.js', 'sprint4c.js', 'autos2.js', 'main.js')
+$files = @('errlog.js', 'flags.js', 'config.js', 'i18n.js', 'icons.js', 'auth.js', 'msphotos.js', 'store.js', 'files.js',
+           'cloud.js', 'sync.js', 'richtext.js', 'charts.js', 'render.js', 'render4b.js', 'gantt.js', 'touch.js', 'pwa.js', 'ui4b.js', 'ui4b2.js', 'mobile.js', 'exec2c.js', 'sprint4b.js', 'sprint4c.js', 'autos2.js', 'customize.js', 'main.js')
 
 # ฝังไฟล์ฟอนต์ลงใน CSS เลย เพราะไฟล์เดียวจบต้องใช้ได้โดยไม่ต้องแนบโฟลเดอร์ fonts ไปด้วย
 function InlineFonts($css, $base) {
@@ -33,6 +33,8 @@ function InlineFonts($css, $base) {
 }
 
 $html = ReadUtf8 (Join-Path $base 'index.html')
+# ความปลอดภัย — ไฟล์รวมต้องมีสคริปต์ inline จึงตัด CSP ของ index.html ออก (CSP ใช้กับเว็บที่ deploy เท่านั้น)
+$html = [regex]::Replace($html, '<meta http-equiv="Content-Security-Policy"[^>]*>\r?\n?', '')
 $css  = ReadUtf8 (Join-Path $base 'assets/styles.css')
 $css  = InlineFonts $css $base
 

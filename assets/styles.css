@@ -6411,3 +6411,83 @@ body.sb-collapsed .sidebar:has(.sb-single) .sb-rail, body.sb-auto .sidebar:has(.
 .sb-fold.closed .sb-sec-tog svg { transform: rotate(-90deg); }
 .sb-fold.closed .sb-sec-list { display: none; }
 .sb-fold .sb-label > .sb-labelbtn, .sb-fold .sb-label > .sb-label-t { flex: 1 1 auto; min-width: 0; text-align: left; justify-content: flex-start; }
+
+/* กล่องกันพัง (errlog.js) / ฟีเจอร์ที่ถูกปิด (flags.js) / บันทึกข้อผิดพลาดในหน้าผู้ดูแล */
+.err-card { display: flex; gap: 14px; align-items: flex-start; max-width: 560px; margin: 40px auto; padding: 18px 20px;
+  border: 1px solid var(--line-strong); border-left: 4px solid var(--danger); border-radius: 10px; background: var(--bg-sunk); }
+.err-card.off { border-left-color: var(--warn); }
+.err-card .err-ic { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--danger); color: #fff; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; }
+.err-card.off .err-ic { background: var(--warn); font-size: 12px; }
+.err-card .err-body b { display: block; font-size: 15px; margin-bottom: 4px; }
+.err-card .err-body p { margin: 0 0 12px; font-size: 13px; opacity: .8; line-height: 1.5; }
+.err-card .err-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.drawer .err-card { margin: 24px 16px; }
+.errlog { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow: auto; }
+.errlog li { padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 8px; font-size: 12.5px; }
+.errlog-h { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; opacity: .85; }
+.errlog-r { font-family: ui-monospace, monospace; font-size: 11.5px; opacity: .7; }
+.errlog-m { margin-top: 4px; font-weight: 600; word-break: break-word; }
+.errlog details { margin-top: 4px; }
+.errlog pre { margin: 4px 0 0; white-space: pre-wrap; word-break: break-all; font-size: 11.5px; opacity: .8; }
+/* Table header — หัวคอลัมน์แบบ Asana: เตี้ย พื้นขาว ตัวอักษร 12px เทา เส้นตั้ง/เส้นล่างบาง */
+.tbl-head { min-height: 32px; background: var(--bg); border-top: 0; border-bottom: 1px solid var(--line); }
+.th {
+  padding: 0 12px; font-size: 12px; font-weight: 400; letter-spacing: 0;
+  color: var(--fg-soft); background: transparent; min-height: 32px;
+}
+.th-name { background: var(--bg); padding-left: 24px; }
+.th-sortable:hover { background: var(--bg-sunk); }
+.th-add { padding: 0 4px; }
+.th-add .addcol { width: 24px; height: 24px; border-radius: 5px; }
+.pf-head, .gl-head {
+  background: var(--bg); padding-top: 7px; padding-bottom: 7px;
+  font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--fg-soft);
+/* Customize */
+@media (min-width: 861px) { #czBackdrop.open { pointer-events: none; background: transparent; } }
+.cz-panel { z-index: 60; }
+.cz-sec { margin-bottom: 20px; }
+.cz-sec > h3 { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--fg-soft); text-transform: none; letter-spacing: 0; }
+.cz-ro { display: flex; align-items: center; gap: 6px; margin: 0 0 14px; padding: 8px 10px; border-radius: var(--radius); background: var(--bg-sunk); color: var(--fg-soft); font-size: 12.5px; }
+.cz-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius); position: relative; }
+.cz-row:hover { background: var(--bg-sunk); }
+.cz-row .grow { flex: 1; min-width: 0; }
+.cz-row b { display: block; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cz-row em { display: block; font-style: normal; font-size: 12px; color: var(--fg-faint); }
+.cz-row .val { font-size: 12.5px; color: var(--fg-faint); }
+.cz-row > svg, .cz-ty { color: var(--fg-soft); flex: none; display: inline-flex; }
+.cz-grip { cursor: grab; color: var(--fg-faint); display: inline-flex; flex: none; }
+.cz-ico { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 6px; color: var(--fg-faint); }
+.cz-ico:hover:not(:disabled) { background: var(--bg-inset); color: var(--fg); }
+.cz-ico:disabled { opacity: .3; cursor: default; }
+.cz-ico[data-act="lcol-toggle"] { color: var(--fg-faint); opacity: .45; }
+.cz-ico[data-act="lcol-toggle"].on { color: var(--accent); opacity: 1; }
+.cz-item.cz-dragging { opacity: .45; }
+.cz-item.cz-drop-before::before, .cz-item.cz-drop-after::after { content: ""; position: absolute; left: 8px; right: 8px; height: 2px; background: var(--accent); border-radius: 2px; }
+.cz-item.cz-drop-before::before { top: -1px; }
+.cz-item.cz-drop-after::after { bottom: -1px; }
+.cz-more { margin: 4px 0; }
+.cz-more > summary { cursor: pointer; font-size: 12.5px; color: var(--fg-soft); padding: 4px 8px; }
+.cz-info { cursor: default; }
+.cz-sec .opt-acts { margin: 8px 0 4px; }
+@media (max-width: 860px) {
+  .cz-panel { z-index: 70; }
+  .cz-ico { width: 36px; height: 36px; }
+  .cz-grip { display: none; }
+/* UX ตรวจซ้ำ #1 — ช่องพิมพ์เริ่มเป็น <div><br></div> ไม่ใช่ว่างจริง :empty จึงไม่ติด — ถือว่าว่างด้วย แล้ววางป้ายทับบรรทัดแรก */
+.rte:has(> div:only-child > br:only-child), .rte:has(> br:only-child) { position: relative; }
+.rte:has(> div:only-child > br:only-child)::before, .rte:has(> br:only-child)::before {
+  content: attr(data-placeholder); color: var(--fg-faint); pointer-events: none;
+  position: absolute; left: 0; top: 0; right: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rte-notes:has(> div:only-child > br:only-child)::before, .rte-notes:has(> br:only-child)::before { left: 10px; top: 8px; right: 10px; }
+.rte-compose:has(> div:only-child > br:only-child)::before, .rte-compose:has(> br:only-child)::before { left: 10px; top: 7px; right: 10px; }
+/* UX ตรวจซ้ำ #2 — มือถือ: ซ่อน "บันทึกมุมมอง ▾" บนแถบ (ล้นจอ) จุดฟ้าบน "⚙ มุมมอง" + ปุ่มบันทึกอยู่บนสุดของแผ่นล่าง */
+.opt-save-m { display: none; }
+@media (max-width: 700px) {
+  .vtb .vtb-dirty { display: none; }
+  .vtb [data-act="g-options"].has-dirty { position: relative; }
+  .vtb [data-act="g-options"].has-dirty::after { content: ""; position: absolute; inset: 3px 3px auto auto; top: 3px; right: 3px; left: auto; bottom: auto; width: 8px; height: 8px; min-width: 0; min-height: 0; max-height: 8px; padding: 0; transform: none; opacity: 1; box-shadow: none; border-radius: 50%; background: var(--accent); }
+  .opt-save-m { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 12px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .opt-save-m .opt-lbl { width: 100%; margin: 0; }
+}
