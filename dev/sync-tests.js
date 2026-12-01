@@ -420,6 +420,10 @@
     var member = S.db.users.filter(function (u) { return u.id !== adminId && u.role !== 'admin'; })[0];
     var other = S.db.users.filter(function (u) { return u.id !== adminId && u.id !== member.id; })[0];
     var pid = S.db.projects[0].id, nUsers = S.db.users.length, nProj = S.db.projects.filter(function (p) { return !p.trashed; }).length;
+    /* M2 — ยังล็อกอินบัญชีบริษัทค้างอยู่ (มี profile) สลับผู้ใช้ทดสอบไม่ได้ แม้ตัวซิงก์หยุดแล้ว · โหมดเครื่องเดียวจริงไม่มี profile */
+    check('signed in: test switch refused', S.setCurrentUser(member.id) === false);
+    var realProfile = A.profile;
+    A.profile = function () { return null; };
     check('local test switch works', S.setCurrentUser(member.id) === true && S.me().id === member.id);
     check('member: setRole(self, admin) refused', !S.setRole(member.id, 'admin') && S.user(member.id).role !== 'admin');
     check('member: removeUser refused', !S.removeUser(other.id) && S.db.users.length === nUsers);
@@ -430,7 +434,8 @@
     var threw = false; try { S.importJSON(JSON.stringify(S.db)); } catch (e) { threw = true; }
     check('member: importJSON refused', threw);
     check('member: reset refused', S.reset() === false && !!S.project(pid));
-    S.setCurrentUser(adminId);
+    check('back to origin admin', S.setCurrentUser(adminId) === true);    // กลับบัญชีต้นทางได้เสมอ
+    A.profile = realProfile;
     check('admin: setRole allowed', S.setRole(member.id, 'guest') === true && S.user(member.id).role === 'guest');
     S.setRole(member.id, 'member');
     // โหมดทีม: ล้างข้อมูล (เป็นข้อมูลตัวอย่าง) ไม่ได้ แม้เป็นผู้ดูแล
@@ -656,6 +661,36 @@
     await settle();
     check('repaired doc pushes (not blocked)', Y.state.status === 'synced' && taskIn(FC.doc(), S.db.tasks[1].id).name === 'หลังซ่อม', Y.state.status + ' ' + JSON.stringify(Y.state.invalid));
     check('report available', S.integrityReport().n >= 0);
+  });
+
+  /* ---------- H3 ไฟล์กลางถูกแก้ตรง ๆ: ยกบทบาท + ลบบันทึกผู้ดูแล → จับได้ คืนบันทึก ผู้ดูแลย้อนกลับได้ ---------- */
+  add('H3-perm', async function () {
+    await fresh();
+    S.setOrgLang('en'); S.setOrgLang('th');          // ให้มีบันทึกผู้ดูแลในไฟล์กลาง
+    await settle();
+    var nAudit = (FC.doc().audit || []).length;
+    check('audit on server', nAudit >= 2, nAudit);
+    FC.remoteEdit(function (d) {
+      d.users.filter(function (u) { return u.id === 'u_nan'; })[0].role = 'admin';
+      d.projectMembers = (d.projectMembers || []).concat([{ projectId: d.projects[0].id, userId: 'u_tor', access: 'admin' }]);
+      d.audit = [];
+    });
+    await Y.pollOnce();
+    await settle();
+    var al = S.permAlerts({ open: true });
+    var kinds = al.map(function (a) { return a.kind; }).sort().join(',');
+    check('alerts recorded', kinds === 'audit.delete,pm.add,user.role', kinds);
+    check('audit restored locally', (S.db.audit || []).length >= nAudit, (S.db.audit || []).length);
+    check('restored audit + alerts pushed', (FC.doc().audit || []).length >= nAudit && (FC.doc().permAlerts || []).length === 3 && Y.state.status === 'synced', Y.state.status);
+    var role = al.filter(function (a) { return a.kind === 'user.role'; })[0];
+    check('admin revert', S.revertPermAlert(role.id) === true && S.role('u_nan') === 'member');
+    await settle();
+    check('revert pushed', FC.doc().users.filter(function (u) { return u.id === 'u_nan'; })[0].role === 'member');
+    /* เครื่องนี้รับไฟล์เดิมซ้ำ ไม่จดซ้ำ */
+    FC.remoteEdit(function (d) { d.tasks[0].name = 'แก้งานธรรมดา'; });
+    await Y.pollOnce();
+    check('no duplicate alerts', (S.db.permAlerts || []).length === 3, (S.db.permAlerts || []).length);
+    check('ordinary edit no alert', S.permAlerts({ open: true }).length === 2);
   });
 
   /* ---------- ตรวจรอบ 2 D19 429/503 → รอตาม Retry-After แล้วลองใหม่เอง ---------- */
