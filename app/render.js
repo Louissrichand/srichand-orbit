@@ -323,8 +323,23 @@
         (p.visibility === 'private' ? '<span class="lockmark" title="' + L('โปรเจกต์ปิด') + '">' + I('shield', 12) + '</span>' : '') +
         (n ? '<span class="count">' + n + '</span>' : ''));
     }
+    /* หัวข้อในแถบข้างพับ/กางได้แบบ Asana — จำไว้ในเบราว์เซอร์ (orbit.sbGrpClosed[sec:<k>]) */
+    var sbClosed = {};
+    try { sbClosed = JSON.parse(global.localStorage.getItem('orbit.sbGrpClosed') || '{}') || {}; } catch (e) { sbClosed = {}; }
+    function secOff(k) { return !!sbClosed['sec:' + k]; }
+    function secCaret(k) {
+      var off = secOff(k);
+      return '<button class="sb-sec-tog" data-act="sb-sec-toggle" data-k="' + esc(k) + '" aria-expanded="' + !off + '" title="' +
+        esc(off ? L('แสดงรายการ') : L('ซ่อนรายการ')) + '" aria-label="' + esc(L('พับ/กางหัวข้อนี้')) + '">' + I('chevronDown', 12) + '</button>';
+    }
+    /** หัวข้อที่พับได้: head = ส่วนหัว (ไม่รวมลูกศร) body = รายการ */
+    function foldSection(k, head, body) {
+      return '<div class="sb-section sb-fold' + (secOff(k) ? ' closed' : '') + '"><div class="sb-label">' + secCaret(k) + head + '</div>' +
+        '<div class="sb-sec-list">' + body + '</div></div>';
+    }
     function section(label, body) {
-      return '<div class="sb-section">' + (label ? '<div class="sb-label">' + label + '</div>' : '') + body + '</div>';
+      if (label) return foldSection(String(label).replace(/<[^>]*>/g, ''), label, body);
+      return '<div class="sb-section">' + body + '</div>';
     }
 
     /* ---- ตัวเลขที่ต้องเห็นจากชั้นนอกด้วย ไม่งั้นงานเข้าแล้วไม่รู้ถ้าเปิดหมวดอื่นค้างไว้ ---- */
@@ -378,11 +393,12 @@
         }).join(''));
       }
 
-      p += '<div class="sb-section"><div class="sb-label"><button class="sb-labelbtn" data-act="go" data-route="projects" title="' +
+      p += foldSection('projects',
+        '<button class="sb-labelbtn" data-act="go" data-route="projects" title="' +
         L('ดูโปรเจกต์ทั้งหมด') + '">' + L('โปรเจกต์') + '</button>' +
         /* Sprint 1B — บทบาทที่สร้างโปรเจกต์ไม่ได้ (ดูอย่างเดียว บุคคลภายนอก) ไม่ต้องเห็นปุ่มที่กดแล้วโดนปฏิเสธ */
-        (S.can('structure') ? '<button data-act="new-project" title="' + L('สร้างโปรเจกต์ใหม่') + '">+</button>' : '') + '</div>' +
-        S.visibleProjects().map(projectItem).join('') + '</div>';
+        (S.can('structure') ? '<button data-act="new-project" title="' + L('สร้างโปรเจกต์ใหม่') + '">+</button>' : ''),
+        S.visibleProjects().map(projectItem).join(''));
 
       /* คลังก็ต้องกรองตามสิทธิ์เหมือนกัน ไม่งั้นเก็บเข้าคลังแล้วโปรเจกต์ปิดโผล่ให้ทุกคนเห็น */
       var archived = db.projects.filter(function (x) { return x.archived && S.projectAccess(x.id); });
@@ -400,15 +416,15 @@
       /* พอร์ตโฟลิโอ ซ่อนหัวข้อทั้งก้อนถ้ายังไม่มีและสร้างไม่ได้ ไม่งั้นมีหัวข้อว่าง */
       var pfs = S.portfolios().filter(function (f) { return !f.archived || global.Render.pfShowArch || (route.type === 'portfolio' && route.id === f.id); });
       if (pfs.length || S.can('structure')) {
-        p += '<div class="sb-section"><div class="sb-label">' + L('พอร์ตโฟลิโอ') +
-          (S.can('structure') ? '<button data-act="new-portfolio" title="' + L('สร้างพอร์ตโฟลิโอ') + '">+</button>' : '') + '</div>' +
+        p += foldSection('portfolios', '<span class="sb-label-t">' + L('พอร์ตโฟลิโอ') + '</span>' +
+          (S.can('structure') ? '<button data-act="new-portfolio" title="' + L('สร้างพอร์ตโฟลิโอ') + '">+</button>' : ''),
           pfs.map(function (f) {
             var n = S.portfolioProjects(f.id).length;
             return item(route.type === 'portfolio' && route.id === f.id,
               'data-act="go" data-route="portfolio" data-id="' + esc(f.id) + '"',
               '<span class="emoji">' + esc(f.icon) + '</span><span class="swatch" style="background:' + esc(f.color) + '"></span>',
               esc(f.name), n ? '<span class="count">' + n + '</span>' : '');
-          }).join('') + '</div>';
+          }).join(''));
       }
     } else if (group === 'knowledge') {
       var np = S.notepadPage();
@@ -432,16 +448,16 @@
           tsDue ? '<span class="count alert" title="' + esc(L('ไทม์ชีตรอตรวจ')) + '">' + tsDue + '</span>' : '') +
         (me ? item(route.type === 'profile' && route.id === me.id, 'data-act="go" data-route="profile" data-id="' + esc(me.id) + '"',
           I('users'), L('โปรไฟล์ของฉัน')) : ''));
-      p += '<div class="sb-section"><div class="sb-label"><button class="sb-labelbtn" data-act="go" data-route="teams" title="' +
-        L('ดูทีมทั้งหมด') + '">' + L('ทีม') + '</button>' +
-        (S.can('structure') ? '<button data-act="team-new" title="' + L('สร้างทีม') + '">+</button>' : '') + '</div>';
+      var teamBody = '';
       S.myTeams().forEach(function (tm) {
-        p += item(route.type === 'team' && route.id === tm.id, 'data-act="go-team" data-id="' + esc(tm.id) + '"',
+        teamBody += item(route.type === 'team' && route.id === tm.id, 'data-act="go-team" data-id="' + esc(tm.id) + '"',
           '<span class="emoji">' + esc(tm.icon) + '</span><span class="swatch" style="background:' + esc(tm.color) + '"></span>',
           esc(tm.name), tm.privacy === 'private' ? '<span class="lockmark" title="' + L('ทีมส่วนตัว') + '">' + I('shield', 12) + '</span>' : '');
       });
-      if (!S.myTeams().length) p += go('teams', route.type === 'teams', 'users', 'เรียกดูทีม');
-      p += '</div>';
+      if (!S.myTeams().length) teamBody += go('teams', route.type === 'teams', 'users', 'เรียกดูทีม');
+      p += foldSection('teams', '<button class="sb-labelbtn" data-act="go" data-route="teams" title="' +
+        L('ดูทีมทั้งหมด') + '">' + L('ทีม') + '</button>' +
+        (S.can('structure') ? '<button data-act="team-new" title="' + L('สร้างทีม') + '">+</button>' : ''), teamBody);
     } else {
       /* ชื่อเดียวกันทุกบทบาท เพราะปุ่มนี้เปิดหน้าตั้งค่าเหมือนกันหมด ต่างกันแค่ผู้ดูแลมีแท็บข้อมูลและสำรองเพิ่ม */
       p += section('',

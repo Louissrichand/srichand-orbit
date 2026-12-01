@@ -9519,6 +9519,19 @@
         pageRoute('', id);
         break;
 
+      case 'sb-sec-toggle': {
+        /* พับ/กางหัวข้อในแถบข้าง (โปรเจกต์ พอร์ตโฟลิโอ ทีม คลัง …) จำไว้ในเบราว์เซอร์นี้ */
+        var psec = el.closest('.sb-fold'), pc = {}, pk = 'sec:' + el.dataset.k;
+        if (!psec) break;
+        var pOff = !psec.classList.contains('closed');
+        psec.classList.toggle('closed', pOff);
+        el.setAttribute('aria-expanded', String(!pOff));
+        el.title = pOff ? L('แสดงรายการ') : L('ซ่อนรายการ');
+        try { pc = JSON.parse(global.localStorage.getItem('orbit.sbGrpClosed') || '{}') || {}; } catch (er) { pc = {}; }
+        if (pOff) pc[pk] = 1; else delete pc[pk];
+        try { global.localStorage.setItem('orbit.sbGrpClosed', JSON.stringify(pc)); } catch (er) { /* ไม่มีที่เก็บก็ไม่จำ */ }
+        break;
+      }
       case 'sb-grp-toggle': {
         /* UX#11 — พับ/กางหมวดในแถบข้าย (จำไว้ในเบราว์เซอร์นี้) ไม่วาดใหม่ทั้งแถบ */
         var grp = el.closest('.sb-grp'), gk = el.dataset.g, gc = {};

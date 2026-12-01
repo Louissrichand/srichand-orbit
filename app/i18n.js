@@ -2891,6 +2891,7 @@
     'เมื่อมีคนพิมพ์คำว่า “ขออนุมัติ” ในความเห็น สร้างงานย่อยขออนุมัติให้เจ้าของโปรเจกต์': 'When someone writes “ขออนุมัติ” in a comment, create an approval subtask for the project owner',
     'ทุกสัปดาห์สร้างงานทบทวนความคืบหน้าให้เจ้าของโปรเจกต์ (ตามกำหนดเวลา ทำงานตอนมีคนเปิด Orbit)': 'Every week create a progress-review task for the owner (scheduled; runs while someone has Orbit open)',
     'น้ำเงิน (ค่าเริ่มต้น)': 'Blue (default)',
+    'แสดงรายการ': 'Show list', 'ซ่อนรายการ': 'Hide list', 'พับ/กางหัวข้อนี้': 'Collapse/expand this section',
     //@@B
     // PF QA
     'เขียนประกาศถึงทุกคนในพอร์ตโฟลิโอนี้… พิมพ์ @ เพื่ออ้างถึง': 'Write a message to everyone in this portfolio… type @ to mention',

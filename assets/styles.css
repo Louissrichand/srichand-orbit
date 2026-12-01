@@ -6401,3 +6401,13 @@ body.sb-collapsed .sidebar:has(.sb-single) .sb-rail, body.sb-auto .sidebar:has(.
 .m2a-qa-opt:hover { background: var(--hover, rgba(127,127,127,.12)); }
 .m2a-qa-opt.on { color: var(--accent-dk); font-weight: 600; background: var(--accent-bg); }
 .m2a-qa-note { margin: 0 0 10px; }
+
+/* แถบข้าง: หัวข้อโปรเจกต์พับ/กางได้ */
+.sb-fold .sb-label { display: flex; align-items: center; gap: 2px; }
+.sb-sec-tog { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; margin-left: -4px;
+  background: none; border: 0; border-radius: 4px; color: inherit; cursor: pointer; opacity: .75; }
+.sb-sec-tog:hover { opacity: 1; background: rgba(255,255,255,.08); }
+.sb-sec-tog svg { transition: transform .15s ease; }
+.sb-fold.closed .sb-sec-tog svg { transform: rotate(-90deg); }
+.sb-fold.closed .sb-sec-list { display: none; }
+.sb-fold .sb-label > .sb-labelbtn, .sb-fold .sb-label > .sb-label-t { flex: 1 1 auto; min-width: 0; text-align: left; justify-content: flex-start; }
