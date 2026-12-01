@@ -6532,6 +6532,7 @@
   }
   /** ชื่อสิ่งที่ถูกกระทำ — ค่าตั้งค่าขององค์กรเก็บเป็นคำไทยตายตัว แปลตามภาษาคนอ่าน (ชื่อคน/โปรเจกต์ไม่แปล) */
   function auditTarget(r) {
+    if (String(r.action).indexOf('perm.') === 0) return permWho(r.target);     // ย้อน/รับทราบการแจ้งเตือน — ชื่อที่จดไว้อาจมีรหัสคน
     if (String(r.action).indexOf('settings.') !== 0) return r.target;
     if (r.action === 'settings.orgPrivacy' && r.target === 'ปิด') return L('ส่วนตัว — เห็นเฉพาะสมาชิก');
     return L(r.target);
