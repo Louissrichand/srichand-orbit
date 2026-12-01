@@ -6263,6 +6263,7 @@
   }
 
   function deleteProject(id) {
+    if (!adminOnly()) return false;      // ข้อ 9 — ลบโปรเจกต์เป็นสิทธิ์ manage (เหมือน NEEDS ใน main.js)
     var _dp = project(id);
     if (!_dp) return;
     snapshot('ลบโปรเจกต์');
@@ -6708,6 +6709,7 @@
   }
 
   function addUser(attrs) {
+    if (!adminOnly()) return null;
     var id = attrs.id || uid('u');
     var existing = user(id);
     if (existing) return existing;          // เลือกคนเดิมซ้ำ ไม่ต้องเพิ่มอีก
@@ -6727,6 +6729,7 @@
   }
 
   function removeUser(id) {
+    if (!adminOnly()) return false;
     if (id === db.currentUserId) return false;
     var u = user(id);
     if (!u) return false;
@@ -7214,6 +7217,7 @@
    *  จะเพิ่มเขาเป็นผู้ดูแลอยู่แล้ว (เคยเป็นผู้ดูแล หรือเป็นโปรเจกต์ปิด) ไม่ต้องนับ
    *  @returns [{ project, taskIds }] */
   function handoverOutsiders(fromId, toId, withProj) {
+    if (!adminOnly()) return [];
     if (!user(fromId) || !user(toId)) return [];
     var covered = {};
     if (withProj) projectRolesOf(fromId).forEach(function (p) {
@@ -7295,6 +7299,15 @@
   function denied(why) {
     denyFns.forEach(function (fn) { try { fn(why || 'create'); } catch (e) { /* หน้าจอพังไม่ควรลากชั้นข้อมูลพังตาม */ } });
     return null;
+  }
+  /* ข้อ 9 — ด่านสิทธิ์ในชั้นข้อมูล (กติกาเดียวกับ NEEDS ใน main.js: manage = ผู้ดูแลระบบที่ยังใช้งานอยู่)
+   * เดิมงานผู้ดูแล (ลบสมาชิก เปลี่ยนบทบาท ลบโปรเจกต์ โอนงาน นำเข้า/ล้างข้อมูล) กันไว้แค่ที่ปุ่ม
+   * สมาชิกธรรมดาเปิดคอนโซลแล้วเรียก Store.setRole(ตัวเอง, "admin") ได้เลย
+   * ยังไม่ใช่การบังคับสิทธิ์จริง (ไฟล์กลางแก้ตรงได้) แต่ปิดทางที่ง่ายที่สุด และหน้าจอขึ้นข้อความปฏิเสธเหมือนกัน */
+  function adminOnly() {
+    if (can('manage')) return true;
+    denied('manage');
+    return false;
   }
 
   function isAdmin(userId) { return role(userId) === 'admin'; }
@@ -7403,6 +7416,7 @@
   }
 
   function setRole(userId, newRole) {
+    if (!adminOnly()) return false;      // ข้อ 9 — เดิมสมาชิกเรียกจากคอนโซลตั้งตัวเองเป็นผู้ดูแลได้
     var u = user(userId);
     if (!u || !ROLE_CAPS[newRole]) return false;
     if (u.role === 'admin' && newRole !== 'admin' && adminCount() <= 1) return false;
@@ -7418,6 +7432,7 @@
    *  ตัดสิทธิ์ได้ทันทีโดยไม่ต้องลบคนออก งานที่มอบหมายไว้จึงไม่หลุดหาย
    *  และเปิดกลับได้ถ้าเป็นการปิดชั่วคราว */
   function setActive(userId, active) {
+    if (!adminOnly()) return false;
     var u = user(userId);
     if (!u) return false;
     if (userId === db.currentUserId) return false;                     // ห้ามปิดตัวเอง
@@ -7447,6 +7462,7 @@
    * @returns จำนวนงานที่โอน
    */
   function handoverTasks(fromId, toUserId) {
+    if (!adminOnly()) return 0;
     var from = user(fromId);
     if (!from) return 0;
     var list = openTasksOf(fromId);
@@ -7496,6 +7512,7 @@
 
   /** โอนความเป็นเจ้าของ/ผู้ดูแลโปรเจกต์ให้อีกคน (คนเดิมยังอยู่ในรายชื่อ เผื่อเปิดบัญชีกลับ) */
   function handoverProjects(fromId, toId) {
+    if (!adminOnly()) return 0;
     var from = user(fromId), to = user(toId);
     if (!from || !to || fromId === toId) return 0;
     var list = projectRolesOf(fromId);
@@ -11448,6 +11465,7 @@
   }
 
   function importJSON(text) {
+    if (!adminOnly()) throw new Error(L('เฉพาะผู้ดูแลระบบเท่านั้น'));   // ข้อ 9 — แทนข้อมูลทั้งองค์กร
     var parsed = JSON.parse(text);
     if (!parsed.projects || !parsed.tasks) throw new Error('ไฟล์ไม่ถูกรูปแบบ');
     snapshot('กู้คืนข้อมูล');
@@ -11474,6 +11492,9 @@
   }
 
   function reset() {
+    if (!adminOnly()) return false;
+    /* D6 — โหมดทีม: ล้างแล้วได้ข้อมูลตัวอย่าง ซึ่งจะถูกส่งทับไฟล์ขององค์กรทั้งก้อน ห้ามทำจากในแอป */
+    if (identity || isTeamMode()) { denied('team-reset'); return false; }
     snapshot('ล้างข้อมูล');
     db = migrate(seed());
     dropIndex();

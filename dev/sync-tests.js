@@ -379,6 +379,33 @@
     check('server kept friend task', !!taskIn(doc, 't_while_away'));
   });
 
+  /* ---------- ข้อ 9 ด่านสิทธิ์ในชั้นข้อมูล (โหมดเครื่องเดียว สลับเป็นสมาชิกธรรมดา) ---------- */
+  add('guards', async function () {
+    Y.stop();
+    S.wipeLocal();                       // ข้อมูลตัวอย่าง ฉัน (u_me) เป็นผู้ดูแล
+    var adminId = S.me().id;
+    var member = S.db.users.filter(function (u) { return u.id !== adminId && u.role !== 'admin'; })[0];
+    var other = S.db.users.filter(function (u) { return u.id !== adminId && u.id !== member.id; })[0];
+    var pid = S.db.projects[0].id, nUsers = S.db.users.length, nProj = S.db.projects.filter(function (p) { return !p.trashed; }).length;
+    check('local test switch works', S.setCurrentUser(member.id) === true && S.me().id === member.id);
+    check('member: setRole(self, admin) refused', !S.setRole(member.id, 'admin') && S.user(member.id).role !== 'admin');
+    check('member: removeUser refused', !S.removeUser(other.id) && S.db.users.length === nUsers);
+    check('member: setActive refused', !S.setActive(other.id, false) && S.user(other.id).active !== false);
+    check('member: addUser refused', !S.addUser({ name: 'แฮกเกอร์', email: 'x@example.org', role: 'admin' }) && S.db.users.length === nUsers);
+    check('member: deleteProject refused', S.deleteProject(pid) === false && !!S.project(pid));
+    check('member: handover refused', !S.handoverTasks(adminId, member.id));
+    var threw = false; try { S.importJSON(JSON.stringify(S.db)); } catch (e) { threw = true; }
+    check('member: importJSON refused', threw);
+    check('member: reset refused', S.reset() === false && !!S.project(pid));
+    S.setCurrentUser(adminId);
+    check('admin: setRole allowed', S.setRole(member.id, 'guest') === true && S.user(member.id).role === 'guest');
+    S.setRole(member.id, 'member');
+    // โหมดทีม: ล้างข้อมูล (เป็นข้อมูลตัวอย่าง) ไม่ได้ แม้เป็นผู้ดูแล
+    await fresh();
+    check('team mode: reset refused even for admin', S.reset() === false);
+    check('team mode: test switch refused', S.setCurrentUser('u_nan') === false);
+  });
+
   async function run(ids) {
     results.length = 0;
     ids = ids || order;
