@@ -3071,7 +3071,17 @@
     '{from} → {to}': '{from} → {to}',
     '{who} → {v}': '{who} → {v}',
     'อนุมัติให้ {who} เข้าทีม': 'Approved {who} to join the team',
-    'ปฏิเสธคำขอของ {who}': 'Declined {who}’s request'
+    'ปฏิเสธคำขอของ {who}': 'Declined {who}’s request',
+    'ไม่มีผู้ดูแลที่ใช้งานอยู่ในข้อมูล — ตั้ง {who} เป็นผู้ดูแลเพื่อกู้ระบบ': 'No active admin in the data — made {who} an admin to recover',
+    'ย้อนการเปลี่ยนสิทธิ์ {k}': 'Reverted permission change {k}',
+    'รับทราบการเปลี่ยนสิทธิ์ {k}': 'Acknowledged permission change {k}',
+    'ย้อนกลับการเปลี่ยนสิทธิ์ {k}': 'Undid permission change {k}',
+    'ย้อนกลับการเปลี่ยนสิทธิ์ {n} รายการ': 'Undid {n} permission changes',
+    'ย้อนการเปลี่ยนสิทธิ์': 'Revert permission change',
+    'รับทราบการแจ้งเตือนสิทธิ์': 'Acknowledge permission alert',
+    'เปลี่ยนเจ้าของโปรเจกต์': 'Change project owner',
+    'พบการเปลี่ยนสิทธิ์ในไฟล์กลางที่ไม่มีบันทึกผู้ดูแลรองรับ {n} รายการ — ตรวจและย้อนกลับได้ในหน้าผู้ดูแล':
+      '{n} permission change(s) in the shared file have no matching admin log entry — review and revert them on the Admin page'
   });
 
   /* ข้อความที่เก็บไว้ในบันทึก/การแจ้งเตือนเก่าเป็นคีย์ไทยเดิมที่เรียกเซกชันว่า "คอลัมน์"
