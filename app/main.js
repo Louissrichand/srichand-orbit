@@ -12761,7 +12761,9 @@
         };
         if (svV !== 'private' || !svP || svP.visibility === 'private') { svDo(); break; }
         var svPlan = S.privatizePlan(svPid);
-        var svNames = svPlan.map(function (x) { return x.user.name; });
+        var svNames = svPlan.map(function (x) {
+          return x.user.name + (x.why.indexOf('owner') >= 0 ? ' (' + L('เจ้าของ') + ')' : '');
+        });
         askConfirm(L('เปลี่ยนเป็นส่วนตัว?'), svPlan.length
           ? L('คนที่ทำงานอยู่ {n} คน ({names}) จะถูกเพิ่มเป็นสมาชิกให้ คนอื่นในองค์กรจะมองไม่เห็นโปรเจกต์นี้',
               { n: svPlan.length, names: svNames.slice(0, 6).join(', ') + (svNames.length > 6 ? ' …' : '') })

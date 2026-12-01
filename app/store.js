@@ -8161,9 +8161,15 @@
       setMemberRaw(projectId, x.user.id, x.access);
       audit('project.member', p.name, x.user.name + ' → ' + x.access, null, 'pm:' + projectId + '|' + x.user.id);
     });
-    /* ปิดโปรเจกต์แล้วต้องมีสมาชิกอย่างน้อยหนึ่งคน ไม่งั้นจะไม่มีใครเข้าได้อีก */
-    if (p.visibility === 'private' && !projectMembers(projectId).length) {
+    /* ปิดโปรเจกต์แล้วต้องมีผู้ดูแลโปรเจกต์อย่างน้อยหนึ่งคน (เดิมดูแค่ว่ามีสมาชิกไหม — มีแต่คนทำงานระดับแก้ไขได้ก็ไม่มีใครจัดการสมาชิกได้)
+     * ไม่มี = เพิ่มคนกดเป็นผู้ดูแล ลงบันทึก project.member ให้เครื่องอื่นเห็นว่ามีบันทึกรองรับ */
+    if (p.visibility === 'private' && !projectMembers(projectId).some(function (m) {
+      var mu = user(m.userId);
+      return m.access === 'admin' && mu && mu.active !== false && mu.role !== 'guest' && mu.role !== 'viewer';
+    })) {
+      var meU = user(db.currentUserId);
       setMemberRaw(projectId, db.currentUserId, 'admin');
+      if (meU) audit('project.member', p.name, meU.name + ' → admin', null, 'pm:' + projectId + '|' + db.currentUserId);
     }
     audit('project.visibility', p.name,
       p.visibility !== 'private' ? 'เปลี่ยนเป็นเปิดให้ทั้งองค์กร'
@@ -18062,6 +18068,11 @@
       if (!why[uid0]) { why[uid0] = []; order.push(uid0); }
       if (why[uid0].indexOf(k) < 0) why[uid0].push(k);
     };
+    /* เจ้าของโปรเจกต์ที่เปิดทั้งองค์กรมักไม่ได้อยู่ในรายชื่อสมาชิก (createProjectRaw ไม่ได้เพิ่ม) — เปลี่ยนเป็นส่วนตัวแล้วเจ้าของต้องไม่หลุด
+     * เพิ่มเป็น "ผู้ดูแล" (ไม่เกินเพดานของบทบาท) · บุคคลภายนอก/ผู้ชมที่เป็นเจ้าของไม่นับเป็นเจ้าของตรงนี้ */
+    var ownerU = p.owner ? user(p.owner) : null;
+    var ownerId = ownerU && ownerU.active !== false && ownerU.role !== 'guest' && ownerU.role !== 'viewer' ? ownerU.id : null;
+    if (ownerId) add(ownerId, 'owner');
     var ids = {};
     tasksInProject(projectId).forEach(function (x) { treeIds(x.task.id, ids); });
     Object.keys(ids).forEach(function (tid) {
@@ -18082,7 +18093,13 @@
     return order.map(function (uid0) {
       var u = user(uid0);
       if (!u || u.active === false || u.role === 'admin' || u.role === 'guest') return null;
-      if (members[uid0] || viaTeam(uid0)) return null;
+      if (members[uid0]) return null;
+      if (uid0 === ownerId) {
+        /* เจ้าของได้สิทธิ์ผ่านทีมระดับผู้ดูแลอยู่แล้ว = ไม่ต้องเพิ่ม */
+        if ((p.teams || []).some(function (s) { return s.access === 'admin' && isTeamMember(s.id, uid0); })) return null;
+        return { user: u, access: capAccess(uid0, 'admin'), why: why[uid0] };
+      }
+      if (viaTeam(uid0)) return null;
       return { user: u, access: capAccess(uid0, 'edit'), why: why[uid0] };
     }).filter(Boolean);
   }

@@ -237,3 +237,36 @@ test('ไฟล์กลาง: ล็อกอินครั้งแรกน
   shUser('u_me').lastSeenAt = new Date().toISOString();
   eq(shGuard(function () { eq(S.adoptIdentity({ id: 'u_dom9', name: 'Ext', email: 'x@agency.com' }).role, 'guest'); }), []);
 });
+
+test('C: เปลี่ยนเป็นส่วนตัว — เจ้าของที่ไม่ได้เป็นสมาชิกถูกเพิ่มเป็นผู้ดูแล ไม่หลุดจากโปรเจกต์ · ไม่ขึ้นการแจ้งเตือนสิทธิ์', function () {
+  S.project('p_launch').owner = 'u_nan';
+  var t = shTasksOf('p_launch').filter(function (x) { return !x.completed; })[0];
+  t.assigneeId = 'u_tor';
+  S.reindex();
+  var plan = S.privatizePlan('p_launch');
+  var own = plan.filter(function (x) { return x.user.id === 'u_nan'; })[0];
+  ok(own, 'เจ้าของอยู่ในรายการ');
+  eq(own.access, 'admin');
+  ok(own.why.indexOf('owner') >= 0);
+  var base = S.normalizeDoc(S.db);
+  ok(S.setProjectVisibility('p_launch', 'private'));
+  eq(S.projectAccess('p_launch', 'u_nan'), 'admin');
+  eq(S.projectAccess('p_launch', 'u_tor'), 'edit');
+  eq(S.projectMembers('p_launch').some(function (m) { return m.userId === 'u_me'; }), false, 'มีผู้ดูแลโปรเจกต์แล้ว ไม่ต้องเพิ่มคนกด');
+  eq(S.detectPermChanges(base, S.normalizeDoc(S.db)).map(function (a) { return a.kind; }), []);
+});
+
+test('C: เปลี่ยนเป็นส่วนตัว — เจ้าของเป็นบุคคลภายนอก/ผู้ชม ไม่เพิ่มเป็นผู้ดูแล · ไม่มีผู้ดูแลโปรเจกต์ = เพิ่มคนกดเป็นผู้ดูแล', function () {
+  S.project('p_launch').owner = 'u_ploy';
+  shUser('u_ploy').role = 'viewer';
+  var t = shTasksOf('p_launch').filter(function (x) { return !x.completed; })[0];
+  t.assigneeId = 'u_tor';
+  S.reindex();
+  ok(S.privatizePlan('p_launch').every(function (x) { return x.user.id !== 'u_ploy' || x.access === 'view'; }));
+  var base = S.normalizeDoc(S.db);
+  ok(S.setProjectVisibility('p_launch', 'private'));
+  var adm = S.projectMembers('p_launch').filter(function (m) { return m.access === 'admin'; }).map(function (m) { return m.userId; });
+  eq(adm, ['u_me'], 'คนกดเป็นผู้ดูแลโปรเจกต์');
+  eq(S.projectAccess('p_launch', 'u_tor'), 'edit');
+  eq(S.detectPermChanges(base, S.normalizeDoc(S.db)).map(function (a) { return a.kind; }), []);
+});
