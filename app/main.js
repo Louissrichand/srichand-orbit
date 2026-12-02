@@ -14156,6 +14156,7 @@
         }
         var leave = function () {
           if (global.OrbitSync) global.OrbitSync.stop(true);     // ตรวจเทคนิค D6 — ล้างงานค้างส่งด้วย
+          if (global.OrbitTabs && global.OrbitTabs.forget) global.OrbitTabs.forget();   // แท็บที่จำไว้ในเครื่อง (มีคำค้นหา/ชื่อหน้า)
           S.wipeLocal();
           if (global.OrbitPhotos) global.OrbitPhotos.clear();
           setTeamCache(null);
@@ -16339,6 +16340,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     denyToast: denyToast, downloadText: downloadText, safeFileName: safeFileName,
     confirmReveal: confirmReveal, confirmRevealNew: confirmRevealNew,     // ถามก่อนให้คนนอกโปรเจกต์ปิดเห็นงาน
     openTask: openTask, goProject: goProject, clearSel: clearSel, syncHash: syncHash, closeSidebar: closeSidebar,
+    gatedBoot: gatedBoot,                 // แถบแท็บ: จะมีหน้าเข้าสู่ระบบตอนเปิดแอปไหม (ยังไม่รู้ว่าใครจะเข้า)
     settingsModal: settingsModal, readFiles: readFiles, skippedToast: skippedToast,
     markDragEnd: function () { lastDragEnd = Date.now(); },
     needs: function (cap, list) { list.forEach(function (a) { NEEDS[a] = cap; }); },

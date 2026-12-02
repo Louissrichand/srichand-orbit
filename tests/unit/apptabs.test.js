@@ -179,4 +179,56 @@
     ok(d.noaccess && !d.gone);
     ok(d.title.indexOf(p.name) < 0, 'ไม่เปิดเผยชื่อโปรเจกต์ปิด');
   });
+
+  test('แท็บ: หน้าส่วนตัวของคนอื่นไม่บอกชื่อ (canSeePage) · หน้าของตัวเองเห็นชื่อ', function () {
+    var pg = S.createPage('', { title: 'บันทึกลับของฉัน', private: true });
+    ok(pg, 'สร้างหน้าได้');
+    eq(T.describe('#/page/' + pg.id, S).title, 'บันทึกลับของฉัน');
+    eq(T.describe('#/pages/' + pg.id, S).title, 'บันทึกลับของฉัน');
+    var other = S.db.users.filter(function (u) { return u.id !== S.db.currentUserId; })[0];
+    pg.owner = other.id;                                // เป็นหน้าส่วนตัวของคนอื่น
+    ok(!S.canSeePage(pg.id));
+    var a = T.describe('#/page/' + pg.id, S), b = T.describe('#/pages/' + pg.id, S);
+    ok(a.gone && b.gone);
+    ok(a.title.indexOf('บันทึกลับ') < 0 && b.title.indexOf('บันทึกลับ') < 0, 'ไม่เปิดเผยชื่อหน้า');
+  });
+
+  test("แท็บ: hash ที่มี ' (encodeURIComponent ไม่แปลง) บันทึกได้ · ของอันตรายยังถูกกรอง", function () {
+    var h = '#/search/' + encodeURIComponent("Q4's report");
+    eq(h, "#/search/Q4's%20report");
+    ok(T.okHash(h));
+    var m = T.fresh('#/home');
+    ok(T.record(m, h));
+    eq(T.active(m).hash, h);
+    eq(T.describe(h, S).title, "ค้นหา: Q4's report");
+    ok(!T.okHash('#/search/<img>'));
+    ok(!T.okHash('#/search/a b'));
+    ok(!T.okHash('#/x"y'));
+    ok(!T.okHash('#code=abc&state=x'));
+  });
+
+  test('แท็บ: ประวัติย้อนกลับ/ไปข้างหน้าแยกต่อแท็บ ไม่ข้ามไปแท็บอื่น', function () {
+    var m = T.fresh('#/home');
+    var a = m.tabs[0].id;
+    var b = T.open(m, '#/inbox', { at: 'end', background: true }).id;
+    T.histPush(m, a, '#/home');                         // แท็บ A: home → mytasks → project
+    T.histPush(m, a, '#/mytasks');
+    T.histPush(m, b, '#/inbox');                        // แท็บ B: inbox → calendar
+    eq(T.histBack(m, a, '#/project/p_x/list'), '#/mytasks');
+    eq(T.histBack(m, a, '#/mytasks'), '#/home');
+    eq(T.histBack(m, a, '#/home'), null, 'สุดประวัติของแท็บ A แล้ว ไม่ไปหน้าของแท็บ B');
+    eq(T.histFwd(m, a, '#/home'), '#/mytasks');
+    eq(T.histFwd(m, a, '#/mytasks'), '#/project/p_x/list');
+    eq(T.histFwd(m, a, '#/project/p_x/list'), null);
+    T.histBack(m, a, '#/project/p_x/list');
+    T.histPush(m, a, '#/mytasks');                      // ไปหน้าใหม่หลังย้อน = ล้าง forward แบบเบราว์เซอร์
+    eq(T.histFwd(m, a, '#/x'), null);
+    eq(T.histBack(m, b, '#/calendar'), '#/inbox', 'แท็บ B มีประวัติของตัวเอง');
+    T.histPush(m, a, '#/a1'); T.histPush(m, a, '#/a1');
+    eq(T.hist(m, a).back.filter(function (x) { return x === '#/a1'; }).length, 1, 'หน้าเดียวกันซ้ำติดกันไม่นับสองขั้น');
+    for (var i = 0; i < 80; i++) T.histPush(m, a, '#/search/' + i);
+    ok(T.hist(m, a).back.length <= 50, 'จำกัดความยาวประวัติ');
+    T.close(m, b);
+    ok(!m._hist[b], 'ปิดแท็บแล้วทิ้งประวัติของแท็บนั้น');
+  });
 })();

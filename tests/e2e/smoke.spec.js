@@ -142,4 +142,39 @@ test.describe('smoke', () => {
     });
     expect(saved).toEqual({ tabs: 2, inDb: false });
   });
+
+  test('แถบแท็บ: หน้าที่เปิดระหว่างหน้าเข้าสู่ระบบ ถูกรับเข้าแท็บของมันเมื่อเข้าสู่ระบบแล้ว (จำลอง body.gated)', async ({ page }) => {
+    const tabs = page.locator('#appTabs [role="tab"]');
+    await expect(tabs).toHaveCount(1);
+    await page.evaluate(() => document.body.classList.add('gated'));     // หน้าเข้าสู่ระบบขึ้น (แบบโหมดทีม)
+    await expect(page.locator('#appTabs')).toBeHidden();
+    await page.evaluate(() => { window.location.hash = '#/inbox'; });     // ลิงก์ที่เปิดมา/คั่นไว้ ระหว่างยังไม่เข้า
+    await page.waitForFunction(() => window.location.hash === '#/inbox');
+    await page.evaluate(() => document.body.classList.remove('gated'));  // เข้าสู่ระบบสำเร็จ
+    await expect(tabs).toHaveCount(2);
+    await expect(page.locator('#appTabs .at-item.on')).toContainText('กล่องแจ้งเตือน');
+    await expect(tabs.first()).toContainText('เปิดตัวสินค้าใหม่ - รายการ');   // แท็บเดิมไม่ถูกเขียนทับ
+  });
+
+  test('แถบแท็บ: ปุ่มย้อนกลับเดินในแท็บที่เปิดอยู่ ไม่ข้ามไปหน้าของแท็บอื่น', async ({ page }) => {
+    const tabs = page.locator('#appTabs [role="tab"]');
+    const hashIs = (h) => page.waitForFunction((x) => window.location.hash === x, h);
+    await page.locator('#sidebar [data-act="go"][data-route="mytasks"]').first().click();
+    await hashIs('#/mytasks');
+    await page.locator('#appTabs .at-new').click();                       // แท็บ B ที่หน้าแรก
+    await hashIs('#/home');
+    await page.locator('#sidebar [data-act="go"][data-route="inbox"]').first().click();
+    await hashIs('#/inbox');
+    await page.evaluate(() => history.back());                            // ในแท็บ B: กลับหน้าแรก
+    await hashIs('#/home');
+    await page.evaluate(() => history.back());                            // สุดประวัติของแท็บ B — ไม่ไปงานของฉัน (แท็บ A)
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => window.location.hash)).toBe('#/home');
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(tabs.first()).toContainText('งานของฉัน');
+    await page.evaluate(() => history.forward());
+    await page.evaluate(() => history.forward());
+    await hashIs('#/inbox');
+    await expect(tabs.nth(1)).toContainText('กล่องแจ้งเตือน');
+  });
 });

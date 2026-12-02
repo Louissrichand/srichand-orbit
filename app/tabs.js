@@ -2,7 +2,9 @@
  *
  * แถบบาง ๆ บนสุดของหน้าจอ แต่ละแท็บถือหน้า (hash) ของตัวเอง เช่น #/project/p_x/list หรือ #/my-tasks
  * hash ใน URL ยังเป็นตัวจริงตัวเดียว: เปลี่ยนหน้าในแอป = เปลี่ยนหน้าของแท็บที่เปิดอยู่ · กดแท็บ = ตั้ง hash ของแท็บนั้น
- * แล้วให้ตัวรับ hashchange เดิมของ main.js วาดหน้าเหมือนวางลิงก์ (ปุ่มย้อนกลับ/ไปข้างหน้าของเบราว์เซอร์ยังเดินในแท็บที่เปิดอยู่)
+ * แล้วให้ตัวรับ hashchange เดิมของ main.js วาดหน้าเหมือนวางลิงก์
+ * ปุ่มย้อนกลับ/ไปข้างหน้าของเบราว์เซอร์: แต่ละแท็บมีประวัติของตัวเอง (histBack/histFwd ในหน่วยความจำ + ป้ายใน history.state)
+ * ย้อนจนสุดประวัติของแท็บแล้วจะอยู่หน้าเดิม ไม่ข้ามไปหน้าของแท็บอื่น — ประวัติต่อแท็บหายเมื่อรีโหลดหน้า
  *
  * เก็บใน localStorage ของเครื่องนี้แยกต่อคน (orbit.apptabs.<รหัสผู้ใช้>) ไม่ใส่ในข้อมูลกลางของทีม — เป็นความสะดวกส่วนตัว
  * จอแคบ (≤600px) ไม่แสดงแถบและไม่จำหน้า ใช้แบบหน้าเดียวเหมือนเดิม · ปิดได้ที่ ตั้งค่า → การแสดงผล
@@ -27,9 +29,10 @@
     return 'tb_' + Date.now().toString(36) + seq.toString(36) + Math.random().toString(36).slice(2, 5);
   }
 
-  /** hash ที่ใช้ได้ต้องเป็นเส้นทางของแอป (#/…) ไม่ใช่ผลล็อกอินของ Microsoft (#code=…) หรือค่าแปลก ๆ */
+  /** hash ที่ใช้ได้ต้องเป็นเส้นทางของแอป (#/…) ไม่ใช่ผลล็อกอินของ Microsoft (#code=…) หรือค่าแปลก ๆ
+   *  ' ยอมให้มี: encodeURIComponent ไม่แปลง ' (ค้นหา "Q4's report" ได้ #/search/Q4's%20report) — hash ไม่เคยถูกใส่ลง HTML ตรง ๆ */
   function okHash(h) {
-    return typeof h === 'string' && h.length < 2000 && /^#\/[^\s<>"']*$/.test(h) &&
+    return typeof h === 'string' && h.length < 2000 && /^#\/[^\s<>"`\\]*$/.test(h) &&
       !/(?:^|[&/])(?:code|error)=/.test(h);
   }
   function norm(h) {
@@ -98,6 +101,7 @@
     var i = idx(m, id);
     if (i < 0) return m.active;
     m.tabs.splice(i, 1);
+    if (m._hist) delete m._hist[id];
     if (!m.tabs.length) {
       var h = { id: newId(), hash: HOME };
       m.tabs.push(h);
@@ -163,6 +167,37 @@
     if (!a || a.hash === hash) return false;
     a.hash = hash;
     return true;
+  }
+
+  /* ---------- ประวัติย้อนกลับ/ไปข้างหน้าของแต่ละแท็บ (ในหน่วยความจำ ไม่จำลงเครื่อง) ----------
+   * ประวัติของเบราว์เซอร์เป็นของทั้งหน้าต่าง กดย้อนกลับหลังสลับแท็บจะไปโดนหน้าของแท็บอื่น
+   * แต่ละแท็บจึงจำหน้าที่เคยผ่านเอง: back = หน้าก่อน ๆ (ล่าสุดอยู่ท้าย) fwd = หน้าที่ย้อนออกมา */
+  var HIST_MAX = 50;
+  function hist(m, id) {
+    m._hist = m._hist || {};
+    return m._hist[id] || (m._hist[id] = { back: [], fwd: [] });
+  }
+  /** ไปหน้าใหม่ในแท็บนี้ (ไม่ใช่ย้อน/ไปข้างหน้า): หน้าเดิมเข้า back และล้าง fwd แบบเบราว์เซอร์ */
+  function histPush(m, id, prev) {
+    var h = hist(m, id);
+    if (okHash(prev) && h.back[h.back.length - 1] !== prev) {
+      h.back.push(prev);
+      if (h.back.length > HIST_MAX) h.back.shift();
+    }
+    h.fwd = [];
+  }
+  /** ย้อนกลับในแท็บนี้: คืนหน้าที่จะไป (null = ต้นประวัติของแท็บแล้ว อยู่หน้าเดิม) */
+  function histBack(m, id, cur) {
+    var h = hist(m, id);
+    if (!h.back.length) return null;
+    if (okHash(cur)) h.fwd.push(cur);
+    return h.back.pop();
+  }
+  function histFwd(m, id, cur) {
+    var h = hist(m, id);
+    if (!h.fwd.length) return null;
+    if (okHash(cur)) h.back.push(cur);
+    return h.fwd.pop();
   }
 
   /** แท็บที่อยู่หน้าเดียวกัน (ไม่นับงานที่เปิดแผงค้าง) — ให้แท็บที่เปิดอยู่ก่อน */
@@ -271,7 +306,8 @@
       if ((type === 'pages' || type === 'page') && seg[1]) {
         var loc = S.pageLoc && S.pageLoc(seg[1]);
         if (!loc) return type === 'page' ? gone() : { title: L('หน้า'), icon: 'note' };
-        if (loc.project && !S.projectAccess(loc.project.id)) return gone();
+        /* หน้าส่วนตัวของคนอื่น (page.private) หรือหน้าในโปรเจกต์ที่เข้าไม่ได้ — ชื่อกลาง ๆ ไม่บอกชื่อเอกสาร */
+        if (!S.canSeePage || !S.canSeePage(seg[1])) return gone();
         return { title: loc.page.title || L('หน้าใหม่'), icon: 'note' };
       }
       if (type === 'form' && seg[1]) {
@@ -301,7 +337,7 @@
     MAX: MAX, HOME: HOME, fresh: fresh, sanitize: sanitize, open: open, close: close, closeOthers: closeOthers,
     closeRight: closeRight, duplicate: duplicate, move: move, activate: activate, record: record, find: find,
     active: active, get: get, index: idx, pageKey: pageKey, okHash: okHash, load: load, save: save,
-    storageKey: storageKey, describe: describe
+    storageKey: storageKey, describe: describe, hist: hist, histPush: histPush, histBack: histBack, histFwd: histFwd
   };
 
   global.OrbitTabs = { model: model, enabled: function () { return false; }, isOn: function () { return true; },
@@ -373,12 +409,57 @@
       pendingScroll = sc && sc.key === pageKey(a.hash) ? { id: a.id, key: sc.key, v: sc.v, t: sc.t } : null;
       api.closePops();
       closeMenu();
-      if (location.hash === target) { render(); applyScroll(); return; }
+      if (location.hash === target) { stamp(curN || nextN()); render(); applyScroll(); return; }
+      navKind = { kind: 'switch' };            // แทนที่รายการประวัติเดิม ตำแหน่งเดิม (ไม่เป็นขั้นย้อนกลับเพิ่ม)
       try { location.replace(target); } catch (e) { location.hash = target; }
+    }
+
+    /* ---------- ประวัติของเบราว์เซอร์ต่อแท็บ ----------
+     * ทุกรายการในประวัติของเบราว์เซอร์ถูกติดป้าย { orbitTab, orbitN } (history.state) ว่าเป็นของแท็บไหน ลำดับที่เท่าไร
+     * กดย้อนกลับ/ไปข้างหน้าแล้วไปโดนรายการของแท็บอื่น = ข้ามขอบแท็บ: ใช้ประวัติของแท็บที่เปิดอยู่เองแทน (histBack/histFwd)
+     * ไม่มีหน้าก่อนหน้าในแท็บนี้แล้ว = อยู่หน้าเดิม */
+    var curN = 0, navKind = null;
+    function nextN() { var n = Date.now(); return n <= curN ? curN + 1 : n; }
+    function stamp(n) {
+      try {
+        var st = global.history.state && typeof global.history.state === 'object' ? Object.assign({}, global.history.state) : {};
+        st.orbitTab = m.active;
+        st.orbitN = n;
+        global.history.replaceState(st, '');
+        curN = n;
+      } catch (e) { /* เบราว์เซอร์ไม่ให้แก้ประวัติ — ใช้แบบเดิม */ }
+    }
+    global.addEventListener('popstate', function (e) {
+      if (!enabled() || !booted) return;
+      var s = e.state;
+      if (!s || !s.orbitTab || typeof s.orbitN !== 'number') return;     // ไปหน้าใหม่ หรือรายการเก่าก่อนมีแท็บ
+      ensureModel();
+      var dir = s.orbitN < curN ? -1 : 1;
+      if (s.orbitTab === m.active) { navKind = { kind: 'trav', dir: dir, n: s.orbitN }; return; }
+      var a = active(m);
+      var target = dir < 0 ? histBack(m, a.id, a.hash) : histFwd(m, a.id, a.hash);
+      navKind = { kind: 'cross', n: s.orbitN };
+      var to = target || a.hash;
+      if (describe(to, S, R).gone) to = '#/notfound';
+      if (location.hash === to) { stamp(s.orbitN); navKind = null; return; }
+      try { location.replace(to); } catch (er) { location.hash = to; }
+    });
+
+    /** hashchange ของหน้าที่เพิ่งไปยังไม่มาถึง (กดเร็ว ๆ) — บันทึกเข้าแท็บที่เปิดอยู่ก่อนสลับ/เปิด/ปิดแท็บ
+     *  ไม่งั้นเหตุการณ์ที่มาทีหลังจะไปลงแท็บใหม่แทน */
+    function catchUp() {
+      if (!adopted || !m || !enabled()) return;
+      var a = active(m), h = location.hash;
+      if (!okHash(h) || h === a.hash || h === '#/notfound') return;
+      histPush(m, a.id, a.hash);
+      record(m, h);
+      stamp(nextN());
+      persist();
     }
 
     function switchTo(id) {
       ensureModel();
+      catchUp();
       if (id === m.active) { render(); return; }
       keepScroll();
       activate(m, id);
@@ -391,6 +472,7 @@
 
     function newTab(hash, background, at) {
       ensureModel();
+      catchUp();
       if (!background) keepScroll();
       var t = open(m, hash || HOME, { background: !!background, at: at });
       if (!t) { full(); return null; }
@@ -403,6 +485,7 @@
 
     function closeTab(id) {
       ensureModel();
+      catchUp();
       var wasActive = id === m.active;
       var onlyHome = m.tabs.length === 1;
       delete scrolls[id];
@@ -646,12 +729,17 @@
     global.addEventListener('keydown', function (e) {
       if (!enabled() || e.defaultPrevented) return;
       if (document.getElementById('gate') && !document.getElementById('gate').hidden) return;
+      /* หน้าต่างเปิดอยู่ = ไม่สลับ/ปิดแท็บใต้หน้าต่าง · กำลังพิมพ์ = ไม่แย่ง Alt+T/W (บน Mac Option+T/W คือพิมพ์ † ∑) */
+      var bk = document.getElementById('modalBackdrop');
+      if (bk && bk.classList.contains('open')) return;
+      var tg = e.target || {};
+      var typing = ['INPUT', 'TEXTAREA', 'SELECT'].indexOf(tg.tagName) >= 0 || !!tg.isContentEditable;
       var code = e.code || '';
       var alt = e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
       var ctl = (e.ctrlKey || e.metaKey) && !e.altKey;
       var keys = S.pref ? S.pref('shortcuts') !== false : true;
-      if (alt && keys && code === 'KeyT') { e.preventDefault(); newTab(HOME, false, 'end'); return; }
-      if (alt && keys && code === 'KeyW') { e.preventDefault(); closeTab(m.active); return; }
+      if (alt && keys && !typing && code === 'KeyT') { e.preventDefault(); newTab(HOME, false, 'end'); return; }
+      if (alt && keys && !typing && code === 'KeyW') { e.preventDefault(); closeTab(m.active); return; }
       if (!standalone() || !ctl) return;
       if (code === 'KeyT' && !e.shiftKey) { e.preventDefault(); newTab(HOME, false, 'end'); return; }
       if (code === 'KeyW' && !e.shiftKey) { e.preventDefault(); closeTab(m.active); return; }
@@ -675,7 +763,7 @@
       switch (d.act) {
         case 'go': {
           var rt = d.route;
-          if (!rt) return null;
+          if (!rt || d.mtf) return null;      // ชิปบนหน้าแรกที่ตั้งตัวกรองงานของฉัน (data-mtf) — เปิดหน้าเดิมตามปกติ
           if (['project', 'portfolio', 'goal', 'team', 'profile'].indexOf(rt) >= 0) return id ? '#/' + rt + '/' + id : null;
           return /^[a-z]+$/.test(rt) ? '#/' + rt : null;
         }
@@ -720,16 +808,31 @@
 
     /* ---------- ตามหน้าที่เปลี่ยน ---------- */
 
+    var adopted = false;                  // รู้แล้วว่าหน้าที่เปิดอยู่เป็นของแท็บไหน (ตอนเปิดแอป / หลังเข้าสู่ระบบ / หลังสลับผู้ใช้)
     function onHash() {
+      var k = navKind;
+      navKind = null;
       if (!enabled() || !booted) return;
       ensureModel();
-      if (record(m, location.hash)) persist();
+      if (!adopted) { render(); return; }  // ยังไม่ได้รับหน้าเข้าแท็บ (เช่นเพิ่งพ้นหน้าเข้าสู่ระบบ) — adoptOnce ทำต่อ
+      var a = active(m), h = location.hash;
+      if (!okHash(h)) { render(); return; }
+      if (k && k.kind === 'trav') {                     // ย้อน/ไปข้างหน้าในแท็บเดียวกัน
+        if (h !== a.hash) { if (k.dir < 0) histBack(m, a.id, a.hash); else histFwd(m, a.id, a.hash); }
+        curN = k.n;
+      } else if (k && (k.kind === 'cross' || k.kind === 'switch')) {
+        stamp(k.kind === 'cross' ? k.n : (curN || nextN()));
+      } else if (h !== a.hash) {                        // ไปหน้าใหม่ในแท็บนี้
+        histPush(m, a.id, a.hash);
+        stamp(nextN());
+      }
+      if (record(m, h)) persist();
       render();
       applyScroll();
     }
     global.addEventListener('hashchange', onHash);
 
-    /** ตอนเปิดแอป: hash ปัจจุบัน (ลิงก์ที่เปิดมา หน้าเริ่มต้น หรือหน้าที่รีเฟรช) อยู่แท็บไหน ไม่มีก็เปิดแท็บใหม่ */
+    /** hash ปัจจุบัน (ลิงก์ที่เปิดมา หน้าเริ่มต้น หรือหน้าที่รีเฟรช) อยู่แท็บไหน ไม่มีก็เปิดแท็บใหม่ */
     function adopt() {
       var h = location.hash;
       if (!okHash(h)) return;
@@ -740,54 +843,93 @@
       persist();
     }
 
-    /* เปิดแอปเฉย ๆ ไม่ใช่รีเฟรช: กลับไปหน้าของแท็บที่เปิดค้างไว้ — ไม่มี hash เลย หรือ #/home เฉพาะแอปที่ติดตั้ง (start_url)
+    /* ---------- เปิดแอปเฉย ๆ: กลับไปแท็บที่เปิดค้างไว้ ----------
+     * "เฉย ๆ" = ไม่มี hash เลย หรือ #/home เฉพาะแอปที่ติดตั้ง (start_url) และไม่ใช่รีเฟรช
      * ในเบราว์เซอร์ #/home ที่พิมพ์/คั่นไว้เอง = ตั้งใจไปหน้าแรก (เช่นรันชุดทดสอบซิงก์จาก #/home)
-     * ยกเว้นตั้งหน้าเริ่มต้นเป็นหน้าอื่นไว้เอง (ตั้งค่า → ทั่วไป) หน้านั้นเปิดในแท็บของมัน
-     * ใช้ replaceState: ไม่ยิง hashchange ก่อนแอปพร้อม (โหมดทีมยังอยู่หลังหน้าเข้าสู่ระบบ) */
+     * ตั้งหน้าเริ่มต้นเป็นหน้าอื่นไว้เอง (ตั้งค่า → ทั่วไป) = หน้านั้นเปิดในแท็บของมัน
+     * โหมดทีม (มีหน้าเข้าสู่ระบบ): ยังไม่รู้ว่าใครจะเข้า ไม่ใช้แท็บของคนที่ค้างในเครื่อง — รอเข้าสู่ระบบแล้วใช้แท็บของคนที่เข้าจริง */
+    var bootHash = location.hash || '';
+    var willGate = !!(api.gatedBoot && api.gatedBoot());
+    var bootBare = (function () {
+      var h = bootHash;
+      if (h && h !== '#' && h !== '#/' && !(h === HOME && standalone())) return false;
+      try {
+        var nav = global.performance && global.performance.getEntriesByType ? (global.performance.getEntriesByType('navigation') || [])[0] : null;
+        if (nav && nav.type === 'reload' && h === HOME) return false;
+      } catch (e) { /* เบราว์เซอร์เก่า */ }
+      return true;
+    })();
+    var pendingRestore = willGate && bootBare;
+
+    /** แท็บที่เปิดค้างไว้ของคนที่ใช้อยู่ ถ้าควรกลับไป (ไม่ใช่หน้าแรก ยังเปิดได้ ไม่ได้ตั้งหน้าเริ่มต้นอื่น) */
+    function restorable() {
+      ensureModel();
+      if (m._new) return null;
+      var land = S.pref ? S.pref('landing') : null;
+      if (land && land !== 'home') return null;
+      var a = active(m);
+      if (!a || a.hash === HOME || !okHash(a.hash) || describe(a.hash, S, R).gone) return null;
+      return a;
+    }
+
+    /* ใช้ replaceState: ไม่ยิง hashchange ก่อนแอปพร้อม */
     (function restoreAtBoot() {
       try {
-        ensureModel();
-        if (!enabled() || m.tabs.length < 1) return;
-        var h = location.hash || '';
-        if (h && h !== '#' && h !== '#/' && !(h === HOME && standalone())) return;
-        var nav = global.performance && global.performance.getEntriesByType ? (global.performance.getEntriesByType('navigation') || [])[0] : null;
-        if (nav && nav.type === 'reload' && h === HOME) return;
-        var me0 = S.me && S.me();
-        var land = me0 && me0.prefs && me0.prefs.landing;
-        if (land && land !== 'home') return;
-        var a = active(m);
-        if (!a || a.hash === HOME || !okHash(a.hash)) return;
-        var d = describe(a.hash, S, R);
-        if (d.gone) return;
-        global.history.replaceState(global.history.state, '', location.pathname + location.search + a.hash);
+        if (willGate || !bootBare || !enabled()) return;
+        var a = restorable();
+        if (a) global.history.replaceState(global.history.state, '', location.pathname + location.search + a.hash);
       } catch (e) { /* ใช้หน้าเริ่มต้นตามปกติ */ }
     })();
 
+    /** รับหน้าที่เปิดอยู่เข้าแท็บครั้งเดียว — เรียกตอนเปิดแอป และเมื่อหน้าเข้าสู่ระบบหาย/เปลี่ยนผู้ใช้ (หลัง main.js เขียน hash แล้ว) */
+    function adoptOnce() {
+      if (adopted || !booted || !enabled()) return;
+      adopted = true;
+      ensureModel();
+      if (pendingRestore) {
+        pendingRestore = false;
+        if (restorable()) { navigateActive(); render(); return; }
+      }
+      adopt();
+      stamp(nextN());
+      render();
+    }
+
     setTimeout(function () {
       booted = true;
-      ensureModel();
-      if (enabled()) adopt();
+      adoptOnce();
       render();
     }, 0);
 
-    /* หลังวาดหน้า: ชื่อแท็บอาจเปลี่ยน (เปลี่ยนชื่อโปรเจกต์ ลบ หมดสิทธิ์) และอาจเปลี่ยนผู้ใช้ (สลับผู้ใช้ทดสอบ/ล็อกอิน) */
+    /* หลังวาดหน้า: ชื่อแท็บอาจเปลี่ยน (เปลี่ยนชื่อโปรเจกต์ ลบ หมดสิทธิ์) และอาจเปลี่ยนผู้ใช้ (สลับผู้ใช้ทดสอบ/ล็อกอิน)
+     * ตอนนี้ hash ยังเป็นของเดิม (main.js เขียน hash หลังวาด) จึงรอรอบถัดไปก่อนรับหน้าเข้าแท็บ */
     api.after(function () {
       if (!booted) return;
       var before = uid;
       ensureModel();
-      if (before && before !== uid && enabled()) adopt();
+      if (before && before !== uid) adopted = false;
+      if (!adopted) setTimeout(adoptOnce, 0);
       render();
     });
     if (narrow) {
-      var onNarrow = function () { closeMenu(); render(); if (enabled() && booted) { ensureModel(); if (record(m, location.hash)) persist(); render(); } };
+      var onNarrow = function () {
+        closeMenu();
+        render();
+        if (enabled() && booted && adopted) { ensureModel(); if (record(m, location.hash)) persist(); render(); }
+        else setTimeout(adoptOnce, 0);
+      };
       if (narrow.addEventListener) narrow.addEventListener('change', onNarrow); else if (narrow.addListener) narrow.addListener(onNarrow);
     }
-    /* หน้าเข้าสู่ระบบขึ้น/หาย — body.gated เปลี่ยน */
+    /* หน้าเข้าสู่ระบบขึ้น/หาย — body.gated เปลี่ยน · หายแล้ว (เข้าสู่ระบบสำเร็จ) รับหน้าเข้าแท็บของคนที่เข้าจริง */
     if (global.MutationObserver) {
       var wasGated = document.body.classList.contains('gated');
       new MutationObserver(function () {
         var g = document.body.classList.contains('gated');
-        if (g !== wasGated) { wasGated = g; render(); }
+        if (g === wasGated) return;
+        wasGated = g;
+        if (g) adopted = false;
+        render();
+        if (!g) setTimeout(adoptOnce, 0);
       }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     }
 
@@ -809,7 +951,8 @@
       ensureModel();
       m.on = !isOn();
       persist();
-      if (enabled()) { booted = true; adopt(); }
+      adopted = false;
+      if (enabled()) { booted = true; adoptOnce(); }
       render();
       api.openModal(api.settingsModal('display'), true);
       return true;
@@ -821,6 +964,17 @@
     global.OrbitTabs.open = function (h, bg) { return newTab(h, bg); };
     global.OrbitTabs.close = function (id) { closeTab(id || ensureModel().active); };
     global.OrbitTabs.state = function () { return ensureModel(); };
+    /** ออกจากระบบ (โหมดทีม): ลบแท็บที่จำไว้ในเครื่องทั้งหมด — มีคำค้นหา/แท็ก/ชื่อหน้าอยู่ในนั้น */
+    global.OrbitTabs.forget = function () {
+      try {
+        var ks = [];
+        for (var i = 0; store && i < store.length; i++) { var k = store.key(i); if (k && k.indexOf(KEY) === 0) ks.push(k); }
+        ks.forEach(function (k) { store.removeItem(k); });
+      } catch (e) { /* ที่เก็บใช้ไม่ได้ — ไม่มีอะไรให้ลบ */ }
+      m = null; uid = null; scrolls = {}; adopted = false;
+      document.body.classList.remove("has-apptabs");
+      if ($bar) { $bar.hidden = true; lastHtml = ""; }
+    };
     global.OrbitTabs.shortcutRows = function () {
       if (!enabled()) return [];
       return [
