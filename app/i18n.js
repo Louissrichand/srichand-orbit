@@ -3264,6 +3264,25 @@
   };
   Object.keys(EN_SHARE).forEach(function (k) { if (!(k in EN)) EN[k] = EN_SHARE[k]; });
 
+  /* แถบแท็บของแอป (app/tabs.js) */
+  var EN_TABS = {
+    'ไม่พบหน้านี้': 'Page not found', 'ไม่มีสิทธิ์เข้าถึง': 'No access', 'ค้นหา: {q}': 'Search: {q}',
+    'เปิดแท็บได้สูงสุด {n} แท็บ ปิดแท็บที่ไม่ใช้ก่อน': 'You can open up to {n} tabs. Close one you don’t need first',
+    'แท็บที่เปิดอยู่': 'Open tabs', 'ปิดแท็บ {name}': 'Close tab {name}', 'ปิดแท็บ': 'Close tab',
+    'เปิดแท็บใหม่': 'Open a new tab', 'แท็บใหม่': 'New tab', 'ปิดแท็บอื่น': 'Close other tabs',
+    'ปิดแท็บทางขวา': 'Close tabs to the right', 'ทำซ้ำแท็บ': 'Duplicate tab',
+    'หน้านี้อาจถูกลบไปแล้ว หรือคุณไม่มีสิทธิ์เข้าถึงแล้ว': 'This page may have been deleted, or you no longer have access to it',
+    'เปิดแท็บใหม่ (แถบแท็บด้านบน)': 'Open a new tab (tab strip at the top)', 'ปิดแท็บที่เปิดอยู่': 'Close the current tab',
+    'คลิกปุ่มกลาง': 'Middle-click', 'เปิดโปรเจกต์ งาน หรือหน้าในแท็บใหม่เบื้องหลัง': 'Open a project, task or page in a new background tab',
+    'เลื่อนระหว่างแท็บ (เมื่อโฟกัสอยู่ที่แถบแท็บ) Enter เปิด Delete ปิด': 'Move between tabs (when the tab strip has focus). Enter opens, Delete closes',
+    'แท็บใหม่ / ปิดแท็บ (เฉพาะแอปที่ติดตั้ง)': 'New tab / close tab (installed app only)',
+    'แท็บถัดไป / ก่อนหน้า (เฉพาะแอปที่ติดตั้ง)': 'Next / previous tab (installed app only)',
+    'แสดงแถบแท็บด้านบน': 'Show the tab strip at the top',
+    'เปิดหลายหน้าไว้เป็นแท็บ สลับไปมาได้ในคลิกเดียว (จำไว้ในเครื่องนี้ ไม่แสดงบนจอมือถือ)': 'Keep several pages open as tabs and switch in one click (remembered on this device, hidden on phones)',
+    'ใช้แท็บของ Orbit ด้านบนแทนการเปิดหลายแท็บในเบราว์เซอร์': 'Use Orbit’s own tabs at the top instead of several browser tabs'
+  };
+  Object.keys(EN_TABS).forEach(function (k) { if (!(k in EN)) EN[k] = EN_TABS[k]; });
+
   var lang = 'th';
 
   /* ---------- เอกพจน์ / พหูพจน์ ----------

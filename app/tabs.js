@@ -177,7 +177,8 @@
   function load(storage, userId) {
     try {
       var s = storage && storage.getItem(storageKey(userId));
-      return sanitize(s ? JSON.parse(s) : null);
+      if (!s) { var m0 = fresh(); m0._new = true; return m0; }       // ยังไม่เคยใช้บนเครื่องนี้ — หน้าแรกที่เปิดกลายเป็นแท็บแรก
+      return sanitize(JSON.parse(s));
     } catch (e) { return fresh(); }
   }
 
@@ -733,12 +734,14 @@
       var h = location.hash;
       if (!okHash(h)) return;
       var hit = find(m, h);
-      if (hit) { activate(m, hit.id); hit.hash = h; }
+      if (m._new) { delete m._new; record(m, h); }
+      else if (hit) { activate(m, hit.id); hit.hash = h; }
       else if (!open(m, h, { at: 'next' })) record(m, h);       // เต็มเพดาน: ใช้แท็บที่เปิดอยู่แทน
       persist();
     }
 
-    /* เปิดแอปเฉย ๆ (ไม่มี hash หรือ #/home จาก start_url) ไม่ใช่รีเฟรช: กลับไปหน้าของแท็บที่เปิดค้างไว้
+    /* เปิดแอปเฉย ๆ ไม่ใช่รีเฟรช: กลับไปหน้าของแท็บที่เปิดค้างไว้ — ไม่มี hash เลย หรือ #/home เฉพาะแอปที่ติดตั้ง (start_url)
+     * ในเบราว์เซอร์ #/home ที่พิมพ์/คั่นไว้เอง = ตั้งใจไปหน้าแรก (เช่นรันชุดทดสอบซิงก์จาก #/home)
      * ยกเว้นตั้งหน้าเริ่มต้นเป็นหน้าอื่นไว้เอง (ตั้งค่า → ทั่วไป) หน้านั้นเปิดในแท็บของมัน
      * ใช้ replaceState: ไม่ยิง hashchange ก่อนแอปพร้อม (โหมดทีมยังอยู่หลังหน้าเข้าสู่ระบบ) */
     (function restoreAtBoot() {
@@ -746,7 +749,7 @@
         ensureModel();
         if (!enabled() || m.tabs.length < 1) return;
         var h = location.hash || '';
-        if (h && h !== '#' && h !== '#/' && h !== HOME) return;
+        if (h && h !== '#' && h !== '#/' && !(h === HOME && standalone())) return;
         var nav = global.performance && global.performance.getEntriesByType ? (global.performance.getEntriesByType('navigation') || [])[0] : null;
         if (nav && nav.type === 'reload' && h === HOME) return;
         var me0 = S.me && S.me();

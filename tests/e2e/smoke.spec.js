@@ -112,4 +112,34 @@ test.describe('smoke', () => {
     await page.locator('[data-act="errlog-clear"]').click();
     await expect(page.locator('#errlogSec .errlog li')).toHaveCount(0);
   });
+
+  test('แถบแท็บ: + เปิดแท็บหน้าแรก -> Ctrl+คลิกโปรเจกต์เปิดเบื้องหลัง -> สลับ -> ปิด', async ({ page }) => {
+    const tabs = page.locator('#appTabs [role="tab"]');
+    await expect(tabs).toHaveCount(1);
+    await expect(tabs.first()).toContainText('เปิดตัวสินค้าใหม่ - รายการ');
+
+    await page.locator('#appTabs .at-new').click();
+    await expect(tabs).toHaveCount(2);
+    await page.waitForFunction(() => window.location.hash === '#/home');
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+
+    await page.locator('#sidebar [data-act="go"][data-route="project"][data-id="p_content"]').first().click({ modifiers: ['Control'] });
+    await expect(tabs).toHaveCount(3);
+    expect(await page.evaluate(() => window.location.hash)).toBe('#/home');     // เปิดเบื้องหลัง ยังอยู่หน้าเดิม
+
+    await tabs.nth(2).click();
+    await page.waitForFunction(() => window.location.hash.indexOf('#/project/p_content') === 0);
+    await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+
+    await page.locator('#appTabs .at-item.on .at-x').click();
+    await expect(tabs).toHaveCount(2);
+    await page.waitForFunction(() => window.location.hash === '#/home');       // ปิดแท็บขวาสุด → ไปแท็บทางซ้าย
+
+    /* จำไว้ในเครื่อง ไม่อยู่ในข้อมูลกลาง */
+    const saved = await page.evaluate(() => {
+      const k = Object.keys(localStorage).filter((x) => x.indexOf('orbit.apptabs.') === 0)[0];
+      return { tabs: k ? JSON.parse(localStorage.getItem(k)).tabs.length : 0, inDb: JSON.stringify(window.Store.db).indexOf('apptabs') >= 0 };
+    });
+    expect(saved).toEqual({ tabs: 2, inDb: false });
+  });
 });

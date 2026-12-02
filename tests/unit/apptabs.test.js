@@ -110,6 +110,7 @@
     eq(back.active, m.active);
     eq(back.on, false);
     eq(hashes(T.load(st, 'u_other')), ['#/home'], 'อีกคนบนเครื่องเดียวกันไม่เห็นแท็บของคนนี้');
+    ok(T.load(st, 'u_other')._new && !back._new, 'ยังไม่เคยบันทึก = หน้าที่เปิดอยู่กลายเป็นแท็บแรก (ไม่เพิ่มแท็บหน้าแรกเปล่า)');
     ok(st.raw[T.storageKey('u_me')], 'ใช้คีย์ของคนนั้น');
     ok(!('orbit' in JSON.parse(st.raw[T.storageKey('u_me')])), 'เก็บเฉพาะรหัสแท็บกับ hash');
 

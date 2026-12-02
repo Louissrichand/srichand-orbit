@@ -9824,7 +9824,7 @@
     var t = e.target;
     if (!t || !t.closest || downInDrawer || $drawer.contains(t)) return;
     if (Date.now() - lastDragEnd < 250) return;
-    if (t.closest('#toast, #modalBackdrop, .pop, .rte-mention, #optPanel, #optBackdrop, #gate')) return;
+    if (t.closest('#toast, #modalBackdrop, .pop, .rte-mention, #optPanel, #optBackdrop, #gate, #appTabs')) return;   // แถบแท็บ: สลับแท็บเปลี่ยน hash เอง (ปิดแผงซ้อนจะเขียนหน้าเก่าทับ)
     if (!document.body.contains(t)) return;          // ปุ่มในเมนูที่เพิ่งถูกลบไป ไม่ใช่คลิกนอกแผง
     var was = outsideClose = state.openTaskId;
     setTimeout(function () {
