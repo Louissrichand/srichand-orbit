@@ -5799,6 +5799,7 @@
       ['Delete', L('ลบงานที่เลือกไว้')],
       [L('คลิกช่องสี่เหลี่ยม'), L('เลือกหลายงานเพื่อแก้พร้อมกัน')]
     ];
+    if (global.OrbitTabs) rows = rows.concat(global.OrbitTabs.shortcutRows());     // แถบแท็บด้านบน (app/tabs.js)
     var h = '<h2>' + L('คีย์ลัด') + '</h2><div class="shortcuts">';
     rows.forEach(function (r) {
       h += '<div class="sc"><kbd>' + R.esc(r[0]) + '</kbd><span class="d">' +
@@ -6792,6 +6793,9 @@
         L('ลดระยะห่างของแถว เห็นงานได้มากขึ้นต่อหนึ่งหน้าจอ'));
       h += setToggle('set-rownum', L('แสดงเลขบรรทัด'), !!S.pref('rowNumbers'),
         L('ใส่เลขลำดับหน้าแถวในมุมมองรายการ ใช้อ้างอิงตอนคุยกันได้'));
+      /* แถบแท็บของแอป (app/tabs.js) — จำต่อคนต่อเครื่อง ไม่แสดงบนจอมือถือ */
+      if (global.OrbitTabs) h += setToggle('set-apptabs', L('แสดงแถบแท็บด้านบน'), global.OrbitTabs.isOn(),
+        L('เปิดหลายหน้าไว้เป็นแท็บ สลับไปมาได้ในคลิกเดียว (จำไว้ในเครื่องนี้ ไม่แสดงบนจอมือถือ)'));
       h += '<div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + L('ปิด') + '</button></div>';
     }
 
@@ -16468,7 +16472,10 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       $w = document.createElement('div');
       $w.className = 'tab-warn';
       $w.setAttribute('role', 'alert');
-      $w.innerHTML = '<span>' + esc(L('Orbit เปิดอยู่ในอีกแท็บหนึ่งด้วย ใช้แท็บเดียวเพื่อไม่ให้งานที่แก้ชนกัน')) + '</span>' +
+      /* มีแถบแท็บของ Orbit แล้ว แนะนำให้เปิดหลายหน้าในแถบนั้นแทน */
+      var tabsOn = global.OrbitTabs && global.OrbitTabs.enabled();
+      $w.innerHTML = '<span>' + esc(L('Orbit เปิดอยู่ในอีกแท็บหนึ่งด้วย ใช้แท็บเดียวเพื่อไม่ให้งานที่แก้ชนกัน')) +
+        (tabsOn ? ' ' + esc(L('ใช้แท็บของ Orbit ด้านบนแทนการเปิดหลายแท็บในเบราว์เซอร์')) : '') + '</span>' +
         '<button class="btn btn-sm" type="button">' + esc(L('เข้าใจแล้ว')) + '</button>';
       $w.querySelector('button').addEventListener('click', function () { $w.hidden = true; });
       document.body.appendChild($w);
