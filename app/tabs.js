@@ -218,6 +218,7 @@
   }
 
   function save(storage, userId, m) {
+    if (forgotten) return false;        // ออกจากระบบแล้ว — ไม่เขียนแท็บกลับลงเครื่องจนกว่าจะโหลดหน้าใหม่
     try {
       storage.setItem(storageKey(userId), JSON.stringify({
         v: 1, on: m.on !== false, active: m.active,
@@ -225,6 +226,34 @@
       }));
       return true;
     } catch (e) { return false; }      // โหมดส่วนตัว/ที่เก็บเต็ม — ใช้ได้ต่อแค่ไม่จำ
+  }
+
+  /* ---------- ออกจากระบบ: ลืมแท็บในเครื่องจนกว่าจะโหลดหน้าใหม่ ----------
+   * main.js ล้างข้อมูลแล้ววาดหน้าใหม่ก่อนพาไปหน้าออกจากระบบของ Microsoft (async) — ระหว่างนั้นห้ามเขียนแท็บกลับลงเครื่อง */
+  var forgotten = false;
+  function forget(storage) {
+    forgotten = true;
+    try {
+      var ks = [];
+      for (var i = 0; storage && i < storage.length; i++) { var k = storage.key(i); if (k && k.indexOf(KEY) === 0) ks.push(k); }
+      ks.forEach(function (k) { storage.removeItem(k); });
+    } catch (e) { /* ที่เก็บใช้ไม่ได้ — ไม่มีอะไรให้ลบ */ }
+  }
+  function isForgotten() { return forgotten; }
+
+  /** ผลล็อกอินของ Microsoft ใน hash (#code=…&state=… / #error=… / #state=…) — แบบเดียวกับ authResponseInHash ใน main.js */
+  function authHash(h) {
+    h = h || '';
+    return (/^#\/?(?:.*&)?(?:code|error)=/.test(h) && h.indexOf('state=') !== -1) || /^#\/?state=/.test(h);
+  }
+
+  /** เปิดแอป "เฉย ๆ" ไหม (ควรกลับไปแท็บที่ค้างไว้): ไม่มี hash · #/home ของแอปที่ติดตั้งที่ไม่ใช่รีเฟรช
+   *  · กลับมาจากหน้าเข้าสู่ระบบของ Microsoft (#code=…) เพราะ hash เดิมหายไประหว่างทางแล้ว */
+  function bareBoot(h, standaloneMode, navType) {
+    h = h || '';
+    if (authHash(h)) return true;
+    if (!h || h === '#' || h === '#/') return true;
+    return h === HOME && !!standaloneMode && navType !== 'reload';
   }
 
   /* ---------- ชื่อและไอคอนของแท็บจาก hash ---------- */
@@ -337,7 +366,9 @@
     MAX: MAX, HOME: HOME, fresh: fresh, sanitize: sanitize, open: open, close: close, closeOthers: closeOthers,
     closeRight: closeRight, duplicate: duplicate, move: move, activate: activate, record: record, find: find,
     active: active, get: get, index: idx, pageKey: pageKey, okHash: okHash, load: load, save: save,
-    storageKey: storageKey, describe: describe, hist: hist, histPush: histPush, histBack: histBack, histFwd: histFwd
+    storageKey: storageKey, describe: describe, hist: hist, histPush: histPush, histBack: histBack, histFwd: histFwd,
+    forget: forget, isForgotten: isForgotten, authHash: authHash, bareBoot: bareBoot,
+    _unforgetForTests: function () { forgotten = false; }
   };
 
   global.OrbitTabs = { model: model, enabled: function () { return false; }, isOn: function () { return true; },
@@ -364,9 +395,10 @@
       m = load(store, u);
       return m;
     }
-    function persist() { if (m) save(store, uid, m); }
+    function persist() { if (m && !forgotten) save(store, uid, m); }
     function isOn() { return ensureModel().on !== false; }
     function enabled() {
+      if (forgotten) return false;         // ออกจากระบบแล้ว: ไม่มีแถบ ไม่รับหน้า ไม่จำ (ตัวตั้งเวลาที่ค้างอยู่กลายเป็นไม่ทำอะไร)
       return isOn() && !(narrow && narrow.matches) && !document.body.classList.contains('gated');
     }
     function standalone() {
@@ -851,13 +883,12 @@
     var bootHash = location.hash || '';
     var willGate = !!(api.gatedBoot && api.gatedBoot());
     var bootBare = (function () {
-      var h = bootHash;
-      if (h && h !== '#' && h !== '#/' && !(h === HOME && standalone())) return false;
+      var nt = null;
       try {
         var nav = global.performance && global.performance.getEntriesByType ? (global.performance.getEntriesByType('navigation') || [])[0] : null;
-        if (nav && nav.type === 'reload' && h === HOME) return false;
+        nt = nav ? nav.type : null;
       } catch (e) { /* เบราว์เซอร์เก่า */ }
-      return true;
+      return bareBoot(bootHash, standalone(), nt);
     })();
     var pendingRestore = willGate && bootBare;
 
@@ -875,7 +906,7 @@
     /* ใช้ replaceState: ไม่ยิง hashchange ก่อนแอปพร้อม */
     (function restoreAtBoot() {
       try {
-        if (willGate || !bootBare || !enabled()) return;
+        if (willGate || !bootBare || authHash(bootHash) || !enabled()) return;   // ผลล็อกอินใน hash: ปล่อยให้ MSAL อ่านก่อน
         var a = restorable();
         if (a) global.history.replaceState(global.history.state, '', location.pathname + location.search + a.hash);
       } catch (e) { /* ใช้หน้าเริ่มต้นตามปกติ */ }
@@ -966,14 +997,11 @@
     global.OrbitTabs.state = function () { return ensureModel(); };
     /** ออกจากระบบ (โหมดทีม): ลบแท็บที่จำไว้ในเครื่องทั้งหมด — มีคำค้นหา/แท็ก/ชื่อหน้าอยู่ในนั้น */
     global.OrbitTabs.forget = function () {
-      try {
-        var ks = [];
-        for (var i = 0; store && i < store.length; i++) { var k = store.key(i); if (k && k.indexOf(KEY) === 0) ks.push(k); }
-        ks.forEach(function (k) { store.removeItem(k); });
-      } catch (e) { /* ที่เก็บใช้ไม่ได้ — ไม่มีอะไรให้ลบ */ }
-      m = null; uid = null; scrolls = {}; adopted = false;
-      document.body.classList.remove("has-apptabs");
-      if ($bar) { $bar.hidden = true; lastHtml = ""; }
+      forget(store);                       // ลบ orbit.apptabs.* และห้ามเขียนกลับจนกว่าจะโหลดหน้าใหม่
+      m = null; uid = null; scrolls = {}; adopted = false; pendingRestore = false; pendingScroll = null; navKind = null;
+      closeMenu();
+      document.body.classList.remove('has-apptabs');
+      if ($bar) { $bar.hidden = true; $bar.innerHTML = ''; lastHtml = ''; }
     };
     global.OrbitTabs.shortcutRows = function () {
       if (!enabled()) return [];

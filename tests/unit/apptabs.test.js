@@ -231,4 +231,46 @@
     T.close(m, b);
     ok(!m._hist[b], 'ปิดแท็บแล้วทิ้งประวัติของแท็บนั้น');
   });
+
+  test('แท็บ: เปิดแอปเฉย ๆ / กลับจากหน้าเข้าสู่ระบบ Microsoft (#code=…) = กลับไปแท็บที่ค้างไว้ · ลิงก์ที่เจาะจง = ไม่', function () {
+    ok(T.bareBoot('', false, 'navigate'));
+    ok(T.bareBoot('#/', false, 'navigate'));
+    ok(T.bareBoot('#code=0.AX&client_info=e30&state=eyJ9', false, 'navigate'), 'ผลล็อกอิน (code + state)');
+    ok(T.bareBoot('#/code=0.AX&state=abc', false, 'navigate'));
+    ok(T.bareBoot('#error=interaction_required&error_description=x&state=abc', false, 'navigate'), 'ล็อกอินไม่สำเร็จก็ hash เดิมหายเหมือนกัน');
+    ok(T.bareBoot('#state=abc', false, 'navigate'));
+    ok(T.bareBoot('#/home', true, 'navigate'), 'start_url ของแอปที่ติดตั้ง');
+    ok(!T.bareBoot('#/home', true, 'reload'), 'รีเฟรชหน้าแรก = อยู่หน้าแรก');
+    ok(!T.bareBoot('#/home', false, 'navigate'), 'พิมพ์ #/home ในเบราว์เซอร์ = ตั้งใจไปหน้าแรก');
+    ok(!T.bareBoot('#/inbox', false, 'navigate'));
+    ok(!T.bareBoot('#/project/p_x/list/t_1', true, 'navigate'));
+    ok(!T.bareBoot('#/search/code=1', false, 'navigate'), 'ไม่มี state= ไม่ใช่ผลล็อกอิน');
+    ok(T.authHash('#code=x&state=y') && !T.authHash('#/inbox'));
+  });
+
+  test('แท็บ: ออกจากระบบ (forget) ลบแท็บทุกคนในเครื่อง และเขียนกลับไม่ได้จนกว่าจะโหลดหน้าใหม่', function () {
+    var d = {};
+    var st = {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(d, k) ? d[k] : null; },
+      setItem: function (k, v) { d[k] = String(v); },
+      removeItem: function (k) { delete d[k]; },
+      key: function (i) { return Object.keys(d)[i]; },
+      get length() { return Object.keys(d).length; }
+    };
+    var m = T.fresh('#/search/' + encodeURIComponent("secret plan's"));
+    ok(T.save(st, 'u_me', m));
+    ok(T.save(st, 'u_other', T.fresh('#/inbox')));
+    st.setItem('orbit.data', 'ไม่เกี่ยว');
+    try {
+      T.forget(st);
+      ok(T.isForgotten());
+      eq(Object.keys(d), ['orbit.data'], 'เหลือเฉพาะคีย์ที่ไม่ใช่แท็บ');
+      eq(T.save(st, 'u_me', m), false, 'วาดใหม่/รับหน้าเข้าแท็บหลังออกจากระบบ เขียนลงเครื่องไม่ได้');
+      T.record(m, '#/search/again');
+      T.save(st, 'u_me', m);
+      ok(!Object.keys(d).some(function (k) { return k.indexOf('orbit.apptabs.') === 0; }), 'ไม่มีคีย์ orbit.apptabs.* กลับมา');
+    } finally {
+      T._unforgetForTests();                          // เทสต์อื่นในรอบเดียวกันยังต้องบันทึกได้
+    }
+  });
 })();
