@@ -6800,9 +6800,10 @@ body.has-apptabs .drawer { top: var(--apptabs-h); }
 body.has-apptabs .tab-warn { top: calc(var(--apptabs-h) + 8px + env(safe-area-inset-top, 0px)); }
 body.has-apptabs .upd-bar { top: calc(64px + var(--apptabs-h)); }
 
-.at-list { display: flex; align-items: flex-end; min-width: 0; flex: 0 1 auto; height: 100%; overflow: hidden; }
+.at-list { display: flex; align-items: flex-end; min-width: 0; flex: 0 1 auto; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.at-list::-webkit-scrollbar { display: none; }
 .at-item {
-  position: relative; display: flex; align-items: center; flex: 0 1 220px; min-width: 44px; max-width: 220px;
+  position: relative; display: flex; align-items: center; flex: 0 0 auto; width: clamp(150px, 16vw, 240px); min-width: 150px; max-width: 240px;
   height: 26px; border-radius: 6px 6px 0 0; color: var(--sidebar-fg); font-size: 12px; line-height: 1;
 }
 /* เส้นคั่นบาง ๆ ระหว่างแท็บที่ไม่ได้เปิด (หายเมื่ออยู่ติดแท็บที่เปิดหรือชี้อยู่) */
