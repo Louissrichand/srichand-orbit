@@ -1385,6 +1385,8 @@
 
       h += '<div class="tbl-sec' + (collapsed ? ' collapsed' : '') + '"' +
         (g.isSection ? ' data-section="' + esc(g.key) + '"' : '') + dropAttrs + '>' +
+        /* หัวเซกชันกว้างเต็มตาราง (เส้นใต้ยาวถึงคอลัมน์สุดท้ายแม้เซกชันว่าง) ส่วนชื่อ/ปุ่มอยู่ใน .sec-in ที่เกาะซ้ายตอนเลื่อนแนวนอน */
+        '<div class="sec-in">' +
         '<button class="sec-caret" data-act="sec-collapse" data-key="' + esc(g.key || '_') + '" title="' +
         (collapsed ? L('ขยาย') : L('ย่อ')) + '">' + I('chevronDown', 14) + '</button>' +
         groupMark(g) + '<span class="sec-nm">' + esc(groupLabel(g)) + '</span>' +
@@ -1402,7 +1404,7 @@
       h += '<button class="btn btn-sm btn-ghost" data-act="sec-menu" data-key="' + esc(g.key || '_') + '"' +
         (g.isSection ? ' data-section="' + esc(g.key) + '"' : '') + ' title="' + L('ตัวเลือกเพิ่มเติม') + '">' +
         I('more', 14) + '</button></span>';
-      h += '</div>';
+      h += '</div></div>';
 
       if (collapsed) return;
       h += '<div class="sec-body"' + (g.isSection ? ' data-section="' + esc(g.key) + '"' : '') + dropAttrs + '>';

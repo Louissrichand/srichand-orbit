@@ -7036,3 +7036,8 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
 .cf-spin { flex: none; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); animation: cf-spin .8s linear infinite; }
 @keyframes cf-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .cf-spin { animation-duration: 2.4s; } }
+/* หัวเซกชันในรายการ: กว้างเต็มตาราง เส้นใต้จึงยาวถึงคอลัมน์สุดท้ายเหมือน Asana (เดิม width:max-content เส้นยาวแค่ชื่อ — เห็นชัดตอนเซกชันว่าง)
+ * เนื้อหาย้ายไปอยู่ใน .sec-in ที่ sticky เกาะซ้าย ตอนเลื่อนตารางแนวนอนชื่อเซกชันยังอยู่ให้เห็น */
+.tbl-sec { position: relative; left: auto; width: auto; min-width: var(--tblw, max-content); display: block; }
+.tbl-sec .sec-in { display: flex; align-items: center; gap: 8px; position: sticky; left: 34px; width: max-content; }
+@media (max-width: 600px) { .tbl-sec { min-width: 0; } .tbl-sec .sec-in { position: static; width: auto; } }
