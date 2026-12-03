@@ -30,15 +30,22 @@ function get(url) {
   });
 }
 function settings(extra) { return Object.assign({}, H.settings, extra || {}); }
+/** ตอบ Graph /me (ตรวจตัวตนหลังเข้าสู่ระบบ) ด้วย id ที่กำหนด ที่เหลือส่งต่อ */
+function withMe(fn, id) {
+  return function (url, o) {
+    if (String(url).indexOf('https://graph.microsoft.com/v1.0/me?') === 0) return reply(200, { id: id || 'member1' });
+    return fn(url, o);
+  };
+}
 
 t('auth: วิธีเบราว์เซอร์ — PKCE S256 + state + redirect localhost · state ผิดถูกปฏิเสธ · รหัสถูกแลกเป็นโทเคน', function () {
   var calls = [];
   var opened = null;
   var a = authLib.create({ settings: settings(), openBrowser: function (u) { opened = u; return true; },
-    fetch: function (url, o) {
+    fetch: withMe(function (url, o) {
       calls.push({ url: url, form: parseForm(o.body) });
       return reply(200, { access_token: 'AT-1', refresh_token: 'RT-1', expires_in: 3600, id_token: idToken() });
-    } });
+    }) });
   var info, q;
   return a.signIn({}).then(function (r) {
     info = r;
@@ -79,12 +86,12 @@ t('auth: โทเคนใกล้หมดอายุ → ต่ออาย
   var clock = 1000000;
   var n = 0;
   var a = authLib.create({ settings: settings({ signInMethod: 'device' }), now: function () { return clock; },
-    fetch: function (url, o) {
+    fetch: withMe(function (url, o) {
       var f = parseForm(o.body);
       if (/devicecode$/.test(url)) return reply(200, { device_code: 'DC', user_code: 'ABCD-EFGH', verification_uri: 'https://microsoft.com/devicelogin', expires_in: 900, interval: 1 });
       if (f.grant_type === 'refresh_token') { n++; return n === 1 ? reply(200, { access_token: 'AT-2', refresh_token: 'RT-2', expires_in: 3600, id_token: idToken() }) : reply(400, { error: 'invalid_grant', error_description: 'AADSTS70043: expired' }); }
       return reply(200, { access_token: 'AT-1', refresh_token: 'RT-1', expires_in: 3600, id_token: idToken() });
-    } });
+    }) });
   return a.signIn({}).then(function (r) {
     assert.strictEqual(r.method, 'device');
     assert.strictEqual(r.user_code, 'ABCD-EFGH');
@@ -105,12 +112,12 @@ t('auth: โทเคนใกล้หมดอายุ → ต่ออาย
 });
 
 t('auth: โทเคนของ tenant อื่น หรือออกให้แอปอื่น = ไม่ยอมรับ', function () {
-  function tryWith(claims) {
+  function tryWith(claims, meId) {
     var a = authLib.create({ settings: settings({ signInMethod: 'device' }),
-      fetch: function (url) {
+      fetch: withMe(function (url) {
         if (/devicecode$/.test(url)) return reply(200, { device_code: 'DC', user_code: 'X', verification_uri: 'https://microsoft.com/devicelogin', expires_in: 900, interval: 1 });
         return reply(200, { access_token: 'AT', refresh_token: 'RT', expires_in: 3600, id_token: idToken(claims) });
-      } });
+      }, meId) });
     return a.signIn({}).then(function () { return new Promise(function (r) { setTimeout(r, 1200); }); }).then(function () { return a; });
   }
   return tryWith({ tid: 'other-tenant' }).then(function (a) {
@@ -119,6 +126,16 @@ t('auth: โทเคนของ tenant อื่น หรือออกใ�
     return tryWith({ aud: 'some-other-app' });
   }).then(function (a) {
     assert.strictEqual(a.profile(), null);
+    return tryWith({ aud: undefined });
+  }).then(function (a) {
+    assert.strictEqual(a.profile(), null, 'ไม่มี aud = ไม่ยอมรับ');
+    return tryWith({ tid: undefined });
+  }).then(function (a) {
+    assert.strictEqual(a.profile(), null, 'ไม่มี tid = ไม่ยอมรับ');
+    return tryWith({}, 'someone-else');
+  }).then(function (a) {
+    assert.strictEqual(a.profile(), null, 'Graph /me ตอบคนละ oid = ไม่ยอมรับ');
+    assert.ok(/ไม่ตรง/.test(a.status().lastError));
   });
 });
 
@@ -150,4 +167,39 @@ t('บันทึก: ไม่มีโทเคน/รหัสหลุด�
     var txt = cap.join('\n');
     assert.ok(txt.indexOf('fake-access-token') < 0);
   }, function (err) { log.setSink(old); throw err; });
+});
+
+t('auth: ต่ออายุล้มเพราะเน็ต/Microsoft ล่ม = ไม่ลบการเข้าสู่ระบบที่จำไว้ · invalid_grant = ลบ · ออกจากระบบลบไฟล์ที่จำไว้เสมอ', function () {
+  var clock = 1000000, mode = 'ok', cleared = 0, saved = null;
+  var store = { save: function (x) { saved = x; return Promise.resolve(true); }, read: function () { return Promise.resolve(saved); }, clear: function () { cleared++; saved = null; return Promise.resolve(true); } };
+  var a = authLib.create({ settings: settings({ signInMethod: 'device', persist: true }), store: store, now: function () { return clock; },
+    fetch: withMe(function (url, o) {
+      var f = parseForm(o.body);
+      if (/devicecode$/.test(url)) return reply(200, { device_code: 'DC', user_code: 'X', verification_uri: 'https://microsoft.com/devicelogin', expires_in: 900, interval: 1 });
+      if (f.grant_type === 'refresh_token') {
+        if (mode === 'down') return Promise.reject(new TypeError('fetch failed'));
+        if (mode === 'dead') return reply(400, { error: 'invalid_grant', error_description: 'AADSTS50173: revoked' });
+      }
+      return reply(200, { access_token: 'AT', refresh_token: 'RT', expires_in: 3600, id_token: idToken() });
+    }) });
+  return a.signIn({}).then(function () { return new Promise(function (r) { setTimeout(r, 1300); }); }).then(function () {
+    assert.ok(a.profile());
+    assert.ok(saved && saved.refresh === 'RT', 'เปิดจำไว้ = เก็บ (เข้ารหัส) ไว้');
+    clock += 3590 * 1000; mode = 'down';
+    return a.token().then(function () { throw new Error('ควรล้ม'); }, function (e) {
+      assert.ok(e.transient, e.message);
+      assert.strictEqual(cleared, 0, 'ล่มชั่วคราวไม่ลบ');
+      assert.ok(a.profile(), 'ยังเข้าสู่ระบบอยู่');
+    });
+  }).then(function () {
+    mode = 'dead';
+    return a.token().then(function () { throw new Error('ควรล้ม'); }, function (e) {
+      assert.ok(e.notSignedIn);
+      assert.strictEqual(cleared, 1);
+    });
+  }).then(function () {
+    var forgot = 0;
+    var b = authLib.create({ settings: settings({ persist: false }), store: null, forget: function () { forgot++; return Promise.resolve(true); } });
+    return b.signOut().then(function () { assert.strictEqual(forgot, 1, 'ปิดการจำไว้ก็ยังลบไฟล์ที่เหลืออยู่ตอนออกจากระบบ'); });
+  });
 });

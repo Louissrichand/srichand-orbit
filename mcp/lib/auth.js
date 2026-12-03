@@ -103,19 +103,25 @@ function create(opts) {
     });
   }
 
-  /** รับโทเคนชุดใหม่ ตรวจว่าเป็นบัญชีในองค์กรเดียวกับ Orbit และออกให้แอปของ Orbit จริง */
-  function accept(j) {
-    var c = decodeJwt(j.id_token) || {};
-    var who = prof;
-    if (j.id_token) {
-      if (c.aud && c.aud !== s.clientId) throw new Error('โทเคนไม่ได้ออกให้แอป Orbit');
-      if (c.tid && s.tenantId && c.tid !== s.tenantId) throw new Error('บัญชีนี้ไม่ได้อยู่ในองค์กรเดียวกับ Orbit');
-      if (!c.oid) throw new Error('ไม่พบรหัสผู้ใช้ในโทเคน');
-      if (prof && prof.oid !== c.oid) throw new Error('บัญชีเปลี่ยนกลางคัน — ออกจากระบบแล้วเข้าใหม่');
-      who = { oid: c.oid, id: orbitId(c.oid), tid: c.tid || null, name: c.name || c.preferred_username || '', email: String(c.preferred_username || c.email || '').toLowerCase() };
+  /** ตรวจ id_token แบบไม่ยอมให้ผ่านเมื่อขาด: ต้องออกให้แอป Orbit (aud) ในองค์กรเดียวกัน (tid) และมีรหัสผู้ใช้ (oid)
+   *  (ได้โทเคนตรงจาก token endpoint ผ่าน TLS จึงไม่ต้องตรวจลายเซ็น — ตามสเปก OIDC) */
+  function claimsOf(j, required) {
+    if (!j.id_token) {
+      if (required) throw badToken('ไม่มี id_token ในการเข้าสู่ระบบ');
+      return null;
     }
-    if (!who) throw new Error('ไม่พบข้อมูลผู้ใช้ในการเข้าสู่ระบบ');
-    prof = who;
+    var c = decodeJwt(j.id_token);
+    if (!c) throw badToken('อ่าน id_token ไม่ได้');
+    if (!c.aud || c.aud !== s.clientId) throw badToken('โทเคนไม่ได้ออกให้แอป Orbit');
+    if (!c.tid || !s.tenantId || c.tid !== s.tenantId) throw badToken('บัญชีนี้ไม่ได้อยู่ในองค์กรเดียวกับ Orbit');
+    if (!c.oid) throw badToken('ไม่พบรหัสผู้ใช้ในโทเคน');
+    if (prof && prof.oid !== c.oid) throw badToken('บัญชีเปลี่ยนกลางคัน — ออกจากระบบแล้วเข้าใหม่');
+    return { oid: c.oid, id: orbitId(c.oid), tid: c.tid, name: c.name || c.preferred_username || '', email: String(c.preferred_username || c.email || '').toLowerCase() };
+  }
+  function badToken(m) { var e = new Error(m); e.badToken = true; return e; }
+
+  function keep(j, who) {
+    prof = who || prof;
     tok = { access: j.access_token, refresh: j.refresh_token || (tok && tok.refresh) || null, exp: now() + (Number(j.expires_in) || 3600) * 1000 };
     lastError = null;
     if (s.persist && store && tok.refresh) {
@@ -125,15 +131,34 @@ function create(opts) {
     return prof;
   }
 
+  /** เข้าสู่ระบบครั้งใหม่: ตรวจ id_token แล้วถาม Graph /me ซ้ำว่าโทเคนนี้เป็นของคนเดียวกันจริง (oid ตรง) ก่อนยอมรับ */
+  function acceptNew(j) {
+    var who = claimsOf(j, true);
+    return doFetch(s.graph + '/me?$select=id', { method: 'GET', headers: { Authorization: 'Bearer ' + j.access_token } }).then(function (res) {
+      if (!res.ok) throw badToken('ตรวจตัวตนกับ Microsoft Graph ไม่สำเร็จ (' + res.status + ')');
+      return res.json();
+    }, function () { throw badToken('ตรวจตัวตนกับ Microsoft Graph ไม่สำเร็จ (เครือข่าย)'); }).then(function (me) {
+      if (!me || me.id !== who.oid) throw badToken('ตัวตนใน Microsoft Graph ไม่ตรงกับการเข้าสู่ระบบ');
+      return keep(j, who);
+    });
+  }
+
+  /* ต่ออายุไม่ได้เพราะการเข้าสู่ระบบใช้ไม่ได้แล้วจริง ๆ เท่านั้นจึงลบของที่จำไว้ — เน็ตหลุด/Microsoft ล่มชั่วคราวไม่ลบ */
+  var DEAD = { invalid_grant: 1, interaction_required: 1, login_required: 1, consent_required: 1, invalid_client: 1, unauthorized_client: 1 };
   function refresh() {
     if (!tok || !tok.refresh) return Promise.reject(notSignedIn());
     return postToken({ client_id: s.clientId, grant_type: 'refresh_token', refresh_token: tok.refresh, scope: scope })
-      .then(accept)
+      .then(function (j) { return keep(j, claimsOf(j, false)); })
       .catch(function (e) {
-        tok = null;
         lastError = e.message;
-        if (store) store.clear();
-        throw notSignedIn(e.message);
+        if (e.badToken || (e.oauth && DEAD[e.oauth])) {
+          tok = null;
+          if (store) store.clear();
+          throw notSignedIn(e.message);
+        }
+        var t = new Error('ต่ออายุการเข้าสู่ระบบไม่สำเร็จชั่วคราว ลองใหม่อีกครั้ง (' + e.message + ')');
+        t.transient = true;
+        throw t;
       });
   }
 
@@ -151,7 +176,7 @@ function create(opts) {
       if (!saved || !saved.refresh || !saved.profile) return;
       prof = saved.profile;
       tok = { access: null, refresh: saved.refresh, exp: 0 };
-      return refresh().catch(function () { prof = null; });
+      return refresh().catch(function () { if (!tok) prof = null; });
     });
   }
 
@@ -194,7 +219,7 @@ function create(opts) {
       if (!code) { send(false, 'ไม่พบรหัสจาก Microsoft'); return; }
       p.done = true;
       postToken({ client_id: s.clientId, grant_type: 'authorization_code', code: code, redirect_uri: p.redirect, code_verifier: verifier, scope: scope })
-        .then(accept)
+        .then(acceptNew)
         .then(function (who) { pending = null; close(); send(true, 'เข้าสู่ระบบเป็น ' + String(who.email || who.name).replace(/[<>&]/g, '') + ' แล้ว ปิดหน้านี้แล้วกลับไปที่ Claude ได้เลย'); })
         .catch(function (e) { lastError = e.message; pending = null; close(); send(false, String(e.message).replace(/[<>&]/g, '')); });
     }
@@ -242,7 +267,7 @@ function create(opts) {
             if (pending !== p) return;
             if (now() > p.expiresAt) { pending = null; lastError = 'รหัสหมดอายุแล้ว เรียก orbit_sign_in ใหม่'; return; }
             postToken({ client_id: s.clientId, grant_type: 'urn:ietf:params:oauth:grant-type:device_code', device_code: j.device_code })
-              .then(function (t) { accept(t); p.done = true; pending = null; })
+              .then(acceptNew).then(function () { p.done = true; pending = null; })
               .catch(function (e) {
                 if (e.oauth === 'authorization_pending' || e.oauth === 'slow_down') { if (e.oauth === 'slow_down') interval += 5000; poll(); return; }
                 lastError = e.message; pending = null;
@@ -286,7 +311,9 @@ function create(opts) {
   function signOut() {
     if (pending && pending.close) pending.close();
     pending = null; tok = null; prof = null; lastError = null;
-    return store ? store.clear() : Promise.resolve(true);
+    /* ลบการเข้าสู่ระบบที่จำไว้เสมอ แม้ตอนนี้ปิดการจำไว้ (เคยเปิดไว้ก่อนแล้วปิด ไฟล์อาจยังเหลือ) */
+    var forget = opts.forget || (store ? store.clear : null);
+    return forget ? Promise.resolve(forget()) : Promise.resolve(true);
   }
 
   return {
