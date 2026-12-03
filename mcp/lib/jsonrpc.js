@@ -4,7 +4,10 @@
  *   - ยุคใหม่ (2026-07-28): ทุกคำขอพก _meta["io.modelcontextprotocol/protocolVersion"] ไม่มี initialize
  *     มี server/discover · ผลลัพธ์มี resultType: "complete" และ _meta serverInfo
  *   - ยุคเดิม (2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05): จับมือด้วย initialize แล้วค่อยเรียกเครื่องมือ
- * Claude Desktop / Claude Code รุ่นไหนก็คุยได้ */
+ * Claude Desktop / Claude Code รุ่นไหนก็คุยได้
+ *
+ * ชุดคำขอแบบอาร์เรย์ (JSON-RPC batch — มีในรุ่น 2025-03-26) รับได้ ตอบเป็นอาร์เรย์
+ * notifications/cancelled: คำขอที่ถูกยกเลิกไม่ได้คำตอบ และตัวจัดการถามได้ว่าถูกยกเลิกหรือยัง (ctx.isCancelled) */
 'use strict';
 
 var log = require('./log');
@@ -24,6 +27,8 @@ function RpcError(code, message, data) {
   return e;
 }
 
+function own(o, k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); }
+
 /**
  * @param opts.serverInfo { name, version }
  * @param opts.instructions ข้อความแนะนำให้โมเดล
@@ -35,21 +40,20 @@ function createServer(opts) {
   var write = opts.write || function (line) { process.stdout.write(line + '\n'); };
   var legacyVersion = null;          // ตั้งเมื่อมี initialize (ยุคเดิม ผูกกับ process นี้)
   var buf = '';
+  var running = {};                  // รหัสคำขอที่กำลังทำ → { cancelled }
 
-  function send(msg) { write(JSON.stringify(msg)); }
-
-  function reply(id, result, modern) {
+  function ok(id, result, modern) {
     if (modern) {
       result = Object.assign({ resultType: 'complete' }, result);
       result._meta = Object.assign({}, result._meta || {});
       result._meta[META_SERVER] = opts.serverInfo;
     }
-    send({ jsonrpc: '2.0', id: id, result: result });
+    return { jsonrpc: '2.0', id: id, result: result };
   }
-  function fail(id, code, message, data) {
-    var err = { code: code, message: message };
-    if (data !== undefined) err.data = data;
-    send({ jsonrpc: '2.0', id: id === undefined ? null : id, error: err });
+  function err(id, code, message, data) {
+    var e = { code: code, message: message };
+    if (data !== undefined) e.data = data;
+    return { jsonrpc: '2.0', id: id === undefined ? null : id, error: e };
   }
 
   function discoverResult() {
@@ -58,19 +62,26 @@ function createServer(opts) {
     return r;
   }
 
+  function key(id) { return typeof id + ':' + String(id); }
+
+  /** จัดการหนึ่งข้อความ คืน Promise<คำตอบ | null> (null = ไม่ต้องตอบ) */
   function handle(msg) {
     if (!msg || typeof msg !== 'object' || Array.isArray(msg) || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
-      if (msg && typeof msg === 'object' && !Array.isArray(msg) && ('result' in msg || 'error' in msg)) return Promise.resolve();   // คำตอบจากฝั่ง client — เราไม่ได้ถามอะไร ทิ้ง
-      fail(msg && msg.id, E.INVALID, 'Invalid Request');
-      return Promise.resolve();
+      if (msg && typeof msg === 'object' && !Array.isArray(msg) && ('result' in msg || 'error' in msg)) return Promise.resolve(null);   // คำตอบจากฝั่ง client — เราไม่ได้ถามอะไร
+      return Promise.resolve(err(msg && typeof msg === 'object' ? msg.id : null, E.INVALID, 'Invalid Request'));
     }
     var isNote = !('id' in msg);
     if (!isNote && (msg.id === null || (typeof msg.id !== 'string' && typeof msg.id !== 'number'))) {
-      fail(null, E.INVALID, 'Invalid Request: id');
-      return Promise.resolve();
+      return Promise.resolve(err(null, E.INVALID, 'Invalid Request: id'));
     }
     var params = msg.params && typeof msg.params === 'object' ? msg.params : {};
-    if (isNote) return Promise.resolve();         // notifications/initialized, notifications/cancelled … ไม่ต้องตอบ
+    if (isNote) {
+      if (msg.method === 'notifications/cancelled' && params.requestId != null) {
+        var r = running[key(params.requestId)];
+        if (r) { r.cancelled = true; log.info('client ยกเลิกคำขอ ' + String(params.requestId)); }
+      }
+      return Promise.resolve(null);   // notifications/initialized ฯลฯ ไม่ต้องตอบ
+    }
 
     var meta = params._meta && typeof params._meta === 'object' ? params._meta : null;
     var ver = meta && meta[META_VER];
@@ -79,36 +90,43 @@ function createServer(opts) {
     if (msg.method === 'initialize') {
       var want = String(params.protocolVersion || '');
       legacyVersion = LEGACY.indexOf(want) >= 0 ? want : LEGACY[0];
-      reply(msg.id, {
+      return Promise.resolve(ok(msg.id, {
         protocolVersion: legacyVersion,
         capabilities: opts.capabilities,
         serverInfo: opts.serverInfo,
         instructions: opts.instructions
-      }, false);
-      return Promise.resolve();
+      }, false));
     }
     if (modern) {
-      if (MODERN.indexOf(ver) < 0) {
-        fail(msg.id, E.VERSION, 'Unsupported protocol version', { supported: MODERN.concat(LEGACY), requested: ver });
-        return Promise.resolve();
-      }
-      if (!meta[META_CAPS] || typeof meta[META_CAPS] !== 'object') {
-        fail(msg.id, E.PARAMS, 'Missing _meta ' + META_CAPS);
-        return Promise.resolve();
-      }
+      if (MODERN.indexOf(ver) < 0) return Promise.resolve(err(msg.id, E.VERSION, 'Unsupported protocol version', { supported: MODERN.concat(LEGACY), requested: ver }));
+      if (!meta[META_CAPS] || typeof meta[META_CAPS] !== 'object') return Promise.resolve(err(msg.id, E.PARAMS, 'Missing _meta ' + META_CAPS));
     }
-    if (msg.method === 'server/discover') { reply(msg.id, discoverResult(), true); return Promise.resolve(); }
-    if (msg.method === 'ping') { reply(msg.id, {}, modern); return Promise.resolve(); }
+    if (msg.method === 'server/discover') return Promise.resolve(ok(msg.id, discoverResult(), true));
+    if (msg.method === 'ping') return Promise.resolve(ok(msg.id, {}, modern));
 
-    var h = opts.handlers[msg.method];
-    if (!h) { fail(msg.id, E.NO_METHOD, 'Method not found: ' + msg.method); return Promise.resolve(); }
-    var ctx = { modern: modern, version: modern ? ver : legacyVersion };
+    var h = own(opts.handlers, msg.method) ? opts.handlers[msg.method] : null;
+    if (typeof h !== 'function') return Promise.resolve(err(msg.id, E.NO_METHOD, 'Method not found: ' + msg.method));
+    var k = key(msg.id), state = { cancelled: false };
+    running[k] = state;
+    var ctx = { modern: modern, version: modern ? ver : legacyVersion, isCancelled: function () { return state.cancelled; } };
     return Promise.resolve().then(function () { return h(params, ctx); }).then(function (result) {
-      reply(msg.id, result || {}, modern);
+      return ok(msg.id, result || {}, modern);
     }, function (e) {
-      if (e && e.rpcCode) { fail(msg.id, e.rpcCode, e.message, e.rpcData); return; }
-      log.error('คำขอ ' + msg.method + ' ล้มเหลว', e && e.stack ? e.stack : e);
-      fail(msg.id, E.INTERNAL, 'Internal error');
+      if (e && e.rpcCode) return err(msg.id, e.rpcCode, e.message, e.rpcData);
+      if (!(e && e.cancelled)) log.error('คำขอ ' + msg.method + ' ล้มเหลว', e && e.stack ? e.stack : e);
+      return err(msg.id, E.INTERNAL, 'Internal error');
+    }).then(function (res) {
+      if (running[k] === state) delete running[k];
+      return state.cancelled ? null : res;      // ถูกยกเลิก = ไม่ตอบ (ตามสเปก cancellation)
+    });
+  }
+
+  function dispatch(msg) {
+    if (!Array.isArray(msg)) return handle(msg).then(function (res) { if (res) write(JSON.stringify(res)); });
+    if (!msg.length) { write(JSON.stringify(err(null, E.INVALID, 'Invalid Request: empty batch'))); return Promise.resolve(); }
+    return Promise.all(msg.map(handle)).then(function (list) {
+      var out = list.filter(Boolean);
+      if (out.length) write(JSON.stringify(out));
     });
   }
 
@@ -122,8 +140,8 @@ function createServer(opts) {
       buf = buf.slice(i + 1);
       if (!line.trim()) continue;
       var msg;
-      try { msg = JSON.parse(line); } catch (e) { fail(null, E.PARSE, 'Parse error'); continue; }
-      jobs.push(handle(msg));
+      try { msg = JSON.parse(line); } catch (e) { write(JSON.stringify(err(null, E.PARSE, 'Parse error'))); continue; }
+      jobs.push(dispatch(msg));
     }
     return Promise.all(jobs);
   }

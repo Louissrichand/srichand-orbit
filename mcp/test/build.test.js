@@ -31,8 +31,11 @@ t('build: .mcpb มี manifest/server/app ครบ ไม่มีเทสต
   var ext = path.join(dir, 'x');
   Object.keys(u).forEach(function (n) { var p = path.join(ext, n); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, u[n]); });
   return new Promise(function (resolve, reject) {
-    var child = cp.spawn(process.execPath, [path.join(ext, 'server', 'server.js')], {
-      env: Object.assign({}, process.env, { ORBIT_MCP_TEST: '1', ORBIT_MCP_TEST_FAKE: path.join(__dirname, 'fake-graph.js'), ORBIT_MCP_TEST_USER: 'member2' }),
+    /* จุดเริ่มชั่วคราวนอก .mcpb: ใช้ server.js ที่แตกออกมา + Graph ปลอมของ repo */
+    var entry = path.join(dir, 'entry.js');
+    fs.writeFileSync(entry, 'require(' + JSON.stringify(path.join(__dirname, 'server-fake.js')) + ').run(require(' + JSON.stringify(path.join(ext, 'server', 'server.js')) + '));\n');
+    var child = cp.spawn(process.execPath, [entry], {
+      env: Object.assign({}, process.env, { ORBIT_MCP_TEST_USER: 'member2' }),
       stdio: ['pipe', 'pipe', 'pipe']
     });
     var out = '';

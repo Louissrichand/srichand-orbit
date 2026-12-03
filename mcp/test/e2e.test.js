@@ -1,4 +1,4 @@
-/* End-to-end: spawn server.js จริงผ่าน stdio + Graph ปลอม (ตัวแปร ORBIT_MCP_TEST_FAKE ใช้เฉพาะเทสต์)
+/* End-to-end: spawn server.js จริงผ่าน stdio + Graph ปลอม (ผ่านจุดเริ่มสำหรับเทสต์ test/server-fake.js — server.js ไม่มีทางลัดทดสอบ)
  * และตรวจ tools/list กับ manifest.json ให้ตรงกัน */
 'use strict';
 
@@ -10,8 +10,9 @@ var fs = require('fs');
 var ROOT = path.resolve(__dirname, '..');
 
 function spawnServer(extraEnv) {
-  var env = Object.assign({}, process.env, { ORBIT_MCP_TEST: '1', ORBIT_MCP_TEST_FAKE: path.join(__dirname, 'fake-graph.js'), ORBIT_MCP_TEST_USER: 'member' }, extraEnv || {});
-  var child = cp.spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: env, stdio: ['pipe', 'pipe', 'pipe'] });
+  var env = Object.assign({}, process.env, { ORBIT_MCP_TEST_USER: 'member' }, extraEnv || {});
+  var entry = env.ENTRY || path.join(__dirname, 'server-fake.js');
+  var child = cp.spawn(process.execPath, [entry], { env: env, stdio: ['pipe', 'pipe', 'pipe'] });
   var buf = '', waiters = {}, stdoutLines = [], stderr = '';
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', function (d) {
@@ -80,8 +81,11 @@ t('e2e: initialize → tools/list → อ่าน/เขียนผ่าน s
   });
 });
 
-t('e2e: ตัวแปรทดสอบตัวเดียว (ไม่มี ORBIT_MCP_TEST=1) ไม่เปิด Graph ปลอม', function () {
-  var s = spawnServer({ ORBIT_MCP_TEST: '' });
+t('e2e: server.js ตัวจริงไม่มีทางลัดทดสอบ — ตั้งตัวแปรเดิมแล้วก็ยังไม่ได้ล็อกอิน', function () {
+  ['server.js'].concat(fs.readdirSync(path.join(ROOT, 'lib')).map(function (f) { return 'lib/' + f; })).forEach(function (f) {
+    assert.ok(!/ORBIT_MCP_TEST|fake-graph|server-fake/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), 'มีทางลัดทดสอบใน ' + f);
+  });
+  var s = spawnServer({ ENTRY: path.join(ROOT, 'server.js'), ORBIT_MCP_TEST: '1', ORBIT_MCP_TEST_FAKE: path.join(__dirname, 'fake-graph.js') });
   return s.request('tools/call', { name: 'orbit_whoami', arguments: {} }).then(function (r) {
     assert.strictEqual(r.result.structuredContent.signed_in, false);
     return s.close();
