@@ -32,7 +32,7 @@ if (typeof global.navigator === 'undefined') global.navigator = { userAgent: 'no
 function load(rel) { require(path.join(root, rel)); }
 
 load('tests/harness.js');
-['app/errlog.js', 'app/flags.js', 'app/config.js', 'app/i18n.js', 'app/store.js'].forEach(load);
+['app/errlog.js', 'app/flags.js', 'app/config.js', 'app/i18n.js', 'app/store.js', 'app/tabs.js'].forEach(load);
 load('tests/setup.js');
 
 var dir = path.join(__dirname, 'unit');
