@@ -6967,7 +6967,7 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
 
 /* จอแคบ: ← กลับ · ทำเสร็จ · รูปผู้ร่วมงาน · ⋯ (ปุ่มที่เหลืออยู่ในเมนู ⋯ / หน้าต่างผู้ร่วมงาน) */
 @media (max-width: 860px) {
-  .dw-head { min-height: 56px; }
+  .dw-head { min-height: 56px; gap: 2px; }      /* กติกาท้ายไฟล์ gap 6px ทับของจอแคบไป — คืน 2px */
   .dw-share, .dw-head-sep, .dw-like, .dw-link-btn, .dw-av-add { display: none; }
   .dw-avs { height: 44px; min-width: 44px; padding: 0 6px; border-radius: 22px; }
   .dw-head .dw-ic { min-width: 44px; height: 44px; }

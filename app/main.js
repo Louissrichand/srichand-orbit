@@ -1678,6 +1678,13 @@
     if (!state.dwWide) return;
     state.dwWide = false;
     $drawer.classList.remove('wide');
+    /* ปุ่ม ⤢ บนหัวแผงกลับเป็น "ขยาย" ด้วย (ไม่วาดแผงใหม่กลางการลาก) */
+    var wb = $drawer.querySelector('.dw-wide-btn');
+    if (wb) {
+      wb.innerHTML = I('expand', 14);
+      wb.title = L('ขยาย');
+      wb.setAttribute('aria-label', L('ขยาย'));
+    }
   }
   dwApply(dwSaved());
   (function () {
@@ -1691,8 +1698,12 @@
       h.classList.add('drag');
       document.body.classList.add('dw-resizing');
     });
-    $drawer.addEventListener('pointermove', function (e) {
+    /* ฟังที่ document ไม่ใช่ที่แผง — ถ้าแผงวาดใหม่กลางการลาก (ซิงก์/เตือนความจำ) ที่จับเดิมหลุดจาก DOM
+     * pointer capture หายไปด้วย ปล่อยเมาส์นอกแผงแล้วจะไม่มี pointerup มาถึงแผง การลากค้างและความกว้างตามเมาส์ไปตลอด
+     * pointermove ที่ไม่มีปุ่มกดอยู่แล้ว (buttons 0) = ปล่อยไปแล้วแต่เราพลาด pointerup ก็จบการลากตรงนั้น */
+    document.addEventListener('pointermove', function (e) {
       if (!drag || e.pointerId !== drag.id) return;
+      if (e.buttons === 0) { end(e); return; }
       dwLeaveWide();
       dwApply(drag.w + (drag.x - e.clientX));
     });
@@ -1701,12 +1712,13 @@
       drag.h.classList.remove('drag');
       document.body.classList.remove('dw-resizing');
       var w = dwClamp($drawer.getBoundingClientRect().width);
-      drag.h.setAttribute('aria-valuenow', String(w));
+      var hNow = $drawer.querySelector('.dw-resize') || drag.h;      // อาจเป็นที่จับตัวใหม่หลังวาดใหม่
+      hNow.setAttribute('aria-valuenow', String(w));
       if (Math.abs(w - drag.w) >= 2) dwSave(w);
       drag = null;
     }
-    $drawer.addEventListener('pointerup', end);
-    $drawer.addEventListener('pointercancel', end);
+    document.addEventListener('pointerup', end, true);
+    document.addEventListener('pointercancel', end, true);
     $drawer.addEventListener('dblclick', function (e) {
       if (!(e.target.closest && e.target.closest('.dw-resize'))) return;
       dwApply(0); dwSave(0);
