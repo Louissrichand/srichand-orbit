@@ -1373,6 +1373,142 @@
     return out;
   }
 
+  /* ---------- แนบไฟล์ในช่องความเห็น (แบบ Asana) ----------
+   * ไฟล์ที่เลือก/ลากมาวาง/วางรูปจากคลิปบอร์ด รออยู่ในหน่วยความจำต่อคนต่อช่อง (c:<งาน> r:<ความเห็นแม่>)
+   * แผงวาดใหม่ไฟล์ก็ยังอยู่ ไม่ลง localStorage (ไฟล์ใหญ่ได้ถึง 2 MB ต่อไฟล์ ที่เก็บของเบราว์เซอร์ไม่พอ)
+   * กดส่งแล้วกลายเป็นไฟล์แนบของงาน + ความเห็นที่ชี้ไฟล์เหล่านั้น ในจุดย้อนกลับเดียว (S.addCommentWithFiles)
+   * เพดานเดียวกับปุ่มแนบไฟล์เดิม (ATT_MAX_BYTES ต่อไฟล์) และไม่เกิน CF_MAX ไฟล์ต่อความเห็น */
+  var cfPending = {}, cfBusyN = {}, cfSeq = 0, CF_MAX = S.CMT_FILES_MAX || 10;
+  function cfList(key) { return cfPending[draftId(key)] || []; }
+  /** ไฟล์ของช่องนี้ที่ยังอ่าน/อัปไม่เสร็จ [{ id, name, size }] — นับรวมในเพดานจำนวนไฟล์ ห้ามส่งระหว่างนั้น และโชว์เป็นชิป "กำลังอัป…" */
+  function cfUploading(key) { return cfBusyN[draftId(key)] || []; }
+  function cfBusy(key) { return cfUploading(key).length; }
+  function cfName(f) {
+    var n = f.name || '';
+    if (!n || /^image\.(png|jpe?g|gif|webp)$/i.test(n)) {        // รูปที่วางจากคลิปบอร์ดชื่อ image.png ทุกรูป
+      var d = new Date(), p2 = function (x) { return (x < 10 ? '0' : '') + x; };
+      var ext = (/\/(\w+)/.exec(f.type || '') || [])[1] || 'png';
+      n = 'image-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) +
+        p2(d.getSeconds()) + '.' + (ext === 'jpeg' ? 'jpg' : ext);
+    }
+    return n.slice(0, 200);
+  }
+  function cfTake(key, taskId, fileList) {
+    var files = Array.prototype.slice.call(fileList || []).filter(Boolean);
+    if (!files.length || !/^[cr]:/.test(key || '')) return;
+    if (!S.can('comment', taskId)) { denyToast(); return; }
+    /* โหมดทีม (ไฟล์บน SharePoint/OneDrive): อัปขึ้นไดรฟ์ทันทีแบบปุ่มแนบไฟล์เดิม (ui4b2.js) เก็บแค่ข้อมูลอ้างอิงไว้รอส่ง
+     * ไม่ฝังเป็น data: ลงไฟล์กลางของทีม — รูปจากมือถือสิบรูปจะดันไฟล์กลางเกินเพดาน (DOC_MAX_BYTES) แล้วซิงก์ค้าง
+     * เพดานขนาดของไดรฟ์ตรวจที่ OrbitFiles.upload เอง · โหมดเครื่องเดียว: อ่านเป็น data: ไม่เกิน 2 MB ต่อไฟล์ */
+    var F = global.OrbitFiles, graph = !!(F && F.mode && F.mode() === 'graph');
+    var ok = files;
+    if (!graph) {
+      var big = files.filter(function (f) { return f.size > ATT_MAX_BYTES; });
+      if (big.length) {
+        toast(L('“{f}” {mb} MB เกิน {n} MB ที่แนบได้', { f: big[0].name,
+          mb: (big[0].size / 1048576).toFixed(1), n: Math.round(ATT_MAX_BYTES / 1048576) }));
+      }
+      ok = files.filter(function (f) { return f.size <= ATT_MAX_BYTES; });
+    }
+    var k = draftId(key);
+    var room = CF_MAX - cfList(key).length - cfBusy(key);      // นับไฟล์ที่ยังอ่าน/อัปไม่เสร็จด้วย
+    if (ok.length > room) { toast(L('แนบได้ไม่เกิน {n} ไฟล์ต่อความเห็น', { n: CF_MAX })); ok = ok.slice(0, Math.max(0, room)); }
+    if (!ok.length) return;
+    var left = ok.length;
+    var add = function (item) { if (item) (cfPending[k] = cfPending[k] || []).push(item); };
+    /* ไฟล์ที่กำลังอ่าน/อัปขึ้นเป็นชิป "กำลังอัป… ชื่อไฟล์" ในกล่อง (ไม่มี ×) เสร็จทีละไฟล์ก็กลายเป็นชิปปกติทีละไฟล์
+     * อัปไม่สำเร็จ = ขึ้นข้อความแล้วชิปหายไป */
+    var redraw = function (focus) {
+      if (!state.openTaskId) return;
+      renderDrawer();
+      var ed = focus && $drawer.querySelector('.rte-compose[data-key="' + cssEsc(key) + '"]');
+      if (ed) global.RichText.focusEnd(ed);
+    };
+    var jobs = ok.map(function (f) { return { id: 'u' + (++cfSeq), name: cfName(f), size: f.size }; });
+    cfBusyN[k] = (cfBusyN[k] || []).concat(jobs);
+    if (graph) redraw(false);              // อ่านไฟล์ในเครื่องเร็วมาก ไม่ต้องวาดชิปกำลังอัปก่อน
+    var finish = function (job) {
+      cfBusyN[k] = (cfBusyN[k] || []).filter(function (x) { return x !== job; });
+      redraw(--left === 0);
+    };
+    ok.forEach(function (f, i) {
+      var job = jobs[i], name = job.name;
+      var done = function () { finish(job); };
+      if (graph) {
+        F.upload(f, name, taskId).then(function (m) {
+          add({ name: m.name || name, size: m.size || f.size, mime: m.mime || f.type || null, url: m.url || m.webUrl || '',
+                driveId: m.driveId, driveItemId: m.driveItemId, webUrl: m.webUrl });
+        }, function (e) {
+          toast(L('อัปโหลด “{f}” ไม่สำเร็จ', { f: name }) + (e && e.status ? ' (' + e.status + ')' : ''));
+        }).then(done);
+        return;
+      }
+      var fr = new FileReader();
+      fr.onload = function () { add({ name: name, size: f.size, mime: f.type || null, url: fr.result }); done(); };
+      fr.onerror = function () { toast(L('อ่านไฟล์ไม่สำเร็จ')); done(); };
+      fr.readAsDataURL(f);
+    });
+  }
+  function cfPick(key, taskId) {
+    var inp = document.createElement('input');
+    inp.type = 'file';
+    inp.multiple = true;
+    inp.addEventListener('change', function () { cfTake(key, taskId, inp.files); });
+    inp.click();
+  }
+  /* ลากไฟล์มาวางบนกล่องความเห็น/ช่องตอบกลับ */
+  function cfBoxOf(t) {
+    var box = t && t.closest && t.closest('.comment-box, .reply-box');
+    return box && $drawer.contains(box) && box.querySelector('.rte-compose') ? box : null;
+  }
+  function cfHasFiles(e) {
+    var ty = e.dataTransfer && e.dataTransfer.types;
+    return !!ty && Array.prototype.indexOf.call(ty, 'Files') >= 0;
+  }
+  /* ไฟล์ที่ลากมาตกที่อื่นในแผงงาน (ไม่ใช่กล่องความเห็น) ส่งเข้าช่องความเห็นหลักแทน
+   * ไม่งั้นเบราว์เซอร์เปิดไฟล์นั้นแทนหน้าแอป ไฟล์ที่รอส่งและร่างที่พิมพ์ค้างหายหมด */
+  function cfMainBox() {
+    var ed = document.getElementById('commentInput');
+    return ed && $drawer.contains(ed) ? ed.closest('.comment-box') : null;
+  }
+  document.addEventListener('dragover', function (e) {
+    if (!cfHasFiles(e) || !e.target || !$drawer.contains(e.target)) return;
+    e.preventDefault();
+    var box = cfBoxOf(e.target) || cfMainBox();
+    e.dataTransfer.dropEffect = box ? 'copy' : 'none';
+    Array.prototype.forEach.call($drawer.querySelectorAll('.cf-drop'), function (x) { if (x !== box) x.classList.remove('cf-drop'); });
+    if (box) box.classList.add('cf-drop');
+  });
+  document.addEventListener('dragleave', function (e) {
+    if (e.relatedTarget && $drawer.contains(e.relatedTarget)) return;      // ยังอยู่ในแผง dragover จัดการเอง
+    Array.prototype.forEach.call($drawer.querySelectorAll('.cf-drop'), function (x) { x.classList.remove('cf-drop'); });
+  });
+  document.addEventListener('drop', function (e) {
+    if (!cfHasFiles(e) || !e.target || !$drawer.contains(e.target)) return;
+    e.preventDefault();
+    Array.prototype.forEach.call($drawer.querySelectorAll('.cf-drop'), function (x) { x.classList.remove('cf-drop'); });
+    var box = cfBoxOf(e.target) || cfMainBox();
+    if (!box) return;          // ดูอย่างเดียว (ไม่มีช่องความเห็น) — แค่กันเบราว์เซอร์เปิดไฟล์
+    var ed = box.querySelector('.rte-compose');
+    cfTake(ed.dataset.key, ed.dataset.id, e.dataTransfer.files);
+  });
+  /* วางรูปจากคลิปบอร์ด (จับภาพหน้าจอแล้ว Ctrl+V) — เฉพาะเมื่อคลิปบอร์ดมีแต่ไฟล์
+   * คัดลอกข้อความจาก Word/Excel มักมีรูปของข้อความติดมาด้วย ถ้าเอาไฟล์ด้วยจะได้รูปแนบที่ไม่ได้ตั้งใจ */
+  document.addEventListener('paste', function (e) {
+    var ed = e.target && e.target.closest ? e.target.closest('.rte-compose') : null;
+    if (!ed || !$drawer.contains(ed) || !/^[cr]:/.test(ed.dataset.key || '')) return;
+    var cd = e.clipboardData;
+    if (!cd || (cd.getData('text/plain') || '').trim()) return;
+    var files = [];
+    Array.prototype.forEach.call(cd.items || [], function (it) {
+      if (it.kind === 'file') { var f = it.getAsFile(); if (f) files.push(f); }
+    });
+    if (!files.length && cd.files) files = Array.prototype.slice.call(cd.files);
+    if (!files.length) return;
+    e.preventDefault();
+    cfTake(ed.dataset.key, ed.dataset.id, files);
+  });
+
   /** ตัวแก้ไขที่โฟกัสอยู่ในแผงงาน — เก็บไว้ก่อนวาดใหม่ แล้วคืนเนื้อหาและเคอร์เซอร์ให้หลังวาด
    *  ไม่งั้นทุกครั้งที่ซิงก์ข้อมูลเข้ามาระหว่างพิมพ์ ข้อความที่ยังไม่บันทึกจะหายและโฟกัสหลุด */
   function captureEditor() {
@@ -1398,16 +1534,33 @@
     var act = kind === 'c' ? 'send-comment' : kind === 'r' ? 'send-reply' : 'comment-save';
     if (!allowed(act, ed)) return;
     var md = global.RichText.fromNode(ed);
-    if (!md.trim()) { if (kind !== 'e') toast(L('พิมพ์ข้อความก่อน')); return; }
+    if (kind !== 'e' && cfBusy(key)) { toast(L('รอให้ไฟล์แนบเสร็จก่อน แล้วค่อยส่ง')); return; }
+    var files = kind === 'e' ? [] : cfList(key).slice();      // แนบไฟล์อย่างเดียวไม่ต้องพิมพ์ก็ส่งได้ (แบบ Asana)
+    if (!md.trim() && !files.length) { if (kind !== 'e') toast(L('พิมพ์ข้อความก่อน')); return; }
     var send = function () {
       /* ล้างช่องก่อนบันทึก การบันทึกทำให้แผงวาดใหม่และคืนเนื้อหาของช่องที่โฟกัสอยู่
        * ถ้ายังไม่ล้าง ข้อความที่เพิ่งส่งไปจะเด้งกลับมาอยู่ในช่องอีกรอบ */
       ed.innerHTML = '';
       setDraft(key, '');
       var sent = null;
-      if (kind === 'c') sent = S.addComment(ref, md);
-      else if (kind === 'r') { state.openThreads[ref] = true; sent = S.addComment(ed.dataset.id, md, ref); }
-      else {
+      /* ไฟล์รอส่งออกจากช่องก่อนบันทึกด้วยเหตุผลเดียวกัน — ส่งไม่สำเร็จ (ไม่มีสิทธิ์) คืนไฟล์ให้ */
+      if (kind === 'c' || kind === 'r') {
+        var held = cfPending[draftId(key)];
+        delete cfPending[draftId(key)];
+        var cTask = kind === 'c' ? ref : ed.dataset.id, cParent = kind === 'r' ? ref : null;
+        if (cParent) state.openThreads[cParent] = true;
+        sent = files.length ? S.addCommentWithFiles(cTask, md, cParent, files) : S.addComment(cTask, md, cParent);
+        if (!sent) {
+          /* ส่งไม่สำเร็จ (ไม่มีสิทธิ์ ฯลฯ) — คืนข้อความและไฟล์ให้ช่องเดิม
+           * ต้องใส่กลับในช่องที่โฟกัสอยู่ก่อนวาดใหม่ ไม่งั้น captureEditor เก็บช่องว่าง ๆ ไปทับร่าง */
+          if (held) cfPending[draftId(key)] = held;
+          if (md.trim()) {
+            setDraft(key, md);
+            if (ed.isConnected) ed.innerHTML = global.RichText.toHtml(md, { editable: true });
+          }
+          if (held || md.trim()) renderDrawer();
+        }
+      } else {
         state.editStory = null;
         if (!S.editComment(ref, md)) renderDrawer();   // ไม่ได้แก้อะไร ก็แค่ปิดโหมดแก้
       }
@@ -1428,7 +1581,7 @@
   /* Sprint 1A — กดปุ่มส่งแล้วไม่ให้ช่องพิมพ์เสียโฟกัส
    * ถ้าช่องเสียโฟกัสตอนกดเมาส์ลง แถบเครื่องมือหุบ กล่องเตี้ยลง ปุ่มเลื่อนหนีจากใต้เมาส์/นิ้วก่อนปล่อย
    * คลิกแรกจึงหาย (มือถือแป้นพิมพ์ยังหุบด้วย ยิ่งเลื่อนมาก) ห้ามการย้ายโฟกัสไว้ คลิกจึงถึงปุ่มเสมอ */
-  var SEND_ACTS = ['send-comment', 'send-reply', 'comment-save', 'post-message', 'msg-reply'];
+  var SEND_ACTS = ['send-comment', 'send-reply', 'comment-save', 'post-message', 'msg-reply', 'cf-pick', 'cf-remove'];
 
   /* ประกาศ/ตอบในหน้าประกาศแล้ว ช่องพิมพ์ที่เพิ่งส่งยังโฟกัสอยู่และแถบเครื่องมือยังกาง (rte-on)
    * พอผู้ใช้ไปคลิกช่อง "ตอบ" ของประกาศใหม่ ช่องบนค่อยหุบตามหลัง หน้าเลื่อนขึ้น ~38px ระหว่างพิมพ์
@@ -1503,6 +1656,117 @@
       note: L('เว้นว่างแล้วกดตกลงเพื่อเอาลิงก์ออก') });
   };
 
+  /* แผงงานลากขอบซ้ายเพื่อปรับความกว้างได้แบบ Asana — จำไว้ในเครื่องนี้ (ไม่ใช่ข้อมูลกลาง)
+   * ดับเบิลคลิกที่ขอบ = กลับเป็นความกว้างเดิม · คีย์บอร์ด: ลูกศรซ้าย/ขวา ทีละ 24px
+   * จอแคบ (≤ 860px) แผงเต็มจอเหมือนเดิม ไม่มีที่จับ (CSS ซ่อน) */
+  var DW_KEY = 'orbit.drawerW', DW_MIN = 380;
+  function dwMaxW() { return Math.max(DW_MIN, global.innerWidth - 320); }
+  function dwClamp(w) { return Math.round(Math.min(dwMaxW(), Math.max(DW_MIN, w))); }
+  function dwApply(w) {
+    if (w) $drawer.style.setProperty('--drawer-user-w', dwClamp(w) + 'px');
+    else $drawer.style.removeProperty('--drawer-user-w');
+  }
+  function dwSaved() {
+    try { var n = parseInt(global.localStorage.getItem(DW_KEY), 10); return n > 0 ? n : 0; } catch (e) { return 0; }
+  }
+  function dwSave(w) {
+    try { if (w) global.localStorage.setItem(DW_KEY, String(w)); else global.localStorage.removeItem(DW_KEY); } catch (e) { /* ไม่มีที่เก็บ */ }
+  }
+  function dwResizeHandle() {
+    var w = Math.round($drawer.getBoundingClientRect().width) || 0;
+    return '<div class="dw-resize" role="separator" aria-orientation="vertical" tabindex="0"' +
+      ' aria-valuemin="' + DW_MIN + '" aria-valuemax="' + dwMaxW() + '" aria-valuenow="' + w + '"' +
+      ' aria-label="' + R.esc(L('ลากเพื่อปรับความกว้าง')) + '" title="' +
+      R.esc(L('ลากเพื่อปรับความกว้าง') + ' · ' + L('ดับเบิลคลิกเพื่อกลับเป็นขนาดเดิม')) + '"></div>';
+  }
+  /* ปรับความกว้างเองแล้ว = เลิกโหมดขยายกว้าง (ปุ่มขยาย) ให้ขนาดที่ลากเป็นตัวจริง */
+  function dwLeaveWide() {
+    if (!state.dwWide) return;
+    state.dwWide = false;
+    $drawer.classList.remove('wide');
+    /* ปุ่ม ⤢ บนหัวแผงกลับเป็น "ขยาย" ด้วย (ไม่วาดแผงใหม่กลางการลาก) */
+    var wb = $drawer.querySelector('.dw-wide-btn');
+    if (wb) {
+      wb.innerHTML = I('expand', 14);
+      wb.title = L('ขยาย');
+      wb.setAttribute('aria-label', L('ขยาย'));
+    }
+  }
+  dwApply(dwSaved());
+  (function () {
+    var drag = null;
+    $drawer.addEventListener('pointerdown', function (e) {
+      var h = e.target.closest && e.target.closest('.dw-resize');
+      if (!h || e.button !== 0) return;
+      e.preventDefault();
+      drag = { x: e.clientX, w: $drawer.getBoundingClientRect().width, h: h, id: e.pointerId };
+      try { h.setPointerCapture(e.pointerId); } catch (er) { /* เบราว์เซอร์เก่า */ }
+      h.classList.add('drag');
+      document.body.classList.add('dw-resizing');
+    });
+    /* ฟังที่ document ไม่ใช่ที่แผง — ถ้าแผงวาดใหม่กลางการลาก (ซิงก์/เตือนความจำ) ที่จับเดิมหลุดจาก DOM
+     * pointer capture หายไปด้วย ปล่อยเมาส์นอกแผงแล้วจะไม่มี pointerup มาถึงแผง การลากค้างและความกว้างตามเมาส์ไปตลอด
+     * pointermove ที่ไม่มีปุ่มกดอยู่แล้ว (buttons 0) = ปล่อยไปแล้วแต่เราพลาด pointerup ก็จบการลากตรงนั้น */
+    document.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (e.buttons === 0) { end(e); return; }
+      dwLeaveWide();
+      dwApply(drag.w + (drag.x - e.clientX));
+    });
+    function end(e) {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      drag.h.classList.remove('drag');
+      document.body.classList.remove('dw-resizing');
+      var w = dwClamp($drawer.getBoundingClientRect().width);
+      var hNow = $drawer.querySelector('.dw-resize') || drag.h;      // อาจเป็นที่จับตัวใหม่หลังวาดใหม่
+      hNow.setAttribute('aria-valuenow', String(w));
+      if (Math.abs(w - drag.w) >= 2) dwSave(w);
+      drag = null;
+    }
+    document.addEventListener('pointerup', end, true);
+    document.addEventListener('pointercancel', end, true);
+    $drawer.addEventListener('dblclick', function (e) {
+      if (!(e.target.closest && e.target.closest('.dw-resize'))) return;
+      dwApply(0); dwSave(0);
+      toast(L('แผงงานกลับเป็นความกว้างเดิมแล้ว'));
+    });
+    $drawer.addEventListener('keydown', function (e) {
+      var h = e.target.closest && e.target.closest('.dw-resize');
+      if (!h) return;
+      var step = e.key === 'ArrowLeft' ? 24 : e.key === 'ArrowRight' ? -24 : 0;
+      if (e.key === 'Home') { e.preventDefault(); dwApply(0); dwSave(0); return; }
+      if (!step) return;
+      e.preventDefault();
+      dwLeaveWide();
+      var w = dwClamp($drawer.getBoundingClientRect().width + step);
+      dwApply(w); dwSave(w);
+      h.setAttribute('aria-valuenow', String(w));
+    });
+    /* หน้าต่างเล็กลงจนแผงที่จำไว้กว้างเกิน: บีบให้พอดี (ไม่เขียนทับค่าที่จำ) */
+    global.addEventListener('resize', function () { var s = dwSaved(); if (s) dwApply(s); });
+  })();
+
+  /* หัวแผงแบบ Asana: ชื่องานเลื่อนพ้นขอบบนของเนื้อหาแล้ว หัวแผงโชว์ ✓ + ชื่องานแทนปุ่มทำเสร็จ (.dw-head.scrolled)
+   * ใช้ IntersectionObserver กับช่องชื่องาน ไม่ต้องคำนวณทุกครั้งที่เลื่อน · เบราว์เซอร์เก่าใช้ scroll แทน
+   * วาดแผงใหม่ = ตัวเฝ้าใหม่ (ช่องชื่อเป็นโหนดใหม่) ตั้งค่าแรกทันทีจากตำแหน่งเลื่อนที่คืนให้ หัวแผงจึงไม่กะพริบ */
+  var dwTitleObs = null;
+  function dwWatchTitle(body) {
+    if (dwTitleObs) { dwTitleObs.disconnect(); dwTitleObs = null; }
+    var head = $drawer.querySelector('.dw-head'), ti = $drawer.querySelector('.dw-title');
+    if (!head || !ti || !body) return;
+    var set = function (hidden) { head.classList.toggle('scrolled', !!hidden); };
+    set(ti.getBoundingClientRect().bottom < body.getBoundingClientRect().top);
+    if (global.IntersectionObserver) {
+      dwTitleObs = new global.IntersectionObserver(function (ents) {
+        var en = ents[ents.length - 1];
+        set(!en.isIntersecting && en.boundingClientRect.top < (en.rootBounds ? en.rootBounds.top : 0) + 1);
+      }, { root: body, threshold: 0 });
+      dwTitleObs.observe(ti);
+    } else {
+      body.addEventListener('scroll', function () { set(ti.getBoundingClientRect().bottom < body.getBoundingClientRect().top); }, { passive: true });
+    }
+  }
+
   function renderDrawer() {
     return global.OrbitGuard.guard('drawer', renderDrawerRaw, function () {
       drawerRendering = false;
@@ -1527,9 +1791,10 @@
       $drawer.innerHTML = R.drawer(state.openTaskId,
         { actTab: state.actTab, actSort: state.actSort, actAll: state.actAll,
           wide: state.dwWide, moreFields: state.dwMore, pMore: state.dwPMore, fsOn: state.dwFS, fq: state.dwFQ,
-          draft: getDraft, openThreads: state.openThreads, subView: state.subView,
+          draft: getDraft, pending: cfList, uploading: cfUploading, openThreads: state.openThreads, subView: state.subView,
           editStory: state.editStory, flashStory: state.flashStory });
       drawerRendering = false;
+      $drawer.insertAdjacentHTML('afterbegin', dwResizeHandle());
       $drawer.dataset.task = state.openTaskId;
       $drawer.classList.toggle('wide', !!state.dwWide);
       $drawer.classList.add('open');
@@ -1538,6 +1803,7 @@
       autoGrow($drawer.querySelector('.dw-title'));
       var nb = $drawer.querySelector('.dw-body');
       if (nb) nb.scrollTop = scroll;
+      dwWatchTitle(nb);
       restoreEditor(keep);
       if (state.flashStory) {
         var fs = document.getElementById('st-' + state.flashStory);
@@ -1565,7 +1831,8 @@
     el.style.height = el.scrollHeight + 'px';
   }
 
-  S.onChange(function () { renderAll(); noticeNewInbox(); });
+  /* หน้าต่างลำดับก่อนหลังที่เปิดอยู่ตามข้อมูลด้วย (ย้อนกลับจากข้อความแจ้ง ซิงก์ เปลี่ยนชนิดการรอ) */
+  S.onChange(function () { renderAll(); noticeNewInbox(); refreshDepModal(); });
 
   /* ข้อผิดพลาดที่ไม่มีใครดัก: แจ้งแบบไม่บล็อก (errlog.js จำกัดนาทีละครั้ง) */
   global.OrbitGuard.notify = function (msg) { toast(msg); };
@@ -2381,13 +2648,8 @@
     return h;
   }
 
-  /* Sprint 3 — ช่องค้นหาในรายชื่อคน (ผู้รับผิดชอบ ผู้ติดตาม) เมื่อมีคนเกิน 6 คน หาชื่อไทย/อังกฤษได้โดยไม่ต้องไล่เลื่อน
-   * กรองด้วยการซ่อนปุ่ม ไม่สร้างรายการใหม่ จึงไม่กระทบการทำงานของปุ่มเดิม ปุ่ม "ยังไม่มอบหมาย" (data-user="") อยู่เสมอ */
-  function peopleFilterHtml() {
-    return S.orgPeople().length > 6
-      ? '<input class="pop-filter" type="search" autocomplete="off" placeholder="' + R.esc(L('ค้นหาชื่อ')) + '" aria-label="' + R.esc(L('ค้นหาชื่อ')) + '">'
-      : '';
-  }
+  /* Sprint 3 — ช่องค้นหาในรายชื่อคน (.pop-filter) กรองด้วยการซ่อนปุ่ม data-user (ตัวฟัง input ด้านล่าง)
+   * (peopleFilterHtml ของตัวเลือกผู้ติดตามเดิมเอาออกพร้อมส่วนผู้ติดตามในเนื้อแผง) */
   function focusPopFilter() {
     var f = document.querySelector('.pop .pop-filter');
     if (f) setTimeout(function () { f.focus(); }, 0);
@@ -2415,6 +2677,40 @@
     var q = document.querySelector('.pop .asg-q');
     if (q) { q.focus(); q.select(); }
   }
+  /* หน้าต่างผู้ร่วมงาน (render.js collabPop) — ยึดกับรูปผู้ร่วมงานบนหัวแผงเสมอ (เปิดจากปุ่ม ⊕ หรือจากหน้าต่างแชร์ก็ตาม)
+   * เพิ่ม/เอาออก/ติดตาม แล้วแผงวาดใหม่ (ปุ่มเดิมหายไปแล้ว) จึงเปิดใหม่ทับที่รูปชุดใหม่ ด้วยเนื้อหาล่าสุด
+   * search = true: กางรายชื่อคนที่เพิ่มได้และโฟกัสช่องค้นหา (ปุ่ม ⊕) */
+  function openCollabPop(tid, search) {
+    if (!state.openTaskId || !S.task(tid)) return;
+    var anchor = $drawer.querySelector('.dw-collab') || $drawer.querySelector('.dw-head');
+    if (!anchor) return;
+    closePops();
+    var pop = openPop(anchor, R.collabPop(tid));
+    if (!pop) return;
+    pop.classList.add('collab-pop');
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', L('ผู้ร่วมงาน'));
+    var pick = pop.querySelector('.collab-pick');
+    if (pick && search) pick.classList.add('open');
+    var q = pop.querySelector('.collab-q');
+    if (q && search) q.focus();
+    keepInView(pop, anchor.getBoundingClientRect());
+  }
+  /* พิมพ์ในช่องค้นหาผู้ร่วมงาน = กางรายชื่อ · Enter = เพิ่มคนแรกที่ยังเห็นอยู่ */
+  document.addEventListener('input', function (e) {
+    var q = e.target;
+    if (!q || !q.classList || !q.classList.contains('collab-q')) return;
+    var pk = q.closest('.collab-pick');
+    if (pk) pk.classList.toggle('open', !!q.value.trim() || pk.classList.contains('open'));
+  });
+  document.addEventListener('keydown', function (e) {
+    var q = e.target;
+    if (e.key !== 'Enter' || !q || !q.classList || !q.classList.contains('collab-q')) return;
+    var first = Array.prototype.filter.call(q.closest('.pop').querySelectorAll('.collab-cands button[data-user]'),
+      function (b) { return b.style.display !== 'none'; })[0];
+    if (first) { e.preventDefault(); e.stopPropagation(); first.click(); }
+  }, true);
+
   /* จัดการองค์กร (ข้อ 4) — เลือกหัวหน้าด้วยตัวเลือกคนแบบเดียวกับผู้รับผิดชอบ (ค้นหา รูป อีเมล ✓ คนปัจจุบัน)
    * ids = คนที่จะตั้ง (คนเดียวจากแถว หรือหลายคนจากแถบเลือกหลายคน) ไม่มีผู้ชม/บุคคลภายนอก/บัญชีที่ปิดในรายชื่อ */
   function managerPop(anchor, ids) {
@@ -3268,6 +3564,31 @@
     return h;
   }
 
+  /** " (รอ 2 · มีงานรอ 1)" ต่อท้ายเมนูลำดับก่อนหลัง — ว่างถ้ายังไม่มี */
+  function depCountTxt(t) {
+    var a = (t.dependsOn || []).length, b = S.blocking(t.id).length;
+    if (!a && !b) return '';
+    return ' <span class="menu-sub">' + R.esc([a ? L('รอ {n}', { n: a }) : '', b ? L('มีงานรอ {n}', { n: b }) : ''].filter(Boolean).join(' · ')) + '</span>';
+  }
+  /** จับเวลา / บันทึกเวลา / เวลาประมาณ ในเมนู ⋯ ของงาน (สิทธิ์เดียวกับปุ่มเดิมในส่วน "เวลา") */
+  function timeMenuItems(t) {
+    var q = R.esc(t.id), run = S.runningTimer(), mine = run && run.taskId === t.id;
+    var canC = S.can('comment', t.id), canW = S.can('write', t.id);
+    var act = S.timeRollup(t).ownAct;
+    var h = '';
+    if (mine) h += '<button class="btn" data-act="timer-stop" data-id="' + q + '">' + I('clock', 14) + ' ' + L('หยุดจับเวลา') + '</button>';
+    else if (canC) h += '<button class="btn" data-act="timer-start" data-id="' + q + '">' + I('clock', 14) + ' ' + L('เริ่มจับเวลา') + '</button>';
+    if (canC) {
+      h += '<button class="btn" data-act="tt-add" data-id="' + q + '">' + I('plus', 14) + ' ' + L('บันทึกเวลา…') +
+        (act ? ' <span class="menu-sub">' + R.esc(L('ใช้ไป {v}', { v: S.fmtMinutes(act) })) + '</span>' : '') + '</button>';
+    }
+    if (canW) {
+      h += '<button class="btn" data-act="est-open" data-id="' + q + '">' + I('gauge', 14) + ' ' + L('เวลาประมาณ…') +
+        (t.estimate ? ' <span class="menu-sub">' + R.esc(S.fmtMinutes(t.estimate)) + '</span>' : '') + '</button>';
+    }
+    return h;
+  }
+
   function taskMenuModal(taskId) {
     var t = S.task(taskId);
     var q = R.esc(taskId);
@@ -3293,6 +3614,16 @@
       (canW ? item('save-template', 'star', L('บันทึกเป็นเทมเพลต')) : '') +
       (!t.parentId && canW && S.canCreateProject() ? item('to-project', 'grid', L('แปลงเป็นโปรเจกต์…')) : '') +
       item('copy-link', 'link', L('คัดลอกลิงก์ของงานนี้')) +
+      /* ติดตาม/เลิกติดตาม — ย้ายจากปุ่มกระดิ่งบนหัวแผงมาไว้ในหน้าต่างผู้ร่วมงาน และยังอยู่ตรงนี้ด้วย */
+      (S.can('comment', taskId) ? item('toggle-follow', 'bell', t.followers.indexOf(S.db.currentUserId) >= 0
+        ? L('เลิกติดตาม') : L('ติดตามงานนี้')) : '') +
+      /* จอมือถือหัวแผงเหลือแค่ ← ทำเสร็จ รูปผู้ร่วมงาน ⋯ — ถูกใจกับแชร์มาอยู่ในเมนูนี้ (จอใหญ่ก็ใช้ได้) */
+      (S.can('comment', taskId) ? item('toggle-like', 'thumbsUp', t.likes.indexOf(S.db.currentUserId) >= 0
+        ? L('เลิกถูกใจ') : L('ถูกใจ')) : '') +
+      (state.openTaskId === taskId ? item('task-share', 'userPlus', L('แชร์…')) : '') +
+      /* ลำดับก่อนหลังและเวลา — สองส่วนนี้ไม่อยู่ในเนื้อแผงแล้ว (เจ้าของสั่ง ธ.ค. 2026) ทางเข้าอยู่ที่เมนูนี้แทน */
+      item('dep-open', 'blocked', L('ลำดับก่อนหลัง…') + depCountTxt(t)) +
+      timeMenuItems(t) +
       (S.manualAutomationsFor(taskId).length ? item('auto-run-pick', 'bolt', L('รันอัตโนมัติ…')) : '') +
       (canW ? '<button class="btn btn-danger" data-act="delete-task" data-id="' + q + '">' + I('trash', 14) + ' ' + L('ลบงาน') + '</button>' : '') +
       '</div>';
@@ -5673,16 +6004,34 @@
     return h;
   }
 
+  /* ลำดับก่อนหลังของงาน — เปิดจากเมนู ⋯ ของแผงงาน (ส่วนนี้ไม่อยู่ในเนื้อแผงแล้ว) และจาก Gantt
+   * บน: รายการที่มีอยู่ทั้งสองทาง (render.js depListHtml) · ล่าง: ค้นหางานเพื่อเพิ่มสิ่งที่งานนี้ต้องรอ (แก้งานนี้ได้เท่านั้น) */
   function dependencyModal(taskId) {
-    var t = S.task(taskId);
-    var h = '<h2>' + L('งานนี้ต้องรออะไรให้เสร็จก่อน') + '</h2>';
-    h += '<div class="field"><input id="depSearch" placeholder="' + L('พิมพ์เพื่อค้นหางาน') + '" ' +
-      'data-act="dep-search"></div>';
-    h += '<div id="depResults">';
-    h += depResults(taskId, '');
+    var canW = S.can('write', taskId);
+    var h = '<div class="dep-modal" data-id="' + R.esc(taskId) + '"><h2>' + L('ลำดับก่อนหลัง') + '</h2>';
+    h += '<div class="dep-list">' + R.depListHtml(taskId) + '</div>';
+    if (canW) {
+      h += '<div class="dep-h">' + L('เพิ่มงานที่ต้องรอให้เสร็จก่อน') + '</div>';
+      h += '<div class="field"><input id="depSearch" placeholder="' + L('พิมพ์เพื่อค้นหางาน') + '" ' +
+        'data-act="dep-search"></div>';
+      h += '<div id="depResults">' + depResults(taskId, '') + '</div>';
+    }
     h += '</div>';
     h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
     return h;
+  }
+
+  /** วาดหน้าต่างลำดับก่อนหลังที่เปิดอยู่ใหม่ (หลังเพิ่ม/เอาออก) — ไม่ได้เปิดอยู่ก็ไม่ทำอะไร */
+  function refreshDepModal() {
+    var box = document.querySelector('#modal .dep-modal');
+    if (!box) return;
+    var tid = box.dataset.id;
+    if (!S.task(tid)) { closeModal(); return; }
+    var q = (document.getElementById('depSearch') || {}).value || '';
+    var list = box.querySelector('.dep-list');
+    if (list) list.innerHTML = R.depListHtml(tid);
+    var res = document.getElementById('depResults');
+    if (res) res.innerHTML = depResults(tid, q);
   }
 
   function depResults(taskId, q) {
@@ -8232,10 +8581,12 @@
 
       /* --- เวลา --- */
       case 'timer-start':
+        if (el.closest('#modal')) closeModal();      // จากเมนู ⋯ ของงาน
         S.startTimer(id);
         toast(L('เริ่มจับเวลาแล้ว'));
         return true;
       case 'timer-stop': {
+        if (el.closest('#modal')) closeModal();
         var te = S.stopTimer();
         if (te) toast(L('บันทึกเวลา {v} แล้ว', { v: S.fmtMinutes(te.minutes) }), L('ย้อนกลับ'), 'undo');
         return true;
@@ -9564,8 +9915,8 @@
       'dw-field-multi', 'dw-clear-dates'
     ]);
     put('comment', [
-      'send-comment', 'toggle-follow', 'do-follow', 'remove-follower',
-      'pick-follower', 'toggle-like', 'react', 'react-menu', 'pick-tag',
+      'send-comment', 'toggle-follow',
+      'toggle-like', 'react', 'react-menu', 'pick-tag',
       'pick-file', 'att-file', 'sub-dates', 'sub-assign', 'set-sub-assignee',
       'sub-start', 'sub-due', 'sub-clear-dates',
       /* ความเห็นแบบเธรด — แก้และลบได้เฉพาะของตัวเอง ตรวจซ้ำที่ store อีกชั้น */
@@ -9691,6 +10042,11 @@
     /* ลบงาน — เดิมเป็น write (ตรวจแค่บทบาทองค์กร) คนที่แสดงความเห็นได้ในโปรเจกต์ปิดจึงลบงานจากเมนูงานได้จริง
      * ต้องแก้งานชิ้นนั้นได้ (data-id = รหัสงาน) store ตรวจซ้ำอีกชั้น */
     put('write:task', ['delete-task']);
+    /* หัวแผงแบบ Asana — ผู้ร่วมงาน (= ผู้ติดตาม) อยู่ระดับแสดงความเห็นได้ (เหมือนปุ่มผู้ติดตามเดิมในเนื้อแผง)
+     * แนบไฟล์ในความเห็นก็อยู่ระดับแสดงความเห็นได้ (แบบ Asana) ต่างจากปุ่ม "+ เพิ่ม" ในส่วนไฟล์แนบที่ต้องแก้งานได้
+     * store ตรวจซ้ำใน addComment/addCommentWithFiles */
+    put('comment', ['collab-add', 'collab-do-add', 'collab-remove', 'collab-follow', 'cf-pick', 'cf-remove']);
+    put('write:task', ['est-open']);       // เวลาประมาณจากเมนู ⋯ (เดิม tt-est ในส่วนเวลา)
     return map;
   })();
 
@@ -9841,14 +10197,15 @@
     }
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
 
-    if (!el || ['pick-assignee', 'pick-priority', 'pick-follower',
+    if (!el || ['pick-assignee', 'pick-priority',
          'add-field-picker', 'field-menu', 'opt-color', 'edit-cell', 'dp-open',
          'project-menu', 'status-menu', 'g-zoom-menu', 'g-views-menu', 'pf-menu', 'pf-status',
          'view-menu', 'toggle-view', 'tab-add', 'add-menu', 'react-menu', 'g-filter', 'g-sort', 'g-group',
          'add-tag', 'tag-search', 'sub-dates', 'sub-assign',
          'sub-start', 'sub-due', 'comment-menu', 'dw-field-multi',
          'mt-filter', 'mt-sort', 'mt-group', 'inbox-filter', 'inbox-sort', 'dnd-menu', 'notif-snooze',
-         'sec-menu', 'foot-menu', 'tab-menu', 'col-menu', 'bulk-more', 'bulk-section', 'cell-status'].indexOf(el.dataset.act) < 0) {
+         'sec-menu', 'foot-menu', 'tab-menu', 'col-menu', 'bulk-more', 'bulk-section', 'cell-status',
+         'collab-open', 'collab-add', 'task-share'].indexOf(el.dataset.act) < 0) {
       if (!e.target.closest || !e.target.closest('.pop')) closePops();
     }
 
@@ -11419,35 +11776,73 @@
       case 'approval-resubmit':
         if (S.resubmitApproval(id)) toast(L('ส่งขออนุมัติอีกครั้งแล้ว'), L('ย้อนกลับ'), 'undo');
         break;
-      case 'pick-follower': {
-        if (popIsOpenFor(el)) { closePops(); break; }
-        var fh = peopleFilterHtml();
-        S.orgPeople().forEach(function (u) {
-          fh += '<button data-act="do-follow" data-id="' + R.esc(id) + '" data-user="' +
-            R.esc(u.id) + '">' + R.avatar(u) + ' ' + R.esc(u.name) + '</button>';
-        });
-        openPop(el, fh);
+      /* ส่วน "ผู้ติดตาม" ในเนื้อแผง (pick-follower / do-follow / remove-follower) เอาออกแล้ว (ธ.ค. 2026)
+       * เพิ่ม/เอาออกผ่านหน้าต่างผู้ร่วมงานบนหัวแผง (collab-*) ซึ่งถามก่อนให้คนนอกโปรเจกต์ส่วนตัวเห็นงานเหมือนเดิม */
+      case 'toggle-follow':
+        if (el.closest('#modal')) closeModal();        // จากเมนู ⋯ — ป้ายในเมนูจะได้ไม่ค้างค่าเดิม
+        S.toggleFollower(id, S.db.currentUserId);
+        toast(S.task(id) && S.task(id).followers.indexOf(S.db.currentUserId) >= 0
+          ? L('ติดตามงานนี้แล้ว') : L('เลิกติดตามงานนี้แล้ว'));
         break;
-      }
-      case 'do-follow': {
+
+      /* --- หัวแผงแบบ Asana: ผู้ร่วมงาน แชร์ คัดลอกลิงก์ --- */
+      case 'collab-open':
+        /* กดรูปซ้ำ = ปิด (หน้าต่างยึดกับกลุ่มรูป ไม่ใช่ตัวปุ่ม จึงเช็กจากหน้าต่างที่เปิดอยู่) */
+        if (el.closest('.dw-head') && document.querySelector('.pop.collab-pop:not(.share-pop)')) { closePops(); break; }
+        openCollabPop(id, false);
+        break;
+      case 'collab-add': openCollabPop(id, true); break;
+      case 'collab-do-add': {
+        var caU = el.dataset.user, caId = id, caT = S.task(id);
         closePops();
-        var dfT = S.task(id), dfU = el.dataset.user, dfId = id;
-        /* Sprint 1B — เพิ่มผู้ติดตาม = ให้เห็นงาน ถามก่อนถ้าเป็นคนนอกโปรเจกต์ (เอาออกไม่ต้องถาม) */
-        if (dfT && dfT.followers.indexOf(dfU) < 0) {
-          confirmReveal(dfId, [dfU], function () { S.toggleFollower(dfId, dfU); });
-        } else S.toggleFollower(id, dfU);
+        if (!caT || caT.followers.indexOf(caU) >= 0) { openCollabPop(caId, true); break; }
+        /* เพิ่มผู้ร่วมงาน = ให้เห็นงาน ถามก่อนถ้าเป็นคนนอกโปรเจกต์ส่วนตัว (ทางเดียวกับผู้ติดตาม) */
+        confirmReveal(caId, [caU], function () {
+          S.toggleFollower(caId, caU);
+          openCollabPop(caId, true);
+        });
         break;
       }
-      case 'remove-follower': S.toggleFollower(id, el.dataset.user); break;
-      case 'toggle-follow': S.toggleFollower(id, S.db.currentUserId); break;
-      case 'toggle-like': S.toggleLike(id); break;
+      case 'collab-remove':
+        S.toggleFollower(id, el.dataset.uid);
+        openCollabPop(id, false);
+        break;
+      case 'collab-follow':
+        S.toggleFollower(id, S.db.currentUserId);
+        openCollabPop(id, false);
+        break;
+      case 'task-share': {
+        if (popIsOpenFor(el)) { closePops(); break; }
+        var shAt = el;
+        if (el.closest('#modal')) {                    // จากเมนู ⋯ (จอมือถือ) — ยึดกับรูปผู้ร่วมงานบนหัวแผงแทน
+          closeModal();
+          shAt = $drawer.querySelector('.dw-collab') || $drawer.querySelector('.dw-head');
+          if (!shAt) break;
+        }
+        var shPop = openPop(shAt, R.sharePop(id));
+        if (shPop) {
+          shPop.classList.add('collab-pop', 'share-pop');
+          shPop.setAttribute('role', 'dialog');
+          shPop.setAttribute('aria-label', L('แชร์งานนี้'));
+          keepInView(shPop, shAt.getBoundingClientRect());      // กว้างขึ้นหลังใส่คลาส — ดันกลับเข้าจออีกรอบ
+        }
+        break;
+      }
+      case 'copy-task-link':
+        closePops();
+        copyText(global.location.href.split('#')[0] + '#/task/' + id, L('คัดลอกลิงก์แล้ว'));
+        break;
+      case 'toggle-like':
+        if (el.closest('#modal')) closeModal();        // จากเมนู ⋯
+        S.toggleLike(id);
+        break;
 
       /* --- dependencies --- */
       case 'add-dependency': openModal(dependencyModal(id)); break;
       case 'do-add-dependency':
         if (S.addDependency(id, el.dataset.blocker)) {
-          closeModal();
-          toast(L('เพิ่มลำดับก่อนหลังแล้ว'));
+          refreshDepModal(id);           // อยู่หน้าต่างเดิม เห็นรายการใหม่ทันที เพิ่มต่อได้
+          toast(L('เพิ่มลำดับก่อนหลังแล้ว'), L('ย้อนกลับ'), 'undo');
         } else {
           toast(L('เพิ่มไม่ได้ — จะทำให้เกิดการรอวนกัน'));
         }
@@ -11455,8 +11850,24 @@
       case 'remove-dependency':
         closePops(); R.depSel = null;
         S.removeDependency(id, el.dataset.blocker);
+        refreshDepModal();
         toast(L('ลบลำดับแล้ว'), L('ย้อนกลับ'), 'undo');
         break;
+      case 'dep-open-task':
+        closeModal();
+        openTask(id);
+        break;
+      case 'dep-open': openModal(dependencyModal(id)); break;
+      case 'est-open': {
+        var esT = S.task(id), esId = id;
+        if (!esT) break;
+        askText(L('เวลาประมาณ'), S.fmtMinutes(esT.estimate) || '', function (v) {
+          var m = v ? S.parseDuration(v) : null;
+          if (v && m == null) { toast(L('ใส่ระยะเวลาให้ถูกต้อง เช่น 1h 30m')); return; }
+          if (S.setEstimate(esId, m)) toast(m ? L('ตั้งเวลาประมาณ {v} แล้ว', { v: S.fmtMinutes(m) }) : L('ล้างเวลาประมาณแล้ว'), L('ย้อนกลับ'), 'undo');
+        }, { placeholder: L('เช่น 2h 30m'), note: L('เว้นว่างแล้วกดตกลงเพื่อล้างเวลาประมาณ') });
+        break;
+      }
 
       /* --- attachments --- */
       case 'add-attachment': openModal(attachmentModal(id)); break;
@@ -11663,6 +12074,14 @@
       case 'send-comment': {
         var box = document.getElementById('commentInput');
         if (box) submitComposer(box);
+        break;
+      }
+      case 'cf-pick': cfPick(el.dataset.key, id); break;
+      case 'cf-remove': {
+        var cfl = cfList(el.dataset.key);
+        cfl.splice(+el.dataset.i, 1);
+        if (!cfl.length) delete cfPending[draftId(el.dataset.key)];
+        renderDrawer();
         break;
       }
       case 'send-reply': {
@@ -14870,6 +15289,7 @@
       }
       case 'edit-dep-type':
         S.setDependencyType(id, el.dataset.blocker, el.value);
+        refreshDepModal();          // ป้ายชนิด (FS/SS…) ข้างตัวเลือกในหน้าต่างลำดับก่อนหลัง
         break;
       case 'edit-field': {
         var val = el.value;
@@ -15364,8 +15784,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       } else if (k === 'f' && !e.shiftKey) {
         withDrawer(function (id) {
           if (!S.can('comment', id)) { denyToast(); return; }
-          var pf = $drawer.querySelector('[data-act="pick-follower"]');
-          if (pf) pf.click();
+          openCollabPop(id, true);          // ผู้ร่วมงานบนหัวแผง (ส่วนผู้ติดตามในเนื้อแผงเอาออกแล้ว)
         });
       } else if ((k === 'j' || k === 'l') && ft) {
         if (!S.can('comment', ft)) { denyToast(); return; }

@@ -4877,16 +4877,6 @@
 
   /* แถวอีโมจิใต้ความเห็น — โชว์เฉพาะอันที่มีคนกดแล้ว บวกปุ่มเพิ่ม
    * ถ้าโชว์ครบทุกอีโมจิตลอดเวลา ทุกความเห็นจะมีแถบไอคอนหกอันห้อยอยู่จนรก */
-  /** ช่วงวันของงานแบบสั้น ใช้ต่อท้ายชื่องานในลำดับก่อนหลัง
-   * ถ้าไม่บอกวัน คนต้องกดเข้าไปดูทีละงานว่าที่รออยู่จะเสร็จเมื่อไหร่ */
-  function depWhen(t) {
-    if (!t.startOn && !t.dueOn) return '';
-    var a = t.startOn, b = t.dueOn;
-    var txt = (a && b) ? (a === b ? fmtDate(b) : fmtDate(a) + ' – ' + fmtDate(b))
-                       : fmtDate(b || a);
-    return '<span class="dep-when' + dueClass(t.dueOn, t.completed) + '">' + esc(txt) + '</span>';
-  }
-
   /** @param ro ดูอย่างเดียว — เห็นอีโมจิที่คนอื่นกดไว้ แต่กดเพิ่ม/กดซ้ำไม่ได้ (react อยู่ระดับแสดงความเห็นได้) */
   function reactionRow(s, ro) {
     var rx = s.reactions || {};
@@ -4914,12 +4904,74 @@
 
   /** ช่องพิมพ์ความเห็น/คำตอบ/แก้ความเห็น — ตัวแก้ไขแบบเห็นภาพพร้อมแถบเครื่องมือย่อ
    *  key บอกว่าเป็นช่องไหน (c: งาน, r: เธรด, e: แก้ความเห็น) ใช้ทั้งเก็บร่างและคืนโฟกัส */
-  function composerHtml(key, taskId, placeholder, md, domId) {
-    return '<div class="rte-wrap rte-mini">' + global.RichText.toolbar(true) +
+  function composerHtml(key, taskId, placeholder, md, domId, files, uploading) {
+    var withFiles = Array.isArray(files);
+    uploading = uploading || [];
+    return '<div class="rte-wrap rte-mini' + (withFiles ? ' cf-wrap' + (files.length || uploading.length ? ' cf-has' : '') : '') + '">' +
+      global.RichText.toolbar(true) +
       '<div class="rte rte-compose" contenteditable="true" spellcheck="true"' +
       (domId ? ' id="' + esc(domId) + '"' : '') + ' data-key="' + esc(key) +
       '" data-id="' + esc(taskId) + '" data-placeholder="' + esc(placeholder) + '">' +
-      global.RichText.toHtml(md || '', { editable: true }) + '</div></div>';
+      global.RichText.toHtml(md || '', { editable: true }) + '</div>' +
+      (withFiles ? cfComposerExtra(key, taskId, files, uploading) : '') + '</div>';
+  }
+
+  /* ---------- แนบไฟล์ในช่องความเห็นแบบ Asana ----------
+   * ใต้ช่องพิมพ์: ไฟล์ที่รอส่ง (ชื่อ ขนาด ×) + แถบ 📎 แนบไฟล์ · @ กล่าวถึง (โผล่ตอนโฟกัสหรือมีไฟล์รอ)
+   * ไฟล์รอส่งอยู่ในหน่วยความจำของหน้าจอ (main.js cfPending) ต่อช่องพิมพ์ ไม่ลงข้อมูลจนกว่าจะกดส่ง
+   * ปุ่ม @ ใช้ data-rte="mention" ตัวเดียวกับแถบเครื่องมือ (richtext.js ใส่ @ แล้วเปิดรายชื่อให้) */
+  function cfComposerExtra(key, taskId, files, uploading) {
+    var h = '';
+    uploading = uploading || [];
+    if (files.length || uploading.length) {
+      /* ไฟล์ที่ยังอัป/อ่านไม่เสร็จ — ชิปจาง ๆ มีวงหมุน ไม่มีปุ่ม × (เสร็จแล้วกลายเป็นชิปปกติ) */
+      h += '<div class="cf-files">' + uploading.map(function (u) {
+        return '<span class="cf-chip cf-up" role="status" aria-live="polite"><span class="cf-spin" aria-hidden="true"></span>' +
+          '<span class="cf-nm" title="' + esc(u.name) + '">' + esc(L('กำลังอัป… {f}', { f: u.name })) + '</span>' +
+          (u.size ? '<span class="cf-sz">' + esc(fmtBytes(u.size)) + '</span>' : '') + '</span>';
+      }).join('') + files.map(function (f, i) {
+        var img = /^image\//.test(f.mime || '') && /^data:image\//.test(f.url || '');
+        return '<span class="cf-chip">' + (img ? '<img src="' + esc(f.url) + '" alt="">' : I('paperclip', 13)) +
+          '<span class="cf-nm" title="' + esc(f.name) + '">' + esc(f.name) + '</span>' +
+          (f.size ? '<span class="cf-sz">' + esc(fmtBytes(f.size)) + '</span>' : '') +
+          '<button type="button" class="cf-x" data-act="cf-remove" data-key="' + esc(key) + '" data-i="' + i + '" data-id="' + esc(taskId) +
+          '" title="' + esc(L('เอาไฟล์นี้ออก')) + '" aria-label="' + esc(L('เอา {f} ออก', { f: f.name })) + '">' + I('close', 11) + '</button></span>';
+      }).join('') + '</div>';
+    }
+    h += '<div class="cf-bar">' +
+      '<button type="button" class="cf-b" data-act="cf-pick" data-key="' + esc(key) + '" data-id="' + esc(taskId) + '" title="' +
+      esc(L('แนบไฟล์ (ไม่เกิน {n} MB ต่อไฟล์) — ลากไฟล์มาวางหรือวางรูปจากคลิปบอร์ดก็ได้', { n: 2 })) + '">' +
+      I('paperclip', 14) + '<span>' + L('แนบไฟล์') + '</span></button>' +
+      '<button type="button" class="cf-b" data-rte="mention" tabindex="-1" title="' + esc(L('กล่าวถึงคน งาน หรือโปรเจกต์')) + '">' +
+      '<span class="cf-at" aria-hidden="true">@</span><span>' + L('กล่าวถึง') + '</span></button></div>';
+    return h;
+  }
+
+  /** ไฟล์ที่แนบมากับความเห็น — รูปเป็นภาพย่อ (กดเปิดตัวตรวจรูป) ไฟล์อื่นเป็นชิป 📎 ชื่อ ขนาด ดาวน์โหลด
+   *  รหัสที่หาไฟล์ไม่เจอ (ถูกเอาออกจากงานแล้ว) ข้ามไปเงียบ ๆ */
+  function cmtFilesHtml(t, s) {
+    if (!s.attIds || !s.attIds.length) return '';
+    var by = {};
+    (t.attachments || []).forEach(function (a) { by[a.id] = a; });
+    var list = s.attIds.map(function (x) { return by[x]; }).filter(Boolean);
+    /* ความเห็นที่มีแต่ไฟล์ และไฟล์ถูกเอาออกจากงานไปหมดแล้ว — บอกไว้ ไม่ปล่อยเป็นกล่องว่าง */
+    if (!list.length) return s.text ? '' : '<div class="txt cmt-gone">' + L('ไฟล์ถูกเอาออกแล้ว') + '</div>';
+    var imgs = '', other = '';
+    list.forEach(function (a) {
+      if (S.isImageAtt(a) && a.url) {
+        imgs += '<button type="button" class="cmt-img" data-act="proof-open" data-id="' + esc(t.id) + '" data-att="' + esc(a.id) +
+          '" title="' + esc(a.name) + '" aria-label="' + esc(L('เปิดรูป {f}', { f: a.name })) + '"><img src="' + esc(S.attImgSrc(a)) +
+          '" alt="' + esc(a.name) + '" loading="lazy" draggable="false"></button>';
+        return;
+      }
+      var inline = /^data:/.test(a.url || '');
+      other += '<span class="cmt-file">' + I('paperclip', 13) +
+        (a.url ? '<a href="' + href(a.url) + '"' + (inline ? ' download="' + esc(a.name) + '"' : ' target="_blank" rel="noopener noreferrer"') +
+          ' title="' + esc(a.name) + '">' + esc(a.name) + '</a>' : '<span>' + esc(a.name) + '</span>') +
+        (a.size ? '<span class="att-size">' + esc(fmtBytes(a.size)) + '</span>' : '') + '</span>';
+    });
+    return '<div class="cmt-files">' + (imgs ? '<div class="cmt-imgs">' + imgs + '</div>' : '') +
+      (other ? '<div class="cmt-others">' + other + '</div>' : '') + '</div>';
   }
 
   /** แถวเวลา/ทำซ้ำที่อยู่ในตัวเลือกวันที่ (เดิมเป็นแถวในแผงงาน) */
@@ -4986,13 +5038,7 @@
     var homes = S.projectsOfTask(t.id);
     var subs = S.subtasks(t.id);
     var stories = S.storiesOfTask(t.id);
-    var blockedBy = t.dependsOn.map(function (d) {
-      var bt = S.task(d.id);
-      return bt ? { task: bt, type: d.type || "FS" } : null;
-    }).filter(function (x) { return x; });
-    var blocks = S.blocking(t.id);
     var liked = t.likes.indexOf(S.db.currentUserId) >= 0;
-    var following = t.followers.indexOf(S.db.currentUserId) >= 0;
     /* ด่านเดียวกับที่ทำให้ชื่องานอ่านอย่างเดียว (ท้ายฟังก์ชัน) — ใช้ตัดสินว่าปุ่มเพิ่ม/เอาออกตัวไหนควรโผล่
      * canW = แก้งานนี้ได้ · canC = แสดงความเห็นได้ (ผู้ติดตาม ถูกใจ ลงเวลา อยู่ระดับนี้ตาม NEEDS)
      * เดิมคนที่แสดงความเห็นได้/ดูอย่างเดียวเห็นปุ่ม + แท็ก + โปรเจกต์ + ลำดับก่อนหลัง ครบ กดแล้วโดนปฏิเสธ */
@@ -5011,28 +5057,62 @@
       return '<button class="btn btn-sm btn-ghost dw-ic' + (cls || '') + '" data-act="' + act + '"' + (extra || '') +
         ' title="' + esc(label) + '" aria-label="' + esc(label) + '">' + icon + '</button>';
     };
+    /* หัวแผงแบบ Asana (ธ.ค. 2026) ซ้ายไปขวา:
+     *   ✓ ทำเครื่องหมายว่าเสร็จ | รูปผู้ร่วมงาน (สูงสุด 3 + "+N") ⊕ | แชร์ ‖ 👍 ถูกใจ · 🔗 คัดลอกลิงก์ · ⤢ ขยาย · ⋯ · →| ปิดแผง
+     * เลื่อนเนื้อหาลงจนชื่องานพ้นจอ: ปุ่มทำเสร็จหดเป็นวงกลม ✓ + ชื่องาน (ตัดด้วย …) จะได้รู้เสมอว่าเปิดงานไหนอยู่
+     * (main.js dwWatchTitle สลับคลาส .scrolled — ทั้งสองแบบสูงเท่ากัน หัวแผงไม่กระตุก)
+     * ผู้ร่วมงาน = ผู้ติดตามของงาน (ข้อมูลเดิม t.followers) กดรูปเปิดรายชื่อ (collab-open) ⊕ เปิดแล้วโฟกัสช่องค้นหา
+     * "ติดตาม/เลิกติดตาม" ย้ายไปเป็นสวิตช์ในหน้าต่างผู้ร่วมงาน และยังอยู่ในเมนู ⋯ */
+    var doneAttrs = (canW ? ' data-act="toggle" data-id="' + esc(t.id) + '"' : ' disabled') +
+      ' aria-pressed="' + !!t.completed + '" title="' + esc(t.type === 'approval' && !t.completed
+        ? L('ปิดงานนี้ด้วยการอนุมัติหรือปฏิเสธของผู้อนุมัติ') : doneTxt) + '"';
+    var fol = t.followers.map(S.user).filter(Boolean);
+    var avs = '';
+    fol.slice(0, 3).forEach(function (fu) { avs += avatar(fu, 'sm'); });
+    if (fol.length > 3) avs += '<span class="dw-av-more">+' + (fol.length - 3) + '</span>';
+    var likeNames = t.likes.map(function (x) { var lu = S.user(x); return lu ? lu.name : ''; }).filter(Boolean);
+    var likeTip = likeNames.length ? L('ถูกใจโดย {names}', { names: likeNames.join(', ') }) : L('ถูกใจ');
     h += '<div class="dw-head">' +
       '<button class="dw-back" data-act="close-drawer" aria-label="' + esc(L('กลับ')) + '">' + I('chevronRight', 16) +
       '<span>' + L('กลับ') + '</span></button>' +
       /* แก้ไม่ได้ = ปุ่มกดไม่ได้ (บอกสถานะอย่างเดียว) */
-      '<button class="dw-done-btn' + (t.completed ? ' on' : '') + '"' +
-      (canW ? ' data-act="toggle" data-id="' + esc(t.id) + '"' : ' disabled') +
-      ' aria-pressed="' + !!t.completed + '" title="' + esc(t.type === 'approval' && !t.completed
-        ? L('ปิดงานนี้ด้วยการอนุมัติหรือปฏิเสธของผู้อนุมัติ') : doneTxt) + '">' + '<span class="dw-done-ic" aria-hidden="true">' + ICON.check + '</span>' +
+      '<button class="dw-done-btn' + (t.completed ? ' on' : '') + '"' + doneAttrs + '>' +
+      '<span class="dw-done-ic" aria-hidden="true">' + ICON.check + '</span>' +
       '<span class="dw-done-full">' + doneTxt + '</span><span class="dw-done-short">' + doneShort + '</span></button>' +
-      '<div style="flex:1"></div>' +
-      '<button class="btn btn-sm btn-ghost dw-ic dw-like" data-act="toggle-like" data-id="' + esc(t.id) +
-      '" title="' + L('ถูกใจ') + '" aria-label="' + esc(L('ถูกใจ')) + '" aria-pressed="' + liked + '" style="' +
-      (liked ? 'color:var(--danger)' : '') + '"' + (canC ? '' : ' disabled') + '>' + I('heart') + ' ' +
-      (t.likes.length || '') + '</button>' +
-      (canC ? '<button class="btn btn-sm btn-ghost dw-ic" data-act="toggle-follow" data-id="' + esc(t.id) +
-      '" title="' + (following ? L('เลิกติดตาม') : L('ติดตาม')) + '" aria-label="' + esc(following ? L('เลิกติดตาม') : L('ติดตาม')) +
-      '" aria-pressed="' + following + '">' + I('bell') + '</button>' : '') +
+      '<div class="dw-mini">' +
+      '<button class="dw-mini-done' + (t.completed ? ' on' : '') + '"' + doneAttrs + ' aria-label="' + esc(doneTxt) + '">' +
+      '<span class="dw-done-ic" aria-hidden="true">' + ICON.check + '</span></button>' +
+      '<span class="dw-mini-name' + (t.completed ? ' done' : '') + '" title="' + esc(t.name) + '">' + esc(t.name) + '</span></div>' +
+      '<div class="dw-head-gap"></div>' +
+      '<div class="dw-collab">' +
+      '<button class="dw-avs" data-act="collab-open" data-id="' + esc(t.id) + '" title="' +
+      esc(L('ผู้ร่วมงาน {n} คน', { n: fol.length })) + '" aria-label="' + esc(L('ผู้ร่วมงาน {n} คน', { n: fol.length })) +
+      '" aria-haspopup="dialog">' + (avs || '<span class="dw-av-none">' + I('users', 14) + '</span>') + '</button>' +
+      (canC ? '<button class="dw-av-add" data-act="collab-add" data-id="' + esc(t.id) + '" title="' +
+        esc(L('เพิ่มผู้ร่วมงาน')) + '" aria-label="' + esc(L('เพิ่มผู้ร่วมงาน')) + '">' + I('plus', 12) + '</button>' : '') +
+      '</div>' +
+      '<button class="btn btn-sm dw-share" data-act="task-share" data-id="' + esc(t.id) + '" aria-haspopup="dialog">' +
+      I('userPlus', 14) + '<span>' + L('แชร์') + '</span></button>' +
+      '<span class="dw-head-sep" aria-hidden="true"></span>' +
+      '<button class="btn btn-sm btn-ghost dw-ic dw-like' + (liked ? ' on' : '') + '" data-act="toggle-like" data-id="' + esc(t.id) +
+      '" title="' + esc(likeTip) + '" aria-label="' + esc(L('ถูกใจ')) + '" aria-pressed="' + liked + '"' +
+      (canC ? '' : ' disabled') + '>' + I('thumbsUp', 15) +
+      (t.likes.length ? '<span class="dw-like-n">' + t.likes.length + '</span>' : '') + '</button>' +
+      iconBtn('copy-task-link', I('link', 15), L('คัดลอกลิงก์งาน'), ' data-id="' + esc(t.id) + '"', ' dw-link-btn') +
       /* ขยายเต็มจอ สำหรับงานที่มีรายละเอียดยาวหรือคุยกันหลายสิบความเห็น
        * แผงข้างกว้างคงที่ อ่านสรุปประชุมที่มีหัวข้อย่อยสามชั้นแล้วตัดบรรทัดถี่มาก */
-      iconBtn('toggle-wide', I(wide ? 'shrink' : 'expand', 14), wide ? L('ย่อกลับ') : L('ขยายเต็มจอ'), '', ' dw-wide-btn') +
+      iconBtn('toggle-wide', I(wide ? 'shrink' : 'expand', 14), wide ? L('ย่อกลับ') : L('ขยาย'), '', ' dw-wide-btn') +
       iconBtn('task-menu', I('more'), L('เมนู'), ' data-id="' + esc(t.id) + '"') +
-      iconBtn('close-drawer', I('close', 13), L('ปิด'), '', ' dw-x') + '</div>';
+      iconBtn('close-drawer', I('panelClose', 15), L('ปิดแผง'), '', ' dw-x') + '</div>';
+
+    /* แถบเทาใต้หัวแผงแบบ "This task is visible to its collaborators" ของ Asana
+     * Orbit ไม่มีความเป็นส่วนตัวรายงาน มีแต่โปรเจกต์ส่วนตัว — โผล่เมื่อทุกโปรเจกต์ของงาน (งานย่อยดูงานหลัก) เป็นโปรเจกต์ส่วนตัว
+     * งานส่วนตัว (ไม่อยู่โปรเจกต์ไหน) มีป้ายบอกในช่องโปรเจกต์อยู่แล้ว ไม่ซ้ำตรงนี้ */
+    var rootHomes = S.projectsOfTask(S.rootOf(t).id);
+    if (rootHomes.length && rootHomes.every(function (x) { return x.project.visibility === 'private'; })) {
+      h += '<div class="dw-privstrip">' + I('lock', 13) + '<span>' +
+        L('งานนี้อยู่ในโปรเจกต์ส่วนตัว เห็นเฉพาะสมาชิกโปรเจกต์') + '</span></div>';
+    }
 
     h += '<div class="dw-body">';
 
@@ -5345,14 +5425,12 @@
 
     /* ปุ่มกางฟิลด์ที่ซ่อนไว้ นับให้ด้วยว่ามีกี่อัน
      * ถ้าไม่มีอะไรถูกซ่อนก็ไม่ต้องมีปุ่ม จะได้ไม่มีปุ่มที่กดแล้วไม่มีอะไรเปลี่ยน */
+    /* ส่วนผู้ติดตามไม่อยู่ในเนื้อแผงแล้ว (อยู่บนหัวแผง) จึงไม่นับเป็นช่องที่ซ่อน */
     var hiddenFields = hiddenTotal;
-    if (!more) {
-      if (t.followers.length <= 1) hiddenFields++;
-    }
     if (hiddenFields && !more) {
       h += '<button class="dw-morefields" data-act="dw-more-fields">' +
         I('chevronDown', 13) + L('แสดงทุกช่อง ({n})', { n: hiddenFields }) + '</button>';
-    } else if (more && (hiddenTotal || t.followers.length <= 1)) {
+    } else if (more && hiddenTotal) {
       h += '<button class="dw-morefields" data-act="dw-more-fields">' +
         I('chevronRight', 13) + L('ซ่อนช่องที่ว่าง') + '</button>';
     }
@@ -5460,45 +5538,8 @@
         '<span>' + L('เพิ่มงานย่อย') + '</span></button>';
     }
 
-    // ลำดับก่อนหลัง
-    h += '<div class="dw-sec-title">' + L('ลำดับก่อนหลัง') +
-      (canW ? '<button class="btn btn-sm btn-ghost" data-act="add-dependency" data-id="' + esc(t.id) +
-      '">+ ' + L('เพิ่ม') + '</button>' : '') + '</div>';
-    if (!blockedBy.length && !blocks.length) {
-      h += '<div style="font-size:13px;color:var(--fg-faint)">' + L('ยังไม่มีความสัมพันธ์กับงานอื่น') + '</div>';
-    }
-    blockedBy.forEach(function (x) {
-      var b = x.task;
-      h += '<div class="dep-row"><span class="dot" style="background:' +
-        (b.completed ? 'var(--ok)' : 'var(--danger)') + '"></span>' +
-        '<span class="dep-type" title="' + esc(depTypeHint(x.type)) + '">' + esc(x.type) + '</span>' +
-        '<span class="nm" data-act="open-task" data-id="' + esc(b.id) +
-        '" style="cursor:pointer">' + esc(b.name) + '</span>' + depWhen(b) +
-        '<select class="dep-sel" data-act="edit-dep-type" data-id="' + esc(t.id) +
-        '" data-blocker="' + esc(b.id) + '"' + (canW ? '' : ' disabled') + '>' +
-        S.DEP_TYPES.map(function (d) {
-          return '<option value="' + d.id + '"' + (d.id === x.type ? ' selected' : '') +
-            '>' + esc(L(d.label)) + '</option>';
-        }).join('') + '</select>' +
-        (canW ? '<button class="btn btn-sm btn-ghost" data-act="remove-dependency" data-id="' + esc(t.id) +
-        '" data-blocker="' + esc(b.id) + '" title="' + L('เอาลำดับก่อนหลังนี้ออก') +
-        '">' + I('close', 13) + '</button>' : '') + '</div>';
-    });
-    blocks.forEach(function (b) {
-      var bdType = ((b.dependsOn || []).filter(function (x) { return x.id === t.id; })[0] || {}).type;
-      h += '<div class="dep-row"><span class="dot" style="background:var(--fg-faint)"></span>' +
-        '<span style="font-size:12px;color:var(--fg-faint)">' + L('งานที่รองานนี้') + '</span>' +
-        (bdType ? '<span class="dep-type" title="' + esc(depTypeHint(bdType)) + '">' + esc(bdType) + '</span>' : '') +
-        '<span class="nm" data-act="open-task" data-id="' + esc(b.id) +
-        '" style="cursor:pointer">' + esc(b.name) + '</span>' + depWhen(b) +
-        (bdType ? '<select class="dep-sel" data-act="edit-dep-type" data-id="' + esc(b.id) +
-        '" data-blocker="' + esc(t.id) + '"' + (S.can('write', b.id) ? '' : ' disabled') + '>' +
-        S.DEP_TYPES.map(function (d) {
-          return '<option value="' + d.id + '"' + (d.id === bdType ? ' selected' : '') + '>' + esc(L(d.label)) + '</option>';
-        }).join('') + '</select>' : '') +
-        (S.can('write', b.id) ? '<button class="btn btn-sm btn-ghost" data-act="remove-dependency" data-id="' + esc(b.id) +
-        '" data-blocker="' + esc(t.id) + '" title="' + L('เอาลำดับก่อนหลังนี้ออก') + '">' + I('close', 13) + '</button>' : '') + '</div>';
-    });
+    /* ส่วน "ลำดับก่อนหลัง" เอาออกจากแผงงาน (เจ้าของสั่ง ธ.ค. 2026) — ยังจัดการได้ที่ Gantt/ไทม์ไลน์ (ปุ่ม + และลากเส้นเชื่อม)
+     * แถบ "รออยู่:" ด้านบนแผงยังบอกว่างานนี้รองานไหน */
 
     // ไฟล์แนบ
     h += '<div class="dw-sec-title">' + L('ไฟล์แนบ') +
@@ -5532,27 +5573,11 @@
         I('close', 13) + '</button>' : '') + '</div>';
     });
 
-    h += timeSection(t);              // 3c — เวลาประมาณ จับเวลา รายการเวลา
+    /* ส่วน "เวลา" เอาออกจากแผงงาน (เจ้าของสั่ง ธ.ค. 2026) — ยังโผล่เฉพาะตอนกำลังจับเวลางานนี้อยู่ เพื่อให้กดหยุดได้ */
+    var runT = S.runningTimer();
+    if (runT && runT.taskId === t.id) h += timeSection(t);
 
-    /* ผู้ติดตาม — ทุกงานมีคนสร้างเป็นผู้ติดตามอัตโนมัติอยู่แล้ว
-     * ถ้ามีแค่คนเดียวก็ยังไม่มีอะไรให้ดู โผล่เมื่อมีคนอื่นเข้ามาแล้วเท่านั้น */
-    if (more || t.followers.length > 1) {
-      /* ผู้ติดตามอยู่ระดับ "แสดงความเห็นได้" (NEEDS) คนที่แสดงความเห็นได้ยังเพิ่ม/เอาออกได้ ดูอย่างเดียวไม่ได้ */
-      h += '<div class="dw-sec-title">' + L('ผู้ติดตาม') +
-        (canC ? '<button class="btn btn-sm btn-ghost" data-act="pick-follower" data-id="' + esc(t.id) +
-        '">+ ' + L('เพิ่ม') + '</button>' : '') + '</div>';
-      h += '<div class="picker"><div class="fld-inline">';
-      t.followers.forEach(function (fid) {
-        var fu = S.user(fid);
-        if (!fu) return;
-        h += '<span class="chip">' + avatar(fu, 'sm') + esc(fu.name) +
-          (canC ? '<button data-act="remove-follower" data-id="' + esc(t.id) + '" data-user="' +
-          esc(fid) + '" title="' + L('เอาผู้ติดตามคนนี้ออก') + '">' +
-          I('close', 13) + '</button>' : '') + '</span>';
-      });
-      if (!t.followers.length) h += '<span style="font-size:13px;color:var(--fg-faint)">' + L('ยังไม่มี') + '</span>';
-      h += '</div></div>';
-    }
+    /* ส่วน "ผู้ติดตาม" เอาออกจากเนื้อแผง (ธ.ค. 2026 แบบ Asana) — ดู/เพิ่ม/เอาออกที่รูปผู้ร่วมงานบนหัวแผง (collabPop) · Tab+F เปิดหน้าต่างเดียวกัน */
 
 
     /* ---- ความเห็นและความเคลื่อนไหว ----
@@ -5618,6 +5643,10 @@
       pinned.forEach(function (s) {
         var pa = S.user(s.actorId);
         var snip = S.plainText(s.text).replace(/\s+/g, ' ');
+        if (!snip.trim() && s.attIds) {        // แนบไฟล์อย่างเดียว — โชว์ชื่อไฟล์แทนข้อความว่าง
+          snip = '📎 ' + t.attachments.filter(function (a) { return s.attIds.indexOf(a.id) >= 0; })
+            .map(function (a) { return a.name; }).join(', ');
+        }
         if (snip.length > 140) snip = snip.slice(0, 140) + '…';
         h += '<button class="pin-row" data-act="jump-story" data-story="' + esc(s.id) + '">' +
           avatar(pa, 'sm') + '<b>' + esc(pa ? pa.name : '?') + '</b><span class="pin-snip">' + esc(snip) +
@@ -5643,6 +5672,8 @@
     var meId = S.db.currentUserId;
     var canComment = S.can('comment', t.id);
     var draft = (opts && opts.draft) || function () { return ''; };
+    var pending = (opts && opts.pending) || function () { return []; };
+    var uploading = (opts && opts.uploading) || function () { return []; };   // ไฟล์ที่กำลังอัป (main.js cfUploading)      // ไฟล์รอส่งในช่องความเห็น (main.js cfPending)
     var openThreads = (opts && opts.openThreads) || {};
 
     function commentHtml(s, reply) {
@@ -5670,9 +5701,10 @@
             esc(s.id) + '">' + L('ยกเลิก') + '</button><button class="btn btn-sm btn-primary" ' +
             'data-act="comment-save" data-story="' + esc(s.id) + '" data-id="' + esc(t.id) + '">' +
             L('บันทึก') + '</button></div>';
-        } else {
+        } else if (s.text) {
           c += '<div class="txt">' + richText(s.text) + '</div>';
         }
+        c += cmtFilesHtml(t, s);
         c += '<div class="cmt-foot">' + reactionRow(s, !canComment) +
           (!reply && canComment ? '<button class="cmt-reply" data-act="comment-reply" data-story="' +
             esc(s.id) + '">' + L('ตอบกลับ') + '</button>' : '') + '</div>';
@@ -5700,7 +5732,7 @@
         if (canComment) {
           var rk = 'r:' + s.id;
           c += '<div class="reply-box">' + avatar(S.me(), 'sm') +
-            composerHtml(rk, t.id, L('ตอบกลับ… (Ctrl+Enter ส่ง)'), draft(rk)) +
+            composerHtml(rk, t.id, L('ตอบกลับ… (Ctrl+Enter ส่ง)'), draft(rk), null, pending(rk), uploading(rk)) +
             '<button class="btn btn-primary btn-sm" data-act="send-reply" data-story="' + esc(s.id) +
             '" data-id="' + esc(t.id) + '">' + L('ส่ง') + '</button></div>';
         }
@@ -5734,7 +5766,7 @@
     if (S.can('comment', t.id)) {
       h += '<div class="dw-foot"><div class="comment-box">' + avatar(S.me()) +
         composerHtml(ck, t.id, L('เขียนความเห็น… พิมพ์ @ชื่อ เพื่อแจ้งเพื่อน'),
-          draft(ck), 'commentInput') +
+          draft(ck), 'commentInput', pending(ck), uploading(ck)) +
         '<button class="btn btn-primary btn-sm" data-act="send-comment" data-id="' +
         esc(t.id) + '">' + L('ส่ง') + '</button></div></div>';
     } else {
@@ -5753,6 +5785,136 @@
          * งานย่อย) ไม่วาดตั้งแต่ต้นแล้วด้วย canW/canC ข้างบน */
         .replace(/(<button class="picker-btn" data-act="pick-(?:assignee|priority)")/g, '$1 disabled');
     }
+    return h;
+  }
+
+  /* ---------- หน้าต่างผู้ร่วมงาน (กดรูปบนหัวแผงงาน) แบบ Asana ----------
+   * ผู้ร่วมงาน = ผู้ติดตาม (t.followers) ใช้กติกาสิทธิ์เดิม: แสดงความเห็นได้ (canC) = เพิ่ม/เอาออก/ติดตามได้
+   * คนดูอย่างเดียวเห็นแค่รายชื่อ ไม่มีช่องค้นหา ไม่มี × ไม่มีสวิตช์
+   * ปุ่มทุกตัวในรายชื่อที่ค้นได้ใช้ data-user (ตัวกรอง .pop-filter ซ่อนปุ่มที่มี data-user)
+   * ปุ่ม × กับสวิตช์จึงใช้ data-uid แทน ไม่งั้นพิมพ์ค้นหาแล้วปุ่มเอาออกหายไปด้วย */
+  function collabRole(t, uid) {
+    if (t.assigneeId === uid) return L('ผู้รับผิดชอบ');
+    if (t.createdBy === uid) return L('ผู้สร้าง');
+    var men = false;
+    S.storiesOfTask(t.id).forEach(function (s) {
+      if (!men && s.type === 'comment' && !s.deleted && S.mentionedIn(s.text).indexOf(uid) >= 0) men = true;
+    });
+    return men ? L('ถูกพูดถึง') : '';
+  }
+  function collabPop(taskId) {
+    var t = S.task(taskId);
+    if (!t) return '';
+    var canC = S.can('comment', t.id), me = S.db.currentUserId;
+    var fol = t.followers.filter(function (x) { return !!S.user(x); });
+    var h = '<div class="collab-head"><b>' + L('ผู้ร่วมงาน') + '</b><span class="collab-n">' + fol.length + '</span>' +
+      '<button class="asg-x" data-act="asg-close" title="' + esc(L('ปิด')) + '" aria-label="' + esc(L('ปิด')) + '">' + I('close', 13) + '</button></div>';
+    if (canC) {
+      var cand = S.orgPeople().filter(function (u) { return u.active !== false && fol.indexOf(u.id) < 0; });
+      h += '<div class="collab-pick"><div class="asg-search"><input class="pop-filter collab-q" type="search" autocomplete="off" placeholder="' +
+        esc(L('เพิ่มผู้ร่วมงานด้วยชื่อหรืออีเมล')) + '" aria-label="' + esc(L('เพิ่มผู้ร่วมงานด้วยชื่อหรืออีเมล')) + '"></div>' +
+        '<div class="collab-cands">' + (cand.length ? cand.map(function (u) {
+          return '<button class="asg-opt" data-act="collab-do-add" data-id="' + esc(t.id) + '" data-user="' + esc(u.id) + '">' +
+            avatar(u) + '<span class="asg-tx"><b>' + esc(u.name) + '</b>' + (u.email ? '<em>' + esc(u.email) + '</em>' : '') + '</span></button>';
+        }).join('') : '<div class="collab-empty">' + L('ทุกคนเป็นผู้ร่วมงานแล้ว') + '</div>') + '</div></div>';
+    }
+    h += '<div class="collab-list">';
+    if (!fol.length) h += '<div class="collab-empty">' + L('ยังไม่มีผู้ร่วมงาน') + '</div>';
+    fol.forEach(function (fid) {
+      var fu = S.user(fid), role = collabRole(t, fid);
+      h += '<div class="collab-row">' + avatar(fu) + '<span class="asg-tx"><b>' + esc(fu.name) +
+        (fid === me ? ' <span class="collab-me">(' + L('คุณ') + ')</span>' : '') + '</b>' +
+        (role ? '<em>' + esc(role) + '</em>' : '') + '</span>' +
+        (canC ? '<button class="collab-x" data-act="collab-remove" data-id="' + esc(t.id) + '" data-uid="' + esc(fid) +
+          '" title="' + esc(L('เอา {name} ออกจากผู้ร่วมงาน', { name: fu.name })) + '" aria-label="' +
+          esc(L('เอา {name} ออกจากผู้ร่วมงาน', { name: fu.name })) + '">' + I('close', 12) + '</button>' : '') + '</div>';
+    });
+    h += '</div>';
+    if (canC) {
+      var on = t.followers.indexOf(me) >= 0;
+      h += '<div class="pop-sep"></div><button class="collab-follow" data-act="collab-follow" data-id="' + esc(t.id) +
+        '" role="switch" aria-checked="' + on + '"><span class="collab-sw' + (on ? ' on' : '') + '" aria-hidden="true"></span><span>' +
+        L('แจ้งเตือนฉันเมื่องานนี้มีความเคลื่อนไหว') + '</span></button>';
+    } else {
+      h += '<div class="collab-ro">' + I('eye', 12) + ' ' + L('คุณดูได้อย่างเดียว เพิ่มหรือเอาผู้ร่วมงานออกไม่ได้') + '</div>';
+    }
+    return h;
+  }
+
+  /* ---------- ลำดับก่อนหลังของงาน (หน้าต่างจากเมนู ⋯) ----------
+   * ส่วนนี้เคยอยู่ในเนื้อแผง เจ้าของให้เอาออก (ธ.ค. 2026) แต่งานที่ไม่อยู่โปรเจกต์ (ไม่มี Gantt) ต้องยังจัดการได้
+   * จึงย้ายรายการทั้งสองทาง (งานนี้รอ… / งานที่รองานนี้) มาไว้ในหน้าต่าง "ลำดับก่อนหลัง…" พร้อมชนิดการรอและ × เอาออก */
+  function depWhen(t) {
+    if (!t.startOn && !t.dueOn) return '';
+    var a = t.startOn, b = t.dueOn;
+    var txt = (a && b) ? (a === b ? fmtDate(b) : fmtDate(a) + ' – ' + fmtDate(b)) : fmtDate(b || a);
+    return '<span class="dep-when' + dueClass(t.dueOn, t.completed) + '">' + esc(txt) + '</span>';
+  }
+  function depTypeSel(taskId, blockerId, type, can) {
+    return '<select class="dep-sel" data-act="edit-dep-type" data-id="' + esc(taskId) + '" data-blocker="' + esc(blockerId) + '"' +
+      (can ? '' : ' disabled') + ' aria-label="' + esc(L('ชนิดการรอ')) + '">' + S.DEP_TYPES.map(function (d) {
+        return '<option value="' + d.id + '"' + (d.id === type ? ' selected' : '') + '>' + esc(L(d.label)) + '</option>';
+      }).join('') + '</select>';
+  }
+  function depListHtml(taskId) {
+    var t = S.task(taskId);
+    if (!t) return '';
+    var canW = S.can('write', t.id);
+    var blockedBy = (t.dependsOn || []).map(function (d) {
+      var bt = S.task(d.id);
+      return bt && S.canSeeTask(bt.id) ? { task: bt, type: d.type || 'FS' } : null;
+    }).filter(Boolean);
+    var blocks = S.blocking(t.id).filter(function (b) { return S.canSeeTask(b.id); });
+    var row = function (other, type, ownerId, blockerId, can) {
+      return '<div class="dep-row"><span class="dot" style="background:' + (other.completed ? 'var(--ok)' : 'var(--danger)') + '"></span>' +
+        '<span class="dep-type" title="' + esc(depTypeHint(type)) + '">' + esc(type) + '</span>' +
+        '<span class="nm" data-act="dep-open-task" data-id="' + esc(other.id) + '">' + esc(other.name) + '</span>' + depWhen(other) +
+        depTypeSel(ownerId, blockerId, type, can) +
+        (can ? '<button class="btn btn-sm btn-ghost" data-act="remove-dependency" data-id="' + esc(ownerId) + '" data-blocker="' + esc(blockerId) +
+          '" title="' + esc(L('เอาลำดับก่อนหลังนี้ออก')) + '" aria-label="' + esc(L('เอาลำดับก่อนหลังนี้ออก')) + '">' + I('close', 13) + '</button>' : '') + '</div>';
+    };
+    var h = '<div class="dep-h">' + L('งานนี้รอ') + '</div>';
+    h += blockedBy.length ? blockedBy.map(function (x) { return row(x.task, x.type, t.id, x.task.id, canW); }).join('')
+      : '<div class="dep-none">' + L('ไม่ได้รองานไหน') + '</div>';
+    h += '<div class="dep-h">' + L('งานที่รองานนี้') + '</div>';
+    h += blocks.length ? blocks.map(function (b) {
+      var ty = ((b.dependsOn || []).filter(function (x) { return x.id === t.id; })[0] || {}).type || 'FS';
+      return row(b, ty, b.id, t.id, S.can('write', b.id));
+    }).join('') : '<div class="dep-none">' + L('ยังไม่มีงานที่รองานนี้') + '</div>';
+    return h;
+  }
+
+  /* ---------- หน้าต่าง "แชร์" ของงาน ----------
+   * งานไม่มีสิทธิ์ของตัวเอง (สิทธิ์มาจากโปรเจกต์) จึงบอกว่าอยู่โปรเจกต์ไหน ใครเห็นบ้าง และให้คัดลอกลิงก์
+   * ผู้ดูแลโปรเจกต์ (canAddMembers) ได้ลิงก์ "แชร์โปรเจกต์…" ไปหน้าต่างแชร์ของโปรเจกต์เดิม */
+  function sharePop(taskId) {
+    var t = S.task(taskId);
+    if (!t) return '';
+    var root = S.rootOf(t);
+    var homes = S.projectsOfTask(root.id);
+    var nf = t.followers.filter(function (x) { return !!S.user(x); }).length;
+    var h = '<div class="collab-head"><b>' + L('แชร์งานนี้') + '</b>' +
+      '<button class="asg-x" data-act="asg-close" title="' + esc(L('ปิด')) + '" aria-label="' + esc(L('ปิด')) + '">' + I('close', 13) + '</button></div>';
+    h += '<button class="share-copy" data-act="copy-task-link" data-id="' + esc(t.id) + '">' + I('link', 15) +
+      '<span>' + L('คัดลอกลิงก์งาน') + '</span></button>';
+    h += '<div class="share-h">' + L('ใครเห็นงานนี้') + '</div>';
+    if (!homes.length) {
+      h += '<div class="share-row">' + I('lock', 14) + '<span class="asg-tx"><b>' +
+        (t.parentId ? L('ส่วนตัวตามงานหลัก') : L('งานส่วนตัว')) + '</b><em>' +
+        L('เห็นเฉพาะคนสร้าง ผู้รับผิดชอบ และผู้ติดตาม') + '</em></span></div>';
+    }
+    homes.forEach(function (x) {
+      var p = x.project, priv = p.visibility === 'private';
+      var nm = S.projectMembers(p.id).filter(function (m) { return !!S.user(m.userId); }).length;
+      h += '<div class="share-row"><span class="share-sw" style="background:' + esc(p.color) + '"></span><span class="asg-tx"><b>' +
+        esc(p.name) + '</b><em>' + (priv ? L('โปรเจกต์ส่วนตัว — เห็นเฉพาะสมาชิก {n} คน', { n: nm })
+          : L('ทุกคนในองค์กรเห็นได้')) + '</em></span>' +
+        (S.canAddMembers(p.id) ? '<button class="as-link" data-act="project-access" data-id="' + esc(p.id) + '">' +
+          L('แชร์โปรเจกต์…') + '</button>' : '') + '</div>';
+    });
+    h += '<div class="share-row">' + I('users', 14) + '<span class="asg-tx"><b>' + L('ผู้ร่วมงาน {n} คน', { n: nf }) + '</b><em>' +
+      L('ผู้ร่วมงานเห็นงานนี้และได้รับแจ้งเตือน') + '</em></span>' +
+      '<button class="as-link" data-act="collab-open" data-id="' + esc(t.id) + '">' + L('ดูรายชื่อ') + '</button></div>';
     return h;
   }
 
@@ -7025,7 +7187,7 @@
     MT_TABS: MT_TABS, INBOX_FLAGS: INBOX_FLAGS, calBoard: calBoard, calSpan: calSpan,
     filesList: filesList, privateChip: privateChip, newDot: newDot, fmtTime: fmtTime,
     projectCalendar: projectCalendar, globalCalendar: globalCalendar, colorFor: colorFor,
-    groupLabel: groupLabel, searchView: searchView, drawer: drawer,
+    groupLabel: groupLabel, searchView: searchView, drawer: drawer, collabPop: collabPop, sharePop: sharePop, depListHtml: depListHtml,
     searchHelp: searchHelp, tagView: tagView, noAccessView: noAccessView, calColor: calColor,
     taskRow: taskRow, taskCard: taskCard,
     /* 3b */

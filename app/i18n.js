@@ -9,6 +9,38 @@
   'use strict';
 
   var EN = {
+    // แผงงาน — ลากขอบเพื่อปรับความกว้าง
+    'ดับเบิลคลิกเพื่อกลับเป็นขนาดเดิม': 'Double-click to reset',
+    'แผงงานกลับเป็นความกว้างเดิมแล้ว': 'Task panel width reset',
+    // หัวแผงงานแบบ Asana — ผู้ร่วมงาน แชร์ คัดลอกลิงก์
+    'ถูกใจโดย {names}': 'Liked by {names}', 'ผู้ร่วมงาน {n} คน': '{n} collaborator(s)', 'เพิ่มผู้ร่วมงาน': 'Add collaborator',
+    'คัดลอกลิงก์งาน': 'Copy task link', 'ปิดแผง': 'Close pane',
+    'งานนี้อยู่ในโปรเจกต์ส่วนตัว เห็นเฉพาะสมาชิกโปรเจกต์': 'This task is in a private project — only project members can see it',
+    'ผู้สร้าง': 'Creator', 'ถูกพูดถึง': 'Mentioned', 'ผู้ร่วมงาน': 'Collaborators',
+    'เพิ่มผู้ร่วมงานด้วยชื่อหรืออีเมล': 'Add collaborators by name or email', 'ทุกคนเป็นผู้ร่วมงานแล้ว': 'Everyone is already a collaborator',
+    'ยังไม่มีผู้ร่วมงาน': 'No collaborators yet', 'คุณ': 'you', 'เอา {name} ออกจากผู้ร่วมงาน': 'Remove {name} from collaborators',
+    'แจ้งเตือนฉันเมื่องานนี้มีความเคลื่อนไหว': 'Notify me when this task changes',
+    'คุณดูได้อย่างเดียว เพิ่มหรือเอาผู้ร่วมงานออกไม่ได้': 'You can only view — you can’t add or remove collaborators',
+    'แชร์งานนี้': 'Share this task', 'ใครเห็นงานนี้': 'Who can see this task',
+    'โปรเจกต์ส่วนตัว — เห็นเฉพาะสมาชิก {n} คน': 'Private project — visible to its {n} member(s)',
+    'ทุกคนในองค์กรเห็นได้': 'Visible to everyone in the organization', 'แชร์โปรเจกต์…': 'Share project…',
+    'ผู้ร่วมงานเห็นงานนี้และได้รับแจ้งเตือน': 'Collaborators can see this task and get notified', 'ดูรายชื่อ': 'View list',
+    'ติดตามงานนี้': 'Follow this task', 'เลิกถูกใจ': 'Unlike',
+    // เมนู ⋯ ของงาน — ลำดับก่อนหลังและเวลา (ไม่อยู่ในเนื้อแผงแล้ว)
+    'ชนิดการรอ': 'Dependency type', 'งานนี้รอ': 'This task is waiting on', 'ไม่ได้รองานไหน': 'Not waiting on any task',
+    'ยังไม่มีงานที่รองานนี้': 'No tasks are waiting on this one', 'เพิ่มงานที่ต้องรอให้เสร็จก่อน': 'Add a task this one waits on',
+    'ลำดับก่อนหลัง…': 'Dependencies…', 'รอ {n}': 'waits on {n}', 'มีงานรอ {n}': '{n} waiting',
+    'บันทึกเวลา…': 'Log time…', 'ใช้ไป {v}': '{v} spent', 'เวลาประมาณ…': 'Estimate…',
+    'ตั้งเวลาประมาณ {v} แล้ว': 'Estimate set to {v}', 'ล้างเวลาประมาณแล้ว': 'Estimate cleared',
+    'เว้นว่างแล้วกดตกลงเพื่อล้างเวลาประมาณ': 'Leave empty and press OK to clear the estimate',
+    'ไฟล์ถูกเอาออกแล้ว': 'The file was removed', 'รอให้ไฟล์แนบเสร็จก่อน แล้วค่อยส่ง': 'Wait for the files to finish, then send',
+    'อัปโหลด “{f}” ไม่สำเร็จ': 'Couldn’t upload “{f}”', 'กำลังอัป… {f}': 'Uploading… {f}',
+    // แนบไฟล์ในความเห็น
+    'เอาไฟล์นี้ออก': 'Remove this file', 'เอา {f} ออก': 'Remove {f}',
+    'แนบไฟล์ (ไม่เกิน {n} MB ต่อไฟล์) — ลากไฟล์มาวางหรือวางรูปจากคลิปบอร์ดก็ได้': 'Attach files (up to {n} MB each) — you can also drop files or paste an image',
+    'กล่าวถึงคน งาน หรือโปรเจกต์': 'Mention a person, task or project', 'กล่าวถึง': 'Mention', 'เปิดรูป {f}': 'Open image {f}',
+    '“{f}” {mb} MB เกิน {n} MB ที่แนบได้': '“{f}” is {mb} MB — over the {n} MB limit',
+    'แนบได้ไม่เกิน {n} ไฟล์ต่อความเห็น': 'Up to {n} files per comment', 'แนบไฟล์ {f} ในงาน “{t}”': 'attached {f} to “{t}”',
     // จัดการองค์กร — การแจ้งเตือนเรื่องสิทธิ์
     'ข้ามรายการที่ว่างหรือเสีย {n} รายการ': 'skipping {n} empty or invalid item(s)',
     'การเปลี่ยนสิทธิ์': 'Permission changes', 'ข้อมูลตัวอย่าง': 'Sample data', 'ผู้ใช้ที่ไม่อยู่ในรายชื่อ': 'a user no longer in the list',
@@ -3117,7 +3149,7 @@
       'Paste an https link from YouTube, Google Docs/Sheets/Slides, Figma, Miro, Microsoft 365 or any other site — ordinary share links are converted to embed links',
     'ไม่ใส่ = ใช้ชื่อเว็บไซต์': 'Leave blank to use the site name',
     'ไทม์ชีตของฉัน': 'My timesheet', 'สัปดาห์นี้': 'This week', 'รวมทั้งหมด': 'Total', 'รายคน': 'By person', 'งานที่ใช้เวลามากสุด': 'Tasks with the most time',
-    'ยังไม่มีใครบันทึกเวลากับงานในโปรเจกต์นี้ — เปิดงานแล้วกดจับเวลาหรือเพิ่มเวลาได้เลย': 'Nobody has logged time on this project yet — open a task and start the timer or add time',
+    'ยังไม่มีใครบันทึกเวลากับงานในโปรเจกต์นี้ — เปิดงานแล้วกด ⋯ เลือก "เริ่มจับเวลา" หรือ "บันทึกเวลา…"': 'Nobody has logged time on this project yet — open a task, press ⋯ and choose "Start timer" or "Log time…"',
     // Autos+Import
     'นำเข้าจาก Asana': 'Import from Asana',
     'ใน Asana: เปิดโปรเจกต์ → ⋯ → Export/Print → CSV': 'In Asana: open the project → ⋯ → Export/Print → CSV',

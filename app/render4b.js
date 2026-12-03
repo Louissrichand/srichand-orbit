@@ -502,7 +502,7 @@
       '<div class="ptv-stat"><b>' + esc(S.fmtMinutes(sm.total)) + '</b><span>' + L('รวมทั้งหมด') + '</span></div>' +
       '<span class="grow"></span><button class="btn btn-sm" data-act="go" data-route="timesheets">' + I('clock', 13) + ' ' + L('ไทม์ชีตของฉัน') + '</button></div>';
     if (!sm.total) {
-      return h + '<div class="empty"><div class="big">⏱️</div>' + L('ยังไม่มีใครบันทึกเวลากับงานในโปรเจกต์นี้ — เปิดงานแล้วกดจับเวลาหรือเพิ่มเวลาได้เลย') + '</div></div>';
+      return h + '<div class="empty"><div class="big">⏱️</div>' + L('ยังไม่มีใครบันทึกเวลากับงานในโปรเจกต์นี้ — เปิดงานแล้วกด ⋯ เลือก "เริ่มจับเวลา" หรือ "บันทึกเวลา…"') + '</div></div>';
     }
     h += '<div class="ptv-cols"><section><h3>' + L('รายคน') + '</h3><table class="ptv-t"><thead><tr><th>' + L('ชื่อ') + '</th><th>' + L('สัปดาห์นี้') + '</th><th>' + L('รวมทั้งหมด') + '</th></tr></thead><tbody>';
     sm.users.forEach(function (u) {
