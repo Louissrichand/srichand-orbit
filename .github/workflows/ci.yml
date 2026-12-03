@@ -36,9 +36,35 @@ jobs:
       - name: ติดตั้งเครื่องมือตรวจ (ไม่กระทบแอป)
         run: npm install --no-audit --no-fund
       - name: ESLint
-        run: npx eslint app sw.js tests playwright.config.js eslint.config.js
+        run: npx eslint app sw.js tests mcp playwright.config.js eslint.config.js
       - name: เทสต์หน่วย
         run: node tests/run.js
+
+  mcp:
+    name: ส่วนขยาย Claude (MCP) — เทสต์ + สร้าง .mcpb
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: node --check ไฟล์ MCP
+        run: |
+          for f in mcp/*.js mcp/lib/*.js mcp/test/*.js; do
+            node --check "$f" || exit 1
+          done
+      - name: เทสต์ MCP (Graph ปลอม ไม่ต่อ Microsoft)
+        run: node mcp/test/run.js
+      - name: สร้างไฟล์ส่วนขยาย .mcpb
+        run: node mcp/build.js mcp/dist
+      # เก็บเป็น workflow artifact เท่านั้น (ไม่สร้าง release) — ดาวน์โหลดจากหน้า Actions ของรอบนั้น
+      - name: เก็บไฟล์ .mcpb
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbit-mcpb
+          path: mcp/dist/*.mcpb
+          retention-days: 30
 
   e2e:
     name: Smoke E2E (Playwright / chromium)
