@@ -113,8 +113,8 @@ t('อ่าน: get_task — ฟิลด์ งานย่อย ความ
     assert.ok(r.ok, JSON.stringify(r.data));
     assert.strictEqual(r.data.name, 'เตรียมหน้าร้าน Shopee');
     assert.strictEqual(r.data.subtasks.length, 1);
-    assert.strictEqual(r.data.comments.length, 1);
-    assert.strictEqual(r.data.comments[0].text, 'เริ่มทำภาพปกแล้ว');
+    assert.strictEqual(r.data.untrusted_text.comments.length, 1);
+    assert.strictEqual(r.data.untrusted_text.comments[0].text, 'เริ่มทำภาพปกแล้ว');
     assert.strictEqual(r.data.attachments[0].link, 'https://contoso.sharepoint.com/x/brief.pdf');
     assert.strictEqual(r.data.attachments[1].link, null, 'ไม่ส่งเนื้อไฟล์ที่ฝังในข้อมูล');
     assert.ok(r.raw.content[0].text.indexOf('base64') < 0);
