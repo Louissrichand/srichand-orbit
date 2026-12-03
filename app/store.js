@@ -6223,6 +6223,11 @@
         if (cs.parentId && !story(cs.parentId)) cs.parentId = null;
         db.stories.push(cs);
       }
+      /* ไฟล์ที่ถูกเอาออกพร้อมความเห็น (deleteComment) กลับมาที่งานด้วย — ที่ยังอยู่แล้วไม่ใส่ซ้ำ */
+      var ctk = task(it.data.taskId);
+      (it.data.atts || []).forEach(function (a) {
+        if (a && a.id && !ctk.attachments.some(function (x) { return x.id === a.id; })) ctk.attachments.push(a);
+      });
       dropIndex();
       log(it.data.taskId, 'กู้คืนความเห็นจากถังขยะ');
       out.taskId = it.data.taskId;
@@ -6820,8 +6825,19 @@
    * @param files [{ name, url (data URL หรือลิงก์), size, mime }] — แต่ละไฟล์กลายเป็นไฟล์แนบของงาน (เห็นในส่วนไฟล์แนบ/แท็บไฟล์ด้วย)
    * สิทธิ์: แสดงความเห็นในงานนี้ได้ก็พอ (ไม่ต้องแก้งานได้) — ตรวจที่นี่ก่อนแนบอะไรเลย ปฏิเสธแล้วไม่มีไฟล์ค้าง
    */
+  var CMT_FILES_MAX = 10;        // ไฟล์ต่อความเห็น (หน้าจอใช้ค่าเดียวกัน)
+  /** ไฟล์ที่รับได้ในความเห็น — กติกาเดียวกับ cleanFile: ไฟล์บนไดรฟ์ (driveItemId) เก็บแค่ข้อมูลอ้างอิง
+   *  ไฟล์ฝัง (data:) ไม่เกิน 2 MB (base64 ≈ ×1.37) — กันไฟล์ใหญ่หลุดเข้าไฟล์กลางของทีมจนเกินเพดานเอกสาร */
+  function cmtFileOk(f) {
+    if (!f || !f.name) return false;
+    if (f.driveItemId) return true;
+    var url = String(f.url || '');
+    return /^data:/.test(url) && url.length <= FILE_BYTES * 1.4;
+  }
   function addCommentWithFiles(taskId, text, parentId, files) {
-    var list = (Array.isArray(files) ? files : []).filter(function (f) { return f && f.name; }).slice(0, 20);
+    var given = (Array.isArray(files) ? files : []).filter(function (f) { return f && f.name; });
+    var list = given.filter(cmtFileOk).slice(0, CMT_FILES_MAX);
+    if (given.length && !list.length && !String(text || '').trim()) return null;      // ไฟล์ใช้ไม่ได้ทั้งหมด และไม่มีข้อความ
     if (!list.length) return addComment(taskId, text, parentId);
     var t = task(taskId);
     if (!t) return null;
@@ -6834,7 +6850,11 @@
         attQuiet++;
         try {
           ids = list.map(function (f) {
-            return addAttachment(taskId, String(f.name).slice(0, 200), f.url || '', { size: f.size || null, mime: f.mime || null });
+            /* ส่งข้อมูลไฟล์ทั้งก้อน — ไฟล์ที่อัปขึ้นไดรฟ์แล้ว (โหมดทีม) withRemote เก็บ driveId/driveItemId/webUrl ไว้ */
+            return addAttachment(taskId, String(f.name).slice(0, 200), f.url || f.webUrl || '', {
+              size: f.size || null, mime: f.mime || null,
+              driveId: f.driveId, driveItemId: f.driveItemId, webUrl: f.webUrl, url: f.url, linked: f.linked
+            });
           }).filter(Boolean);
         } finally { attQuiet--; }
         s = addComment(taskId, text, parentId, ids);
@@ -6886,8 +6906,22 @@
     var tparent = s.parentId ? story(s.parentId) : null;
     var dropsParent = !!(tparent && tparent.deleted && !repliesOf(s.id).length &&
       repliesOf(tparent.id).length === 1);
-    trashPush('comment', plainText(s.text).replace(/\s+/g, ' ').slice(0, 80), home ? home.projectId : null, {
-      taskId: s.taskId, story: clone(s), parent: dropsParent ? clone(tparent) : null
+    /* ไฟล์ที่แนบมากับความเห็นนี้และคนลบเป็นคนแนบเอง เอาออกพร้อมกัน (จุดย้อนกลับเดียว)
+     * ไม่งั้นคนที่แสดงความเห็นได้ (แก้งานไม่ได้) แนบไฟล์แล้วลบความเห็น ไฟล์ค้างอยู่ในงานโดยไม่มีใครในระดับเดียวกันเอาออกได้
+     * เก็บไฟล์ไว้ในถังขยะกับความเห็น — กู้คืนความเห็นแล้วไฟล์กลับมาด้วย · ไฟล์ของคนอื่นไม่แตะ */
+    var gone = [];
+    if (tk && s.attIds && s.attIds.length) {
+      gone = (tk.attachments || []).filter(function (a) { return s.attIds.indexOf(a.id) >= 0 && a.addedBy === db.currentUserId; });
+      if (gone.length) {
+        tk.attachments = tk.attachments.filter(function (a) { return gone.indexOf(a) < 0; });
+        if (gone.some(function (a) { return a.id === tk.coverId; })) tk.coverId = null;
+      }
+    }
+    var snip = plainText(s.text).replace(/\s+/g, ' ').slice(0, 80) ||
+      ('📎 ' + gone.map(function (a) { return a.name; }).join(', ')).slice(0, 80);
+    trashPush('comment', snip, home ? home.projectId : null, {
+      taskId: s.taskId, story: clone(s), parent: dropsParent ? clone(tparent) : null,
+      atts: gone.length ? clone(gone) : null
     });
     /* ลงประวัติของงานโดยไม่เด้งแจ้งผู้ติดตาม (ไม่ใช่ข่าวที่ทุกคนต้องรู้) และลงบันทึกการทำงานของผู้ดูแล
      * บันทึกการทำงานไม่เก็บเนื้อความ — คนลบอาจลบเพราะพิมพ์ข้อมูลลับ ของในถังหมดอายุใน 30 วัน
@@ -15714,7 +15748,7 @@
     setDependencyType: setDependencyType,
     toggleFollower: toggleFollower, toggleLike: toggleLike,
     addAttachment: addAttachment, removeAttachment: removeAttachment,
-    addComment: addComment, addCommentWithFiles: addCommentWithFiles, setFieldValue: setFieldValue,
+    addComment: addComment, addCommentWithFiles: addCommentWithFiles, CMT_FILES_MAX: CMT_FILES_MAX, setFieldValue: setFieldValue,
     story: story, repliesOf: repliesOf, editComment: editComment,
     deleteComment: deleteComment, togglePinComment: togglePinComment,
     textRefs: textRefs, plainText: plainText,

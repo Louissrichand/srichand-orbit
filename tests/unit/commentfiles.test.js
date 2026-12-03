@@ -123,3 +123,66 @@ test('ตรวจก่อนส่ง/รวมไฟล์กลาง: attId
   var mt = m.tasks.filter(function (x) { return x.id === t.id; })[0];
   ok(mt.attachments.some(function (a) { return a.id === s.attIds[0]; }), 'ไฟล์แนบของงานอยู่ด้วย');
 });
+
+/* ---- รอบแก้หลังรีวิว PR #51 ---- */
+
+test('เพดานในชั้นข้อมูล: ไม่เกิน 10 ไฟล์ต่อความเห็น · ไฟล์ฝังเกิน 2 MB ถูกปัด · ส่งมาแต่ไฟล์ใช้ไม่ได้ = ไม่สร้าง', function () {
+  var t = cfTask();
+  eq(S.CMT_FILES_MAX, 10);
+  var many = [];
+  for (var i = 0; i < 12; i++) many.push({ name: 'f' + i + '.txt', url: 'data:text/plain;base64,YQ==', size: 1 });
+  var nA = S.task(t.id).attachments.length;
+  var s = S.addCommentWithFiles(t.id, 'หลายไฟล์', null, many);
+  eq(s.attIds.length, 10);
+  eq(S.task(t.id).attachments.length, nA + 10);
+  var big = 'data:image/png;base64,' + new Array(Math.ceil(2 * 1024 * 1024 * 1.4) + 10).join('A');
+  var nB = S.task(t.id).attachments.length;
+  var s2 = S.addCommentWithFiles(t.id, 'ไฟล์ใหญ่ + ไฟล์เล็ก', null, [
+    { name: 'big.png', url: big, size: 3000000, mime: 'image/png' }, CF_FILES[1],
+    { name: 'link.txt', url: 'https://example.com/x', size: 1 }]);
+  eq(s2.attIds.length, 1, 'เหลือแต่ไฟล์ที่ใช้ได้');
+  eq(S.task(t.id).attachments.length, nB + 1);
+  var nS = S.db.stories.length;
+  eq(S.addCommentWithFiles(t.id, '', null, [{ name: 'big.png', url: big, size: 3000000 }]), null, 'ไม่มีข้อความและไฟล์ใช้ไม่ได้');
+  eq(S.db.stories.length, nS);
+});
+
+test('โหมดทีม: ไฟล์ที่อัปขึ้นไดรฟ์แล้วเก็บแค่ข้อมูลอ้างอิง (driveId/driveItemId/webUrl) ไม่ฝัง data:', function () {
+  var t = cfTask();
+  var s = S.addCommentWithFiles(t.id, 'รูปจากมือถือ', null, [{
+    name: 'IMG_0001.jpg', size: 1900000, mime: 'image/jpeg', url: 'https://contoso.sharepoint.com/x/IMG_0001.jpg',
+    driveId: 'b!drive', driveItemId: '01ITEM', webUrl: 'https://contoso.sharepoint.com/x/IMG_0001.jpg', remote: true
+  }]);
+  var a = S.task(t.id).attachments.filter(function (x) { return x.id === s.attIds[0]; })[0];
+  eq([a.remote, a.driveId, a.driveItemId, a.webUrl, a.size], [true, 'b!drive', '01ITEM', 'https://contoso.sharepoint.com/x/IMG_0001.jpg', 1900000]);
+  ok(!/^data:/.test(a.url), 'ไม่มีเนื้อไฟล์ในข้อมูลกลาง');
+});
+
+test('ลบความเห็น: ไฟล์ที่ตัวเองแนบมากับความเห็นหายด้วย (ย้อนกลับครั้งเดียว) · กู้จากถังขยะได้ไฟล์คืน', function () {
+  var t = cfTask();
+  S.setProjectMember('p_launch', 'u_me', 'comment');
+  asRole('member');                                   // แสดงความเห็นได้ แก้งาน (เอาไฟล์แนบออก) ไม่ได้
+  var nA = S.task(t.id).attachments.length;
+  var s = S.addCommentWithFiles(t.id, '', null, CF_FILES);
+  eq(S.task(t.id).attachments.length, nA + 2);
+  ok(S.deleteComment(s.id), 'ลบความเห็นของตัวเองได้');
+  eq(S.task(t.id).attachments.length, nA, 'ไฟล์ไม่ค้างในงาน');
+  S.undo();
+  eq(S.task(t.id).attachments.length, nA + 2, 'ย้อนกลับครั้งเดียวคืนทั้งความเห็นและไฟล์');
+  ok(S.story(s.id), 'ความเห็นกลับมา');
+  S.deleteComment(s.id);
+  var tr = S.trashItems().filter(function (x) { return x.kind === 'comment'; })[0];
+  ok(tr && /brief\.pdf/.test(tr.name), 'ถังขยะบอกชื่อไฟล์แทนข้อความว่าง: ' + (tr && tr.name));
+  ok(S.restoreTrash(tr.id).ok, 'กู้คืนได้');
+  eq(S.task(t.id).attachments.length, nA + 2, 'ไฟล์กลับมาพร้อมความเห็น');
+  eq(S.story(s.id).attIds.length, 2);
+});
+
+test('ลบความเห็น: ไฟล์ที่คนอื่นแนบไม่ถูกแตะ', function () {
+  var t = cfTask();
+  var s = S.addCommentWithFiles(t.id, 'ไฟล์ของฉัน', null, [CF_FILES[0]]);
+  var a = S.task(t.id).attachments.filter(function (x) { return x.id === s.attIds[0]; })[0];
+  a.addedBy = 'u_nan';                                // สมมติว่าคนอื่นเป็นคนแนบ
+  S.deleteComment(s.id);
+  ok(S.task(t.id).attachments.some(function (x) { return x.id === a.id; }), 'ไฟล์ของคนอื่นยังอยู่');
+});

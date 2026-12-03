@@ -25,7 +25,16 @@
     'โปรเจกต์ส่วนตัว — เห็นเฉพาะสมาชิก {n} คน': 'Private project — visible to its {n} member(s)',
     'ทุกคนในองค์กรเห็นได้': 'Visible to everyone in the organization', 'แชร์โปรเจกต์…': 'Share project…',
     'ผู้ร่วมงานเห็นงานนี้และได้รับแจ้งเตือน': 'Collaborators can see this task and get notified', 'ดูรายชื่อ': 'View list',
-    'ติดตามงานนี้': 'Follow this task', 'เลิกถูกใจ': 'Unlike', 'ติดตามงานนี้แล้ว': 'Following this task', 'เลิกติดตามงานนี้แล้ว': 'Unfollowed this task',
+    'ติดตามงานนี้': 'Follow this task', 'เลิกถูกใจ': 'Unlike',
+    // เมนู ⋯ ของงาน — ลำดับก่อนหลังและเวลา (ไม่อยู่ในเนื้อแผงแล้ว)
+    'ชนิดการรอ': 'Dependency type', 'งานนี้รอ': 'This task is waiting on', 'ไม่ได้รองานไหน': 'Not waiting on any task',
+    'ยังไม่มีงานที่รองานนี้': 'No tasks are waiting on this one', 'เพิ่มงานที่ต้องรอให้เสร็จก่อน': 'Add a task this one waits on',
+    'ลำดับก่อนหลัง…': 'Dependencies…', 'รอ {n}': 'waits on {n}', 'มีงานรอ {n}': '{n} waiting',
+    'บันทึกเวลา…': 'Log time…', 'ใช้ไป {v}': '{v} spent', 'เวลาประมาณ…': 'Estimate…',
+    'ตั้งเวลาประมาณ {v} แล้ว': 'Estimate set to {v}', 'ล้างเวลาประมาณแล้ว': 'Estimate cleared',
+    'เว้นว่างแล้วกดตกลงเพื่อล้างเวลาประมาณ': 'Leave empty and press OK to clear the estimate',
+    'ไฟล์ถูกเอาออกแล้ว': 'The file was removed', 'รอให้ไฟล์แนบเสร็จก่อน แล้วค่อยส่ง': 'Wait for the files to finish, then send',
+    'อัปโหลด “{f}” ไม่สำเร็จ': 'Couldn’t upload “{f}”',
     // แนบไฟล์ในความเห็น
     'เอาไฟล์นี้ออก': 'Remove this file', 'เอา {f} ออก': 'Remove {f}',
     'แนบไฟล์ (ไม่เกิน {n} MB ต่อไฟล์) — ลากไฟล์มาวางหรือวางรูปจากคลิปบอร์ดก็ได้': 'Attach files (up to {n} MB each) — you can also drop files or paste an image',

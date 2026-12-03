@@ -1378,8 +1378,10 @@
    * แผงวาดใหม่ไฟล์ก็ยังอยู่ ไม่ลง localStorage (ไฟล์ใหญ่ได้ถึง 2 MB ต่อไฟล์ ที่เก็บของเบราว์เซอร์ไม่พอ)
    * กดส่งแล้วกลายเป็นไฟล์แนบของงาน + ความเห็นที่ชี้ไฟล์เหล่านั้น ในจุดย้อนกลับเดียว (S.addCommentWithFiles)
    * เพดานเดียวกับปุ่มแนบไฟล์เดิม (ATT_MAX_BYTES ต่อไฟล์) และไม่เกิน CF_MAX ไฟล์ต่อความเห็น */
-  var cfPending = {}, CF_MAX = 10;
+  var cfPending = {}, cfBusyN = {}, CF_MAX = S.CMT_FILES_MAX || 10;
   function cfList(key) { return cfPending[draftId(key)] || []; }
+  /** ไฟล์ของช่องนี้ที่ยังอ่าน/อัปไม่เสร็จ — นับรวมในเพดานจำนวนไฟล์ และห้ามส่งระหว่างนั้น */
+  function cfBusy(key) { return cfBusyN[draftId(key)] || 0; }
   function cfName(f) {
     var n = f.name || '';
     if (!n || /^image\.(png|jpe?g|gif|webp)$/i.test(n)) {        // รูปที่วางจากคลิปบอร์ดชื่อ image.png ทุกรูป
@@ -1394,30 +1396,49 @@
     var files = Array.prototype.slice.call(fileList || []).filter(Boolean);
     if (!files.length || !/^[cr]:/.test(key || '')) return;
     if (!S.can('comment', taskId)) { denyToast(); return; }
-    var big = files.filter(function (f) { return f.size > ATT_MAX_BYTES; });
-    if (big.length) {
-      toast(L('“{f}” {mb} MB เกิน {n} MB ที่แนบได้', { f: big[0].name,
-        mb: (big[0].size / 1048576).toFixed(1), n: Math.round(ATT_MAX_BYTES / 1048576) }));
+    /* โหมดทีม (ไฟล์บน SharePoint/OneDrive): อัปขึ้นไดรฟ์ทันทีแบบปุ่มแนบไฟล์เดิม (ui4b2.js) เก็บแค่ข้อมูลอ้างอิงไว้รอส่ง
+     * ไม่ฝังเป็น data: ลงไฟล์กลางของทีม — รูปจากมือถือสิบรูปจะดันไฟล์กลางเกินเพดาน (DOC_MAX_BYTES) แล้วซิงก์ค้าง
+     * เพดานขนาดของไดรฟ์ตรวจที่ OrbitFiles.upload เอง · โหมดเครื่องเดียว: อ่านเป็น data: ไม่เกิน 2 MB ต่อไฟล์ */
+    var F = global.OrbitFiles, graph = !!(F && F.mode && F.mode() === 'graph');
+    var ok = files;
+    if (!graph) {
+      var big = files.filter(function (f) { return f.size > ATT_MAX_BYTES; });
+      if (big.length) {
+        toast(L('“{f}” {mb} MB เกิน {n} MB ที่แนบได้', { f: big[0].name,
+          mb: (big[0].size / 1048576).toFixed(1), n: Math.round(ATT_MAX_BYTES / 1048576) }));
+      }
+      ok = files.filter(function (f) { return f.size <= ATT_MAX_BYTES; });
     }
-    var room = CF_MAX - cfList(key).length;
-    var ok = files.filter(function (f) { return f.size <= ATT_MAX_BYTES; });
+    var k = draftId(key);
+    var room = CF_MAX - cfList(key).length - cfBusy(key);      // นับไฟล์ที่ยังอ่าน/อัปไม่เสร็จด้วย
     if (ok.length > room) { toast(L('แนบได้ไม่เกิน {n} ไฟล์ต่อความเห็น', { n: CF_MAX })); ok = ok.slice(0, Math.max(0, room)); }
+    if (!ok.length) return;
+    cfBusyN[k] = cfBusy(key) + ok.length;
+    if (graph) toast(L('กำลังอัป {n} ไฟล์…', { n: ok.length }));
     var left = ok.length;
+    var add = function (item) { if (item) (cfPending[k] = cfPending[k] || []).push(item); };
+    var done = function () {
+      cfBusyN[k] = Math.max(0, (cfBusyN[k] || 0) - 1);
+      if (--left > 0) return;
+      if (state.openTaskId) {
+        renderDrawer();
+        var ed = $drawer.querySelector('.rte-compose[data-key="' + cssEsc(key) + '"]');
+        if (ed) global.RichText.focusEnd(ed);
+      }
+    };
     ok.forEach(function (f) {
+      var name = cfName(f);
+      if (graph) {
+        F.upload(f, name, taskId).then(function (m) {
+          add({ name: m.name || name, size: m.size || f.size, mime: m.mime || f.type || null, url: m.url || m.webUrl || '',
+                driveId: m.driveId, driveItemId: m.driveItemId, webUrl: m.webUrl });
+        }, function (e) {
+          toast(L('อัปโหลด “{f}” ไม่สำเร็จ', { f: name }) + (e && e.status ? ' (' + e.status + ')' : ''));
+        }).then(done);
+        return;
+      }
       var fr = new FileReader();
-      var done = function () {
-        if (--left > 0) return;
-        if (state.openTaskId) {
-          renderDrawer();
-          var ed = $drawer.querySelector('.rte-compose[data-key="' + cssEsc(key) + '"]');
-          if (ed) global.RichText.focusEnd(ed);
-        }
-      };
-      fr.onload = function () {
-        var k = draftId(key);
-        (cfPending[k] = cfPending[k] || []).push({ name: cfName(f), size: f.size, mime: f.type || null, url: fr.result });
-        done();
-      };
+      fr.onload = function () { add({ name: name, size: f.size, mime: f.type || null, url: fr.result }); done(); };
       fr.onerror = function () { toast(L('อ่านไฟล์ไม่สำเร็จ')); done(); };
       fr.readAsDataURL(f);
     });
@@ -1438,24 +1459,30 @@
     var ty = e.dataTransfer && e.dataTransfer.types;
     return !!ty && Array.prototype.indexOf.call(ty, 'Files') >= 0;
   }
+  /* ไฟล์ที่ลากมาตกที่อื่นในแผงงาน (ไม่ใช่กล่องความเห็น) ส่งเข้าช่องความเห็นหลักแทน
+   * ไม่งั้นเบราว์เซอร์เปิดไฟล์นั้นแทนหน้าแอป ไฟล์ที่รอส่งและร่างที่พิมพ์ค้างหายหมด */
+  function cfMainBox() {
+    var ed = document.getElementById('commentInput');
+    return ed && $drawer.contains(ed) ? ed.closest('.comment-box') : null;
+  }
   document.addEventListener('dragover', function (e) {
-    if (!cfHasFiles(e)) return;
-    var box = cfBoxOf(e.target);
-    if (!box) return;
+    if (!cfHasFiles(e) || !e.target || !$drawer.contains(e.target)) return;
     e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
-    box.classList.add('cf-drop');
+    var box = cfBoxOf(e.target) || cfMainBox();
+    e.dataTransfer.dropEffect = box ? 'copy' : 'none';
+    Array.prototype.forEach.call($drawer.querySelectorAll('.cf-drop'), function (x) { if (x !== box) x.classList.remove('cf-drop'); });
+    if (box) box.classList.add('cf-drop');
   });
   document.addEventListener('dragleave', function (e) {
-    var box = cfBoxOf(e.target);
-    if (box && !box.contains(e.relatedTarget)) box.classList.remove('cf-drop');
+    if (e.relatedTarget && $drawer.contains(e.relatedTarget)) return;      // ยังอยู่ในแผง dragover จัดการเอง
+    Array.prototype.forEach.call($drawer.querySelectorAll('.cf-drop'), function (x) { x.classList.remove('cf-drop'); });
   });
   document.addEventListener('drop', function (e) {
-    if (!cfHasFiles(e)) return;
-    var box = cfBoxOf(e.target);
-    if (!box) return;
+    if (!cfHasFiles(e) || !e.target || !$drawer.contains(e.target)) return;
     e.preventDefault();
-    box.classList.remove('cf-drop');
+    Array.prototype.forEach.call($drawer.querySelectorAll('.cf-drop'), function (x) { x.classList.remove('cf-drop'); });
+    var box = cfBoxOf(e.target) || cfMainBox();
+    if (!box) return;          // ดูอย่างเดียว (ไม่มีช่องความเห็น) — แค่กันเบราว์เซอร์เปิดไฟล์
     var ed = box.querySelector('.rte-compose');
     cfTake(ed.dataset.key, ed.dataset.id, e.dataTransfer.files);
   });
@@ -1501,6 +1528,7 @@
     var act = kind === 'c' ? 'send-comment' : kind === 'r' ? 'send-reply' : 'comment-save';
     if (!allowed(act, ed)) return;
     var md = global.RichText.fromNode(ed);
+    if (kind !== 'e' && cfBusy(key)) { toast(L('รอให้ไฟล์แนบเสร็จก่อน แล้วค่อยส่ง')); return; }
     var files = kind === 'e' ? [] : cfList(key).slice();      // แนบไฟล์อย่างเดียวไม่ต้องพิมพ์ก็ส่งได้ (แบบ Asana)
     if (!md.trim() && !files.length) { if (kind !== 'e') toast(L('พิมพ์ข้อความก่อน')); return; }
     var send = function () {
@@ -1516,7 +1544,16 @@
         var cTask = kind === 'c' ? ref : ed.dataset.id, cParent = kind === 'r' ? ref : null;
         if (cParent) state.openThreads[cParent] = true;
         sent = files.length ? S.addCommentWithFiles(cTask, md, cParent, files) : S.addComment(cTask, md, cParent);
-        if (!sent && held) { cfPending[draftId(key)] = held; if (md.trim()) setDraft(key, md); renderDrawer(); }
+        if (!sent) {
+          /* ส่งไม่สำเร็จ (ไม่มีสิทธิ์ ฯลฯ) — คืนข้อความและไฟล์ให้ช่องเดิม
+           * ต้องใส่กลับในช่องที่โฟกัสอยู่ก่อนวาดใหม่ ไม่งั้น captureEditor เก็บช่องว่าง ๆ ไปทับร่าง */
+          if (held) cfPending[draftId(key)] = held;
+          if (md.trim()) {
+            setDraft(key, md);
+            if (ed.isConnected) ed.innerHTML = global.RichText.toHtml(md, { editable: true });
+          }
+          if (held || md.trim()) renderDrawer();
+        }
       } else {
         state.editStory = null;
         if (!S.editComment(ref, md)) renderDrawer();   // ไม่ได้แก้อะไร ก็แค่ปิดโหมดแก้

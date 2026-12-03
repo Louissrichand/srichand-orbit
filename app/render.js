@@ -4947,7 +4947,8 @@
     var by = {};
     (t.attachments || []).forEach(function (a) { by[a.id] = a; });
     var list = s.attIds.map(function (x) { return by[x]; }).filter(Boolean);
-    if (!list.length) return '';
+    /* ความเห็นที่มีแต่ไฟล์ และไฟล์ถูกเอาออกจากงานไปหมดแล้ว — บอกไว้ ไม่ปล่อยเป็นกล่องว่าง */
+    if (!list.length) return s.text ? '' : '<div class="txt cmt-gone">' + L('ไฟล์ถูกเอาออกแล้ว') + '</div>';
     var imgs = '', other = '';
     list.forEach(function (a) {
       if (S.isImageAtt(a) && a.url) {
