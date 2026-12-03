@@ -1825,7 +1825,8 @@
     el.style.height = el.scrollHeight + 'px';
   }
 
-  S.onChange(function () { renderAll(); noticeNewInbox(); });
+  /* หน้าต่างลำดับก่อนหลังที่เปิดอยู่ตามข้อมูลด้วย (ย้อนกลับจากข้อความแจ้ง ซิงก์ เปลี่ยนชนิดการรอ) */
+  S.onChange(function () { renderAll(); noticeNewInbox(); refreshDepModal(); });
 
   /* ข้อผิดพลาดที่ไม่มีใครดัก: แจ้งแบบไม่บล็อก (errlog.js จำกัดนาทีละครั้ง) */
   global.OrbitGuard.notify = function (msg) { toast(msg); };
@@ -15282,6 +15283,7 @@
       }
       case 'edit-dep-type':
         S.setDependencyType(id, el.dataset.blocker, el.value);
+        refreshDepModal();          // ป้ายชนิด (FS/SS…) ข้างตัวเลือกในหน้าต่างลำดับก่อนหลัง
         break;
       case 'edit-field': {
         var val = el.value;
