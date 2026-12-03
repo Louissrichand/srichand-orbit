@@ -243,3 +243,98 @@ t('จำการเข้าสู่ระบบ: ปิดไว้ = ลบ
     }, function (e) { restore(); throw e; });
   } catch (e) { restore(); throw e; }
 });
+
+/* ---------- รีวิวรอบสอง ---------- */
+
+t('ไม่ซ้ำ: ใส่ค่าฟิลด์ครั้งแรก (ไม่มีประวัติ) บันทึกแล้วแต่ได้ 504 → ตอบสำเร็จ · ล้างค่าแล้วได้ 504 ก็เช่นกัน', function () {
+  var e = H.env('member', { fetchWrap: firstPut(true, 504) });
+  var fv = function () { var x = e.doc().fieldValues.filter(function (v) { return v.taskId === e.ids.banner && v.fieldId === 'f_budget'; })[0]; return x ? x.value : null; };
+  return e.call('orbit_update_task', { task: e.ids.banner, fields: { 'งบ (บาท)': 9000 } }).then(function (r) {
+    assert.ok(r.ok, JSON.stringify(r.data));
+    assert.strictEqual(fv(), 9000);
+    var e2 = H.env('member', { fetchWrap: firstPut(true, 504), mutate: function (d, ids) { d.fieldValues.push({ taskId: ids.banner, fieldId: 'f_budget', value: 5 }); } });
+    return e2.call('orbit_update_task', { task: e2.ids.banner, fields: { 'งบ (บาท)': null } }).then(function (r2) {
+      assert.ok(r2.ok, JSON.stringify(r2.data));
+      assert.ok(!e2.doc().fieldValues.some(function (v) { return v.taskId === e2.ids.banner && v.fieldId === 'f_budget'; }));
+    });
+  });
+});
+
+t('ไม่ซ้ำ: เราบันทึกไม่ผ่าน (502) แต่เพื่อนตั้งค่าเดียวกันไว้แล้ว → ตอบว่าค่าตรงกับที่ขออยู่แล้ว ไม่ใช่ "ยังไม่มีการเปลี่ยนแปลง"', function () {
+  var due = H.plus(9);
+  var done = false;
+  var e = H.env('member', { fetchWrap: function (f, g) {
+    return function (url, o) {
+      if (!done && o && o.method === 'PUT') {
+        done = true;
+        g.remoteEdit(function (d) { d.tasks.filter(function (x) { return x.name === 'ออกแบบแบนเนอร์'; })[0].dueOn = due; });
+        return Promise.resolve(fakeRes(502));
+      }
+      return f(url, o);
+    };
+  } });
+  return e.call('orbit_update_task', { task: e.ids.banner, due_on: due }).then(function (r) {
+    assert.ok(r.ok, JSON.stringify(r.data));
+    assert.ok(/ตรงกับที่ขออยู่แล้ว/.test(r.data.note), r.data.note);
+    assert.strictEqual(e.task(e.ids.banner).dueOn, due);
+    assert.strictEqual(e.g.state.puts, 0, 'ไม่บันทึกซ้ำ');
+  });
+});
+
+t('ยกเลิกที่มาหลังเริ่มส่งไฟล์: ทำจนจบ บันทึกครั้งเดียว และยังตอบผล (pin)', function () {
+  var cancelled = false, pinned = false;
+  var e = H.env('member', { fetchWrap: function (f) {
+    return function (url, o) { if (o && o.method === 'PUT') cancelled = true; return f(url, o); };
+  } });
+  return e.orbit.write(function () { H.S.createTask({ name: 'ยกเลิกช้า' }); return { ok: 1 }; },
+    { isCancelled: function () { return cancelled; }, pin: function () { pinned = true; } }).then(function (out) {
+    assert.deepStrictEqual(out, { ok: 1 });
+    assert.ok(pinned);
+    assert.strictEqual(e.doc().tasks.filter(function (x) { return x.name === 'ยกเลิกช้า'; }).length, 1);
+  });
+});
+
+t('jsonrpc: ยกเลิกหลังตัวจัดการ pin() แล้ว → ยังส่งคำตอบ', function () {
+  var lines = [], release;
+  var gate = new Promise(function (r) { release = r; });
+  var srv = rpc.createServer({ serverInfo: { name: 'o', version: '0' }, capabilities: {}, write: function (l) { lines.push(l); },
+    handlers: { save: function (p, ctx) { ctx.pin(); return gate.then(function () { return { saved: true }; }); } } });
+  var job = srv.feed('{"jsonrpc":"2.0","id":9,"method":"save"}\n');
+  return srv.feed('{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":9}}\n').then(function () {
+    release();
+    return job;
+  }).then(function () {
+    assert.strictEqual(lines.length, 1);
+    assert.deepStrictEqual(JSON.parse(lines[0]).result, { saved: true });
+  });
+});
+
+t('notice: list_projects มี notice และคำอธิบายเครื่องมือตรงกับรูปร่างผลจริง (ชื่ออยู่ระดับบน ครอบด้วย notice)', function () {
+  var defs = require('../lib/tools').DEFS;
+  ['orbit_search_tasks', 'orbit_my_tasks', 'orbit_get_task', 'orbit_list_projects'].forEach(function (n) {
+    assert.ok(/notice/.test(defs.filter(function (d) { return d.name === n; })[0].description), n);
+  });
+  var e = H.env('member');
+  return e.call('orbit_list_projects').then(function (r) {
+    assert.ok(/ชื่อโปรเจกต์/.test(r.data.notice));
+  });
+});
+
+t('จำการเข้าสู่ระบบ: ไฟล์แยกตามที่ติดตั้ง — เริ่มแบบปิดการจำไม่ลบไฟล์ของที่ติดตั้งอื่น (เช่น Claude Desktop)', function () {
+  var fs = require('fs'), os = require('os'), path = require('path');
+  var dpapi = require('../lib/dpapi');
+  var keep = { LOCALAPPDATA: process.env.LOCALAPPDATA, ORBIT_MCP_PERSIST: process.env.ORBIT_MCP_PERSIST };
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-dpapi2-'));
+  process.env.LOCALAPPDATA = dir;
+  delete process.env.ORBIT_MCP_PERSIST;
+  try {
+    var other = dpapi.file(path.join(dir, 'Claude Extensions', 'orbit'));
+    assert.notStrictEqual(other, dpapi.file());
+    fs.mkdirSync(path.dirname(other), { recursive: true });
+    fs.writeFileSync(other, 'desktop');
+    server.makeDeps();
+    assert.ok(fs.existsSync(other), 'ไฟล์ของส่วนขยายใน Desktop ต้องยังอยู่');
+  } finally {
+    Object.keys(keep).forEach(function (k) { if (keep[k] == null) delete process.env[k]; else process.env[k] = keep[k]; });
+  }
+});

@@ -134,35 +134,51 @@ function create(opts) {
    * จำสิ่งที่รอบนั้นสร้าง (รหัสงาน ประวัติ/ความเห็น สมาชิกภาพ — สุ่มจึงไม่ชนกับของคนอื่น) และช่องที่แก้ในรายการเดิม
    * โหลดไฟล์ใหม่แล้วเจอของพวกนี้ = บันทึกไปแล้ว ตอบผลเดิม ไม่ทำซ้ำ */
   var INTENT_COLLS = ['tasks', 'stories', 'memberships'];
+  function fvKey(v) { return v.taskId + '|' + v.fieldId; }
   function intentOf(beforeJson, afterJson) {
     var b = JSON.parse(beforeJson), a = JSON.parse(afterJson);
-    var created = [], modified = [];
+    var created = [], modified = [], fv = [];
     INTENT_COLLS.forEach(function (c) {
       var old = {};
       (b[c] || []).forEach(function (e) { if (e && e.id) old[e.id] = e; });
       (a[c] || []).forEach(function (e) {
         if (!e || !e.id) return;
         var o = old[e.id];
-        if (!o) { created.push({ c: c, id: e.id }); return; }
+        if (!o) { created.push({ c: c, id: e.id, comment: c === 'stories' && e.type === 'comment' }); return; }
         var fields = {};
         Object.keys(e).forEach(function (k) { if (k !== '_m' && JSON.stringify(e[k]) !== JSON.stringify(o[k])) fields[k] = e[k]; });
         Object.keys(o).forEach(function (k) { if (k !== '_m' && !(k in e)) fields[k] = undefined; });
         if (Object.keys(fields).length) modified.push({ c: c, id: e.id, fields: fields });
       });
     });
-    return { created: created, modified: modified };
+    /* ค่าฟิลด์ไม่มีรหัสของตัวเอง (คู่ งาน|ฟิลด์) และการใส่ค่าครั้งแรกโดยไม่เปิดแจ้งเตือนไม่สร้างประวัติ — จำค่าที่ตั้งใจ (undefined = ล้างค่า) */
+    var bf = {}, af = {};
+    (b.fieldValues || []).forEach(function (v) { if (v) bf[fvKey(v)] = v.value; });
+    (a.fieldValues || []).forEach(function (v) { if (v) af[fvKey(v)] = v.value; });
+    Object.keys(af).forEach(function (k) { if (JSON.stringify(af[k]) !== JSON.stringify(bf[k])) fv.push({ k: k, v: af[k] }); });
+    Object.keys(bf).forEach(function (k) { if (!(k in af)) fv.push({ k: k, v: undefined }); });
+    return { created: created, modified: modified, fv: fv };
+  }
+  /** ค่าที่ตั้งใจแก้ (ช่องในรายการเดิม + ค่าฟิลด์) ตรงกับไฟล์ที่โหลดอยู่ตอนนี้ทุกตัวไหม */
+  function valuesMatch(intent) {
+    var d = S.db;
+    if (!intent.modified.length && !intent.fv.length) return false;
+    var cur = {};
+    (d.fieldValues || []).forEach(function (v) { if (v) cur[fvKey(v)] = v.value; });
+    return intent.modified.every(function (x) {
+      var e = (d[x.c] || []).filter(function (y) { return y && y.id === x.id; })[0];
+      return !!e && Object.keys(x.fields).every(function (k) { return JSON.stringify(e[k]) === JSON.stringify(x.fields[k]); });
+    }) && intent.fv.every(function (x) { return JSON.stringify(cur[x.k]) === JSON.stringify(x.v); });
   }
   function applied(intent) {
     if (!intent) return false;
     var d = S.db;
     var has = function (c, id) { return (d[c] || []).some(function (e) { return e && e.id === id; }); };
     if (intent.created.length) return intent.created.some(function (x) { return has(x.c, x.id); });
-    if (!intent.modified.length) return false;
-    return intent.modified.every(function (x) {
-      var e = (d[x.c] || []).filter(function (y) { return y && y.id === x.id; })[0];
-      return !!e && Object.keys(x.fields).every(function (k) { return JSON.stringify(e[k]) === JSON.stringify(x.fields[k]); });
-    });
+    return valuesMatch(intent);
   }
+  /** สร้างของที่ต้องมีจริง (งาน สมาชิกภาพ ความเห็น) — ประวัติแบบบันทึกเหตุการณ์ไม่นับ */
+  function createsSomething(intent) { return intent.created.some(function (x) { return x.c !== 'stories' || x.comment; }); }
   /** PUT ล้มแบบที่อาจบันทึกไปแล้ว: เน็ตหลุด / 5xx (4xx อื่นนอกจาก 412 = ถูกปฏิเสธแน่นอน) */
   function maybeApplied(e) { return !!e && !e.conflict && (!e.status || e.status >= 500); }
 
@@ -171,9 +187,12 @@ function create(opts) {
   /**
    * เขียน: fn(me) เปลี่ยนข้อมูลผ่าน Store แล้วคืนผลลัพธ์ (โยน ToolError เพื่อยกเลิกโดยไม่ส่งอะไรขึ้น)
    * @param opts.isCancelled () → bool — client ส่ง notifications/cancelled มาแล้ว: ไม่เริ่ม ไม่ส่งขึ้น
+   * @param opts.pin () — เรียกเมื่อเริ่ม PUT แล้ว: ชั้น JSON-RPC ต้องส่งคำตอบแม้ถูกยกเลิกทีหลัง
    */
   function write(fn, opts) {
-    var isCancelled = opts && typeof opts.isCancelled === 'function' ? opts.isCancelled : function () { return false; };
+    var asked = opts && typeof opts.isCancelled === 'function' ? opts.isCancelled : function () { return false; };
+    var sent = false;                    // เริ่มส่งขึ้นแล้ว = ยกเลิกไม่ได้ ทำให้จบและตอบผลเสมอ (ไม่งั้นผู้ใช้ลองใหม่แล้วได้ของซ้ำ)
+    var isCancelled = function () { return !sent && asked(); };
     return serial(function () {
       if (isCancelled()) return Promise.reject(cancelledErr());
       return loadFlags().then(function (f) {
@@ -215,6 +234,7 @@ function create(opts) {
         }
         var mine = { intent: intentOf(baseJson, json), out: out };
         if (isCancelled()) throw cancelledErr();
+        if (!sent) { sent = true; if (opts && typeof opts.pin === 'function') opts.pin(); }
         return graph.put(cache.itemId, json, cache.eTag).then(function (r) {
           cache = { text: json, eTag: r.eTag, itemId: r.id || cache.itemId, lastBy: null };
           baseJson = json;
@@ -229,6 +249,11 @@ function create(opts) {
             log.warn('ไม่แน่ใจว่าบันทึกสำเร็จ (' + (e.status || 'เครือข่าย') + ') โหลดไฟล์มาตรวจ');
             return ensure(true).then(function () {
               if (applied(mine.intent)) return out;
+              /* ไม่ได้บันทึกของเรา แต่มีคนตั้งค่าเดียวกันไว้แล้ว — ผลลัพธ์ที่ผู้ใช้ต้องการเป็นจริงอยู่แล้ว ไม่ต้องบันทึกซ้ำ */
+              if (!createsSomething(mine.intent) && valuesMatch(mine.intent)) {
+                if (out && typeof out === 'object') out.note = 'การบันทึกครั้งนี้ไม่ผ่าน (Microsoft Graph ' + (e.status || 'เครือข่าย') + ') แต่ค่าในไฟล์กลางตอนนี้ตรงกับที่ขออยู่แล้ว (มีคนตั้งค่าเดียวกันไว้) จึงไม่ต้องทำซ้ำ';
+                return out;
+              }
               throw ToolError('บันทึกไม่สำเร็จ (Microsoft Graph ' + (e.status || 'เครือข่าย') + ') ตรวจไฟล์กลางแล้วยังไม่มีการเปลี่ยนแปลง ลองใหม่อีกครั้ง');
             });
           }

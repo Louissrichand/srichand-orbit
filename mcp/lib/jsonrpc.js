@@ -108,7 +108,9 @@ function createServer(opts) {
     if (typeof h !== 'function') return Promise.resolve(err(msg.id, E.NO_METHOD, 'Method not found: ' + msg.method));
     var k = key(msg.id), state = { cancelled: false };
     running[k] = state;
-    var ctx = { modern: modern, version: modern ? ver : legacyVersion, isCancelled: function () { return state.cancelled; } };
+    var ctx = { modern: modern, version: modern ? ver : legacyVersion, isCancelled: function () { return state.cancelled; },
+      /* งานเริ่มมีผลแล้ว (เช่นส่งไฟล์ขึ้นแล้ว) — ยกเลิกที่มาทีหลังไม่ทำให้คำตอบหาย (สเปกอนุญาตให้ไม่สนการยกเลิกที่มาช้า) */
+      pin: function () { state.pinned = true; } };
     return Promise.resolve().then(function () { return h(params, ctx); }).then(function (result) {
       return ok(msg.id, result || {}, modern);
     }, function (e) {
@@ -117,7 +119,7 @@ function createServer(opts) {
       return err(msg.id, E.INTERNAL, 'Internal error');
     }).then(function (res) {
       if (running[k] === state) delete running[k];
-      return state.cancelled ? null : res;      // ถูกยกเลิก = ไม่ตอบ (ตามสเปก cancellation)
+      return state.cancelled && !state.pinned ? null : res;      // ถูกยกเลิกก่อนมีผล = ไม่ตอบ (ตามสเปก cancellation)
     });
   }
 

@@ -9,12 +9,18 @@ var fs = require('fs');
 var path = require('path');
 var os = require('os');
 var cp = require('child_process');
+var crypto = require('crypto');
 
 var ENTROPY = 'orbit-mcp-v1';
 
-function file() {
+/* ไฟล์แยกตามที่ติดตั้ง (โฟลเดอร์ของส่วนขยายนี้) — ส่วนขยายใน Claude Desktop กับ Claude Code (mcp/server.js ใน repo) บนเครื่องเดียวกัน
+ * จึงไม่ลบการเข้าสู่ระบบที่จำไว้ของกันและกันตอนเริ่ม/ออกจากระบบ */
+function installTag(dir) {
+  return crypto.createHash('sha256').update(String(dir || path.resolve(__dirname, '..')).toLowerCase()).digest('hex').slice(0, 12);
+}
+function file(dir) {
   var base = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
-  return path.join(base, 'OrbitMCP', 'signin.dpapi');
+  return path.join(base, 'OrbitMCP', 'signin-' + installTag(dir) + '.dpapi');
 }
 
 function available() { return process.platform === 'win32'; }

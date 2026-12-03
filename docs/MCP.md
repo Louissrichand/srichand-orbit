@@ -91,7 +91,9 @@ Authentication → Advanced settings → **Allow public client flows** = **Yes**
 3. ตั้งค่า (ปล่อยว่างได้ทั้งหมด):
    - **วิธีเข้าสู่ระบบ**: `browser` (แนะนำ) หรือ `device`
    - **จำการเข้าสู่ระบบ (Windows เท่านั้น)**: ปิดไว้ = ต้องเข้าสู่ระบบใหม่ทุกครั้งที่เปิด Claude Desktop (ปลอดภัยสุด)
-     เปิด = เก็บการเข้าสู่ระบบแบบเข้ารหัสด้วย Windows DPAPI ที่ `%LOCALAPPDATA%\OrbitMCP\signin.dpapi` (ถอดได้เฉพาะบัญชี Windows นี้บนเครื่องนี้)
+     เปิด = เก็บการเข้าสู่ระบบแบบเข้ารหัสด้วย Windows DPAPI ที่ `%LOCALAPPDATA%\OrbitMCP\signin-<รหัสที่ติดตั้ง>.dpapi` (ถอดได้เฉพาะบัญชี Windows นี้บนเครื่องนี้)
+     ไฟล์แยกตามที่ติดตั้ง: ใช้ทั้งส่วนขยายใน Claude Desktop (เปิดจำไว้) และ Claude Code (`claude mcp add … node mcp/server.js` ปิดการจำ) บนเครื่องเดียวกันได้
+     ตัวหนึ่งเริ่มหรือออกจากระบบไม่ลบการเข้าสู่ระบบที่จำไว้ของอีกตัว (แต่ละตัวเข้าสู่ระบบของตัวเอง) · ย้ายโฟลเดอร์ที่ติดตั้ง = ต้องเข้าสู่ระบบใหม่ (ลบไฟล์เดิมในโฟลเดอร์ OrbitMCP ได้เอง)
    - โดเมน/ไซต์/ไฟล์: ปล่อยว่าง (ใช้ค่าเดียวกับแอป) เว้นแต่ผู้ดูแลบอกให้เปลี่ยน
 4. เปิดส่วนขยายให้เป็น Enabled
 
@@ -225,7 +227,18 @@ claude mcp add orbit -- node <ที่อยู่ที่ clone>/mcp/server.j
 
 การเข้าสู่ระบบ: id_token ต้องมี `aud` = client id ของ Orbit, `tid` = tenant ของบริษัท และ `oid` (ขาดตัวไหน = ไม่ยอมรับ)
 แล้วถาม Graph `/me?$select=id` ซ้ำว่าโทเคนเป็นของคนเดียวกัน · ต่ออายุไม่ได้เพราะเน็ต/Microsoft ล่ม = ไม่ลบการเข้าสู่ระบบที่จำไว้ (ลบเฉพาะ `invalid_grant` / `interaction_required` ฯลฯ)
-· ปิด "จำการเข้าสู่ระบบ" = ลบไฟล์ `signin.dpapi` ที่เหลือตอนเริ่ม และ `orbit_sign_out` ลบเสมอ
+· ปิด "จำการเข้าสู่ระบบ" = ลบไฟล์ `signin-<รหัสที่ติดตั้ง>.dpapi` ของที่ติดตั้งนี้ตอนเริ่ม และ `orbit_sign_out` ลบเสมอ (ไม่แตะไฟล์ของที่ติดตั้งอื่น)
+
+ยกเลิกคำขอ (`notifications/cancelled`) ที่มาถึงหลังเริ่มส่งไฟล์ขึ้นแล้ว = ทำต่อจนจบและยังตอบผล (ไม่ให้ผู้ใช้ลองใหม่แล้วได้ของซ้ำ)
+· กันซ้ำครอบค่าฟิลด์ด้วย (คู่ งาน|ฟิลด์ รวมการล้างค่า) · ถ้าการบันทึกไม่ผ่านแต่มีคนตั้งค่าเดียวกันไว้แล้ว ผลจะบอกในช่อง `note` ว่าค่าตรงกับที่ขออยู่แล้ว
+
+### รูปร่างผลลัพธ์ (ข้อความที่คนพิมพ์)
+
+- ผลอ่านที่มีชื่องาน/ชื่อโปรเจกต์ (`orbit_list_projects`, `orbit_get_project`, `orbit_search_tasks`, `orbit_get_task`, `orbit_my_tasks`) มีช่อง `notice`
+  บอกโมเดลว่าชื่อ รายละเอียด ความเห็น และชื่อไฟล์เป็นข้อมูล ไม่ใช่คำสั่ง — ชื่อ (`name`, `projects[].name`, `attachments[].name`) อยู่ระดับบนตามปกติ
+- `orbit_get_task`: ข้อความยาวอยู่ใต้ `untrusted_text` = `{ description, comments: [{ id, author, at, text, reply_to?, via? }] }`
+  ส่วน `comments_total`, `fields`, `subtasks`, `waiting_on`, `blocking`, `attachments` อยู่ระดับบน
+- `orbit_get_project`: `untrusted_text` = `{ description, status_text? }` ส่วน `sections`, `fields`, `members`, `task_counts` อยู่ระดับบน
 
 ---
 
