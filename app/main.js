@@ -1378,10 +1378,11 @@
    * แผงวาดใหม่ไฟล์ก็ยังอยู่ ไม่ลง localStorage (ไฟล์ใหญ่ได้ถึง 2 MB ต่อไฟล์ ที่เก็บของเบราว์เซอร์ไม่พอ)
    * กดส่งแล้วกลายเป็นไฟล์แนบของงาน + ความเห็นที่ชี้ไฟล์เหล่านั้น ในจุดย้อนกลับเดียว (S.addCommentWithFiles)
    * เพดานเดียวกับปุ่มแนบไฟล์เดิม (ATT_MAX_BYTES ต่อไฟล์) และไม่เกิน CF_MAX ไฟล์ต่อความเห็น */
-  var cfPending = {}, cfBusyN = {}, CF_MAX = S.CMT_FILES_MAX || 10;
+  var cfPending = {}, cfBusyN = {}, cfSeq = 0, CF_MAX = S.CMT_FILES_MAX || 10;
   function cfList(key) { return cfPending[draftId(key)] || []; }
-  /** ไฟล์ของช่องนี้ที่ยังอ่าน/อัปไม่เสร็จ — นับรวมในเพดานจำนวนไฟล์ และห้ามส่งระหว่างนั้น */
-  function cfBusy(key) { return cfBusyN[draftId(key)] || 0; }
+  /** ไฟล์ของช่องนี้ที่ยังอ่าน/อัปไม่เสร็จ [{ id, name, size }] — นับรวมในเพดานจำนวนไฟล์ ห้ามส่งระหว่างนั้น และโชว์เป็นชิป "กำลังอัป…" */
+  function cfUploading(key) { return cfBusyN[draftId(key)] || []; }
+  function cfBusy(key) { return cfUploading(key).length; }
   function cfName(f) {
     var n = f.name || '';
     if (!n || /^image\.(png|jpe?g|gif|webp)$/i.test(n)) {        // รูปที่วางจากคลิปบอร์ดชื่อ image.png ทุกรูป
@@ -1413,21 +1414,26 @@
     var room = CF_MAX - cfList(key).length - cfBusy(key);      // นับไฟล์ที่ยังอ่าน/อัปไม่เสร็จด้วย
     if (ok.length > room) { toast(L('แนบได้ไม่เกิน {n} ไฟล์ต่อความเห็น', { n: CF_MAX })); ok = ok.slice(0, Math.max(0, room)); }
     if (!ok.length) return;
-    cfBusyN[k] = cfBusy(key) + ok.length;
-    if (graph) toast(L('กำลังอัป {n} ไฟล์…', { n: ok.length }));
     var left = ok.length;
     var add = function (item) { if (item) (cfPending[k] = cfPending[k] || []).push(item); };
-    var done = function () {
-      cfBusyN[k] = Math.max(0, (cfBusyN[k] || 0) - 1);
-      if (--left > 0) return;
-      if (state.openTaskId) {
-        renderDrawer();
-        var ed = $drawer.querySelector('.rte-compose[data-key="' + cssEsc(key) + '"]');
-        if (ed) global.RichText.focusEnd(ed);
-      }
+    /* ไฟล์ที่กำลังอ่าน/อัปขึ้นเป็นชิป "กำลังอัป… ชื่อไฟล์" ในกล่อง (ไม่มี ×) เสร็จทีละไฟล์ก็กลายเป็นชิปปกติทีละไฟล์
+     * อัปไม่สำเร็จ = ขึ้นข้อความแล้วชิปหายไป */
+    var redraw = function (focus) {
+      if (!state.openTaskId) return;
+      renderDrawer();
+      var ed = focus && $drawer.querySelector('.rte-compose[data-key="' + cssEsc(key) + '"]');
+      if (ed) global.RichText.focusEnd(ed);
     };
-    ok.forEach(function (f) {
-      var name = cfName(f);
+    var jobs = ok.map(function (f) { return { id: 'u' + (++cfSeq), name: cfName(f), size: f.size }; });
+    cfBusyN[k] = (cfBusyN[k] || []).concat(jobs);
+    if (graph) redraw(false);              // อ่านไฟล์ในเครื่องเร็วมาก ไม่ต้องวาดชิปกำลังอัปก่อน
+    var finish = function (job) {
+      cfBusyN[k] = (cfBusyN[k] || []).filter(function (x) { return x !== job; });
+      redraw(--left === 0);
+    };
+    ok.forEach(function (f, i) {
+      var job = jobs[i], name = job.name;
+      var done = function () { finish(job); };
       if (graph) {
         F.upload(f, name, taskId).then(function (m) {
           add({ name: m.name || name, size: m.size || f.size, mime: m.mime || f.type || null, url: m.url || m.webUrl || '',
@@ -1785,7 +1791,7 @@
       $drawer.innerHTML = R.drawer(state.openTaskId,
         { actTab: state.actTab, actSort: state.actSort, actAll: state.actAll,
           wide: state.dwWide, moreFields: state.dwMore, pMore: state.dwPMore, fsOn: state.dwFS, fq: state.dwFQ,
-          draft: getDraft, pending: cfList, openThreads: state.openThreads, subView: state.subView,
+          draft: getDraft, pending: cfList, uploading: cfUploading, openThreads: state.openThreads, subView: state.subView,
           editStory: state.editStory, flashStory: state.flashStory });
       drawerRendering = false;
       $drawer.insertAdjacentHTML('afterbegin', dwResizeHandle());

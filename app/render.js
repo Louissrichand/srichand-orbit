@@ -4904,25 +4904,32 @@
 
   /** ช่องพิมพ์ความเห็น/คำตอบ/แก้ความเห็น — ตัวแก้ไขแบบเห็นภาพพร้อมแถบเครื่องมือย่อ
    *  key บอกว่าเป็นช่องไหน (c: งาน, r: เธรด, e: แก้ความเห็น) ใช้ทั้งเก็บร่างและคืนโฟกัส */
-  function composerHtml(key, taskId, placeholder, md, domId, files) {
+  function composerHtml(key, taskId, placeholder, md, domId, files, uploading) {
     var withFiles = Array.isArray(files);
-    return '<div class="rte-wrap rte-mini' + (withFiles ? ' cf-wrap' + (files.length ? ' cf-has' : '') : '') + '">' +
+    uploading = uploading || [];
+    return '<div class="rte-wrap rte-mini' + (withFiles ? ' cf-wrap' + (files.length || uploading.length ? ' cf-has' : '') : '') + '">' +
       global.RichText.toolbar(true) +
       '<div class="rte rte-compose" contenteditable="true" spellcheck="true"' +
       (domId ? ' id="' + esc(domId) + '"' : '') + ' data-key="' + esc(key) +
       '" data-id="' + esc(taskId) + '" data-placeholder="' + esc(placeholder) + '">' +
       global.RichText.toHtml(md || '', { editable: true }) + '</div>' +
-      (withFiles ? cfComposerExtra(key, taskId, files) : '') + '</div>';
+      (withFiles ? cfComposerExtra(key, taskId, files, uploading) : '') + '</div>';
   }
 
   /* ---------- แนบไฟล์ในช่องความเห็นแบบ Asana ----------
    * ใต้ช่องพิมพ์: ไฟล์ที่รอส่ง (ชื่อ ขนาด ×) + แถบ 📎 แนบไฟล์ · @ กล่าวถึง (โผล่ตอนโฟกัสหรือมีไฟล์รอ)
    * ไฟล์รอส่งอยู่ในหน่วยความจำของหน้าจอ (main.js cfPending) ต่อช่องพิมพ์ ไม่ลงข้อมูลจนกว่าจะกดส่ง
    * ปุ่ม @ ใช้ data-rte="mention" ตัวเดียวกับแถบเครื่องมือ (richtext.js ใส่ @ แล้วเปิดรายชื่อให้) */
-  function cfComposerExtra(key, taskId, files) {
+  function cfComposerExtra(key, taskId, files, uploading) {
     var h = '';
-    if (files.length) {
-      h += '<div class="cf-files">' + files.map(function (f, i) {
+    uploading = uploading || [];
+    if (files.length || uploading.length) {
+      /* ไฟล์ที่ยังอัป/อ่านไม่เสร็จ — ชิปจาง ๆ มีวงหมุน ไม่มีปุ่ม × (เสร็จแล้วกลายเป็นชิปปกติ) */
+      h += '<div class="cf-files">' + uploading.map(function (u) {
+        return '<span class="cf-chip cf-up" role="status" aria-live="polite"><span class="cf-spin" aria-hidden="true"></span>' +
+          '<span class="cf-nm" title="' + esc(u.name) + '">' + esc(L('กำลังอัป… {f}', { f: u.name })) + '</span>' +
+          (u.size ? '<span class="cf-sz">' + esc(fmtBytes(u.size)) + '</span>' : '') + '</span>';
+      }).join('') + files.map(function (f, i) {
         var img = /^image\//.test(f.mime || '') && /^data:image\//.test(f.url || '');
         return '<span class="cf-chip">' + (img ? '<img src="' + esc(f.url) + '" alt="">' : I('paperclip', 13)) +
           '<span class="cf-nm" title="' + esc(f.name) + '">' + esc(f.name) + '</span>' +
@@ -5665,7 +5672,8 @@
     var meId = S.db.currentUserId;
     var canComment = S.can('comment', t.id);
     var draft = (opts && opts.draft) || function () { return ''; };
-    var pending = (opts && opts.pending) || function () { return []; };      // ไฟล์รอส่งในช่องความเห็น (main.js cfPending)
+    var pending = (opts && opts.pending) || function () { return []; };
+    var uploading = (opts && opts.uploading) || function () { return []; };   // ไฟล์ที่กำลังอัป (main.js cfUploading)      // ไฟล์รอส่งในช่องความเห็น (main.js cfPending)
     var openThreads = (opts && opts.openThreads) || {};
 
     function commentHtml(s, reply) {
@@ -5724,7 +5732,7 @@
         if (canComment) {
           var rk = 'r:' + s.id;
           c += '<div class="reply-box">' + avatar(S.me(), 'sm') +
-            composerHtml(rk, t.id, L('ตอบกลับ… (Ctrl+Enter ส่ง)'), draft(rk), null, pending(rk)) +
+            composerHtml(rk, t.id, L('ตอบกลับ… (Ctrl+Enter ส่ง)'), draft(rk), null, pending(rk), uploading(rk)) +
             '<button class="btn btn-primary btn-sm" data-act="send-reply" data-story="' + esc(s.id) +
             '" data-id="' + esc(t.id) + '">' + L('ส่ง') + '</button></div>';
         }
@@ -5758,7 +5766,7 @@
     if (S.can('comment', t.id)) {
       h += '<div class="dw-foot"><div class="comment-box">' + avatar(S.me()) +
         composerHtml(ck, t.id, L('เขียนความเห็น… พิมพ์ @ชื่อ เพื่อแจ้งเพื่อน'),
-          draft(ck), 'commentInput', pending(ck)) +
+          draft(ck), 'commentInput', pending(ck), uploading(ck)) +
         '<button class="btn btn-primary btn-sm" data-act="send-comment" data-id="' +
         esc(t.id) + '">' + L('ส่ง') + '</button></div></div>';
     } else {

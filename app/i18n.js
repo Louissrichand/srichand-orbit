@@ -34,7 +34,7 @@
     'ตั้งเวลาประมาณ {v} แล้ว': 'Estimate set to {v}', 'ล้างเวลาประมาณแล้ว': 'Estimate cleared',
     'เว้นว่างแล้วกดตกลงเพื่อล้างเวลาประมาณ': 'Leave empty and press OK to clear the estimate',
     'ไฟล์ถูกเอาออกแล้ว': 'The file was removed', 'รอให้ไฟล์แนบเสร็จก่อน แล้วค่อยส่ง': 'Wait for the files to finish, then send',
-    'อัปโหลด “{f}” ไม่สำเร็จ': 'Couldn’t upload “{f}”',
+    'อัปโหลด “{f}” ไม่สำเร็จ': 'Couldn’t upload “{f}”', 'กำลังอัป… {f}': 'Uploading… {f}',
     // แนบไฟล์ในความเห็น
     'เอาไฟล์นี้ออก': 'Remove this file', 'เอา {f} ออก': 'Remove {f}',
     'แนบไฟล์ (ไม่เกิน {n} MB ต่อไฟล์) — ลากไฟล์มาวางหรือวางรูปจากคลิปบอร์ดก็ได้': 'Attach files (up to {n} MB each) — you can also drop files or paste an image',
