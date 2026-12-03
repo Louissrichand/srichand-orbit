@@ -1373,6 +1373,109 @@
     return out;
   }
 
+  /* ---------- แนบไฟล์ในช่องความเห็น (แบบ Asana) ----------
+   * ไฟล์ที่เลือก/ลากมาวาง/วางรูปจากคลิปบอร์ด รออยู่ในหน่วยความจำต่อคนต่อช่อง (c:<งาน> r:<ความเห็นแม่>)
+   * แผงวาดใหม่ไฟล์ก็ยังอยู่ ไม่ลง localStorage (ไฟล์ใหญ่ได้ถึง 2 MB ต่อไฟล์ ที่เก็บของเบราว์เซอร์ไม่พอ)
+   * กดส่งแล้วกลายเป็นไฟล์แนบของงาน + ความเห็นที่ชี้ไฟล์เหล่านั้น ในจุดย้อนกลับเดียว (S.addCommentWithFiles)
+   * เพดานเดียวกับปุ่มแนบไฟล์เดิม (ATT_MAX_BYTES ต่อไฟล์) และไม่เกิน CF_MAX ไฟล์ต่อความเห็น */
+  var cfPending = {}, CF_MAX = 10;
+  function cfList(key) { return cfPending[draftId(key)] || []; }
+  function cfName(f) {
+    var n = f.name || '';
+    if (!n || /^image\.(png|jpe?g|gif|webp)$/i.test(n)) {        // รูปที่วางจากคลิปบอร์ดชื่อ image.png ทุกรูป
+      var d = new Date(), p2 = function (x) { return (x < 10 ? '0' : '') + x; };
+      var ext = (/\/(\w+)/.exec(f.type || '') || [])[1] || 'png';
+      n = 'image-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) +
+        p2(d.getSeconds()) + '.' + (ext === 'jpeg' ? 'jpg' : ext);
+    }
+    return n.slice(0, 200);
+  }
+  function cfTake(key, taskId, fileList) {
+    var files = Array.prototype.slice.call(fileList || []).filter(Boolean);
+    if (!files.length || !/^[cr]:/.test(key || '')) return;
+    if (!S.can('comment', taskId)) { denyToast(); return; }
+    var big = files.filter(function (f) { return f.size > ATT_MAX_BYTES; });
+    if (big.length) {
+      toast(L('“{f}” {mb} MB เกิน {n} MB ที่แนบได้', { f: big[0].name,
+        mb: (big[0].size / 1048576).toFixed(1), n: Math.round(ATT_MAX_BYTES / 1048576) }));
+    }
+    var room = CF_MAX - cfList(key).length;
+    var ok = files.filter(function (f) { return f.size <= ATT_MAX_BYTES; });
+    if (ok.length > room) { toast(L('แนบได้ไม่เกิน {n} ไฟล์ต่อความเห็น', { n: CF_MAX })); ok = ok.slice(0, Math.max(0, room)); }
+    var left = ok.length;
+    ok.forEach(function (f) {
+      var fr = new FileReader();
+      var done = function () {
+        if (--left > 0) return;
+        if (state.openTaskId) {
+          renderDrawer();
+          var ed = $drawer.querySelector('.rte-compose[data-key="' + cssEsc(key) + '"]');
+          if (ed) global.RichText.focusEnd(ed);
+        }
+      };
+      fr.onload = function () {
+        var k = draftId(key);
+        (cfPending[k] = cfPending[k] || []).push({ name: cfName(f), size: f.size, mime: f.type || null, url: fr.result });
+        done();
+      };
+      fr.onerror = function () { toast(L('อ่านไฟล์ไม่สำเร็จ')); done(); };
+      fr.readAsDataURL(f);
+    });
+  }
+  function cfPick(key, taskId) {
+    var inp = document.createElement('input');
+    inp.type = 'file';
+    inp.multiple = true;
+    inp.addEventListener('change', function () { cfTake(key, taskId, inp.files); });
+    inp.click();
+  }
+  /* ลากไฟล์มาวางบนกล่องความเห็น/ช่องตอบกลับ */
+  function cfBoxOf(t) {
+    var box = t && t.closest && t.closest('.comment-box, .reply-box');
+    return box && $drawer.contains(box) && box.querySelector('.rte-compose') ? box : null;
+  }
+  function cfHasFiles(e) {
+    var ty = e.dataTransfer && e.dataTransfer.types;
+    return !!ty && Array.prototype.indexOf.call(ty, 'Files') >= 0;
+  }
+  document.addEventListener('dragover', function (e) {
+    if (!cfHasFiles(e)) return;
+    var box = cfBoxOf(e.target);
+    if (!box) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    box.classList.add('cf-drop');
+  });
+  document.addEventListener('dragleave', function (e) {
+    var box = cfBoxOf(e.target);
+    if (box && !box.contains(e.relatedTarget)) box.classList.remove('cf-drop');
+  });
+  document.addEventListener('drop', function (e) {
+    if (!cfHasFiles(e)) return;
+    var box = cfBoxOf(e.target);
+    if (!box) return;
+    e.preventDefault();
+    box.classList.remove('cf-drop');
+    var ed = box.querySelector('.rte-compose');
+    cfTake(ed.dataset.key, ed.dataset.id, e.dataTransfer.files);
+  });
+  /* วางรูปจากคลิปบอร์ด (จับภาพหน้าจอแล้ว Ctrl+V) — เฉพาะเมื่อคลิปบอร์ดมีแต่ไฟล์
+   * คัดลอกข้อความจาก Word/Excel มักมีรูปของข้อความติดมาด้วย ถ้าเอาไฟล์ด้วยจะได้รูปแนบที่ไม่ได้ตั้งใจ */
+  document.addEventListener('paste', function (e) {
+    var ed = e.target && e.target.closest ? e.target.closest('.rte-compose') : null;
+    if (!ed || !$drawer.contains(ed) || !/^[cr]:/.test(ed.dataset.key || '')) return;
+    var cd = e.clipboardData;
+    if (!cd || (cd.getData('text/plain') || '').trim()) return;
+    var files = [];
+    Array.prototype.forEach.call(cd.items || [], function (it) {
+      if (it.kind === 'file') { var f = it.getAsFile(); if (f) files.push(f); }
+    });
+    if (!files.length && cd.files) files = Array.prototype.slice.call(cd.files);
+    if (!files.length) return;
+    e.preventDefault();
+    cfTake(ed.dataset.key, ed.dataset.id, files);
+  });
+
   /** ตัวแก้ไขที่โฟกัสอยู่ในแผงงาน — เก็บไว้ก่อนวาดใหม่ แล้วคืนเนื้อหาและเคอร์เซอร์ให้หลังวาด
    *  ไม่งั้นทุกครั้งที่ซิงก์ข้อมูลเข้ามาระหว่างพิมพ์ ข้อความที่ยังไม่บันทึกจะหายและโฟกัสหลุด */
   function captureEditor() {
@@ -1398,16 +1501,23 @@
     var act = kind === 'c' ? 'send-comment' : kind === 'r' ? 'send-reply' : 'comment-save';
     if (!allowed(act, ed)) return;
     var md = global.RichText.fromNode(ed);
-    if (!md.trim()) { if (kind !== 'e') toast(L('พิมพ์ข้อความก่อน')); return; }
+    var files = kind === 'e' ? [] : cfList(key).slice();      // แนบไฟล์อย่างเดียวไม่ต้องพิมพ์ก็ส่งได้ (แบบ Asana)
+    if (!md.trim() && !files.length) { if (kind !== 'e') toast(L('พิมพ์ข้อความก่อน')); return; }
     var send = function () {
       /* ล้างช่องก่อนบันทึก การบันทึกทำให้แผงวาดใหม่และคืนเนื้อหาของช่องที่โฟกัสอยู่
        * ถ้ายังไม่ล้าง ข้อความที่เพิ่งส่งไปจะเด้งกลับมาอยู่ในช่องอีกรอบ */
       ed.innerHTML = '';
       setDraft(key, '');
       var sent = null;
-      if (kind === 'c') sent = S.addComment(ref, md);
-      else if (kind === 'r') { state.openThreads[ref] = true; sent = S.addComment(ed.dataset.id, md, ref); }
-      else {
+      /* ไฟล์รอส่งออกจากช่องก่อนบันทึกด้วยเหตุผลเดียวกัน — ส่งไม่สำเร็จ (ไม่มีสิทธิ์) คืนไฟล์ให้ */
+      if (kind === 'c' || kind === 'r') {
+        var held = cfPending[draftId(key)];
+        delete cfPending[draftId(key)];
+        var cTask = kind === 'c' ? ref : ed.dataset.id, cParent = kind === 'r' ? ref : null;
+        if (cParent) state.openThreads[cParent] = true;
+        sent = files.length ? S.addCommentWithFiles(cTask, md, cParent, files) : S.addComment(cTask, md, cParent);
+        if (!sent && held) { cfPending[draftId(key)] = held; if (md.trim()) setDraft(key, md); renderDrawer(); }
+      } else {
         state.editStory = null;
         if (!S.editComment(ref, md)) renderDrawer();   // ไม่ได้แก้อะไร ก็แค่ปิดโหมดแก้
       }
@@ -1626,7 +1736,7 @@
       $drawer.innerHTML = R.drawer(state.openTaskId,
         { actTab: state.actTab, actSort: state.actSort, actAll: state.actAll,
           wide: state.dwWide, moreFields: state.dwMore, pMore: state.dwPMore, fsOn: state.dwFS, fq: state.dwFQ,
-          draft: getDraft, openThreads: state.openThreads, subView: state.subView,
+          draft: getDraft, pending: cfList, openThreads: state.openThreads, subView: state.subView,
           editStory: state.editStory, flashStory: state.flashStory });
       drawerRendering = false;
       $drawer.insertAdjacentHTML('afterbegin', dwResizeHandle());
@@ -11866,6 +11976,14 @@
       case 'send-comment': {
         var box = document.getElementById('commentInput');
         if (box) submitComposer(box);
+        break;
+      }
+      case 'cf-pick': cfPick(el.dataset.key, id); break;
+      case 'cf-remove': {
+        var cfl = cfList(el.dataset.key);
+        cfl.splice(+el.dataset.i, 1);
+        if (!cfl.length) delete cfPending[draftId(el.dataset.key)];
+        renderDrawer();
         break;
       }
       case 'send-reply': {

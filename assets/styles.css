@@ -6979,3 +6979,46 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
   .pop.collab-pop .collab-row, .pop.collab-pop .asg-opt, .pop .collab-follow { min-height: 44px; }
   .pop .collab-x { flex-basis: 44px; width: 44px; height: 44px; }
 }
+
+/* ================= แนบไฟล์ในความเห็นแบบ Asana =================
+ * ใต้ช่องพิมพ์: ไฟล์รอส่ง + แถบ 📎 แนบไฟล์ · @ กล่าวถึง — โผล่ตอนโฟกัส หรือมีไฟล์รออยู่ (render.js cfComposerExtra) */
+.cf-wrap > .cf-files, .cf-wrap > .cf-bar { border: 1px solid var(--line); border-top: 0; background: var(--bg); }
+.cf-wrap > .cf-bar { display: none; align-items: center; gap: 2px; padding: 3px 4px; border-radius: 0 0 var(--radius) var(--radius); }
+.cf-wrap:focus-within > .cf-bar, .cf-wrap.rte-on > .cf-bar, .cf-wrap.cf-has > .cf-bar { display: flex; }
+.cf-wrap:focus-within > .rte-compose, .cf-wrap.rte-on > .rte-compose, .cf-wrap.cf-has > .rte-compose { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.cf-wrap:focus-within > .cf-files, .cf-wrap:focus-within > .cf-bar, .cf-wrap.rte-on > .cf-files, .cf-wrap.rte-on > .cf-bar { border-color: var(--accent); }
+.cf-files { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
+.cf-chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 30px; padding: 0 2px 0 8px;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--bg-sunk); font-size: 12.5px;
+}
+.cf-chip img { width: 22px; height: 22px; object-fit: cover; border-radius: 3px; margin-left: -4px; }
+.cf-chip svg { flex: none; color: var(--fg-soft); }
+.cf-nm { min-width: 0; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-sz { flex: none; color: var(--fg-faint); font-size: 11.5px; }
+.cf-x { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 5px; color: var(--fg-faint); }
+.cf-x:hover { background: var(--bg-inset, var(--bg)); color: var(--danger); }
+.cf-b {
+  display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px; border-radius: 6px;
+  font-size: 12.5px; color: var(--fg-soft);
+}
+.cf-b:hover { background: var(--bg-sunk); color: var(--fg); }
+.cf-at { font-weight: 700; font-size: 14px; line-height: 1; }
+.comment-box.cf-drop .rte-compose, .reply-box.cf-drop .rte-compose { border: 1px dashed var(--accent); background: var(--accent-bg); }
+/* ไฟล์ในความเห็นที่ส่งแล้ว */
+.cmt-files { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 2px; }
+.cmt-imgs { display: flex; flex-wrap: wrap; gap: 6px; }
+.cmt-img { display: block; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg-sunk); cursor: zoom-in; max-width: min(360px, 100%); }
+.cmt-img img { display: block; max-width: 100%; max-height: 240px; object-fit: contain; }
+.cmt-img:hover { border-color: var(--line-strong); }
+.cmt-others { display: flex; flex-wrap: wrap; gap: 6px; }
+.cmt-file {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 10px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--bg); font-size: 13px;
+}
+.cmt-file svg { flex: none; color: var(--fg-soft); }
+.cmt-file a, .cmt-file > span:not(.att-size) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 860px) {
+  .cf-b { height: 40px; padding: 0 12px; }
+  .cf-x { width: 36px; height: 36px; }
+}

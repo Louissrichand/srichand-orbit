@@ -4904,12 +4904,66 @@
 
   /** ช่องพิมพ์ความเห็น/คำตอบ/แก้ความเห็น — ตัวแก้ไขแบบเห็นภาพพร้อมแถบเครื่องมือย่อ
    *  key บอกว่าเป็นช่องไหน (c: งาน, r: เธรด, e: แก้ความเห็น) ใช้ทั้งเก็บร่างและคืนโฟกัส */
-  function composerHtml(key, taskId, placeholder, md, domId) {
-    return '<div class="rte-wrap rte-mini">' + global.RichText.toolbar(true) +
+  function composerHtml(key, taskId, placeholder, md, domId, files) {
+    var withFiles = Array.isArray(files);
+    return '<div class="rte-wrap rte-mini' + (withFiles ? ' cf-wrap' + (files.length ? ' cf-has' : '') : '') + '">' +
+      global.RichText.toolbar(true) +
       '<div class="rte rte-compose" contenteditable="true" spellcheck="true"' +
       (domId ? ' id="' + esc(domId) + '"' : '') + ' data-key="' + esc(key) +
       '" data-id="' + esc(taskId) + '" data-placeholder="' + esc(placeholder) + '">' +
-      global.RichText.toHtml(md || '', { editable: true }) + '</div></div>';
+      global.RichText.toHtml(md || '', { editable: true }) + '</div>' +
+      (withFiles ? cfComposerExtra(key, taskId, files) : '') + '</div>';
+  }
+
+  /* ---------- แนบไฟล์ในช่องความเห็นแบบ Asana ----------
+   * ใต้ช่องพิมพ์: ไฟล์ที่รอส่ง (ชื่อ ขนาด ×) + แถบ 📎 แนบไฟล์ · @ กล่าวถึง (โผล่ตอนโฟกัสหรือมีไฟล์รอ)
+   * ไฟล์รอส่งอยู่ในหน่วยความจำของหน้าจอ (main.js cfPending) ต่อช่องพิมพ์ ไม่ลงข้อมูลจนกว่าจะกดส่ง
+   * ปุ่ม @ ใช้ data-rte="mention" ตัวเดียวกับแถบเครื่องมือ (richtext.js ใส่ @ แล้วเปิดรายชื่อให้) */
+  function cfComposerExtra(key, taskId, files) {
+    var h = '';
+    if (files.length) {
+      h += '<div class="cf-files">' + files.map(function (f, i) {
+        var img = /^image\//.test(f.mime || '') && /^data:image\//.test(f.url || '');
+        return '<span class="cf-chip">' + (img ? '<img src="' + esc(f.url) + '" alt="">' : I('paperclip', 13)) +
+          '<span class="cf-nm" title="' + esc(f.name) + '">' + esc(f.name) + '</span>' +
+          (f.size ? '<span class="cf-sz">' + esc(fmtBytes(f.size)) + '</span>' : '') +
+          '<button type="button" class="cf-x" data-act="cf-remove" data-key="' + esc(key) + '" data-i="' + i + '" data-id="' + esc(taskId) +
+          '" title="' + esc(L('เอาไฟล์นี้ออก')) + '" aria-label="' + esc(L('เอา {f} ออก', { f: f.name })) + '">' + I('close', 11) + '</button></span>';
+      }).join('') + '</div>';
+    }
+    h += '<div class="cf-bar">' +
+      '<button type="button" class="cf-b" data-act="cf-pick" data-key="' + esc(key) + '" data-id="' + esc(taskId) + '" title="' +
+      esc(L('แนบไฟล์ (ไม่เกิน {n} MB ต่อไฟล์) — ลากไฟล์มาวางหรือวางรูปจากคลิปบอร์ดก็ได้', { n: 2 })) + '">' +
+      I('paperclip', 14) + '<span>' + L('แนบไฟล์') + '</span></button>' +
+      '<button type="button" class="cf-b" data-rte="mention" tabindex="-1" title="' + esc(L('กล่าวถึงคน งาน หรือโปรเจกต์')) + '">' +
+      '<span class="cf-at" aria-hidden="true">@</span><span>' + L('กล่าวถึง') + '</span></button></div>';
+    return h;
+  }
+
+  /** ไฟล์ที่แนบมากับความเห็น — รูปเป็นภาพย่อ (กดเปิดตัวตรวจรูป) ไฟล์อื่นเป็นชิป 📎 ชื่อ ขนาด ดาวน์โหลด
+   *  รหัสที่หาไฟล์ไม่เจอ (ถูกเอาออกจากงานแล้ว) ข้ามไปเงียบ ๆ */
+  function cmtFilesHtml(t, s) {
+    if (!s.attIds || !s.attIds.length) return '';
+    var by = {};
+    (t.attachments || []).forEach(function (a) { by[a.id] = a; });
+    var list = s.attIds.map(function (x) { return by[x]; }).filter(Boolean);
+    if (!list.length) return '';
+    var imgs = '', other = '';
+    list.forEach(function (a) {
+      if (S.isImageAtt(a) && a.url) {
+        imgs += '<button type="button" class="cmt-img" data-act="proof-open" data-id="' + esc(t.id) + '" data-att="' + esc(a.id) +
+          '" title="' + esc(a.name) + '" aria-label="' + esc(L('เปิดรูป {f}', { f: a.name })) + '"><img src="' + esc(S.attImgSrc(a)) +
+          '" alt="' + esc(a.name) + '" loading="lazy" draggable="false"></button>';
+        return;
+      }
+      var inline = /^data:/.test(a.url || '');
+      other += '<span class="cmt-file">' + I('paperclip', 13) +
+        (a.url ? '<a href="' + href(a.url) + '"' + (inline ? ' download="' + esc(a.name) + '"' : ' target="_blank" rel="noopener noreferrer"') +
+          ' title="' + esc(a.name) + '">' + esc(a.name) + '</a>' : '<span>' + esc(a.name) + '</span>') +
+        (a.size ? '<span class="att-size">' + esc(fmtBytes(a.size)) + '</span>' : '') + '</span>';
+    });
+    return '<div class="cmt-files">' + (imgs ? '<div class="cmt-imgs">' + imgs + '</div>' : '') +
+      (other ? '<div class="cmt-others">' + other + '</div>' : '') + '</div>';
   }
 
   /** แถวเวลา/ทำซ้ำที่อยู่ในตัวเลือกวันที่ (เดิมเป็นแถวในแผงงาน) */
@@ -5601,6 +5655,10 @@
       pinned.forEach(function (s) {
         var pa = S.user(s.actorId);
         var snip = S.plainText(s.text).replace(/\s+/g, ' ');
+        if (!snip.trim() && s.attIds) {        // แนบไฟล์อย่างเดียว — โชว์ชื่อไฟล์แทนข้อความว่าง
+          snip = '📎 ' + t.attachments.filter(function (a) { return s.attIds.indexOf(a.id) >= 0; })
+            .map(function (a) { return a.name; }).join(', ');
+        }
         if (snip.length > 140) snip = snip.slice(0, 140) + '…';
         h += '<button class="pin-row" data-act="jump-story" data-story="' + esc(s.id) + '">' +
           avatar(pa, 'sm') + '<b>' + esc(pa ? pa.name : '?') + '</b><span class="pin-snip">' + esc(snip) +
@@ -5626,6 +5684,7 @@
     var meId = S.db.currentUserId;
     var canComment = S.can('comment', t.id);
     var draft = (opts && opts.draft) || function () { return ''; };
+    var pending = (opts && opts.pending) || function () { return []; };      // ไฟล์รอส่งในช่องความเห็น (main.js cfPending)
     var openThreads = (opts && opts.openThreads) || {};
 
     function commentHtml(s, reply) {
@@ -5656,6 +5715,7 @@
         } else if (s.text) {
           c += '<div class="txt">' + richText(s.text) + '</div>';
         }
+        c += cmtFilesHtml(t, s);
         c += '<div class="cmt-foot">' + reactionRow(s, !canComment) +
           (!reply && canComment ? '<button class="cmt-reply" data-act="comment-reply" data-story="' +
             esc(s.id) + '">' + L('ตอบกลับ') + '</button>' : '') + '</div>';
@@ -5683,7 +5743,7 @@
         if (canComment) {
           var rk = 'r:' + s.id;
           c += '<div class="reply-box">' + avatar(S.me(), 'sm') +
-            composerHtml(rk, t.id, L('ตอบกลับ… (Ctrl+Enter ส่ง)'), draft(rk)) +
+            composerHtml(rk, t.id, L('ตอบกลับ… (Ctrl+Enter ส่ง)'), draft(rk), null, pending(rk)) +
             '<button class="btn btn-primary btn-sm" data-act="send-reply" data-story="' + esc(s.id) +
             '" data-id="' + esc(t.id) + '">' + L('ส่ง') + '</button></div>';
         }
@@ -5717,7 +5777,7 @@
     if (S.can('comment', t.id)) {
       h += '<div class="dw-foot"><div class="comment-box">' + avatar(S.me()) +
         composerHtml(ck, t.id, L('เขียนความเห็น… พิมพ์ @ชื่อ เพื่อแจ้งเพื่อน'),
-          draft(ck), 'commentInput') +
+          draft(ck), 'commentInput', pending(ck)) +
         '<button class="btn btn-primary btn-sm" data-act="send-comment" data-id="' +
         esc(t.id) + '">' + L('ส่ง') + '</button></div></div>';
     } else {

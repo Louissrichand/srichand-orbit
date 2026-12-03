@@ -26,6 +26,12 @@
     'ทุกคนในองค์กรเห็นได้': 'Visible to everyone in the organization', 'แชร์โปรเจกต์…': 'Share project…',
     'ผู้ร่วมงานเห็นงานนี้และได้รับแจ้งเตือน': 'Collaborators can see this task and get notified', 'ดูรายชื่อ': 'View list',
     'ติดตามงานนี้': 'Follow this task', 'เลิกถูกใจ': 'Unlike', 'ติดตามงานนี้แล้ว': 'Following this task', 'เลิกติดตามงานนี้แล้ว': 'Unfollowed this task',
+    // แนบไฟล์ในความเห็น
+    'เอาไฟล์นี้ออก': 'Remove this file', 'เอา {f} ออก': 'Remove {f}',
+    'แนบไฟล์ (ไม่เกิน {n} MB ต่อไฟล์) — ลากไฟล์มาวางหรือวางรูปจากคลิปบอร์ดก็ได้': 'Attach files (up to {n} MB each) — you can also drop files or paste an image',
+    'กล่าวถึงคน งาน หรือโปรเจกต์': 'Mention a person, task or project', 'กล่าวถึง': 'Mention', 'เปิดรูป {f}': 'Open image {f}',
+    '“{f}” {mb} MB เกิน {n} MB ที่แนบได้': '“{f}” is {mb} MB — over the {n} MB limit',
+    'แนบได้ไม่เกิน {n} ไฟล์ต่อความเห็น': 'Up to {n} files per comment', 'แนบไฟล์ {f} ในงาน “{t}”': 'attached {f} to “{t}”',
     // จัดการองค์กร — การแจ้งเตือนเรื่องสิทธิ์
     'ข้ามรายการที่ว่างหรือเสีย {n} รายการ': 'skipping {n} empty or invalid item(s)',
     'การเปลี่ยนสิทธิ์': 'Permission changes', 'ข้อมูลตัวอย่าง': 'Sample data', 'ผู้ใช้ที่ไม่อยู่ในรายชื่อ': 'a user no longer in the list',
