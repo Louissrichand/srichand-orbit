@@ -35,7 +35,7 @@ function create(opts) {
 
   function call(p, o) {
     o = o || {};
-    var attempt = 0;
+    var attempt = 0, method = String(o.method || 'GET').toUpperCase();
     function once() {
       return opts.token().then(function (tok) {
         var headers = Object.assign({}, o.headers || {});
@@ -43,7 +43,11 @@ function create(opts) {
         return doFetch(p.indexOf('https://') === 0 ? p : s.graph + p, { method: o.method || 'GET', headers: headers, body: o.body });
       }).then(function (res) {
         if (!RETRY[res.status] || attempt >= 2) return res;
-        var ra = res.headers && res.headers.get ? Number(res.headers.get('Retry-After')) : NaN;
+        var raw = res.headers && res.headers.get ? res.headers.get('Retry-After') : null;
+        var ra = raw != null && raw !== '' ? Number(raw) : NaN;
+        /* คำขอที่เขียน (PUT/POST/PATCH) ลองซ้ำเองเฉพาะเมื่อแน่ใจว่าไม่ถูกทำ: 429/503 ที่มี Retry-After (ถูกปัดทิ้งก่อนทำงาน)
+         * 502/504 = ไม่รู้ว่าบันทึกไปแล้วหรือยัง ห้ามยิงซ้ำ ส่งกลับให้ orbit.write() โหลดไฟล์มาดูเองว่าบันทึกแล้วไหม (กันงาน/ความเห็นซ้ำ) */
+        if (method !== 'GET' && !((res.status === 429 || res.status === 503) && !isNaN(ra))) return res;
         var ms = !isNaN(ra) && ra >= 0 ? ra * 1000 : 1000 * Math.pow(2, attempt);
         attempt++;
         return sleep(Math.min(ms, 20000)).then(once);

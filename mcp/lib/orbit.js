@@ -123,18 +123,73 @@ function create(opts) {
     if (n) S.commit();
   }
 
-  /** เขียน: fn(me) เปลี่ยนข้อมูลผ่าน Store แล้วคืนผลลัพธ์ (โยน ToolError เพื่อยกเลิกโดยไม่ส่งอะไรขึ้น) */
-  function write(fn) {
+  /** สวิตช์ปิดการเขียน — รับทั้ง { mcpWrites: false } และ { flags: { mcpWrites: false } } แบบเดียวกับ clean() ใน app/flags.js */
+  function writesOff(f) {
+    var src = f && typeof f.flags === 'object' && f.flags ? f.flags : f;
+    return !!src && src.mcpWrites === false;
+  }
+
+  /* ---------- ตรวจว่าการเขียนรอบก่อน "ลงไฟล์ไปแล้ว" หรือยัง (กันงาน/ความเห็นซ้ำ) ----------
+   * Graph ตอบ 502/504/เน็ตหลุด หลัง PUT = ไม่รู้ว่าบันทึกหรือยัง · 412 หลัง PUT ที่จริงสำเร็จไปแล้ว (ลองซ้ำจากชั้นเครือข่าย) ก็เหมือนกัน
+   * จำสิ่งที่รอบนั้นสร้าง (รหัสงาน ประวัติ/ความเห็น สมาชิกภาพ — สุ่มจึงไม่ชนกับของคนอื่น) และช่องที่แก้ในรายการเดิม
+   * โหลดไฟล์ใหม่แล้วเจอของพวกนี้ = บันทึกไปแล้ว ตอบผลเดิม ไม่ทำซ้ำ */
+  var INTENT_COLLS = ['tasks', 'stories', 'memberships'];
+  function intentOf(beforeJson, afterJson) {
+    var b = JSON.parse(beforeJson), a = JSON.parse(afterJson);
+    var created = [], modified = [];
+    INTENT_COLLS.forEach(function (c) {
+      var old = {};
+      (b[c] || []).forEach(function (e) { if (e && e.id) old[e.id] = e; });
+      (a[c] || []).forEach(function (e) {
+        if (!e || !e.id) return;
+        var o = old[e.id];
+        if (!o) { created.push({ c: c, id: e.id }); return; }
+        var fields = {};
+        Object.keys(e).forEach(function (k) { if (k !== '_m' && JSON.stringify(e[k]) !== JSON.stringify(o[k])) fields[k] = e[k]; });
+        Object.keys(o).forEach(function (k) { if (k !== '_m' && !(k in e)) fields[k] = undefined; });
+        if (Object.keys(fields).length) modified.push({ c: c, id: e.id, fields: fields });
+      });
+    });
+    return { created: created, modified: modified };
+  }
+  function applied(intent) {
+    if (!intent) return false;
+    var d = S.db;
+    var has = function (c, id) { return (d[c] || []).some(function (e) { return e && e.id === id; }); };
+    if (intent.created.length) return intent.created.some(function (x) { return has(x.c, x.id); });
+    if (!intent.modified.length) return false;
+    return intent.modified.every(function (x) {
+      var e = (d[x.c] || []).filter(function (y) { return y && y.id === x.id; })[0];
+      return !!e && Object.keys(x.fields).every(function (k) { return JSON.stringify(e[k]) === JSON.stringify(x.fields[k]); });
+    });
+  }
+  /** PUT ล้มแบบที่อาจบันทึกไปแล้ว: เน็ตหลุด / 5xx (4xx อื่นนอกจาก 412 = ถูกปฏิเสธแน่นอน) */
+  function maybeApplied(e) { return !!e && !e.conflict && (!e.status || e.status >= 500); }
+
+  function cancelledErr() { var e = new Error('ยกเลิกแล้ว'); e.cancelled = true; return e; }
+
+  /**
+   * เขียน: fn(me) เปลี่ยนข้อมูลผ่าน Store แล้วคืนผลลัพธ์ (โยน ToolError เพื่อยกเลิกโดยไม่ส่งอะไรขึ้น)
+   * @param opts.isCancelled () → bool — client ส่ง notifications/cancelled มาแล้ว: ไม่เริ่ม ไม่ส่งขึ้น
+   */
+  function write(fn, opts) {
+    var isCancelled = opts && typeof opts.isCancelled === 'function' ? opts.isCancelled : function () { return false; };
     return serial(function () {
+      if (isCancelled()) return Promise.reject(cancelledErr());
       return loadFlags().then(function (f) {
-        if (f && f.mcpWrites === false) throw ToolError('ผู้ดูแลปิดการแก้ไขผ่าน Claude ไว้ชั่วคราว (flags.json: mcpWrites) — ยังอ่านข้อมูลได้ตามปกติ');
-        return attempt(0);
+        if (writesOff(f)) throw ToolError('ผู้ดูแลปิดการแก้ไขผ่าน Claude ไว้ชั่วคราว (flags.json: mcpWrites) — ยังอ่านข้อมูลได้ตามปกติ');
+        return attempt(0, null);
       });
     });
 
-    function attempt(n) {
-      if (n >= MAX_TRIES) return Promise.reject(ToolError('มีคนแก้ข้อมูลกลางพร้อมกันหลายครั้ง บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'));
+    function attempt(n, prev) {
       return ensure(n > 0).then(function () {
+        if (prev && applied(prev.intent)) {
+          log.info('การบันทึกรอบก่อนลงไฟล์กลางแล้ว ไม่ทำซ้ำ');
+          return prev.out;
+        }
+        if (n >= MAX_TRIES) throw ToolError('มีคนแก้ข้อมูลกลางพร้อมกันหลายครั้ง บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง');
+        if (isCancelled()) throw cancelledErr();
         var nv = tooNew();
         if (nv) throw ToolError('ไฟล์กลางมาจาก Orbit รุ่นใหม่กว่า (รุ่น ' + nv + ' > ' + S.SCHEMA + ') จึงไม่เขียนทับ — อัปเดตส่วนขยาย Orbit ก่อน');
         var u = me();
@@ -158,13 +213,25 @@ function create(opts) {
           log.warn('ไม่ส่งขึ้น: มีการเปลี่ยนสิทธิ์', perm.map(function (a) { return a.kind; }));
           throw ToolError('การแก้นี้จะเปลี่ยนสิทธิ์/สมาชิก ซึ่งทำผ่าน Claude ไม่ได้ — ทำในแอป Orbit แทน');
         }
+        var mine = { intent: intentOf(baseJson, json), out: out };
+        if (isCancelled()) throw cancelledErr();
         return graph.put(cache.itemId, json, cache.eTag).then(function (r) {
           cache = { text: json, eTag: r.eTag, itemId: r.id || cache.itemId, lastBy: null };
           baseJson = json;
           storeTag = r.eTag;
           return out;
         }, function (e) {
-          if (e && e.conflict) { log.info('ข้อมูลกลางเปลี่ยนระหว่างบันทึก (412) โหลดใหม่แล้วทำซ้ำ รอบที่ ' + (n + 2)); return attempt(n + 1); }
+          if (e && e.conflict) {
+            if (n + 1 < MAX_TRIES) log.info('ข้อมูลกลางเปลี่ยนระหว่างบันทึก (412) โหลดใหม่แล้วทำซ้ำ รอบที่ ' + (n + 2));
+            return attempt(n + 1, mine);
+          }
+          if (maybeApplied(e)) {
+            log.warn('ไม่แน่ใจว่าบันทึกสำเร็จ (' + (e.status || 'เครือข่าย') + ') โหลดไฟล์มาตรวจ');
+            return ensure(true).then(function () {
+              if (applied(mine.intent)) return out;
+              throw ToolError('บันทึกไม่สำเร็จ (Microsoft Graph ' + (e.status || 'เครือข่าย') + ') ตรวจไฟล์กลางแล้วยังไม่มีการเปลี่ยนแปลง ลองใหม่อีกครั้ง');
+            });
+          }
           throw e;
         });
       });
