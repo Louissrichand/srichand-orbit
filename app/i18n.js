@@ -2019,7 +2019,7 @@
 
     /* --- 3a อัตโนมัติ --- */
     'ระบบอัตโนมัติ': 'Automations', 'โดยอัตโนมัติ': 'Automation', 'เขียนโดยอัตโนมัติ': 'Written by an automation',
-    'ทำโดยอัตโนมัติ': 'Done by an automation', 'เพิ่มความเห็น': 'Add comment', 'เปลี่ยนผู้ติดตาม': 'Change followers',
+    'ทำโดยอัตโนมัติ': 'Done by an automation', 'ผ่าน Claude': 'via Claude', 'ทำผ่าน Claude ด้วยบัญชีของคนนี้': 'Done through Claude with this person’s account', 'เพิ่มความเห็น': 'Add comment', 'เปลี่ยนผู้ติดตาม': 'Change followers',
     'แก้ค่าฟิลด์': 'Edit field value',
     'งานถูกเพิ่มเข้าโปรเจกต์': 'Task added to project', 'งานถูกย้ายเข้าเซกชัน': 'Task moved to a section',
     'งานทำเสร็จ / เปิดใหม่': 'Task completed / reopened', 'ผู้รับผิดชอบเปลี่ยน': 'Assignee changed',

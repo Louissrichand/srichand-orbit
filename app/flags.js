@@ -13,10 +13,12 @@
   /* ต้องตรงกับ VERSION ใน sw.js (มีเทสต์เช็กให้) */
   var VERSION = 'v8';
 
-  var DEFAULTS = { automations: true, gantt: true, portfolios: true, asanaImport: true, embeds: true };
+  var DEFAULTS = { automations: true, gantt: true, portfolios: true, asanaImport: true, embeds: true, mcpWrites: true };
   var LABELS = {
     automations: ['อัตโนมัติ', 'Automations'], gantt: ['Gantt', 'Gantt'], portfolios: ['พอร์ตโฟลิโอ', 'Portfolios'],
-    asanaImport: ['นำเข้าจาก Asana', 'Asana import'], embeds: ['สื่อฝัง', 'Embeds']
+    asanaImport: ['นำเข้าจาก Asana', 'Asana import'], embeds: ['สื่อฝัง', 'Embeds'],
+    /* ส่วนขยาย Claude (mcp/) อ่าน flags.json เองก่อนเขียนทุกครั้ง — false = Claude อ่านได้อย่างเดียว (ดู docs/MCP.md) */
+    mcpWrites: ['Claude แก้ข้อมูล (MCP)', 'Claude edits (MCP)']
   };
   var KEY = 'orbit.flags';
   var remote = null;

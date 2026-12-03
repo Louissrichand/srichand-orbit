@@ -1,0 +1,86 @@
+{
+  "manifest_version": "0.3",
+  "name": "orbit",
+  "display_name": "Orbit (Srichand)",
+  "version": "0.1.0",
+  "description": "อ่านและจัดการงานใน Orbit (แอปจัดการงานของทีม BD ศรีจันทร์) ด้วยบัญชี Microsoft ของบริษัท",
+  "long_description": "ให้ Claude ค้นหางาน ดูงานของฉัน สร้างงาน แก้งาน ทำงานเสร็จ และแสดงความเห็นใน Orbit ได้ในมุมของผู้ใช้ที่เข้าสู่ระบบ — เห็นและแก้ได้เท่าที่แอป Orbit อนุญาต (บทบาท โปรเจกต์ส่วนตัว ฟิลด์ที่ต้องกรอก) ไม่มีการลบ ไม่จัดการสมาชิก ข้อมูลอ่าน/เขียนตรงกับไฟล์กลางบน SharePoint ของบริษัทผ่าน Microsoft Graph ทำงานในเครื่องของผู้ใช้เท่านั้น ดูรายละเอียดที่ docs/MCP.md",
+  "author": { "name": "Srichand BD (Orbit)", "url": "https://github.com/Louissrichand/srichand-orbit" },
+  "homepage": "https://louissrichand.github.io/srichand-orbit/",
+  "documentation": "https://github.com/Louissrichand/srichand-orbit/blob/main/docs/MCP.md",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/server.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/server.js"],
+      "env": {
+        "ORBIT_SIGNIN_METHOD": "${user_config.sign_in_method}",
+        "ORBIT_MCP_PERSIST": "${user_config.remember_sign_in}",
+        "ORBIT_SITE_HOSTNAME": "${user_config.site_hostname}",
+        "ORBIT_SITE_PATH": "${user_config.site_path}",
+        "ORBIT_FILE_PATH": "${user_config.file_path}"
+      }
+    }
+  },
+  "tools": [
+    { "name": "orbit_sign_in", "description": "เข้าสู่ระบบ Orbit ด้วยบัญชี Microsoft ของบริษัท" },
+    { "name": "orbit_sign_out", "description": "ออกจากระบบ Orbit" },
+    { "name": "orbit_whoami", "description": "ฉันคือใครใน Orbit บทบาท และงานค้าง" },
+    { "name": "orbit_list_projects", "description": "รายการโปรเจกต์ที่เห็นได้" },
+    { "name": "orbit_get_project", "description": "รายละเอียดโปรเจกต์ เซกชัน ฟิลด์ สมาชิก" },
+    { "name": "orbit_search_tasks", "description": "ค้นหางานตามคำ โปรเจกต์ ผู้รับผิดชอบ กำหนดส่ง" },
+    { "name": "orbit_get_task", "description": "รายละเอียดงาน ความเห็น งานย่อย ไฟล์แนบ (ชื่อ/ลิงก์)" },
+    { "name": "orbit_my_tasks", "description": "งานของฉัน: เลยกำหนด วันนี้ 7 วันข้างหน้า" },
+    { "name": "orbit_list_people", "description": "รายชื่อคนที่มอบหมายงานได้" },
+    { "name": "orbit_create_task", "description": "สร้างงานหรืองานย่อย" },
+    { "name": "orbit_update_task", "description": "แก้ชื่อ รายละเอียด ผู้รับผิดชอบ วันที่ เซกชัน ฟิลด์" },
+    { "name": "orbit_complete_task", "description": "ทำงานเสร็จหรือเปิดงานอีกครั้ง" },
+    { "name": "orbit_add_comment", "description": "เพิ่มความเห็นและ @กล่าวถึงคน" }
+  ],
+  "user_config": {
+    "sign_in_method": {
+      "type": "string",
+      "title": "วิธีเข้าสู่ระบบ",
+      "description": "browser = เปิดหน้าเข้าสู่ระบบของ Microsoft ในเบราว์เซอร์ (แนะนำ) · device = ใช้รหัสอุปกรณ์ (ต้องให้ IT เปิด public client flows)",
+      "default": "browser",
+      "required": false
+    },
+    "remember_sign_in": {
+      "type": "boolean",
+      "title": "จำการเข้าสู่ระบบ (Windows เท่านั้น)",
+      "description": "เก็บการเข้าสู่ระบบแบบเข้ารหัสด้วย Windows DPAPI ของบัญชีนี้ ไม่ต้องเข้าใหม่ทุกครั้งที่เปิด Claude · ปิด (ค่าเริ่มต้น) = เก็บในหน่วยความจำเท่านั้น",
+      "default": false,
+      "required": false
+    },
+    "site_hostname": {
+      "type": "string",
+      "title": "โดเมน SharePoint (เว้นว่าง = ตามแอป)",
+      "description": "ใช้เฉพาะเมื่อผู้ดูแลบอกให้เปลี่ยน",
+      "default": "",
+      "required": false
+    },
+    "site_path": {
+      "type": "string",
+      "title": "เส้นทางไซต์ (เว้นว่าง = ตามแอป)",
+      "description": "เช่น /sites/business-development",
+      "default": "",
+      "required": false
+    },
+    "file_path": {
+      "type": "string",
+      "title": "ไฟล์ข้อมูล Orbit (เว้นว่าง = ตามแอป)",
+      "description": "ที่อยู่ไฟล์ในไลบรารีเอกสาร",
+      "default": "",
+      "required": false
+    }
+  },
+  "keywords": ["orbit", "tasks", "project management", "srichand", "sharepoint"],
+  "license": "UNLICENSED",
+  "privacy_policies": ["https://privacy.microsoft.com/privacystatement"],
+  "compatibility": {
+    "platforms": ["win32", "darwin"],
+    "runtimes": { "node": ">=18.0.0" }
+  }
+}

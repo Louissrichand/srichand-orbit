@@ -15,6 +15,14 @@
 - [ ] การสำรองข้อมูล: point-in-time restore อย่างน้อย 14 วัน, สำรองระยะยาวรายสัปดาห์/รายเดือนตามนโยบายองค์กร, ทดลองกู้คืนจริงหนึ่งครั้งก่อนเปิดใช้
 - [ ] การตรวจติดตาม: Application Insights + แจ้งเตือนเมื่อ error สูงหรือ timer function หยุด
 - [ ] เครือข่าย/ความปลอดภัย: บังคับ HTTPS, ปิดการเข้าถึงฐานข้อมูลจากอินเทอร์เน็ตสาธารณะ (หรือจำกัด IP/Private endpoint ตามนโยบาย), เปิด auditing ของ Azure SQL
+- [ ] **ส่วนขยาย Claude (MCP) เฟส 1 — ทำได้เลย ไม่ต้องรอ Azure** (รายละเอียดและเหตุผลใน `docs/MCP.md` ข้อ 2)
+  - [ ] app registration เดิมของ Orbit → Authentication → Add a platform → **Mobile and desktop applications** → redirect URI `http://localhost`
+        (ให้ส่วนขยายเข้าสู่ระบบแบบแอปเดสก์ท็อปด้วย PKCE ไม่มี client secret · ไม่ขอสิทธิ์ Graph เพิ่ม · แพลตฟอร์ม SPA เดิมไม่เปลี่ยน)
+  - [ ] (ไม่บังคับ แนะนำไม่เปิด) **Allow public client flows = Yes** เฉพาะถ้าจะใช้วิธีรหัสอุปกรณ์
+  - [ ] Conditional Access ไม่บล็อก client ประเภท "Mobile apps and desktop clients" ของแอปนี้
+  - [ ] ยืนยันนโยบายการใช้ AI ของบริษัทว่าทีมส่งข้อมูลงานให้ Claude ได้แค่ไหน
+- [ ] (เฟส 5) **connector รีโมตสำหรับ claude.ai**: app registration ของ API Orbit (scope `Orbit.ReadWrite`) + client ของ claude.ai
+      (redirect `https://claude.ai/api/mcp/auth_callback`) + admin consent + Conditional Access — ดู `docs/MCP.md` ข้อ 9 — **ต้องขอสิทธิ์จาก IT**
 - [ ] **ผู้ดูแลระบบ**: ระบุชื่อทีม/ผู้รับผิดชอบที่ดูแลระบบ (ใครอัปเดต ใครรับแจ้งเหตุ ใครอนุมัติสิทธิ์) และผู้สำรอง
 
 ## 2. แผนทดสอบ (staging)

@@ -30,6 +30,8 @@ Team data is one JSON file on the BD SharePoint site, synced through Microsoft G
 - Serve: `powershell -ExecutionPolicy Bypass -File serve.ps1 -Port <free port>` then open `/?demo=1`.
 - Unit tests: `node tests/run.js` (Node on this PC: `C:\Program Files\Adobe\Adobe Creative Cloud Experience\libs\node.exe`),
   or open `/tests/browser.html`.
+- Claude extension (MCP, `mcp/`, Node only, no deps): `node mcp/test/run.js` (fake Graph — never real Microsoft);
+  build the `.mcpb` with `node mcp/build.js`. It embeds `app/store.js` — a SCHEMA bump needs a new `.mcpb`. See `docs/MCP.md`.
 - Sync tests: open `/?demo=1#/home`, load `dev/sync-tests.js`, run `await SyncTests.run()` (run from `#/home`, not a project).
 - Perf: `dev/bench-2000.js` adds ~2,000 tasks (load with a script tag; CSP blocks eval).
 - Visual check at the owner's screen size: headless Edge `--force-device-scale-factor=1.25 --window-size=1536,777`.

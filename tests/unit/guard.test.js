@@ -3,7 +3,7 @@
 function resetLog() { OrbitGuard.clear(); OrbitGuard.notify = null; }
 
 test('flags: ค่าเริ่มต้นเปิดทั้งหมด และชื่อที่ไม่รู้จัก = เปิด', function () {
-  eq(OrbitFlags.all(), { automations: true, gantt: true, portfolios: true, asanaImport: true, embeds: true });
+  eq(OrbitFlags.all(), { automations: true, gantt: true, portfolios: true, asanaImport: true, embeds: true, mcpWrites: true });
   eq(OrbitFlags.on('ไม่มีสวิตช์นี้'), true);
 });
 
