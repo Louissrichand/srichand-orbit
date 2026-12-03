@@ -1503,6 +1503,84 @@
       note: L('เว้นว่างแล้วกดตกลงเพื่อเอาลิงก์ออก') });
   };
 
+  /* แผงงานลากขอบซ้ายเพื่อปรับความกว้างได้แบบ Asana — จำไว้ในเครื่องนี้ (ไม่ใช่ข้อมูลกลาง)
+   * ดับเบิลคลิกที่ขอบ = กลับเป็นความกว้างเดิม · คีย์บอร์ด: ลูกศรซ้าย/ขวา ทีละ 24px
+   * จอแคบ (≤ 860px) แผงเต็มจอเหมือนเดิม ไม่มีที่จับ (CSS ซ่อน) */
+  var DW_KEY = 'orbit.drawerW', DW_MIN = 380;
+  function dwMaxW() { return Math.max(DW_MIN, global.innerWidth - 320); }
+  function dwClamp(w) { return Math.round(Math.min(dwMaxW(), Math.max(DW_MIN, w))); }
+  function dwApply(w) {
+    if (w) $drawer.style.setProperty('--drawer-user-w', dwClamp(w) + 'px');
+    else $drawer.style.removeProperty('--drawer-user-w');
+  }
+  function dwSaved() {
+    try { var n = parseInt(global.localStorage.getItem(DW_KEY), 10); return n > 0 ? n : 0; } catch (e) { return 0; }
+  }
+  function dwSave(w) {
+    try { if (w) global.localStorage.setItem(DW_KEY, String(w)); else global.localStorage.removeItem(DW_KEY); } catch (e) { /* ไม่มีที่เก็บ */ }
+  }
+  function dwResizeHandle() {
+    var w = Math.round($drawer.getBoundingClientRect().width) || 0;
+    return '<div class="dw-resize" role="separator" aria-orientation="vertical" tabindex="0"' +
+      ' aria-valuemin="' + DW_MIN + '" aria-valuemax="' + dwMaxW() + '" aria-valuenow="' + w + '"' +
+      ' aria-label="' + R.esc(L('ลากเพื่อปรับความกว้าง')) + '" title="' +
+      R.esc(L('ลากเพื่อปรับความกว้าง') + ' · ' + L('ดับเบิลคลิกเพื่อกลับเป็นขนาดเดิม')) + '"></div>';
+  }
+  /* ปรับความกว้างเองแล้ว = เลิกโหมดขยายกว้าง (ปุ่มขยาย) ให้ขนาดที่ลากเป็นตัวจริง */
+  function dwLeaveWide() {
+    if (!state.dwWide) return;
+    state.dwWide = false;
+    $drawer.classList.remove('wide');
+  }
+  dwApply(dwSaved());
+  (function () {
+    var drag = null;
+    $drawer.addEventListener('pointerdown', function (e) {
+      var h = e.target.closest && e.target.closest('.dw-resize');
+      if (!h || e.button !== 0) return;
+      e.preventDefault();
+      drag = { x: e.clientX, w: $drawer.getBoundingClientRect().width, h: h, id: e.pointerId };
+      try { h.setPointerCapture(e.pointerId); } catch (er) { /* เบราว์เซอร์เก่า */ }
+      h.classList.add('drag');
+      document.body.classList.add('dw-resizing');
+    });
+    $drawer.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      dwLeaveWide();
+      dwApply(drag.w + (drag.x - e.clientX));
+    });
+    function end(e) {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      drag.h.classList.remove('drag');
+      document.body.classList.remove('dw-resizing');
+      var w = dwClamp($drawer.getBoundingClientRect().width);
+      drag.h.setAttribute('aria-valuenow', String(w));
+      if (Math.abs(w - drag.w) >= 2) dwSave(w);
+      drag = null;
+    }
+    $drawer.addEventListener('pointerup', end);
+    $drawer.addEventListener('pointercancel', end);
+    $drawer.addEventListener('dblclick', function (e) {
+      if (!(e.target.closest && e.target.closest('.dw-resize'))) return;
+      dwApply(0); dwSave(0);
+      toast(L('แผงงานกลับเป็นความกว้างเดิมแล้ว'));
+    });
+    $drawer.addEventListener('keydown', function (e) {
+      var h = e.target.closest && e.target.closest('.dw-resize');
+      if (!h) return;
+      var step = e.key === 'ArrowLeft' ? 24 : e.key === 'ArrowRight' ? -24 : 0;
+      if (e.key === 'Home') { e.preventDefault(); dwApply(0); dwSave(0); return; }
+      if (!step) return;
+      e.preventDefault();
+      dwLeaveWide();
+      var w = dwClamp($drawer.getBoundingClientRect().width + step);
+      dwApply(w); dwSave(w);
+      h.setAttribute('aria-valuenow', String(w));
+    });
+    /* หน้าต่างเล็กลงจนแผงที่จำไว้กว้างเกิน: บีบให้พอดี (ไม่เขียนทับค่าที่จำ) */
+    global.addEventListener('resize', function () { var s = dwSaved(); if (s) dwApply(s); });
+  })();
+
   function renderDrawer() {
     return global.OrbitGuard.guard('drawer', renderDrawerRaw, function () {
       drawerRendering = false;
@@ -1530,6 +1608,7 @@
           draft: getDraft, openThreads: state.openThreads, subView: state.subView,
           editStory: state.editStory, flashStory: state.flashStory });
       drawerRendering = false;
+      $drawer.insertAdjacentHTML('afterbegin', dwResizeHandle());
       $drawer.dataset.task = state.openTaskId;
       $drawer.classList.toggle('wide', !!state.dwWide);
       $drawer.classList.add('open');

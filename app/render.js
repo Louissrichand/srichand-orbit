@@ -4877,16 +4877,6 @@
 
   /* แถวอีโมจิใต้ความเห็น — โชว์เฉพาะอันที่มีคนกดแล้ว บวกปุ่มเพิ่ม
    * ถ้าโชว์ครบทุกอีโมจิตลอดเวลา ทุกความเห็นจะมีแถบไอคอนหกอันห้อยอยู่จนรก */
-  /** ช่วงวันของงานแบบสั้น ใช้ต่อท้ายชื่องานในลำดับก่อนหลัง
-   * ถ้าไม่บอกวัน คนต้องกดเข้าไปดูทีละงานว่าที่รออยู่จะเสร็จเมื่อไหร่ */
-  function depWhen(t) {
-    if (!t.startOn && !t.dueOn) return '';
-    var a = t.startOn, b = t.dueOn;
-    var txt = (a && b) ? (a === b ? fmtDate(b) : fmtDate(a) + ' – ' + fmtDate(b))
-                       : fmtDate(b || a);
-    return '<span class="dep-when' + dueClass(t.dueOn, t.completed) + '">' + esc(txt) + '</span>';
-  }
-
   /** @param ro ดูอย่างเดียว — เห็นอีโมจิที่คนอื่นกดไว้ แต่กดเพิ่ม/กดซ้ำไม่ได้ (react อยู่ระดับแสดงความเห็นได้) */
   function reactionRow(s, ro) {
     var rx = s.reactions || {};
@@ -4986,11 +4976,6 @@
     var homes = S.projectsOfTask(t.id);
     var subs = S.subtasks(t.id);
     var stories = S.storiesOfTask(t.id);
-    var blockedBy = t.dependsOn.map(function (d) {
-      var bt = S.task(d.id);
-      return bt ? { task: bt, type: d.type || "FS" } : null;
-    }).filter(function (x) { return x; });
-    var blocks = S.blocking(t.id);
     var liked = t.likes.indexOf(S.db.currentUserId) >= 0;
     var following = t.followers.indexOf(S.db.currentUserId) >= 0;
     /* ด่านเดียวกับที่ทำให้ชื่องานอ่านอย่างเดียว (ท้ายฟังก์ชัน) — ใช้ตัดสินว่าปุ่มเพิ่ม/เอาออกตัวไหนควรโผล่
@@ -5460,45 +5445,8 @@
         '<span>' + L('เพิ่มงานย่อย') + '</span></button>';
     }
 
-    // ลำดับก่อนหลัง
-    h += '<div class="dw-sec-title">' + L('ลำดับก่อนหลัง') +
-      (canW ? '<button class="btn btn-sm btn-ghost" data-act="add-dependency" data-id="' + esc(t.id) +
-      '">+ ' + L('เพิ่ม') + '</button>' : '') + '</div>';
-    if (!blockedBy.length && !blocks.length) {
-      h += '<div style="font-size:13px;color:var(--fg-faint)">' + L('ยังไม่มีความสัมพันธ์กับงานอื่น') + '</div>';
-    }
-    blockedBy.forEach(function (x) {
-      var b = x.task;
-      h += '<div class="dep-row"><span class="dot" style="background:' +
-        (b.completed ? 'var(--ok)' : 'var(--danger)') + '"></span>' +
-        '<span class="dep-type" title="' + esc(depTypeHint(x.type)) + '">' + esc(x.type) + '</span>' +
-        '<span class="nm" data-act="open-task" data-id="' + esc(b.id) +
-        '" style="cursor:pointer">' + esc(b.name) + '</span>' + depWhen(b) +
-        '<select class="dep-sel" data-act="edit-dep-type" data-id="' + esc(t.id) +
-        '" data-blocker="' + esc(b.id) + '"' + (canW ? '' : ' disabled') + '>' +
-        S.DEP_TYPES.map(function (d) {
-          return '<option value="' + d.id + '"' + (d.id === x.type ? ' selected' : '') +
-            '>' + esc(L(d.label)) + '</option>';
-        }).join('') + '</select>' +
-        (canW ? '<button class="btn btn-sm btn-ghost" data-act="remove-dependency" data-id="' + esc(t.id) +
-        '" data-blocker="' + esc(b.id) + '" title="' + L('เอาลำดับก่อนหลังนี้ออก') +
-        '">' + I('close', 13) + '</button>' : '') + '</div>';
-    });
-    blocks.forEach(function (b) {
-      var bdType = ((b.dependsOn || []).filter(function (x) { return x.id === t.id; })[0] || {}).type;
-      h += '<div class="dep-row"><span class="dot" style="background:var(--fg-faint)"></span>' +
-        '<span style="font-size:12px;color:var(--fg-faint)">' + L('งานที่รองานนี้') + '</span>' +
-        (bdType ? '<span class="dep-type" title="' + esc(depTypeHint(bdType)) + '">' + esc(bdType) + '</span>' : '') +
-        '<span class="nm" data-act="open-task" data-id="' + esc(b.id) +
-        '" style="cursor:pointer">' + esc(b.name) + '</span>' + depWhen(b) +
-        (bdType ? '<select class="dep-sel" data-act="edit-dep-type" data-id="' + esc(b.id) +
-        '" data-blocker="' + esc(t.id) + '"' + (S.can('write', b.id) ? '' : ' disabled') + '>' +
-        S.DEP_TYPES.map(function (d) {
-          return '<option value="' + d.id + '"' + (d.id === bdType ? ' selected' : '') + '>' + esc(L(d.label)) + '</option>';
-        }).join('') + '</select>' : '') +
-        (S.can('write', b.id) ? '<button class="btn btn-sm btn-ghost" data-act="remove-dependency" data-id="' + esc(b.id) +
-        '" data-blocker="' + esc(t.id) + '" title="' + L('เอาลำดับก่อนหลังนี้ออก') + '">' + I('close', 13) + '</button>' : '') + '</div>';
-    });
+    /* ส่วน "ลำดับก่อนหลัง" เอาออกจากแผงงาน (เจ้าของสั่ง ธ.ค. 2026) — ยังจัดการได้ที่ Gantt/ไทม์ไลน์ (ปุ่ม + และลากเส้นเชื่อม)
+     * แถบ "รออยู่:" ด้านบนแผงยังบอกว่างานนี้รองานไหน */
 
     // ไฟล์แนบ
     h += '<div class="dw-sec-title">' + L('ไฟล์แนบ') +
@@ -5532,7 +5480,9 @@
         I('close', 13) + '</button>' : '') + '</div>';
     });
 
-    h += timeSection(t);              // 3c — เวลาประมาณ จับเวลา รายการเวลา
+    /* ส่วน "เวลา" เอาออกจากแผงงาน (เจ้าของสั่ง ธ.ค. 2026) — ยังโผล่เฉพาะตอนกำลังจับเวลางานนี้อยู่ เพื่อให้กดหยุดได้ */
+    var runT = S.runningTimer();
+    if (runT && runT.taskId === t.id) h += timeSection(t);
 
     /* ผู้ติดตาม — ทุกงานมีคนสร้างเป็นผู้ติดตามอัตโนมัติอยู่แล้ว
      * ถ้ามีแค่คนเดียวก็ยังไม่มีอะไรให้ดู โผล่เมื่อมีคนอื่นเข้ามาแล้วเท่านั้น */

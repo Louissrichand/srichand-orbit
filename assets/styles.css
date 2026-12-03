@@ -6852,3 +6852,16 @@ body.has-apptabs .upd-bar { top: calc(64px + var(--apptabs-h)); }
 .at-notfound .big { color: var(--fg-faint); }
 @media (max-width: 600px) { .apptabs { display: none !important; } body.has-apptabs { --apptabs-h: 0px; } }
 @media print { .apptabs { display: none !important; } body.has-apptabs .app { height: auto; } }
+
+/* แผงงาน: ลากขอบซ้ายเพื่อปรับความกว้าง (main.js dwResizeHandle) — ค่าที่ลากเก็บใน --drawer-user-w */
+#drawer { width: var(--drawer-user-w, var(--drawer-w)); }
+#drawer.wide { width: min(1080px, 96vw); }
+.dw-resize { position: absolute; top: 0; bottom: 0; left: 0; width: 6px; z-index: 6; cursor: col-resize; touch-action: none; }
+.dw-resize::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 2px; background: transparent; transition: background .12s ease; }
+.dw-resize:hover::after, .dw-resize.drag::after, .dw-resize:focus-visible::after { background: var(--accent); }
+.dw-resize:focus-visible { outline: none; }
+body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-select: none !important; }
+@media (max-width: 860px) {
+  #drawer, #drawer.wide { width: 100vw; }
+  .dw-resize { display: none; }
+}

@@ -9,6 +9,9 @@
   'use strict';
 
   var EN = {
+    // แผงงาน — ลากขอบเพื่อปรับความกว้าง
+    'ดับเบิลคลิกเพื่อกลับเป็นขนาดเดิม': 'Double-click to reset',
+    'แผงงานกลับเป็นความกว้างเดิมแล้ว': 'Task panel width reset',
     // จัดการองค์กร — การแจ้งเตือนเรื่องสิทธิ์
     'ข้ามรายการที่ว่างหรือเสีย {n} รายการ': 'skipping {n} empty or invalid item(s)',
     'การเปลี่ยนสิทธิ์': 'Permission changes', 'ข้อมูลตัวอย่าง': 'Sample data', 'ผู้ใช้ที่ไม่อยู่ในรายชื่อ': 'a user no longer in the list',
