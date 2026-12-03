@@ -2629,13 +2629,8 @@
     return h;
   }
 
-  /* Sprint 3 — ช่องค้นหาในรายชื่อคน (ผู้รับผิดชอบ ผู้ติดตาม) เมื่อมีคนเกิน 6 คน หาชื่อไทย/อังกฤษได้โดยไม่ต้องไล่เลื่อน
-   * กรองด้วยการซ่อนปุ่ม ไม่สร้างรายการใหม่ จึงไม่กระทบการทำงานของปุ่มเดิม ปุ่ม "ยังไม่มอบหมาย" (data-user="") อยู่เสมอ */
-  function peopleFilterHtml() {
-    return S.orgPeople().length > 6
-      ? '<input class="pop-filter" type="search" autocomplete="off" placeholder="' + R.esc(L('ค้นหาชื่อ')) + '" aria-label="' + R.esc(L('ค้นหาชื่อ')) + '">'
-      : '';
-  }
+  /* Sprint 3 — ช่องค้นหาในรายชื่อคน (.pop-filter) กรองด้วยการซ่อนปุ่ม data-user (ตัวฟัง input ด้านล่าง)
+   * (peopleFilterHtml ของตัวเลือกผู้ติดตามเดิมเอาออกพร้อมส่วนผู้ติดตามในเนื้อแผง) */
   function focusPopFilter() {
     var f = document.querySelector('.pop .pop-filter');
     if (f) setTimeout(function () { f.focus(); }, 0);
@@ -9901,8 +9896,8 @@
       'dw-field-multi', 'dw-clear-dates'
     ]);
     put('comment', [
-      'send-comment', 'toggle-follow', 'do-follow', 'remove-follower',
-      'pick-follower', 'toggle-like', 'react', 'react-menu', 'pick-tag',
+      'send-comment', 'toggle-follow',
+      'toggle-like', 'react', 'react-menu', 'pick-tag',
       'pick-file', 'att-file', 'sub-dates', 'sub-assign', 'set-sub-assignee',
       'sub-start', 'sub-due', 'sub-clear-dates',
       /* ความเห็นแบบเธรด — แก้และลบได้เฉพาะของตัวเอง ตรวจซ้ำที่ store อีกชั้น */
@@ -10028,7 +10023,7 @@
     /* ลบงาน — เดิมเป็น write (ตรวจแค่บทบาทองค์กร) คนที่แสดงความเห็นได้ในโปรเจกต์ปิดจึงลบงานจากเมนูงานได้จริง
      * ต้องแก้งานชิ้นนั้นได้ (data-id = รหัสงาน) store ตรวจซ้ำอีกชั้น */
     put('write:task', ['delete-task']);
-    /* หัวแผงแบบ Asana — ผู้ร่วมงาน (= ผู้ติดตาม) อยู่ระดับแสดงความเห็นได้ เหมือน pick-follower/remove-follower เดิม
+    /* หัวแผงแบบ Asana — ผู้ร่วมงาน (= ผู้ติดตาม) อยู่ระดับแสดงความเห็นได้ (เหมือนปุ่มผู้ติดตามเดิมในเนื้อแผง)
      * แนบไฟล์ในความเห็นก็อยู่ระดับแสดงความเห็นได้ (แบบ Asana) ต่างจากปุ่ม "+ เพิ่ม" ในส่วนไฟล์แนบที่ต้องแก้งานได้
      * store ตรวจซ้ำใน addComment/addCommentWithFiles */
     put('comment', ['collab-add', 'collab-do-add', 'collab-remove', 'collab-follow', 'cf-pick', 'cf-remove']);
@@ -10183,7 +10178,7 @@
     }
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
 
-    if (!el || ['pick-assignee', 'pick-priority', 'pick-follower',
+    if (!el || ['pick-assignee', 'pick-priority',
          'add-field-picker', 'field-menu', 'opt-color', 'edit-cell', 'dp-open',
          'project-menu', 'status-menu', 'g-zoom-menu', 'g-views-menu', 'pf-menu', 'pf-status',
          'view-menu', 'toggle-view', 'tab-add', 'add-menu', 'react-menu', 'g-filter', 'g-sort', 'g-group',
@@ -11762,26 +11757,8 @@
       case 'approval-resubmit':
         if (S.resubmitApproval(id)) toast(L('ส่งขออนุมัติอีกครั้งแล้ว'), L('ย้อนกลับ'), 'undo');
         break;
-      case 'pick-follower': {
-        if (popIsOpenFor(el)) { closePops(); break; }
-        var fh = peopleFilterHtml();
-        S.orgPeople().forEach(function (u) {
-          fh += '<button data-act="do-follow" data-id="' + R.esc(id) + '" data-user="' +
-            R.esc(u.id) + '">' + R.avatar(u) + ' ' + R.esc(u.name) + '</button>';
-        });
-        openPop(el, fh);
-        break;
-      }
-      case 'do-follow': {
-        closePops();
-        var dfT = S.task(id), dfU = el.dataset.user, dfId = id;
-        /* Sprint 1B — เพิ่มผู้ติดตาม = ให้เห็นงาน ถามก่อนถ้าเป็นคนนอกโปรเจกต์ (เอาออกไม่ต้องถาม) */
-        if (dfT && dfT.followers.indexOf(dfU) < 0) {
-          confirmReveal(dfId, [dfU], function () { S.toggleFollower(dfId, dfU); });
-        } else S.toggleFollower(id, dfU);
-        break;
-      }
-      case 'remove-follower': S.toggleFollower(id, el.dataset.user); break;
+      /* ส่วน "ผู้ติดตาม" ในเนื้อแผง (pick-follower / do-follow / remove-follower) เอาออกแล้ว (ธ.ค. 2026)
+       * เพิ่ม/เอาออกผ่านหน้าต่างผู้ร่วมงานบนหัวแผง (collab-*) ซึ่งถามก่อนให้คนนอกโปรเจกต์ส่วนตัวเห็นงานเหมือนเดิม */
       case 'toggle-follow':
         if (el.closest('#modal')) closeModal();        // จากเมนู ⋯ — ป้ายในเมนูจะได้ไม่ค้างค่าเดิม
         S.toggleFollower(id, S.db.currentUserId);
@@ -15787,8 +15764,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       } else if (k === 'f' && !e.shiftKey) {
         withDrawer(function (id) {
           if (!S.can('comment', id)) { denyToast(); return; }
-          var pf = $drawer.querySelector('[data-act="pick-follower"]');
-          if (pf) pf.click();
+          openCollabPop(id, true);          // ผู้ร่วมงานบนหัวแผง (ส่วนผู้ติดตามในเนื้อแผงเอาออกแล้ว)
         });
       } else if ((k === 'j' || k === 'l') && ft) {
         if (!S.can('comment', ft)) { denyToast(); return; }

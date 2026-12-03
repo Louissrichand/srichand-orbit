@@ -5418,14 +5418,12 @@
 
     /* ปุ่มกางฟิลด์ที่ซ่อนไว้ นับให้ด้วยว่ามีกี่อัน
      * ถ้าไม่มีอะไรถูกซ่อนก็ไม่ต้องมีปุ่ม จะได้ไม่มีปุ่มที่กดแล้วไม่มีอะไรเปลี่ยน */
+    /* ส่วนผู้ติดตามไม่อยู่ในเนื้อแผงแล้ว (อยู่บนหัวแผง) จึงไม่นับเป็นช่องที่ซ่อน */
     var hiddenFields = hiddenTotal;
-    if (!more) {
-      if (t.followers.length <= 1) hiddenFields++;
-    }
     if (hiddenFields && !more) {
       h += '<button class="dw-morefields" data-act="dw-more-fields">' +
         I('chevronDown', 13) + L('แสดงทุกช่อง ({n})', { n: hiddenFields }) + '</button>';
-    } else if (more && (hiddenTotal || t.followers.length <= 1)) {
+    } else if (more && hiddenTotal) {
       h += '<button class="dw-morefields" data-act="dw-more-fields">' +
         I('chevronRight', 13) + L('ซ่อนช่องที่ว่าง') + '</button>';
     }
@@ -5572,25 +5570,7 @@
     var runT = S.runningTimer();
     if (runT && runT.taskId === t.id) h += timeSection(t);
 
-    /* ผู้ติดตาม — ทุกงานมีคนสร้างเป็นผู้ติดตามอัตโนมัติอยู่แล้ว
-     * ถ้ามีแค่คนเดียวก็ยังไม่มีอะไรให้ดู โผล่เมื่อมีคนอื่นเข้ามาแล้วเท่านั้น */
-    if (more || t.followers.length > 1) {
-      /* ผู้ติดตามอยู่ระดับ "แสดงความเห็นได้" (NEEDS) คนที่แสดงความเห็นได้ยังเพิ่ม/เอาออกได้ ดูอย่างเดียวไม่ได้ */
-      h += '<div class="dw-sec-title">' + L('ผู้ติดตาม') +
-        (canC ? '<button class="btn btn-sm btn-ghost" data-act="pick-follower" data-id="' + esc(t.id) +
-        '">+ ' + L('เพิ่ม') + '</button>' : '') + '</div>';
-      h += '<div class="picker"><div class="fld-inline">';
-      t.followers.forEach(function (fid) {
-        var fu = S.user(fid);
-        if (!fu) return;
-        h += '<span class="chip">' + avatar(fu, 'sm') + esc(fu.name) +
-          (canC ? '<button data-act="remove-follower" data-id="' + esc(t.id) + '" data-user="' +
-          esc(fid) + '" title="' + L('เอาผู้ติดตามคนนี้ออก') + '">' +
-          I('close', 13) + '</button>' : '') + '</span>';
-      });
-      if (!t.followers.length) h += '<span style="font-size:13px;color:var(--fg-faint)">' + L('ยังไม่มี') + '</span>';
-      h += '</div></div>';
-    }
+    /* ส่วน "ผู้ติดตาม" เอาออกจากเนื้อแผง (ธ.ค. 2026 แบบ Asana) — ดู/เพิ่ม/เอาออกที่รูปผู้ร่วมงานบนหัวแผง (collabPop) · Tab+F เปิดหน้าต่างเดียวกัน */
 
 
     /* ---- ความเห็นและความเคลื่อนไหว ----
