@@ -544,14 +544,16 @@ function create(ctx) {
         if (start) attrs.startOn = start;
         if (due) attrs.dueOn = due;
         if (parent) attrs.parentId = parent.id;
+        var who = null;
         if (a.assignee) {
-          var u = H.findPerson(a.assignee, me.id);
+          who = H.findPerson(a.assignee, me.id);
           var homes = parent ? H.visibleHomes(parent).map(function (x) { return x.project.id; }) : p ? [p.id] : [];
-          H.checkAssignable(u, homes);
-          attrs.assigneeId = u.id;
+          H.checkAssignable(who, homes);
         }
         var t = S.createTask(attrs, p ? p.id : undefined, sec ? sec.id : undefined);
         if (!t) throw ToolError('สร้างงานไม่สำเร็จ (' + (w.denies.join(', ') || 'ไม่ผ่านด่านสิทธิ์') + ')');
+        /* มอบหมายเป็นขั้นที่สอง แบบเลือกผู้รับผิดชอบในแผงงาน — ผู้รับได้แจ้งเตือน "มอบหมายงานให้คุณ" ประวัติบันทึก และกฎอัตโนมัติ "ผู้รับผิดชอบ" ทำงาน */
+        if (who && !S.updateTask(t.id, { assigneeId: who.id })) throw ToolError('มอบหมายงานไม่สำเร็จ (' + (w.denies.join(', ') || 'ไม่ผ่านด่านสิทธิ์') + ')');
         return { created: true, task: H.summary(S.task(t.id)), message: 'สร้างงาน "' + t.name + '" แล้ว' };
       });
     },
