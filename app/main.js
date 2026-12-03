@@ -1428,7 +1428,7 @@
   /* Sprint 1A — กดปุ่มส่งแล้วไม่ให้ช่องพิมพ์เสียโฟกัส
    * ถ้าช่องเสียโฟกัสตอนกดเมาส์ลง แถบเครื่องมือหุบ กล่องเตี้ยลง ปุ่มเลื่อนหนีจากใต้เมาส์/นิ้วก่อนปล่อย
    * คลิกแรกจึงหาย (มือถือแป้นพิมพ์ยังหุบด้วย ยิ่งเลื่อนมาก) ห้ามการย้ายโฟกัสไว้ คลิกจึงถึงปุ่มเสมอ */
-  var SEND_ACTS = ['send-comment', 'send-reply', 'comment-save', 'post-message', 'msg-reply'];
+  var SEND_ACTS = ['send-comment', 'send-reply', 'comment-save', 'post-message', 'msg-reply', 'cf-pick', 'cf-remove'];
 
   /* ประกาศ/ตอบในหน้าประกาศแล้ว ช่องพิมพ์ที่เพิ่งส่งยังโฟกัสอยู่และแถบเครื่องมือยังกาง (rte-on)
    * พอผู้ใช้ไปคลิกช่อง "ตอบ" ของประกาศใหม่ ช่องบนค่อยหุบตามหลัง หน้าเลื่อนขึ้น ~38px ระหว่างพิมพ์
@@ -1581,6 +1581,27 @@
     global.addEventListener('resize', function () { var s = dwSaved(); if (s) dwApply(s); });
   })();
 
+  /* หัวแผงแบบ Asana: ชื่องานเลื่อนพ้นขอบบนของเนื้อหาแล้ว หัวแผงโชว์ ✓ + ชื่องานแทนปุ่มทำเสร็จ (.dw-head.scrolled)
+   * ใช้ IntersectionObserver กับช่องชื่องาน ไม่ต้องคำนวณทุกครั้งที่เลื่อน · เบราว์เซอร์เก่าใช้ scroll แทน
+   * วาดแผงใหม่ = ตัวเฝ้าใหม่ (ช่องชื่อเป็นโหนดใหม่) ตั้งค่าแรกทันทีจากตำแหน่งเลื่อนที่คืนให้ หัวแผงจึงไม่กะพริบ */
+  var dwTitleObs = null;
+  function dwWatchTitle(body) {
+    if (dwTitleObs) { dwTitleObs.disconnect(); dwTitleObs = null; }
+    var head = $drawer.querySelector('.dw-head'), ti = $drawer.querySelector('.dw-title');
+    if (!head || !ti || !body) return;
+    var set = function (hidden) { head.classList.toggle('scrolled', !!hidden); };
+    set(ti.getBoundingClientRect().bottom < body.getBoundingClientRect().top);
+    if (global.IntersectionObserver) {
+      dwTitleObs = new global.IntersectionObserver(function (ents) {
+        var en = ents[ents.length - 1];
+        set(!en.isIntersecting && en.boundingClientRect.top < (en.rootBounds ? en.rootBounds.top : 0) + 1);
+      }, { root: body, threshold: 0 });
+      dwTitleObs.observe(ti);
+    } else {
+      body.addEventListener('scroll', function () { set(ti.getBoundingClientRect().bottom < body.getBoundingClientRect().top); }, { passive: true });
+    }
+  }
+
   function renderDrawer() {
     return global.OrbitGuard.guard('drawer', renderDrawerRaw, function () {
       drawerRendering = false;
@@ -1617,6 +1638,7 @@
       autoGrow($drawer.querySelector('.dw-title'));
       var nb = $drawer.querySelector('.dw-body');
       if (nb) nb.scrollTop = scroll;
+      dwWatchTitle(nb);
       restoreEditor(keep);
       if (state.flashStory) {
         var fs = document.getElementById('st-' + state.flashStory);
@@ -2494,6 +2516,40 @@
     var q = document.querySelector('.pop .asg-q');
     if (q) { q.focus(); q.select(); }
   }
+  /* หน้าต่างผู้ร่วมงาน (render.js collabPop) — ยึดกับรูปผู้ร่วมงานบนหัวแผงเสมอ (เปิดจากปุ่ม ⊕ หรือจากหน้าต่างแชร์ก็ตาม)
+   * เพิ่ม/เอาออก/ติดตาม แล้วแผงวาดใหม่ (ปุ่มเดิมหายไปแล้ว) จึงเปิดใหม่ทับที่รูปชุดใหม่ ด้วยเนื้อหาล่าสุด
+   * search = true: กางรายชื่อคนที่เพิ่มได้และโฟกัสช่องค้นหา (ปุ่ม ⊕) */
+  function openCollabPop(tid, search) {
+    if (!state.openTaskId || !S.task(tid)) return;
+    var anchor = $drawer.querySelector('.dw-collab') || $drawer.querySelector('.dw-head');
+    if (!anchor) return;
+    closePops();
+    var pop = openPop(anchor, R.collabPop(tid));
+    if (!pop) return;
+    pop.classList.add('collab-pop');
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', L('ผู้ร่วมงาน'));
+    var pick = pop.querySelector('.collab-pick');
+    if (pick && search) pick.classList.add('open');
+    var q = pop.querySelector('.collab-q');
+    if (q && search) q.focus();
+    keepInView(pop, anchor.getBoundingClientRect());
+  }
+  /* พิมพ์ในช่องค้นหาผู้ร่วมงาน = กางรายชื่อ · Enter = เพิ่มคนแรกที่ยังเห็นอยู่ */
+  document.addEventListener('input', function (e) {
+    var q = e.target;
+    if (!q || !q.classList || !q.classList.contains('collab-q')) return;
+    var pk = q.closest('.collab-pick');
+    if (pk) pk.classList.toggle('open', !!q.value.trim() || pk.classList.contains('open'));
+  });
+  document.addEventListener('keydown', function (e) {
+    var q = e.target;
+    if (e.key !== 'Enter' || !q || !q.classList || !q.classList.contains('collab-q')) return;
+    var first = Array.prototype.filter.call(q.closest('.pop').querySelectorAll('.collab-cands button[data-user]'),
+      function (b) { return b.style.display !== 'none'; })[0];
+    if (first) { e.preventDefault(); e.stopPropagation(); first.click(); }
+  }, true);
+
   /* จัดการองค์กร (ข้อ 4) — เลือกหัวหน้าด้วยตัวเลือกคนแบบเดียวกับผู้รับผิดชอบ (ค้นหา รูป อีเมล ✓ คนปัจจุบัน)
    * ids = คนที่จะตั้ง (คนเดียวจากแถว หรือหลายคนจากแถบเลือกหลายคน) ไม่มีผู้ชม/บุคคลภายนอก/บัญชีที่ปิดในรายชื่อ */
   function managerPop(anchor, ids) {
@@ -3372,6 +3428,13 @@
       (canW ? item('save-template', 'star', L('บันทึกเป็นเทมเพลต')) : '') +
       (!t.parentId && canW && S.canCreateProject() ? item('to-project', 'grid', L('แปลงเป็นโปรเจกต์…')) : '') +
       item('copy-link', 'link', L('คัดลอกลิงก์ของงานนี้')) +
+      /* ติดตาม/เลิกติดตาม — ย้ายจากปุ่มกระดิ่งบนหัวแผงมาไว้ในหน้าต่างผู้ร่วมงาน และยังอยู่ตรงนี้ด้วย */
+      (S.can('comment', taskId) ? item('toggle-follow', 'bell', t.followers.indexOf(S.db.currentUserId) >= 0
+        ? L('เลิกติดตาม') : L('ติดตามงานนี้')) : '') +
+      /* จอมือถือหัวแผงเหลือแค่ ← ทำเสร็จ รูปผู้ร่วมงาน ⋯ — ถูกใจกับแชร์มาอยู่ในเมนูนี้ (จอใหญ่ก็ใช้ได้) */
+      (S.can('comment', taskId) ? item('toggle-like', 'thumbsUp', t.likes.indexOf(S.db.currentUserId) >= 0
+        ? L('เลิกถูกใจ') : L('ถูกใจ')) : '') +
+      (state.openTaskId === taskId ? item('task-share', 'userPlus', L('แชร์…')) : '') +
       (S.manualAutomationsFor(taskId).length ? item('auto-run-pick', 'bolt', L('รันอัตโนมัติ…')) : '') +
       (canW ? '<button class="btn btn-danger" data-act="delete-task" data-id="' + q + '">' + I('trash', 14) + ' ' + L('ลบงาน') + '</button>' : '') +
       '</div>';
@@ -9770,6 +9833,10 @@
     /* ลบงาน — เดิมเป็น write (ตรวจแค่บทบาทองค์กร) คนที่แสดงความเห็นได้ในโปรเจกต์ปิดจึงลบงานจากเมนูงานได้จริง
      * ต้องแก้งานชิ้นนั้นได้ (data-id = รหัสงาน) store ตรวจซ้ำอีกชั้น */
     put('write:task', ['delete-task']);
+    /* หัวแผงแบบ Asana — ผู้ร่วมงาน (= ผู้ติดตาม) อยู่ระดับแสดงความเห็นได้ เหมือน pick-follower/remove-follower เดิม
+     * แนบไฟล์ในความเห็นก็อยู่ระดับแสดงความเห็นได้ (แบบ Asana) ต่างจากปุ่ม "+ เพิ่ม" ในส่วนไฟล์แนบที่ต้องแก้งานได้
+     * store ตรวจซ้ำใน addComment/addCommentWithFiles */
+    put('comment', ['collab-add', 'collab-do-add', 'collab-remove', 'collab-follow', 'cf-pick', 'cf-remove']);
     return map;
   })();
 
@@ -9927,7 +9994,8 @@
          'add-tag', 'tag-search', 'sub-dates', 'sub-assign',
          'sub-start', 'sub-due', 'comment-menu', 'dw-field-multi',
          'mt-filter', 'mt-sort', 'mt-group', 'inbox-filter', 'inbox-sort', 'dnd-menu', 'notif-snooze',
-         'sec-menu', 'foot-menu', 'tab-menu', 'col-menu', 'bulk-more', 'bulk-section', 'cell-status'].indexOf(el.dataset.act) < 0) {
+         'sec-menu', 'foot-menu', 'tab-menu', 'col-menu', 'bulk-more', 'bulk-section', 'cell-status',
+         'collab-open', 'collab-add', 'task-share'].indexOf(el.dataset.act) < 0) {
       if (!e.target.closest || !e.target.closest('.pop')) closePops();
     }
 
@@ -11518,8 +11586,64 @@
         break;
       }
       case 'remove-follower': S.toggleFollower(id, el.dataset.user); break;
-      case 'toggle-follow': S.toggleFollower(id, S.db.currentUserId); break;
-      case 'toggle-like': S.toggleLike(id); break;
+      case 'toggle-follow':
+        if (el.closest('#modal')) closeModal();        // จากเมนู ⋯ — ป้ายในเมนูจะได้ไม่ค้างค่าเดิม
+        S.toggleFollower(id, S.db.currentUserId);
+        toast(S.task(id) && S.task(id).followers.indexOf(S.db.currentUserId) >= 0
+          ? L('ติดตามงานนี้แล้ว') : L('เลิกติดตามงานนี้แล้ว'));
+        break;
+
+      /* --- หัวแผงแบบ Asana: ผู้ร่วมงาน แชร์ คัดลอกลิงก์ --- */
+      case 'collab-open':
+        /* กดรูปซ้ำ = ปิด (หน้าต่างยึดกับกลุ่มรูป ไม่ใช่ตัวปุ่ม จึงเช็กจากหน้าต่างที่เปิดอยู่) */
+        if (el.closest('.dw-head') && document.querySelector('.pop.collab-pop:not(.share-pop)')) { closePops(); break; }
+        openCollabPop(id, false);
+        break;
+      case 'collab-add': openCollabPop(id, true); break;
+      case 'collab-do-add': {
+        var caU = el.dataset.user, caId = id, caT = S.task(id);
+        closePops();
+        if (!caT || caT.followers.indexOf(caU) >= 0) { openCollabPop(caId, true); break; }
+        /* เพิ่มผู้ร่วมงาน = ให้เห็นงาน ถามก่อนถ้าเป็นคนนอกโปรเจกต์ส่วนตัว (ทางเดียวกับผู้ติดตาม) */
+        confirmReveal(caId, [caU], function () {
+          S.toggleFollower(caId, caU);
+          openCollabPop(caId, true);
+        });
+        break;
+      }
+      case 'collab-remove':
+        S.toggleFollower(id, el.dataset.uid);
+        openCollabPop(id, false);
+        break;
+      case 'collab-follow':
+        S.toggleFollower(id, S.db.currentUserId);
+        openCollabPop(id, false);
+        break;
+      case 'task-share': {
+        if (popIsOpenFor(el)) { closePops(); break; }
+        var shAt = el;
+        if (el.closest('#modal')) {                    // จากเมนู ⋯ (จอมือถือ) — ยึดกับรูปผู้ร่วมงานบนหัวแผงแทน
+          closeModal();
+          shAt = $drawer.querySelector('.dw-collab') || $drawer.querySelector('.dw-head');
+          if (!shAt) break;
+        }
+        var shPop = openPop(shAt, R.sharePop(id));
+        if (shPop) {
+          shPop.classList.add('collab-pop', 'share-pop');
+          shPop.setAttribute('role', 'dialog');
+          shPop.setAttribute('aria-label', L('แชร์งานนี้'));
+          keepInView(shPop, shAt.getBoundingClientRect());      // กว้างขึ้นหลังใส่คลาส — ดันกลับเข้าจออีกรอบ
+        }
+        break;
+      }
+      case 'copy-task-link':
+        closePops();
+        copyText(global.location.href.split('#')[0] + '#/task/' + id, L('คัดลอกลิงก์แล้ว'));
+        break;
+      case 'toggle-like':
+        if (el.closest('#modal')) closeModal();        // จากเมนู ⋯
+        S.toggleLike(id);
+        break;
 
       /* --- dependencies --- */
       case 'add-dependency': openModal(dependencyModal(id)); break;

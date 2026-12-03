@@ -4977,7 +4977,6 @@
     var subs = S.subtasks(t.id);
     var stories = S.storiesOfTask(t.id);
     var liked = t.likes.indexOf(S.db.currentUserId) >= 0;
-    var following = t.followers.indexOf(S.db.currentUserId) >= 0;
     /* ด่านเดียวกับที่ทำให้ชื่องานอ่านอย่างเดียว (ท้ายฟังก์ชัน) — ใช้ตัดสินว่าปุ่มเพิ่ม/เอาออกตัวไหนควรโผล่
      * canW = แก้งานนี้ได้ · canC = แสดงความเห็นได้ (ผู้ติดตาม ถูกใจ ลงเวลา อยู่ระดับนี้ตาม NEEDS)
      * เดิมคนที่แสดงความเห็นได้/ดูอย่างเดียวเห็นปุ่ม + แท็ก + โปรเจกต์ + ลำดับก่อนหลัง ครบ กดแล้วโดนปฏิเสธ */
@@ -4996,28 +4995,62 @@
       return '<button class="btn btn-sm btn-ghost dw-ic' + (cls || '') + '" data-act="' + act + '"' + (extra || '') +
         ' title="' + esc(label) + '" aria-label="' + esc(label) + '">' + icon + '</button>';
     };
+    /* หัวแผงแบบ Asana (ธ.ค. 2026) ซ้ายไปขวา:
+     *   ✓ ทำเครื่องหมายว่าเสร็จ | รูปผู้ร่วมงาน (สูงสุด 3 + "+N") ⊕ | แชร์ ‖ 👍 ถูกใจ · 🔗 คัดลอกลิงก์ · ⤢ ขยาย · ⋯ · →| ปิดแผง
+     * เลื่อนเนื้อหาลงจนชื่องานพ้นจอ: ปุ่มทำเสร็จหดเป็นวงกลม ✓ + ชื่องาน (ตัดด้วย …) จะได้รู้เสมอว่าเปิดงานไหนอยู่
+     * (main.js dwWatchTitle สลับคลาส .scrolled — ทั้งสองแบบสูงเท่ากัน หัวแผงไม่กระตุก)
+     * ผู้ร่วมงาน = ผู้ติดตามของงาน (ข้อมูลเดิม t.followers) กดรูปเปิดรายชื่อ (collab-open) ⊕ เปิดแล้วโฟกัสช่องค้นหา
+     * "ติดตาม/เลิกติดตาม" ย้ายไปเป็นสวิตช์ในหน้าต่างผู้ร่วมงาน และยังอยู่ในเมนู ⋯ */
+    var doneAttrs = (canW ? ' data-act="toggle" data-id="' + esc(t.id) + '"' : ' disabled') +
+      ' aria-pressed="' + !!t.completed + '" title="' + esc(t.type === 'approval' && !t.completed
+        ? L('ปิดงานนี้ด้วยการอนุมัติหรือปฏิเสธของผู้อนุมัติ') : doneTxt) + '"';
+    var fol = t.followers.map(S.user).filter(Boolean);
+    var avs = '';
+    fol.slice(0, 3).forEach(function (fu) { avs += avatar(fu, 'sm'); });
+    if (fol.length > 3) avs += '<span class="dw-av-more">+' + (fol.length - 3) + '</span>';
+    var likeNames = t.likes.map(function (x) { var lu = S.user(x); return lu ? lu.name : ''; }).filter(Boolean);
+    var likeTip = likeNames.length ? L('ถูกใจโดย {names}', { names: likeNames.join(', ') }) : L('ถูกใจ');
     h += '<div class="dw-head">' +
       '<button class="dw-back" data-act="close-drawer" aria-label="' + esc(L('กลับ')) + '">' + I('chevronRight', 16) +
       '<span>' + L('กลับ') + '</span></button>' +
       /* แก้ไม่ได้ = ปุ่มกดไม่ได้ (บอกสถานะอย่างเดียว) */
-      '<button class="dw-done-btn' + (t.completed ? ' on' : '') + '"' +
-      (canW ? ' data-act="toggle" data-id="' + esc(t.id) + '"' : ' disabled') +
-      ' aria-pressed="' + !!t.completed + '" title="' + esc(t.type === 'approval' && !t.completed
-        ? L('ปิดงานนี้ด้วยการอนุมัติหรือปฏิเสธของผู้อนุมัติ') : doneTxt) + '">' + '<span class="dw-done-ic" aria-hidden="true">' + ICON.check + '</span>' +
+      '<button class="dw-done-btn' + (t.completed ? ' on' : '') + '"' + doneAttrs + '>' +
+      '<span class="dw-done-ic" aria-hidden="true">' + ICON.check + '</span>' +
       '<span class="dw-done-full">' + doneTxt + '</span><span class="dw-done-short">' + doneShort + '</span></button>' +
-      '<div style="flex:1"></div>' +
-      '<button class="btn btn-sm btn-ghost dw-ic dw-like" data-act="toggle-like" data-id="' + esc(t.id) +
-      '" title="' + L('ถูกใจ') + '" aria-label="' + esc(L('ถูกใจ')) + '" aria-pressed="' + liked + '" style="' +
-      (liked ? 'color:var(--danger)' : '') + '"' + (canC ? '' : ' disabled') + '>' + I('heart') + ' ' +
-      (t.likes.length || '') + '</button>' +
-      (canC ? '<button class="btn btn-sm btn-ghost dw-ic" data-act="toggle-follow" data-id="' + esc(t.id) +
-      '" title="' + (following ? L('เลิกติดตาม') : L('ติดตาม')) + '" aria-label="' + esc(following ? L('เลิกติดตาม') : L('ติดตาม')) +
-      '" aria-pressed="' + following + '">' + I('bell') + '</button>' : '') +
+      '<div class="dw-mini">' +
+      '<button class="dw-mini-done' + (t.completed ? ' on' : '') + '"' + doneAttrs + ' aria-label="' + esc(doneTxt) + '">' +
+      '<span class="dw-done-ic" aria-hidden="true">' + ICON.check + '</span></button>' +
+      '<span class="dw-mini-name' + (t.completed ? ' done' : '') + '" title="' + esc(t.name) + '">' + esc(t.name) + '</span></div>' +
+      '<div class="dw-head-gap"></div>' +
+      '<div class="dw-collab">' +
+      '<button class="dw-avs" data-act="collab-open" data-id="' + esc(t.id) + '" title="' +
+      esc(L('ผู้ร่วมงาน {n} คน', { n: fol.length })) + '" aria-label="' + esc(L('ผู้ร่วมงาน {n} คน', { n: fol.length })) +
+      '" aria-haspopup="dialog">' + (avs || '<span class="dw-av-none">' + I('users', 14) + '</span>') + '</button>' +
+      (canC ? '<button class="dw-av-add" data-act="collab-add" data-id="' + esc(t.id) + '" title="' +
+        esc(L('เพิ่มผู้ร่วมงาน')) + '" aria-label="' + esc(L('เพิ่มผู้ร่วมงาน')) + '">' + I('plus', 12) + '</button>' : '') +
+      '</div>' +
+      '<button class="btn btn-sm dw-share" data-act="task-share" data-id="' + esc(t.id) + '" aria-haspopup="dialog">' +
+      I('userPlus', 14) + '<span>' + L('แชร์') + '</span></button>' +
+      '<span class="dw-head-sep" aria-hidden="true"></span>' +
+      '<button class="btn btn-sm btn-ghost dw-ic dw-like' + (liked ? ' on' : '') + '" data-act="toggle-like" data-id="' + esc(t.id) +
+      '" title="' + esc(likeTip) + '" aria-label="' + esc(L('ถูกใจ')) + '" aria-pressed="' + liked + '"' +
+      (canC ? '' : ' disabled') + '>' + I('thumbsUp', 15) +
+      (t.likes.length ? '<span class="dw-like-n">' + t.likes.length + '</span>' : '') + '</button>' +
+      iconBtn('copy-task-link', I('link', 15), L('คัดลอกลิงก์งาน'), ' data-id="' + esc(t.id) + '"', ' dw-link-btn') +
       /* ขยายเต็มจอ สำหรับงานที่มีรายละเอียดยาวหรือคุยกันหลายสิบความเห็น
        * แผงข้างกว้างคงที่ อ่านสรุปประชุมที่มีหัวข้อย่อยสามชั้นแล้วตัดบรรทัดถี่มาก */
-      iconBtn('toggle-wide', I(wide ? 'shrink' : 'expand', 14), wide ? L('ย่อกลับ') : L('ขยายเต็มจอ'), '', ' dw-wide-btn') +
+      iconBtn('toggle-wide', I(wide ? 'shrink' : 'expand', 14), wide ? L('ย่อกลับ') : L('ขยาย'), '', ' dw-wide-btn') +
       iconBtn('task-menu', I('more'), L('เมนู'), ' data-id="' + esc(t.id) + '"') +
-      iconBtn('close-drawer', I('close', 13), L('ปิด'), '', ' dw-x') + '</div>';
+      iconBtn('close-drawer', I('panelClose', 15), L('ปิดแผง'), '', ' dw-x') + '</div>';
+
+    /* แถบเทาใต้หัวแผงแบบ "This task is visible to its collaborators" ของ Asana
+     * Orbit ไม่มีความเป็นส่วนตัวรายงาน มีแต่โปรเจกต์ส่วนตัว — โผล่เมื่อทุกโปรเจกต์ของงาน (งานย่อยดูงานหลัก) เป็นโปรเจกต์ส่วนตัว
+     * งานส่วนตัว (ไม่อยู่โปรเจกต์ไหน) มีป้ายบอกในช่องโปรเจกต์อยู่แล้ว ไม่ซ้ำตรงนี้ */
+    var rootHomes = S.projectsOfTask(S.rootOf(t).id);
+    if (rootHomes.length && rootHomes.every(function (x) { return x.project.visibility === 'private'; })) {
+      h += '<div class="dw-privstrip">' + I('lock', 13) + '<span>' +
+        L('งานนี้อยู่ในโปรเจกต์ส่วนตัว เห็นเฉพาะสมาชิกโปรเจกต์') + '</span></div>';
+    }
 
     h += '<div class="dw-body">';
 
@@ -5620,7 +5653,7 @@
             esc(s.id) + '">' + L('ยกเลิก') + '</button><button class="btn btn-sm btn-primary" ' +
             'data-act="comment-save" data-story="' + esc(s.id) + '" data-id="' + esc(t.id) + '">' +
             L('บันทึก') + '</button></div>';
-        } else {
+        } else if (s.text) {
           c += '<div class="txt">' + richText(s.text) + '</div>';
         }
         c += '<div class="cmt-foot">' + reactionRow(s, !canComment) +
@@ -5703,6 +5736,93 @@
          * งานย่อย) ไม่วาดตั้งแต่ต้นแล้วด้วย canW/canC ข้างบน */
         .replace(/(<button class="picker-btn" data-act="pick-(?:assignee|priority)")/g, '$1 disabled');
     }
+    return h;
+  }
+
+  /* ---------- หน้าต่างผู้ร่วมงาน (กดรูปบนหัวแผงงาน) แบบ Asana ----------
+   * ผู้ร่วมงาน = ผู้ติดตาม (t.followers) ใช้กติกาสิทธิ์เดิม: แสดงความเห็นได้ (canC) = เพิ่ม/เอาออก/ติดตามได้
+   * คนดูอย่างเดียวเห็นแค่รายชื่อ ไม่มีช่องค้นหา ไม่มี × ไม่มีสวิตช์
+   * ปุ่มทุกตัวในรายชื่อที่ค้นได้ใช้ data-user (ตัวกรอง .pop-filter ซ่อนปุ่มที่มี data-user)
+   * ปุ่ม × กับสวิตช์จึงใช้ data-uid แทน ไม่งั้นพิมพ์ค้นหาแล้วปุ่มเอาออกหายไปด้วย */
+  function collabRole(t, uid) {
+    if (t.assigneeId === uid) return L('ผู้รับผิดชอบ');
+    if (t.createdBy === uid) return L('ผู้สร้าง');
+    var men = false;
+    S.storiesOfTask(t.id).forEach(function (s) {
+      if (!men && s.type === 'comment' && !s.deleted && S.mentionedIn(s.text).indexOf(uid) >= 0) men = true;
+    });
+    return men ? L('ถูกพูดถึง') : '';
+  }
+  function collabPop(taskId) {
+    var t = S.task(taskId);
+    if (!t) return '';
+    var canC = S.can('comment', t.id), me = S.db.currentUserId;
+    var fol = t.followers.filter(function (x) { return !!S.user(x); });
+    var h = '<div class="collab-head"><b>' + L('ผู้ร่วมงาน') + '</b><span class="collab-n">' + fol.length + '</span>' +
+      '<button class="asg-x" data-act="asg-close" title="' + esc(L('ปิด')) + '" aria-label="' + esc(L('ปิด')) + '">' + I('close', 13) + '</button></div>';
+    if (canC) {
+      var cand = S.orgPeople().filter(function (u) { return u.active !== false && fol.indexOf(u.id) < 0; });
+      h += '<div class="collab-pick"><div class="asg-search"><input class="pop-filter collab-q" type="search" autocomplete="off" placeholder="' +
+        esc(L('เพิ่มผู้ร่วมงานด้วยชื่อหรืออีเมล')) + '" aria-label="' + esc(L('เพิ่มผู้ร่วมงานด้วยชื่อหรืออีเมล')) + '"></div>' +
+        '<div class="collab-cands">' + (cand.length ? cand.map(function (u) {
+          return '<button class="asg-opt" data-act="collab-do-add" data-id="' + esc(t.id) + '" data-user="' + esc(u.id) + '">' +
+            avatar(u) + '<span class="asg-tx"><b>' + esc(u.name) + '</b>' + (u.email ? '<em>' + esc(u.email) + '</em>' : '') + '</span></button>';
+        }).join('') : '<div class="collab-empty">' + L('ทุกคนเป็นผู้ร่วมงานแล้ว') + '</div>') + '</div></div>';
+    }
+    h += '<div class="collab-list">';
+    if (!fol.length) h += '<div class="collab-empty">' + L('ยังไม่มีผู้ร่วมงาน') + '</div>';
+    fol.forEach(function (fid) {
+      var fu = S.user(fid), role = collabRole(t, fid);
+      h += '<div class="collab-row">' + avatar(fu) + '<span class="asg-tx"><b>' + esc(fu.name) +
+        (fid === me ? ' <span class="collab-me">(' + L('คุณ') + ')</span>' : '') + '</b>' +
+        (role ? '<em>' + esc(role) + '</em>' : '') + '</span>' +
+        (canC ? '<button class="collab-x" data-act="collab-remove" data-id="' + esc(t.id) + '" data-uid="' + esc(fid) +
+          '" title="' + esc(L('เอา {name} ออกจากผู้ร่วมงาน', { name: fu.name })) + '" aria-label="' +
+          esc(L('เอา {name} ออกจากผู้ร่วมงาน', { name: fu.name })) + '">' + I('close', 12) + '</button>' : '') + '</div>';
+    });
+    h += '</div>';
+    if (canC) {
+      var on = t.followers.indexOf(me) >= 0;
+      h += '<div class="pop-sep"></div><button class="collab-follow" data-act="collab-follow" data-id="' + esc(t.id) +
+        '" role="switch" aria-checked="' + on + '"><span class="collab-sw' + (on ? ' on' : '') + '" aria-hidden="true"></span><span>' +
+        L('แจ้งเตือนฉันเมื่องานนี้มีความเคลื่อนไหว') + '</span></button>';
+    } else {
+      h += '<div class="collab-ro">' + I('eye', 12) + ' ' + L('คุณดูได้อย่างเดียว เพิ่มหรือเอาผู้ร่วมงานออกไม่ได้') + '</div>';
+    }
+    return h;
+  }
+
+  /* ---------- หน้าต่าง "แชร์" ของงาน ----------
+   * งานไม่มีสิทธิ์ของตัวเอง (สิทธิ์มาจากโปรเจกต์) จึงบอกว่าอยู่โปรเจกต์ไหน ใครเห็นบ้าง และให้คัดลอกลิงก์
+   * ผู้ดูแลโปรเจกต์ (canAddMembers) ได้ลิงก์ "แชร์โปรเจกต์…" ไปหน้าต่างแชร์ของโปรเจกต์เดิม */
+  function sharePop(taskId) {
+    var t = S.task(taskId);
+    if (!t) return '';
+    var root = S.rootOf(t);
+    var homes = S.projectsOfTask(root.id);
+    var nf = t.followers.filter(function (x) { return !!S.user(x); }).length;
+    var h = '<div class="collab-head"><b>' + L('แชร์งานนี้') + '</b>' +
+      '<button class="asg-x" data-act="asg-close" title="' + esc(L('ปิด')) + '" aria-label="' + esc(L('ปิด')) + '">' + I('close', 13) + '</button></div>';
+    h += '<button class="share-copy" data-act="copy-task-link" data-id="' + esc(t.id) + '">' + I('link', 15) +
+      '<span>' + L('คัดลอกลิงก์งาน') + '</span></button>';
+    h += '<div class="share-h">' + L('ใครเห็นงานนี้') + '</div>';
+    if (!homes.length) {
+      h += '<div class="share-row">' + I('lock', 14) + '<span class="asg-tx"><b>' +
+        (t.parentId ? L('ส่วนตัวตามงานหลัก') : L('งานส่วนตัว')) + '</b><em>' +
+        L('เห็นเฉพาะคนสร้าง ผู้รับผิดชอบ และผู้ติดตาม') + '</em></span></div>';
+    }
+    homes.forEach(function (x) {
+      var p = x.project, priv = p.visibility === 'private';
+      var nm = S.projectMembers(p.id).filter(function (m) { return !!S.user(m.userId); }).length;
+      h += '<div class="share-row"><span class="share-sw" style="background:' + esc(p.color) + '"></span><span class="asg-tx"><b>' +
+        esc(p.name) + '</b><em>' + (priv ? L('โปรเจกต์ส่วนตัว — เห็นเฉพาะสมาชิก {n} คน', { n: nm })
+          : L('ทุกคนในองค์กรเห็นได้')) + '</em></span>' +
+        (S.canAddMembers(p.id) ? '<button class="as-link" data-act="project-access" data-id="' + esc(p.id) + '">' +
+          L('แชร์โปรเจกต์…') + '</button>' : '') + '</div>';
+    });
+    h += '<div class="share-row">' + I('users', 14) + '<span class="asg-tx"><b>' + L('ผู้ร่วมงาน {n} คน', { n: nf }) + '</b><em>' +
+      L('ผู้ร่วมงานเห็นงานนี้และได้รับแจ้งเตือน') + '</em></span>' +
+      '<button class="as-link" data-act="collab-open" data-id="' + esc(t.id) + '">' + L('ดูรายชื่อ') + '</button></div>';
     return h;
   }
 
@@ -6975,7 +7095,7 @@
     MT_TABS: MT_TABS, INBOX_FLAGS: INBOX_FLAGS, calBoard: calBoard, calSpan: calSpan,
     filesList: filesList, privateChip: privateChip, newDot: newDot, fmtTime: fmtTime,
     projectCalendar: projectCalendar, globalCalendar: globalCalendar, colorFor: colorFor,
-    groupLabel: groupLabel, searchView: searchView, drawer: drawer,
+    groupLabel: groupLabel, searchView: searchView, drawer: drawer, collabPop: collabPop, sharePop: sharePop,
     searchHelp: searchHelp, tagView: tagView, noAccessView: noAccessView, calColor: calColor,
     taskRow: taskRow, taskCard: taskCard,
     /* 3b */
