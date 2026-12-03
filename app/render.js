@@ -5853,6 +5853,49 @@
     return h;
   }
 
+  /* ---------- ลำดับก่อนหลังของงาน (หน้าต่างจากเมนู ⋯) ----------
+   * ส่วนนี้เคยอยู่ในเนื้อแผง เจ้าของให้เอาออก (ธ.ค. 2026) แต่งานที่ไม่อยู่โปรเจกต์ (ไม่มี Gantt) ต้องยังจัดการได้
+   * จึงย้ายรายการทั้งสองทาง (งานนี้รอ… / งานที่รองานนี้) มาไว้ในหน้าต่าง "ลำดับก่อนหลัง…" พร้อมชนิดการรอและ × เอาออก */
+  function depWhen(t) {
+    if (!t.startOn && !t.dueOn) return '';
+    var a = t.startOn, b = t.dueOn;
+    var txt = (a && b) ? (a === b ? fmtDate(b) : fmtDate(a) + ' – ' + fmtDate(b)) : fmtDate(b || a);
+    return '<span class="dep-when' + dueClass(t.dueOn, t.completed) + '">' + esc(txt) + '</span>';
+  }
+  function depTypeSel(taskId, blockerId, type, can) {
+    return '<select class="dep-sel" data-act="edit-dep-type" data-id="' + esc(taskId) + '" data-blocker="' + esc(blockerId) + '"' +
+      (can ? '' : ' disabled') + ' aria-label="' + esc(L('ชนิดการรอ')) + '">' + S.DEP_TYPES.map(function (d) {
+        return '<option value="' + d.id + '"' + (d.id === type ? ' selected' : '') + '>' + esc(L(d.label)) + '</option>';
+      }).join('') + '</select>';
+  }
+  function depListHtml(taskId) {
+    var t = S.task(taskId);
+    if (!t) return '';
+    var canW = S.can('write', t.id);
+    var blockedBy = (t.dependsOn || []).map(function (d) {
+      var bt = S.task(d.id);
+      return bt && S.canSeeTask(bt.id) ? { task: bt, type: d.type || 'FS' } : null;
+    }).filter(Boolean);
+    var blocks = S.blocking(t.id).filter(function (b) { return S.canSeeTask(b.id); });
+    var row = function (other, type, ownerId, blockerId, can) {
+      return '<div class="dep-row"><span class="dot" style="background:' + (other.completed ? 'var(--ok)' : 'var(--danger)') + '"></span>' +
+        '<span class="dep-type" title="' + esc(depTypeHint(type)) + '">' + esc(type) + '</span>' +
+        '<span class="nm" data-act="dep-open-task" data-id="' + esc(other.id) + '">' + esc(other.name) + '</span>' + depWhen(other) +
+        depTypeSel(ownerId, blockerId, type, can) +
+        (can ? '<button class="btn btn-sm btn-ghost" data-act="remove-dependency" data-id="' + esc(ownerId) + '" data-blocker="' + esc(blockerId) +
+          '" title="' + esc(L('เอาลำดับก่อนหลังนี้ออก')) + '" aria-label="' + esc(L('เอาลำดับก่อนหลังนี้ออก')) + '">' + I('close', 13) + '</button>' : '') + '</div>';
+    };
+    var h = '<div class="dep-h">' + L('งานนี้รอ') + '</div>';
+    h += blockedBy.length ? blockedBy.map(function (x) { return row(x.task, x.type, t.id, x.task.id, canW); }).join('')
+      : '<div class="dep-none">' + L('ไม่ได้รองานไหน') + '</div>';
+    h += '<div class="dep-h">' + L('งานที่รองานนี้') + '</div>';
+    h += blocks.length ? blocks.map(function (b) {
+      var ty = ((b.dependsOn || []).filter(function (x) { return x.id === t.id; })[0] || {}).type || 'FS';
+      return row(b, ty, b.id, t.id, S.can('write', b.id));
+    }).join('') : '<div class="dep-none">' + L('ยังไม่มีงานที่รองานนี้') + '</div>';
+    return h;
+  }
+
   /* ---------- หน้าต่าง "แชร์" ของงาน ----------
    * งานไม่มีสิทธิ์ของตัวเอง (สิทธิ์มาจากโปรเจกต์) จึงบอกว่าอยู่โปรเจกต์ไหน ใครเห็นบ้าง และให้คัดลอกลิงก์
    * ผู้ดูแลโปรเจกต์ (canAddMembers) ได้ลิงก์ "แชร์โปรเจกต์…" ไปหน้าต่างแชร์ของโปรเจกต์เดิม */
@@ -7156,7 +7199,7 @@
     MT_TABS: MT_TABS, INBOX_FLAGS: INBOX_FLAGS, calBoard: calBoard, calSpan: calSpan,
     filesList: filesList, privateChip: privateChip, newDot: newDot, fmtTime: fmtTime,
     projectCalendar: projectCalendar, globalCalendar: globalCalendar, colorFor: colorFor,
-    groupLabel: groupLabel, searchView: searchView, drawer: drawer, collabPop: collabPop, sharePop: sharePop,
+    groupLabel: groupLabel, searchView: searchView, drawer: drawer, collabPop: collabPop, sharePop: sharePop, depListHtml: depListHtml,
     searchHelp: searchHelp, tagView: tagView, noAccessView: noAccessView, calColor: calColor,
     taskRow: taskRow, taskCard: taskCard,
     /* 3b */

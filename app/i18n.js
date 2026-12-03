@@ -3149,7 +3149,7 @@
       'Paste an https link from YouTube, Google Docs/Sheets/Slides, Figma, Miro, Microsoft 365 or any other site — ordinary share links are converted to embed links',
     'ไม่ใส่ = ใช้ชื่อเว็บไซต์': 'Leave blank to use the site name',
     'ไทม์ชีตของฉัน': 'My timesheet', 'สัปดาห์นี้': 'This week', 'รวมทั้งหมด': 'Total', 'รายคน': 'By person', 'งานที่ใช้เวลามากสุด': 'Tasks with the most time',
-    'ยังไม่มีใครบันทึกเวลากับงานในโปรเจกต์นี้ — เปิดงานแล้วกดจับเวลาหรือเพิ่มเวลาได้เลย': 'Nobody has logged time on this project yet — open a task and start the timer or add time',
+    'ยังไม่มีใครบันทึกเวลากับงานในโปรเจกต์นี้ — เปิดงานแล้วกด ⋯ เลือก "เริ่มจับเวลา" หรือ "บันทึกเวลา…"': 'Nobody has logged time on this project yet — open a task, press ⋯ and choose "Start timer" or "Log time…"',
     // Autos+Import
     'นำเข้าจาก Asana': 'Import from Asana',
     'ใน Asana: เปิดโปรเจกต์ → ⋯ → Export/Print → CSV': 'In Asana: open the project → ⋯ → Export/Print → CSV',

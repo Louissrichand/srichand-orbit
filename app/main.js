@@ -3550,6 +3550,31 @@
     return h;
   }
 
+  /** " (รอ 2 · มีงานรอ 1)" ต่อท้ายเมนูลำดับก่อนหลัง — ว่างถ้ายังไม่มี */
+  function depCountTxt(t) {
+    var a = (t.dependsOn || []).length, b = S.blocking(t.id).length;
+    if (!a && !b) return '';
+    return ' <span class="menu-sub">' + R.esc([a ? L('รอ {n}', { n: a }) : '', b ? L('มีงานรอ {n}', { n: b }) : ''].filter(Boolean).join(' · ')) + '</span>';
+  }
+  /** จับเวลา / บันทึกเวลา / เวลาประมาณ ในเมนู ⋯ ของงาน (สิทธิ์เดียวกับปุ่มเดิมในส่วน "เวลา") */
+  function timeMenuItems(t) {
+    var q = R.esc(t.id), run = S.runningTimer(), mine = run && run.taskId === t.id;
+    var canC = S.can('comment', t.id), canW = S.can('write', t.id);
+    var act = S.timeRollup(t).ownAct;
+    var h = '';
+    if (mine) h += '<button class="btn" data-act="timer-stop" data-id="' + q + '">' + I('clock', 14) + ' ' + L('หยุดจับเวลา') + '</button>';
+    else if (canC) h += '<button class="btn" data-act="timer-start" data-id="' + q + '">' + I('clock', 14) + ' ' + L('เริ่มจับเวลา') + '</button>';
+    if (canC) {
+      h += '<button class="btn" data-act="tt-add" data-id="' + q + '">' + I('plus', 14) + ' ' + L('บันทึกเวลา…') +
+        (act ? ' <span class="menu-sub">' + R.esc(L('ใช้ไป {v}', { v: S.fmtMinutes(act) })) + '</span>' : '') + '</button>';
+    }
+    if (canW) {
+      h += '<button class="btn" data-act="est-open" data-id="' + q + '">' + I('gauge', 14) + ' ' + L('เวลาประมาณ…') +
+        (t.estimate ? ' <span class="menu-sub">' + R.esc(S.fmtMinutes(t.estimate)) + '</span>' : '') + '</button>';
+    }
+    return h;
+  }
+
   function taskMenuModal(taskId) {
     var t = S.task(taskId);
     var q = R.esc(taskId);
@@ -3582,6 +3607,9 @@
       (S.can('comment', taskId) ? item('toggle-like', 'thumbsUp', t.likes.indexOf(S.db.currentUserId) >= 0
         ? L('เลิกถูกใจ') : L('ถูกใจ')) : '') +
       (state.openTaskId === taskId ? item('task-share', 'userPlus', L('แชร์…')) : '') +
+      /* ลำดับก่อนหลังและเวลา — สองส่วนนี้ไม่อยู่ในเนื้อแผงแล้ว (เจ้าของสั่ง ธ.ค. 2026) ทางเข้าอยู่ที่เมนูนี้แทน */
+      item('dep-open', 'blocked', L('ลำดับก่อนหลัง…') + depCountTxt(t)) +
+      timeMenuItems(t) +
       (S.manualAutomationsFor(taskId).length ? item('auto-run-pick', 'bolt', L('รันอัตโนมัติ…')) : '') +
       (canW ? '<button class="btn btn-danger" data-act="delete-task" data-id="' + q + '">' + I('trash', 14) + ' ' + L('ลบงาน') + '</button>' : '') +
       '</div>';
@@ -5962,16 +5990,34 @@
     return h;
   }
 
+  /* ลำดับก่อนหลังของงาน — เปิดจากเมนู ⋯ ของแผงงาน (ส่วนนี้ไม่อยู่ในเนื้อแผงแล้ว) และจาก Gantt
+   * บน: รายการที่มีอยู่ทั้งสองทาง (render.js depListHtml) · ล่าง: ค้นหางานเพื่อเพิ่มสิ่งที่งานนี้ต้องรอ (แก้งานนี้ได้เท่านั้น) */
   function dependencyModal(taskId) {
-    var t = S.task(taskId);
-    var h = '<h2>' + L('งานนี้ต้องรออะไรให้เสร็จก่อน') + '</h2>';
-    h += '<div class="field"><input id="depSearch" placeholder="' + L('พิมพ์เพื่อค้นหางาน') + '" ' +
-      'data-act="dep-search"></div>';
-    h += '<div id="depResults">';
-    h += depResults(taskId, '');
+    var canW = S.can('write', taskId);
+    var h = '<div class="dep-modal" data-id="' + R.esc(taskId) + '"><h2>' + L('ลำดับก่อนหลัง') + '</h2>';
+    h += '<div class="dep-list">' + R.depListHtml(taskId) + '</div>';
+    if (canW) {
+      h += '<div class="dep-h">' + L('เพิ่มงานที่ต้องรอให้เสร็จก่อน') + '</div>';
+      h += '<div class="field"><input id="depSearch" placeholder="' + L('พิมพ์เพื่อค้นหางาน') + '" ' +
+        'data-act="dep-search"></div>';
+      h += '<div id="depResults">' + depResults(taskId, '') + '</div>';
+    }
     h += '</div>';
     h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
     return h;
+  }
+
+  /** วาดหน้าต่างลำดับก่อนหลังที่เปิดอยู่ใหม่ (หลังเพิ่ม/เอาออก) — ไม่ได้เปิดอยู่ก็ไม่ทำอะไร */
+  function refreshDepModal() {
+    var box = document.querySelector('#modal .dep-modal');
+    if (!box) return;
+    var tid = box.dataset.id;
+    if (!S.task(tid)) { closeModal(); return; }
+    var q = (document.getElementById('depSearch') || {}).value || '';
+    var list = box.querySelector('.dep-list');
+    if (list) list.innerHTML = R.depListHtml(tid);
+    var res = document.getElementById('depResults');
+    if (res) res.innerHTML = depResults(tid, q);
   }
 
   function depResults(taskId, q) {
@@ -8521,10 +8567,12 @@
 
       /* --- เวลา --- */
       case 'timer-start':
+        if (el.closest('#modal')) closeModal();      // จากเมนู ⋯ ของงาน
         S.startTimer(id);
         toast(L('เริ่มจับเวลาแล้ว'));
         return true;
       case 'timer-stop': {
+        if (el.closest('#modal')) closeModal();
         var te = S.stopTimer();
         if (te) toast(L('บันทึกเวลา {v} แล้ว', { v: S.fmtMinutes(te.minutes) }), L('ย้อนกลับ'), 'undo');
         return true;
@@ -9984,6 +10032,7 @@
      * แนบไฟล์ในความเห็นก็อยู่ระดับแสดงความเห็นได้ (แบบ Asana) ต่างจากปุ่ม "+ เพิ่ม" ในส่วนไฟล์แนบที่ต้องแก้งานได้
      * store ตรวจซ้ำใน addComment/addCommentWithFiles */
     put('comment', ['collab-add', 'collab-do-add', 'collab-remove', 'collab-follow', 'cf-pick', 'cf-remove']);
+    put('write:task', ['est-open']);       // เวลาประมาณจากเมนู ⋯ (เดิม tt-est ในส่วนเวลา)
     return map;
   })();
 
@@ -11796,8 +11845,8 @@
       case 'add-dependency': openModal(dependencyModal(id)); break;
       case 'do-add-dependency':
         if (S.addDependency(id, el.dataset.blocker)) {
-          closeModal();
-          toast(L('เพิ่มลำดับก่อนหลังแล้ว'));
+          refreshDepModal(id);           // อยู่หน้าต่างเดิม เห็นรายการใหม่ทันที เพิ่มต่อได้
+          toast(L('เพิ่มลำดับก่อนหลังแล้ว'), L('ย้อนกลับ'), 'undo');
         } else {
           toast(L('เพิ่มไม่ได้ — จะทำให้เกิดการรอวนกัน'));
         }
@@ -11805,8 +11854,24 @@
       case 'remove-dependency':
         closePops(); R.depSel = null;
         S.removeDependency(id, el.dataset.blocker);
+        refreshDepModal();
         toast(L('ลบลำดับแล้ว'), L('ย้อนกลับ'), 'undo');
         break;
+      case 'dep-open-task':
+        closeModal();
+        openTask(id);
+        break;
+      case 'dep-open': openModal(dependencyModal(id)); break;
+      case 'est-open': {
+        var esT = S.task(id), esId = id;
+        if (!esT) break;
+        askText(L('เวลาประมาณ'), S.fmtMinutes(esT.estimate) || '', function (v) {
+          var m = v ? S.parseDuration(v) : null;
+          if (v && m == null) { toast(L('ใส่ระยะเวลาให้ถูกต้อง เช่น 1h 30m')); return; }
+          if (S.setEstimate(esId, m)) toast(m ? L('ตั้งเวลาประมาณ {v} แล้ว', { v: S.fmtMinutes(m) }) : L('ล้างเวลาประมาณแล้ว'), L('ย้อนกลับ'), 'undo');
+        }, { placeholder: L('เช่น 2h 30m'), note: L('เว้นว่างแล้วกดตกลงเพื่อล้างเวลาประมาณ') });
+        break;
+      }
 
       /* --- attachments --- */
       case 'add-attachment': openModal(attachmentModal(id)); break;
