@@ -35,7 +35,7 @@ window.OrbitConfig = {
   /* ---- สวิตช์ปิดฟีเจอร์ ----
    * ค่าเริ่มต้น (เปิดทั้งหมด) — ไฟล์ flags.json ที่รากของเว็บ (ถ้ามี) ชนะค่าตรงนี้
    * ปิดฟีเจอร์ที่พังได้ทันทีโดยแก้ flags.json บรรทัดเดียว ไม่ต้องแก้โค้ด */
-  flags: { automations: true, gantt: true, portfolios: true, asanaImport: true, embeds: true },
+  flags: { automations: true, gantt: true, portfolios: true, asanaImport: true, embeds: true, mcpWrites: true },
 
   /* ---- พฤติกรรมการซิงก์ ---- */
 
