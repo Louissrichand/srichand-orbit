@@ -549,6 +549,13 @@
       $bar.addEventListener('contextmenu', onBarMenu);
       $bar.addEventListener('keydown', onBarKey);
       $bar.addEventListener('pointerdown', onDragStart);
+      /* แท็บมีความกว้างขั้นต่ำแล้ว (ไม่หดจนอ่านไม่ออก) — แท็บเกินแถบ = เลื่อนแนวนอน ล้อเมาส์แนวตั้งก็เลื่อนได้ */
+      $bar.addEventListener('wheel', function (e) {
+        var list = $bar.querySelector('.at-list');
+        if (!list || list.scrollWidth <= list.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+        list.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }, { passive: false });
       $bar.addEventListener('dblclick', function (e) {
         if (e.target === $bar || e.target.classList.contains('at-list')) newTab(HOME, false, 'end');     // ดับเบิลคลิกที่ว่าง = แท็บใหม่
       });

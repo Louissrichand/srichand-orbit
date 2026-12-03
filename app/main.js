@@ -7651,6 +7651,14 @@
     pop.setAttribute('tabindex', '-1');
     pop.addEventListener('click', dpClick);
     pop.addEventListener('change', dpChange);
+    /* คลิก/โฟกัสช่อง "วันเริ่ม" หรือ "กำหนดส่ง" = วันที่กดในปฏิทินครั้งถัดไปลงช่องนั้น (แบบ Asana)
+     * เดิมจำช่องเฉพาะตอนพิมพ์หรือกด × ทำให้กดช่องวันเริ่มแล้วเลือกวัน กลายเป็นตั้งกำหนดส่ง */
+    pop.addEventListener('focusin', function (ev) {
+      var k = ev.target && ev.target.dataset ? ev.target.dataset.dpi : '';
+      if (!dp || !k || (k === 'start' && !dp.cfg.range)) return;
+      dp.active = k;
+      dpMarkActive();
+    });
     pop.addEventListener('change', dpRefresh);
     pop.addEventListener('click', dpRefresh);
     pop.addEventListener('keydown', dpKey);
@@ -7728,10 +7736,18 @@
     if (dp.active === 'start') {
       if (e && key > e) dpApply({ start: e, due: key });      // กดหลังกำหนดส่ง — ขยายช่วงไปถึงวันนั้น
       else dpApply({ start: key });
-      if (dp) dp.active = 'due';
+      if (dp) { dp.active = 'due'; dpMarkActive(); }
     } else if (s && key < s) {                                 // กดก่อนวันเริ่ม — วันนั้นเป็นวันเริ่มใหม่ ช่วงยาวถึงวันเริ่มเดิม/กำหนดส่งเดิม
       dpApply({ start: key, due: e && e > s ? e : s });
     } else dpApply({ due: key });
+  }
+  /** ไฮไลต์ช่องที่กำลังเลือก (วันเริ่ม/กำหนดส่ง) โดยไม่วาดใหม่ — ไม่ให้ช่องที่กำลังพิมพ์เสียโฟกัส */
+  function dpMarkActive() {
+    if (!dp || !dp.pop) return;
+    Array.prototype.forEach.call(dp.pop.querySelectorAll('.dp-f'), function (f) {
+      var i = f.querySelector('.dp-i');
+      f.classList.toggle('on', !!i && i.dataset.dpi === dp.active);
+    });
   }
   function dpGo(delta) {
     var t = new Date(dp.y, dp.m + delta, 1);
@@ -7746,6 +7762,9 @@
   }
   function dpClick(ev) {
     ev.stopPropagation();
+    /* คลิกในช่องวันเริ่ม/กำหนดส่ง = เลือกช่องนั้น (focusin ก็ทำแล้ว แต่บางเครื่องคลิกช่องที่โฟกัสอยู่แล้วจะไม่เกิด focusin) */
+    var fi = ev.target && ev.target.dataset ? ev.target.dataset.dpi : '';
+    if (dp && fi && (fi === 'due' || dp.cfg.range)) { dp.active = fi; dpMarkActive(); return; }
     var t = ev.target.closest ? ev.target.closest('button') : null;
     if (!t || !dp) return;
     var d = t.dataset;

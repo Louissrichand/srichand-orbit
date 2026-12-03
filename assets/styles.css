@@ -6800,9 +6800,10 @@ body.has-apptabs .drawer { top: var(--apptabs-h); }
 body.has-apptabs .tab-warn { top: calc(var(--apptabs-h) + 8px + env(safe-area-inset-top, 0px)); }
 body.has-apptabs .upd-bar { top: calc(64px + var(--apptabs-h)); }
 
-.at-list { display: flex; align-items: flex-end; min-width: 0; flex: 0 1 auto; height: 100%; overflow: hidden; }
+.at-list { display: flex; align-items: flex-end; min-width: 0; flex: 0 1 auto; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.at-list::-webkit-scrollbar { display: none; }
 .at-item {
-  position: relative; display: flex; align-items: center; flex: 0 1 220px; min-width: 44px; max-width: 220px;
+  position: relative; display: flex; align-items: center; flex: 0 0 auto; width: clamp(150px, 16vw, 240px); min-width: 150px; max-width: 240px;
   height: 26px; border-radius: 6px 6px 0 0; color: var(--sidebar-fg); font-size: 12px; line-height: 1;
 }
 /* เส้นคั่นบาง ๆ ระหว่างแท็บที่ไม่ได้เปิด (หายเมื่ออยู่ติดแท็บที่เปิดหรือชี้อยู่) */
@@ -7035,3 +7036,8 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
 .cf-spin { flex: none; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); animation: cf-spin .8s linear infinite; }
 @keyframes cf-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .cf-spin { animation-duration: 2.4s; } }
+/* หัวเซกชันในรายการ: กว้างเต็มตาราง เส้นใต้จึงยาวถึงคอลัมน์สุดท้ายเหมือน Asana (เดิม width:max-content เส้นยาวแค่ชื่อ — เห็นชัดตอนเซกชันว่าง)
+ * เนื้อหาย้ายไปอยู่ใน .sec-in ที่ sticky เกาะซ้าย ตอนเลื่อนตารางแนวนอนชื่อเซกชันยังอยู่ให้เห็น */
+.tbl-sec { position: relative; left: auto; width: auto; min-width: var(--tblw, max-content); display: block; }
+.tbl-sec .sec-in { display: flex; align-items: center; gap: 8px; position: sticky; left: 34px; width: max-content; }
+@media (max-width: 600px) { .tbl-sec { min-width: 0; } .tbl-sec .sec-in { position: static; width: auto; } }
