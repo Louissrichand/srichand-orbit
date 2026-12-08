@@ -152,7 +152,10 @@
    *  ไม่แตะค่ากำหนดหน้าจอ (ภาษา ความกว้างแถบข้าง) และไม่แตะแคชของ service worker เพราะเก็บเฉพาะไฟล์ของแอป ไม่เก็บข้อมูลองค์กรหรือคำตอบจาก Graph/SharePoint */
   function purgeLocal(alsoMsal) {
     try {
-      if (!alsoMsal) ['orbit.drafts', 'orbit.sync.pending', 'orbit.msphoto.v1', 'orbit.auth.hint'].forEach(function (k) { global.localStorage.removeItem(k); });
+      /* ตรวจความปลอดภัย L5 — บันทึกข้อผิดพลาด (orbit.errlog) และบันทึกปัญหาการซิงก์ (orbit.sync.log) มีชื่องาน/รายละเอียดข้อผิดพลาด
+       * ของบัญชีที่เพิ่งออก เดิมค้างอยู่ในเครื่องหลังออกจากระบบ (เครื่องใช้ร่วมกันคนถัดไปเปิดดูได้) */
+      if (!alsoMsal) ['orbit.drafts', 'orbit.sync.pending', 'orbit.msphoto.v1', 'orbit.auth.hint', 'orbit.errlog', 'orbit.sync.log']
+        .forEach(function (k) { global.localStorage.removeItem(k); });
       if (!alsoMsal) global.sessionStorage.removeItem('orbit.viewAs');
       if (alsoMsal) { clearMsal(global.localStorage); clearMsal(global.sessionStorage); }
     } catch (e) { /* ไม่มีที่เก็บ */ }

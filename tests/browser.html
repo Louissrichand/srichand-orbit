@@ -7,19 +7,38 @@
 </head>
 <body>
 <h1>Orbit — เทสต์หน่วย</h1>
-<p>รันชุดเดียวกับ <code>node tests/run.js</code> แต่ในเบราว์เซอร์ (ใช้ตรวจเทสต์ในเครื่องที่ไม่มี Node) — ใช้ localStorage จำลองในหน่วยความจำ ไม่แตะข้อมูลแอป</p>
+<p>รันชุดเดียวกับ <code>node tests/run.js</code> แต่ในเบราว์เซอร์ (ใช้ตรวจเทสต์ในเครื่องที่ไม่มี Node) — ใช้ที่เก็บจำลองในหน่วยความจำทั้งหมด ไม่แตะข้อมูลแอป · รันได้เฉพาะบน localhost</p>
 <pre id="out">กำลังรัน…</pre>
 <script>
-/* localStorage จำลอง ก่อนโหลดไฟล์ของแอป เพื่อไม่ให้เทสต์เขียนทับข้อมูลที่ origin เดียวกัน */
+/* ตรวจความปลอดภัย L1 — หน้านี้ถูกเผยแพร่บน GitHub Pages ด้วย (origin เดียวกับแอปจริง)
+ * เดิมจำลองแค่ localStorage แต่ wipeLocal() ในเทสต์ลบ IndexedDB "orbit-sync" ของจริง (สำเนาไฟล์กลาง/งานค้างส่ง)
+ * ใครส่งลิงก์ /tests/browser.html มาแล้วเปิดบนเว็บจริง ข้อมูลในเครื่องหาย
+ * ตอนนี้: (1) จำลองที่เก็บทุกชนิดก่อนโหลดไฟล์ของแอป (localStorage sessionStorage และปิด indexedDB)
+ *         (2) ไม่ใช่ localhost = ไม่รันเลย หยุดโหลดหน้าทันที */
 (function () {
-  var mem = {};
-  var fake = {
-    getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
-    setItem: function (k, v) { mem[k] = String(v); },
-    removeItem: function (k) { delete mem[k]; },
-    clear: function () { mem = {}; }
-  };
-  Object.defineProperty(window, 'localStorage', { configurable: true, value: fake });
+  function fakeStorage() {
+    var mem = {};
+    return {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+      setItem: function (k, v) { mem[k] = String(v); },
+      removeItem: function (k) { delete mem[k]; },
+      clear: function () { mem = {}; },
+      key: function (i) { return Object.keys(mem)[i] || null; },
+      get length() { return Object.keys(mem).length; }
+    };
+  }
+  Object.defineProperty(window, 'localStorage', { configurable: true, value: fakeStorage() });
+  Object.defineProperty(window, 'sessionStorage', { configurable: true, value: fakeStorage() });
+  Object.defineProperty(window, 'indexedDB', { configurable: true, value: undefined });
+  var local = /^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9-]+\.localhost)$/i.test(location.hostname);
+  if (!local) {
+    window.__notLocal = true;
+    document.getElementById('out').textContent =
+      'หน้านี้รันได้เฉพาะบนเครื่องที่พัฒนา (http://localhost:<port>/tests/browser.html) — ไม่รันบนเว็บจริงเพื่อไม่ให้แตะข้อมูลของแอป\n' +
+      'This page only runs on localhost so it can never touch the live app’s data.';
+    if (window.stop) window.stop();
+    throw new Error('tests/browser.html: not localhost');
+  }
 })();
 </script>
 <script src="harness.js"></script>
@@ -50,8 +69,12 @@
 <script src="unit/share.test.js"></script>
 <script src="unit/apptabs.test.js"></script>
 <script src="unit/commentfiles.test.js"></script>
+<script src="unit/storeguards.test.js"></script>
+<script src="unit/media.test.js"></script>
+<script src="unit/csp.test.js"></script>
 <script>
 (function () {
+  if (window.__notLocal) return;            // L1 — กันไว้อีกชั้น ถ้าเบราว์เซอร์ยังโหลดต่อหลัง window.stop()
   var res = window.__runTests();
   window.__results = res;
   var out = document.getElementById('out');

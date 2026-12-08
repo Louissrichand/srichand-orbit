@@ -11,6 +11,14 @@
 (function (global) {
   'use strict';
 
+  /* ตรวจความปลอดภัย L1 — สคริปต์นี้ล้างข้อมูลในเครื่อง (wipeLocal) ไฟล์ถูกเผยแพร่บน GitHub Pages ด้วย
+   * จึงรันเฉพาะบน localhost ในโหมดตัวอย่าง (?demo=1) — บนเว็บจริงไม่ทำอะไรเลย */
+  if (!/^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9-]+\.localhost)$/i.test(global.location.hostname) || !/[?&]demo=1\b/.test(global.location.search)) {
+    global.console.warn('dev/sync-tests.js รันได้เฉพาะ http://localhost:<port>/?demo=1 — ไม่รันบนเว็บจริง');
+    if (global.alert) global.alert('dev/sync-tests.js รันได้เฉพาะ localhost ในโหมดตัวอย่าง (?demo=1)');
+    return;
+  }
+
   var S = global.Store, Y = global.OrbitSync, C = global.OrbitCloud, A = global.OrbitAuth, cfg = global.OrbitConfig;
   var realFetch = global.fetch;
 

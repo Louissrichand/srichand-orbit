@@ -11,6 +11,12 @@
 (function (global) {
   'use strict';
 
+  /* ตรวจความปลอดภัย L1 — เครื่องมือตอนพัฒนา รันเฉพาะบน localhost (ไฟล์ถูกเผยแพร่บน GitHub Pages ด้วย) */
+  if (!/^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9-]+\.localhost)$/i.test(global.location.hostname)) {
+    global.console.warn('dev/fake-graph.js รันได้เฉพาะบน localhost — ไม่รันบนเว็บจริง');
+    return;
+  }
+
   var drives = { drv_site: {}, drv_me: {} };   // driveId → { itemId: item }
   var blobs = {};                              // itemId → Blob
   var sessions = {};

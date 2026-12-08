@@ -3087,7 +3087,7 @@
     /* adm-share A — "ใครเข้าถึงโปรเจกต์นี้ได้" กับ "แชร์ให้ทีม…" รวมเป็นหน้าต่างแชร์เดียว (ปุ่ม "แชร์" บนหัวโปรเจกต์ก็เปิดอันเดียวกัน) */
     h += item('project-access', 'users', L('แชร์…'));
     if (canStruct) {
-      h += item('project-look', 'pencil', L('ตั้งสีและไอคอน'));
+      if (canAdm) h += item('project-look', 'pencil', L('ตั้งสีและไอคอน'));   // M2 รอบสอง — store ตรวจ canStructureProject
       h += item('add-to-portfolio', 'star', L('เพิ่มเข้าพอร์ตโฟลิโอ'));
     }
     h += '<div class="pop-sep"></div>';
@@ -9384,6 +9384,11 @@
       renderAll();
       return true;
     }
+    if (act === 'set-embed-any') {            // L4 — store ตรวจซ้ำ (adminOnly)
+      if (S.setEmbedAnyHost(!!el.checked)) toast(L('ตั้งค่าแล้ว'));
+      renderAll();
+      return true;
+    }
     if (/^pftk-/.test(act)) {
       state.pfTk = state.pfTk || { done: 'open' };
       state.pfTk[act.slice(5)] = el.value;
@@ -9929,13 +9934,13 @@
       'pick-assignee', 'set-assignee', 'pick-priority', 'set-priority', 'set-approval',
       'add-dependency', 'do-add-dependency', 'remove-dependency', 'g-del-dep', 'g-dep-pop', 'g-dep-type',
       'add-attachment', 'remove-attachment',
-      'add-tag', 'remove-tag', 'task-tags', 'sub-edit',
+      'add-tag', 'remove-tag', 'task-tags', 'sub-edit', 'pick-tag',   // M2 รอบสอง — เลือกแท็กแก้งาน (เดิมอยู่ระดับแสดงความเห็น)
       'edit-cell', 'dp-open', 'cell-set-assignee', 'cell-set-option', 'cell-toggle-option',
       'dw-field-multi', 'dw-clear-dates'
     ]);
     put('comment', [
       'send-comment', 'toggle-follow',
-      'toggle-like', 'react', 'react-menu', 'pick-tag',
+      'toggle-like', 'react', 'react-menu',
       'pick-file', 'att-file', 'sub-dates', 'sub-assign', 'set-sub-assignee',
       'sub-start', 'sub-due', 'sub-clear-dates',
       /* ความเห็นแบบเธรด — แก้และลบได้เฉพาะของตัวเอง ตรวจซ้ำที่ store อีกชั้น */
@@ -10054,6 +10059,7 @@
     /* adm-share A — หน้าต่างแชร์: เลือกคน/ระดับเป็นแค่ร่างบนจอ · แชร์ให้ทีม = แก้โครงสร้าง (store ตรวจซ้ำ) */
     put('self', ['share-pick', 'share-unpick', 'share-level']);
     put('manage', ['org-domains-save', 'set-create-policy']);      // adm-share D+E — store ตรวจซ้ำ (adminOnly)
+    put('manage', ['set-embed-any']);                               // L4 — แท็บลิงก์เว็บนอกรายการ (store ตรวจซ้ำ)
     put('structure', ['share-team-add', 'share-team-drop']);
     /* งานย่อยในแผงงาน — เดิมเป็น comment คนที่แสดงความเห็นได้จึงตั้งวัน/มอบงานย่อยได้ทั้งที่แก้งานไม่ได้
      * ปุ่มที่เปิดเมนู (sub-dates/sub-assign) ซ่อนในแผงงานแล้ว ตัวที่แก้ค่าจริงต้องแก้งานย่อยนั้นได้ */
@@ -10129,7 +10135,9 @@
   ['toggle-archive', 'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field', 'proj-use-prio', 'drop-field',
     'add-field-picker', 'pick-ftype', 'auto-new', 'auto-tpl', 'auto-tpl-prev', 'auto-lib-use', 'auto-lib-save', 'auto-lib-del', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
     'save-project-details', 'set-depmode', 'set-depscope', 'set-workdays', 'import-csv', 'import-asana', 'field-format', 'do-field-format',
-    'required-fields', 'save-required-fields', 'stale-days', 'project-settings', 'auto-open', 'types-open'
+    'required-fields', 'save-required-fields', 'stale-days', 'project-settings', 'auto-open', 'types-open',
+    /* M2 รอบสอง — ชื่อ สี ไอคอนของโปรเจกต์ store ตรวจด้วย canStructureProject แล้ว (updateProject) */
+    'edit-project', 'save-project', 'project-look', 'save-project-look'
   ].forEach(function (a) { PSTRUCT[a] = true; });
 
   /** ผ่านสิทธิ์ไหม ถ้าไม่ผ่านจะเตือนให้ผู้ใช้รู้ว่าทำไม ไม่เงียบหาย */
@@ -11243,7 +11251,7 @@
         var taKind = el.dataset.kind, taPid = id || state.route.id;
         if (taKind === 'embed') {
           openModal('<h2>' + L('ฝังเนื้อหา') + '</h2><p class="prj-note">' +
-            esc(L('วางลิงก์ https ของ YouTube, Google Docs/Sheets/Slides, Figma, Miro, Microsoft 365 หรือเว็บอื่น ๆ — ลิงก์แชร์ปกติจะถูกแปลงเป็นลิงก์ฝังให้เอง')) + '</p>' +
+            esc(L('วางลิงก์ https ของ YouTube, Google Docs/Sheets/Slides, Figma, Miro, Loom, Canva หรือ Microsoft 365 — ลิงก์แชร์ปกติจะถูกแปลงเป็นลิงก์ฝังให้เอง')) + '</p>' +
             '<div class="field"><label>' + L('ลิงก์') + ' *</label><input id="embUrl" placeholder="https://…"></div>' +
             '<div class="field"><label>' + L('ชื่อแท็บ') + '</label><input id="embName" maxlength="60" placeholder="' + esc(L('ไม่ใส่ = ใช้ชื่อเว็บไซต์')) + '"></div>' +
             '<div id="embErr"></div><div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
@@ -11268,7 +11276,8 @@
       case 'tab-embed-save': {
         var er = S.addEmbed(id, (document.getElementById('embName') || {}).value, (document.getElementById('embUrl') || {}).value);
         if (!er.ok) {
-          var emsg = { https: L('ต้องเป็นลิงก์ https'), invalid: L('ลิงก์ไม่ถูกต้อง'), max: L('ครบจำนวนสื่อฝังแล้ว'), perm: L('คุณแก้โปรเจกต์นี้ไม่ได้') }[er.reason] || L('ฝังไม่ได้');
+          var emsg = { https: L('ต้องเป็นลิงก์ https'), invalid: L('ลิงก์ไม่ถูกต้อง'), max: L('ครบจำนวนสื่อฝังแล้ว'), perm: L('คุณแก้โปรเจกต์นี้ไม่ได้'),
+            host: L('ฝังได้เฉพาะ Google Docs/Sheets/Slides, Figma, Miro, Loom, YouTube, Canva และ Microsoft 365/SharePoint') }[er.reason] || L('ฝังไม่ได้');   // L4
           var ebox = document.getElementById('embErr');
           if (ebox) ebox.innerHTML = '<div class="att-err">' + I('alert', 14) + '<span>' + esc(emsg) + '</span></div>';
           break;
@@ -14339,6 +14348,7 @@
         });
         renderAll();
         if (mpN) toast(mpIds.length > 1 ? L('ตั้งหัวหน้าให้ {n} คนแล้ว', { n: mpN }) : L('ตั้งหัวหน้าแล้ว'), L('ย้อนกลับ'), 'undo');
+        else if (mpTo && mpIds.length) toast(L('ตั้งหัวหน้าไม่ได้ — สายหัวหน้าจะวนกลับมาที่คนเดิม'));
         break;
       }
       /* --- จัดการองค์กร: แท็บ เมนู ⋯ ของแถว เลือกหลายคน ส่งออก --- */

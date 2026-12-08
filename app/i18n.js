@@ -2554,7 +2554,7 @@
     'ถ้ากรอบว่าง แปลว่าไฟล์ยังไม่ได้แชร์ให้คนที่เปิดดู หรือบริการนั้นไม่ยอมให้ฝัง — กด “เปิดในแท็บใหม่”': 'If the frame is empty, the file isn’t shared with the viewer or the service refuses embedding — use “Open in new tab”',
     'ทดสอบการแจ้งเตือน': 'Send a test notification', 'ฝัง': 'Embed', 'ฝังลิงก์': 'Embed a link',
     'ฝังเอกสารหรือไฟล์งานออกแบบไว้ในโปรเจกต์ ทีมเปิดดูได้โดยไม่ต้องสลับแอป': 'Embed docs or design files in the project so the team can view them without switching apps',
-    'ฝังแล้ว': 'Embedded', 'ฝังได้เฉพาะ Google Docs/Sheets/Slides, Figma, Miro, Loom, YouTube และ Microsoft 365/SharePoint': 'Only Google Docs/Sheets/Slides, Figma, Miro, Loom, YouTube and Microsoft 365/SharePoint can be embedded',
+    'ฝังแล้ว': 'Embedded', 'ฝังได้เฉพาะ Google Docs/Sheets/Slides, Figma, Miro, Loom, YouTube, Canva และ Microsoft 365/SharePoint': 'Only Google Docs/Sheets/Slides, Figma, Miro, Loom, YouTube, Canva and Microsoft 365/SharePoint can be embedded',
     'ฝังไม่ได้': 'Can’t embed this', 'ยังไม่ได้เข้าสู่ระบบบัญชีบริษัท': 'Not signed in with a company account',
     'ยังไม่ได้เข้าสู่ระบบบัญชีบริษัท — ไฟล์จะเก็บในไฟล์ข้อมูล ไม่เกิน 2 MB': 'Not signed in with a company account — files are stored in the data file (max 2 MB)',
     'ยังไม่ได้เข้าสู่ระบบบัญชีบริษัท — ไฟล์ยังเก็บในไฟล์ข้อมูล ไม่เกิน 2 MB': 'Not signed in with a company account — files are still stored in the data file (max 2 MB)',
@@ -2885,6 +2885,8 @@
     'มีสมาชิก {n} คนที่ชื่อที่แสดงเป็นอีเมล': '[n|1 member has|{n} members have] an email address as the display name', 'แก้ชื่อ': 'Fix name',
     'ชื่อที่แสดงของ {e}': 'Display name for {e}', 'ใส่ชื่อ ไม่ใช่อีเมล': 'Enter a name, not an email address', 'แก้ชื่อแล้ว': 'Name updated', 'เช่น สมชาย ใจดี': 'e.g. Somchai Jaidee',
     'หัวหน้า': 'Manager', 'หัวหน้า: {m}': 'Manager: {m}', 'ตั้งหัวหน้า': 'Set manager', 'ตั้งหัวหน้าแล้ว': 'Manager set', 'ไม่มีหัวหน้า': 'No manager',
+    'ตั้งหัวหน้าไม่ได้ — สายหัวหน้าจะวนกลับมาที่คนเดิม': 'Can’t set this manager — the reporting line would loop back to the same person',
+    'อยู่ในโปรเจกต์อื่นอีก {n} โปรเจกต์ที่คุณไม่มีสิทธิ์เห็น': 'Also in [n|1 other project|{n} other projects] you don’t have access to',
     'หัวหน้าของ {n}': 'Manager of {n}', 'ใช้เลือกผู้รับโอนงานให้อัตโนมัติตอนปิดบัญชี': 'Used to pre-select who takes over their tasks when the account is closed',
     'เงียบมา {n} วันแล้ว — ขอให้ผู้รับผิดชอบอัปเดตสถานะ': 'Quiet for {n} days — asking the assignee for a status update',
     'เงียบนานกว่า {n} วัน — เพิ่มเจ้าของโปรเจกต์เป็นผู้ติดตาม': 'Quiet for over {n} days — added the project owner as a follower',
@@ -3145,8 +3147,8 @@
     'ทำสำเนาแท็บไม่ได้': 'Can’t duplicate this tab', 'ต้องเหลืออย่างน้อยหนึ่งแท็บ': 'At least one tab must remain',
     'เพิ่มแท็บไม่ได้ เพราะครบจำนวนสูงสุดแล้ว': 'Can’t add a tab — the maximum has been reached',
     'เฉพาะคนที่แก้โครงสร้างโปรเจกต์ได้จึงเพิ่มแท็บได้': 'Only people who can change the project structure can add tabs',
-    'วางลิงก์ https ของ YouTube, Google Docs/Sheets/Slides, Figma, Miro, Microsoft 365 หรือเว็บอื่น ๆ — ลิงก์แชร์ปกติจะถูกแปลงเป็นลิงก์ฝังให้เอง':
-      'Paste an https link from YouTube, Google Docs/Sheets/Slides, Figma, Miro, Microsoft 365 or any other site — ordinary share links are converted to embed links',
+    'วางลิงก์ https ของ YouTube, Google Docs/Sheets/Slides, Figma, Miro, Loom, Canva หรือ Microsoft 365 — ลิงก์แชร์ปกติจะถูกแปลงเป็นลิงก์ฝังให้เอง':
+      'Paste an https link from YouTube, Google Docs/Sheets/Slides, Figma, Miro, Loom, Canva or Microsoft 365 — ordinary share links are converted to embed links',
     'ไม่ใส่ = ใช้ชื่อเว็บไซต์': 'Leave blank to use the site name',
     'ไทม์ชีตของฉัน': 'My timesheet', 'สัปดาห์นี้': 'This week', 'รวมทั้งหมด': 'Total', 'รายคน': 'By person', 'งานที่ใช้เวลามากสุด': 'Tasks with the most time',
     'ยังไม่มีใครบันทึกเวลากับงานในโปรเจกต์นี้ — เปิดงานแล้วกด ⋯ เลือก "เริ่มจับเวลา" หรือ "บันทึกเวลา…"': 'Nobody has logged time on this project yet — open a task, press ⋯ and choose "Start timer" or "Log time…"',
