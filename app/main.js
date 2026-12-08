@@ -1965,8 +1965,7 @@
       oh += '<button data-act="' + (multi ? 'cell-toggle-option' : 'cell-set-option') +
         '" data-id="' + R.esc(tid) + '" data-field="' + R.esc(fid) +
         '" data-v="' + R.esc(o.name) + '">' +
-        '<span class="opt-pill" style="background:' + R.esc(o.color) + '22;color:' +
-        R.esc(o.color) + '">' + R.esc(o.name) + '</span>' +
+        '<span class="opt-pill" data-tint style="' + global.A11y.tintStyle(R.esc(o.color)) + '">' + R.esc(o.name) + '</span>' +
         (on ? '<span style="margin-left:auto">' + I('check', 13) + '</span>' : '') +
         '</button>';
     });
@@ -5016,7 +5015,7 @@
       var d = ' data-id="' + esc(ty.id) + '"';
       h += '<div class="au-row"><span class="ty-big">' + esc(ty.icon) + '</span><div class="grow"><b>' + esc(ty.name) + '</b><div class="ty-sts">' +
         ty.statuses.map(function (s) {
-          return '<span class="cst-pill" style="background:' + esc(s.color) + '22;color:' + esc(s.color) + '"><i style="background:' + esc(s.color) + '"></i>' +
+          return '<span class="cst-pill" data-tint style="' + global.A11y.tintStyle(esc(s.color)) + '"><i style="background:' + esc(s.color) + '"></i>' +
             esc(s.name) + (s.done ? ' ✓' : '') + '</span>';
         }).join('') + '</div></div><span class="au-row-acts">' +
         (canEdit ? '<button class="btn btn-sm btn-ghost" data-act="ty-edit"' + d + ' title="' + esc(L('แก้ไข')) + '">' + I('pencil', 13) + '</button>' +
@@ -9259,7 +9258,7 @@
       ru.rows.forEach(function (r) {
         var stt = r.state ? S.PROJECT_STATES.filter(function (x) { return x.id === r.state; })[0] : null;
         h += '<div class="pf-roll-r"><span class="grow">' + esc(r.p.icon) + ' ' + esc(r.p.name) + '</span>' +
-          (stt ? '<span class="status-pill" style="background:' + stt.color + '22;color:' + stt.color + '"><i style="background:' + stt.color + '"></i>' + esc(L(stt.label)) + '</span>' : '<span class="pf-none">' + L('ยังไม่รายงาน') + '</span>') +
+          (stt ? '<span class="status-pill" data-tint style="' + global.A11y.tintStyle(stt.color) + '"><i style="background:' + stt.color + '"></i>' + esc(L(stt.label)) + '</span>' : '<span class="pf-none">' + L('ยังไม่รายงาน') + '</span>') +
           '<span class="pf-pct">' + r.percent + '%</span>' + (r.overdue ? '<span class="pf-bad">' + L('เลยกำหนด {n}', { n: r.overdue }) + '</span>' : '') +
           (r.chg ? '<span class="chip">' + L('เปลี่ยนตั้งแต่รอบก่อน') + '</span>' : '') + '</div>';
       });

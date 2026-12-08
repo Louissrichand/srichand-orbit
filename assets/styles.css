@@ -23,11 +23,11 @@
   --accent-dk:   #3A62B5;
   --accent-bg:   #E8EEFB;
 
-  --danger:      #E03E52;   /* แดงแบบ Asana (เลยกำหนด ลบ ด่วน) */
+  --danger:      #C43648;   /* แดงแบบ Asana (เลยกำหนด ลบ ด่วน) — เข้มขึ้นจาก #E03E52 ให้ตัวอักษรบนพื้นขาว/ชมพูอ่อนได้ ≥ 4.5:1 */
   --danger-bg:   #FDECEE;
   --warn:        #f5a623;
   --warn-bg:     #fff4e0;
-  --warn-fg:     #b8730a;
+  --warn-fg:     #9c6209;   /* เดิม #b8730a = 3.8:1 บนขาว (กำหนดส่งวันนี้) */
   --ok:          #37c5ab;
   --ok-bg:       #e4f7f3;
   --info:        #14aaf5;
@@ -42,7 +42,7 @@
   --sidebar:     #1e1f21;
   --sidebar-fg:  #c5c7cb;
   --sidebar-hl:  #2e2f33;
-  --sidebar-dim: #7e8085;
+  --sidebar-dim: #98999d;   /* เดิม #7e8085 = 4.17:1 บนแถบข้าง */
   --sidebar-on:  #ffffff;
   --sidebar-line:#2e2f33;
   --sidebar-pill:rgba(255,255,255,.08);
@@ -7041,3 +7041,49 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
 .tbl-sec { position: relative; left: auto; width: auto; min-width: var(--tblw, max-content); display: block; }
 .tbl-sec .sec-in { display: flex; align-items: center; gap: 8px; position: sticky; left: 34px; width: max-content; }
 @media (max-width: 600px) { .tbl-sec { min-width: 0; } .tbl-sec .sec-in { position: static; width: auto; } }
+
+/* ==================== การเข้าถึง (WCAG 2.2 AA) — ชุดแก้ร่วม ====================
+ * ใช้คลาส/โทเคนร่วม (ไม่ผูกกับคอมโพเนนต์ใดคอมโพเนนต์หนึ่ง) เพื่อให้ได้ผลกับทุกหน้าที่ใช้คลาสเดียวกัน */
+
+/* ชื่องานในแถวรายการเป็นปุ่มจริง — หน้าตาเหมือนข้อความเดิม */
+.td .nm-btn { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: left; cursor: inherit; display: block; border-radius: 3px; }
+
+/* ปุ่มในข้อความแจ้งที่จางหายไปแล้ว Tab ไม่ถึง (ไม่ให้โฟกัสตกบนปุ่มที่มองไม่เห็น) — ข้อความยังอยู่ให้ live region อ่าน */
+.toast:not(.show) button { visibility: hidden; }
+
+/* ป้ายสี (data-tint) ธีมมืด: ตัวอักษรสว่างขึ้นจนได้ ≥ 4.5:1 (คำนวณใน A11y.tintStyle) */
+:root[data-theme="dark"] [data-tint] { color: var(--ink-d) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) [data-tint] { color: var(--ink-d) !important; } }
+
+/* ตัวเลขนับในแถบข้าง: สีอ่อนบนพื้นแคปซูล/แถวที่เลือก ได้แค่ 2.6–3.3:1 → ใช้สีตัวอักษรหลักของแถบข้าง (≥ 6:1)
+ * ตัวเลขแจ้งเตือนสีแดง: แดงเข้มคงที่ทั้งสองธีม (แถบข้างเป็นพื้นเข้มเสมอ) ตัวขาวได้ 5.5:1 */
+.sb-item .count { color: var(--sidebar-fg); }
+.sb-item .count.alert, .count.alert { background: #c8283e; color: #fff; }
+
+/* แถบไทม์ไลน์ของงานที่เสร็จแล้ว: เดิมจางทั้งแถบ (opacity .5) ชื่องานเหลือ 1.7:1 — จางเฉพาะพื้น ชื่องานใช้สีตัวอักษรหลัก + ขีดฆ่า */
+.tl-bar.done { opacity: 1; }
+.tl-bar.done::before { content: ''; position: absolute; inset: 0; background: var(--bg); opacity: .55; border-radius: inherit; pointer-events: none; }
+.tl-bar.done .tl-bar-txt { position: relative; color: var(--fg); text-decoration: line-through; }
+
+/* ตัวอักษรรองบนพื้นเทา/ฟ้าอ่อน (ชิป แถวแจ้งเตือนที่ยังไม่อ่าน) เดิม 4.3–4.49:1 · ลิงก์/ป้ายสีน้ำเงินบนพื้นฟ้าอ่อน 3.9–4.3:1
+ * เขียว "ทำซ้ำ" / ✓ ในตารางสมาชิก 2.7–3.1:1 — ปรับโทเคนเข้มขึ้นเล็กน้อย (ธีมสว่างเท่านั้น ธีมมืดผ่านอยู่แล้ว) */
+:root:not([data-theme="dark"]) { --fg-soft: #5f6062; --accent: #3b62b3; --accent-dk: #2f5296; --ok: #3f7a60; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg-soft: #a2a5ab; --accent: #6A9AF5; --accent-dk: #A3C1FA; --ok: #6fbf9c; } }
+.nsub-where, .nsub-when { color: var(--fg-soft); }
+/* ชิป "ทำซ้ำ" ตัวอักษรเขียวบนพื้นเขียวอ่อน · แถบปฏิทินของงานที่เสร็จ (เดิมจางทั้งแถบ 3.5:1) — จางแค่พื้น ตัวอักษรคงความต่างสี */
+:root:not([data-theme="dark"]) .chip.recur { color: #33664f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chip.recur { color: var(--ok); } }
+.calx-bar.done { opacity: 1; color: var(--fg-soft); background: var(--bg-inset) !important; }
+
+/* ธีมมืด: --accent เป็นฟ้าสว่าง (อ่านง่ายเมื่อเป็นตัวอักษรบนพื้นเข้ม) แต่ปุ่ม/ป้ายพื้นฟ้าตัวขาวได้แค่ 2.8:1
+ * ปุ่มและป้ายพื้นทึบในธีมมืดใช้ฟ้าเข้มขึ้น (--accent-fill) ตัวขาว ≥ 4.5:1 — ตัวอักษร/ลิงก์สีฟ้ายังใช้ --accent เดิม */
+:root { --accent-fill: var(--accent); --accent-fill-dk: var(--accent-dk); }
+:root[data-theme="dark"] { --accent-fill: #5074b8; --accent-fill-dk: #4868a5; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --accent-fill: #5074b8; --accent-fill-dk: #4868a5; } }
+:is(.btn-primary, .btn.btn-primary, .segmented button.on, .selbox.on, .cal-cell.is-today .d, .g-deptag, .dep-type, .chip.on, .vtb-n,
+  .recur-day.on, .calx-day.is-today .calx-dbtn, .hstat-btn.on, .pgv-item .count, .upd-go, .m2a-bn-plus, .tab-n,
+  .tb-follow.on .tb-follow-n, .pop .dp-d.s, .pop .dp-d.e, .pop .tb-cnt) { background-color: var(--accent-fill); }
+:is(.btn-primary, .btn.btn-primary, .selbox.on, .chip.on, .recur-day.on, .hstat-btn.on) { border-color: var(--accent-fill); }
+:is(.btn-primary, .btn.btn-primary):hover { background-color: var(--accent-fill-dk); border-color: var(--accent-fill-dk); }
+/* ป้าย "ตัวอย่าง" ในตารางสมาชิก: พื้นอ่อนคงที่ → ใช้โทเคนของธีม */
+.smp-pill { background: var(--accent-bg); color: var(--accent); }

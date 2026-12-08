@@ -58,6 +58,16 @@
     });
   });
 
+  test('a11y: สีอวาตาร์ — ตัวย่อได้ ≥ 4.5:1 เสมอ สีกลาง ๆ (ม่วง #796eff) เข้มขึ้นนิดเดียว สีที่ผ่านอยู่แล้วไม่เปลี่ยน', function () {
+    ['#796eff', '#E8384F', '#4186E0', '#37C5AB', '#AA62E3', '#FD9A00', '#8DA3A6', '#EEC300', '#14aaf5'].forEach(function (c) {
+      var av = A.avatarColors(c);
+      ok(A.contrast(av.fg, av.bg) >= 4.5, c + ' ได้ ' + A.contrast(av.fg, av.bg).toFixed(2));
+    });
+    eq(A.avatarColors('#1e3a8a').bg, '#1e3a8a');
+    var m = A.parse(A.avatarColors('#796eff').bg);
+    ok(m.b > m.r && m.b > m.g, 'ยังเป็นโทนม่วง/น้ำเงิน');
+  });
+
   test('a11y: คอร์ด Tab — กด Tab เปล่า ๆ แล้วปล่อย ไม่เป็นคอร์ด (Tab ย้ายโฟกัสตามปกติ)', function () {
     var c = A.chord();
     ok(c.down(true, 'ปุ่มA'), 'จำว่า Tab กดค้าง');

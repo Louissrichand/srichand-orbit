@@ -23,7 +23,7 @@
   function statePill(id, cls) {
     if (!id) return '<span class="pf-none">' + esc(L('ยังไม่รายงาน')) + '</span>';
     var st = R.projectState(id);
-    return '<span class="status-pill' + (cls ? ' ' + cls : '') + '" style="background:' + st.color + '22;color:' + st.color + '"><i style="background:' +
+    return '<span class="status-pill' + (cls ? ' ' + cls : '') + '" data-tint style="' + global.A11y.tintStyle(st.color) + '"><i style="background:' +
       st.color + '"></i>' + esc(L(st.label)) + '</span>';
   }
   function plural(n, th) { return L(th, { n: n }); }

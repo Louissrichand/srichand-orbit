@@ -115,6 +115,16 @@
     return contrast(INK_LIGHT, bg) >= contrast(INK_DARK, bg) ? INK_LIGHT : INK_DARK;
   }
 
+  /** สีพื้น+ตัวอักษรของอวาตาร์ (ตัวย่อชื่อ) — สีกลาง ๆ ที่ทั้งขาวและเข้มได้ไม่ถึง 4.5:1 (เช่น #796eff)
+   *  ทำพื้นให้เข้มขึ้นนิดเดียวพอให้ตัวขาวผ่าน สีส่วนใหญ่ไม่เปลี่ยน */
+  function avatarColors(bg) {
+    var c = parse(bg);
+    if (!c) return { bg: null, fg: INK_LIGHT };
+    var fg = onColor(c);
+    if (contrast(fg, c) >= 4.5) return { bg: hex(c), fg: fg };
+    return { bg: readable(c, INK_LIGHT, MIN_TEXT, '#000000'), fg: INK_LIGHT };
+  }
+
   /* ============================ คอร์ด Tab + ปุ่ม (แบบ Asana) ============================
    * เดิม keydown ของ Tab ถูก preventDefault ทุกครั้ง (รอดูว่าจะมีปุ่มที่สองไหม) Tab เปล่า ๆ จึงไม่ย้ายโฟกัสเลย
    * ตอนนี้ Tab ย้ายโฟกัสตามปกติเสมอ จำแค่ว่า "กดค้างอยู่" กับ "ก่อนกดโฟกัสอยู่ที่ไหน"
@@ -443,7 +453,7 @@
   global.A11y = {
     /* สี */
     parse: parse, hex: hex, luminance: luminance, contrast: contrast, mix: mix, over: over, readable: readable,
-    tintInk: tintInk, tintStyle: tintStyle, onColor: onColor, SURF: SURF,
+    tintInk: tintInk, tintStyle: tintStyle, onColor: onColor, avatarColors: avatarColors, SURF: SURF,
     /* คีย์บอร์ด */
     chord: chord, viaKeyboard: viaKeyboard, tabKey: tabKey, popKey: popKey,
     /* โฟกัส */

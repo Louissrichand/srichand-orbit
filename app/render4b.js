@@ -10,7 +10,7 @@
   var esc = R.esc, avatar = R.avatar, fmtDate = R.fmtDate;
 
   function pill(color, label) {
-    return '<span class="status-pill" style="background:' + color + '22;color:' + color + '"><i style="background:' + color + '"></i>' + esc(label) + '</span>';
+    return '<span class="status-pill" data-tint style="' + global.A11y.tintStyle(color) + '"><i style="background:' + color + '"></i>' + esc(label) + '</span>';
   }
   function seg(act, list, cur, extra) {
     return '<span class="segmented sm">' + list.map(function (x) {
