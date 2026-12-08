@@ -57,7 +57,8 @@ t('auth: วิธีเบราว์เซอร์ — PKCE S256 + state + r
     assert.strictEqual(q.get('client_id'), CLIENT);
     assert.strictEqual(q.get('code_challenge_method'), 'S256');
     assert.ok(/^http:\/\/localhost:\d+\/$/.test(q.get('redirect_uri')));
-    ['User.Read', 'User.ReadBasic.All', 'Files.ReadWrite.All'].forEach(function (s) { assert.ok(q.get('scope').indexOf('https://graph.microsoft.com/' + s) >= 0); });
+    ['User.Read', 'Files.ReadWrite.All'].forEach(function (s) { assert.ok(q.get('scope').indexOf('https://graph.microsoft.com/' + s) >= 0); });
+    assert.ok(q.get('scope').indexOf('User.ReadBasic.All') < 0, 'ไม่ขอ User.ReadBasic.All (ส่วนขยายไม่ได้ใช้)');
     assert.ok(!/Sites\.|Mail|Calendars/.test(q.get('scope')), 'ไม่ขอสิทธิ์เพิ่มจากแอป');
     return get(q.get('redirect_uri') + '?code=abc&state=wrong');
   }).then(function (res) {

@@ -8,7 +8,7 @@
  *
  * โทเคนอยู่ในหน่วยความจำเท่านั้น (ปิด Claude Desktop แล้วต้องเข้าสู่ระบบใหม่)
  * ยกเว้นผู้ใช้เปิด "จำการเข้าสู่ระบบ" เอง → เก็บ refresh token เข้ารหัสด้วย Windows DPAPI (dpapi.js)
- * ขอบเขตเท่ากับแอป: User.Read, User.ReadBasic.All, Files.ReadWrite.All (+ openid/profile/offline_access มาตรฐานของการเข้าสู่ระบบ) */
+ * ขอบเขตน้อยกว่าแอป: User.Read, Files.ReadWrite.All (+ openid/profile/offline_access มาตรฐานของการเข้าสู่ระบบ) ไม่ขอ User.ReadBasic.All */
 'use strict';
 
 var crypto = require('crypto');
