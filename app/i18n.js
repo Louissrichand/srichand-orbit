@@ -90,7 +90,8 @@
     'แต่ละบทบาททำอะไรได้บ้าง': 'What each role can do',
     'สิทธิ์มี 2 ชั้น: บทบาทในองค์กรคือเพดาน สิทธิ์ในโปรเจกต์กำหนดว่าทำอะไรได้ในโปรเจกต์นั้น แต่จะไม่เกินเพดาน': 'Access has 2 layers: the organization role is the ceiling; project access decides what someone can do in that project, but never above the ceiling',
     'ทำอะไรได้': 'Can', 'ดูงาน': 'View tasks', 'แก้งาน': 'Edit tasks',
-    '* บุคคลภายนอกเห็นเฉพาะโปรเจกต์ที่ถูกเชิญ · ✓ ทำได้เมื่อสิทธิ์ในโปรเจกต์นั้นอนุญาตด้วย (ผู้ดูแลโปรเจกต์ / แก้ไขได้ / แสดงความเห็นได้ / ดูได้อย่างเดียว)': '* Guests see only projects they are invited to · ✓ applies when the project access allows it too (Project admin / Can edit / Can comment / Can view)',
+    '* บุคคลภายนอกเห็นเฉพาะโปรเจกต์ที่ถูกเชิญ "ในแอป" เท่านั้น — ข้อมูลทุกโปรเจกต์อยู่ในไฟล์กลางไฟล์เดียว บุคคลภายนอกที่เปิดไฟล์นั้นบน SharePoint ได้ อ่านข้อมูลได้ทั้งหมด · ✓ ทำได้เมื่อสิทธิ์ในโปรเจกต์นั้นอนุญาตด้วย (ผู้ดูแลโปรเจกต์ / แก้ไขได้ / แสดงความเห็นได้ / ดูได้อย่างเดียว)':
+      '* Guests see only the projects they are invited to *in the app* — every project lives in one shared data file, so a guest who can open that file on SharePoint can read all of it · ✓ applies when the project access allows it too (Project admin / Can edit / Can comment / Can view)',
     'ค่าเริ่มต้นขององค์กร': 'Organization defaults', 'ใช้กับคนที่ยังไม่เคยเลือกภาษาเอง': 'Used for people who have not picked a language',
     'คนสร้างเปลี่ยนได้ตอนสร้างโปรเจกต์': 'The creator can change it when creating a project',
     'ให้เฉพาะผู้ดูแลระบบปรับแต่ง/แชร์พอร์ตโฟลิโอ': 'Only admins can customize/share portfolios',
