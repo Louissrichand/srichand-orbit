@@ -100,7 +100,9 @@ t('@คนนอก: บุคคลภายนอกที่ไม่ได�
   }).then(function (r) {
     assert.ok(!r.ok);
     assert.strictEqual(e.g.state.puts, 0);
-    var g = H.env('guest');
+    /* QA สิทธิ์ (ธ.ค. 2026) — บุคคลภายนอกเห็น/เลือกได้เฉพาะคนในรายชื่อสมาชิกของโปรเจกต์ที่ถูกเชิญ (Store.orgPeople)
+     * โปรเจกต์เปิดทั้งองค์กรไม่ได้นับทุกคนในองค์กร จึงใส่มานีเป็นสมาชิกของ p_guest ให้ตรงกับชื่อเทสต์ */
+    var g = H.env('guest', { mutate: function (d) { d.projectMembers.push({ projectId: 'p_guest', userId: 'u_member1', access: 'edit' }); } });
     return g.call('orbit_add_comment', { task: g.ids.guestTask, text: 'ส่งแล้วครับ', mention: ['มานี'] }).then(function (r2) {
       assert.ok(r2.ok, JSON.stringify(r2.data));
       assert.deepStrictEqual(r2.data.mentioned, ['มานี ใจดี']);

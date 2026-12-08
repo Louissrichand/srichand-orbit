@@ -15,14 +15,19 @@ concurrency:
 permissions:
   contents: read
 
+# ตรวจความปลอดภัย L6 (ธ.ค. 2026) — action ทุกตัวล็อกด้วยรหัส commit เต็ม (แท็ก v4 ขยับได้ ใครคุมรีโพของ action ก็เปลี่ยนโค้ดที่รันใน CI ได้)
+#   ป้ายในคอมเมนต์บอกว่ารหัสนั้นคือแท็กไหน — อัปเดต: gh api repos/<owner>/<repo>/git/ref/tags/<tag> แล้วแก้ทั้งรหัสและป้าย
+# ยังไม่มี package-lock.json: เครื่องที่พัฒนาไม่มี npm ให้สร้างไฟล์ล็อก — npm install จึงได้ eslint/playwright รุ่นล่าสุดตามช่วงใน package.json
+#   (เป็นเครื่องมือตรวจใน CI เท่านั้น ไม่ได้อยู่ในแอป) ควรสร้างไฟล์ล็อกบนเครื่องที่มี npm แล้วเปลี่ยนเป็น npm ci
+
 jobs:
   quality:
     name: ไวยากรณ์ + Lint + เทสต์หน่วย
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (= v4.4.0)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (= v4.4.0)
         with:
           node-version: 20
       - name: node --check ทุกไฟล์ของแอป
@@ -45,8 +50,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (= v4.4.0)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (= v4.4.0)
         with:
           node-version: 20
       - name: node --check ไฟล์ MCP
@@ -60,7 +65,7 @@ jobs:
         run: node mcp/build.js mcp/dist
       # เก็บเป็น workflow artifact เท่านั้น (ไม่สร้าง release) — ดาวน์โหลดจากหน้า Actions ของรอบนั้น
       - name: เก็บไฟล์ .mcpb
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4 (= v4.6.2)
         with:
           name: orbit-mcpb
           path: mcp/dist/*.mcpb
@@ -71,8 +76,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (= v4.4.0)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (= v4.4.0)
         with:
           node-version: 20
       - name: ติดตั้ง Playwright
@@ -83,7 +88,7 @@ jobs:
         run: npx playwright test
       - name: เก็บรายงานเมื่อล้มเหลว
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4 (= v4.6.2)
         with:
           name: playwright-report
           path: |
