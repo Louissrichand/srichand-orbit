@@ -28,3 +28,6 @@ package-lock.json
 
 # ข้อมูลที่ export จาก Asana สำหรับทดลองในเครื่อง — ข้อมูลจริง ห้ามขึ้น repo
 imports/
+
+# Orbit MCP — ไฟล์ .mcpb ที่สร้างได้จาก mcp/build.js (CI เก็บเป็น workflow artifact)
+mcp/dist/

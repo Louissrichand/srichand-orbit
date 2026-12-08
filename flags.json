@@ -4,5 +4,6 @@
   "gantt": true,
   "portfolios": true,
   "asanaImport": true,
-  "embeds": true
+  "embeds": true,
+  "mcpWrites": true
 }

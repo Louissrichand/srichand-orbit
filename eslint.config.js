@@ -43,6 +43,12 @@ module.exports = [
     rules: light
   },
   {
+    /* ส่วนขยาย Claude (MCP) — Node ล้วน ไม่มี dependency (fetch/AbortController มากับ Node 18+) */
+    files: ['mcp/**/*.js'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', globals: { ...globals.node, fetch: 'readonly', AbortController: 'readonly', URL: 'readonly' } },
+    rules: light
+  },
+  {
     /* เทสต์หน่วยใช้ตัวแปรร่วมจาก tests/harness.js + tests/setup.js และรันได้ทั้ง Node และเบราว์เซอร์ */
     files: ['tests/**/*.js', 'playwright.config.js', 'eslint.config.js'],
     languageOptions: {

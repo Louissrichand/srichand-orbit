@@ -5,7 +5,9 @@
   "description": "Orbit — แอปจัดการงานแบบ Asana (HTML/CSS/JS ล้วน ไม่มี build step) ไฟล์นี้มีไว้สำหรับเครื่องมือตรวจคุณภาพ/ทดสอบเท่านั้น แอปจริงไม่มี dependency",
   "scripts": {
     "check": "node tests/check-syntax.js",
-    "lint": "eslint app sw.js tests playwright.config.js eslint.config.js",
+    "lint": "eslint app sw.js tests mcp playwright.config.js eslint.config.js",
+    "test:mcp": "node mcp/test/run.js",
+    "build:mcp": "node mcp/build.js",
     "test": "node tests/run.js",
     "test:e2e": "playwright test",
     "serve": "node tests/serve.js 8252"
