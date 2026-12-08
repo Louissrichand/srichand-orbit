@@ -15817,7 +15817,9 @@
     return visibleGoals().filter(function (g) { return g.owner === me0 || g.members.indexOf(me0) >= 0; });
   }
   function goalsCsv(list) {
-    var q = function (s) { s = String(s == null ? '' : s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    /* ตรวจความปลอดภัย L2 — เดิมใส่แค่เครื่องหมายคำพูด ชื่อเป้าหมายที่ขึ้นต้นด้วย = + @ - ถูก Excel รันเป็นสูตร (เช่น =HYPERLINK)
+     * ใช้ csvCell ตัวเดียวกับ CSV อื่นทุกไฟล์ */
+    var q = csvCell;
     var fields = db.goalFields || [];
     var rows = [['name', 'owner', 'team', 'period', 'from', 'to', 'progress_pct', 'current', 'start', 'target', 'unit', 'source',
       'status', 'closed', 'parent'].concat(fields.map(function (f) { return f.name; }))];

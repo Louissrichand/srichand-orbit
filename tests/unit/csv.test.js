@@ -66,3 +66,12 @@ test('importTasksCsv: คนที่ไม่ใช่เจ้าของ/ผ
   S.project('p_ops').owner = 'u_nan';                    // ฉันเป็นสมาชิกทั่วไป ไม่ใช่เจ้าของ
   throws(function () { S.importTasksCsv('p_ops', 'ชื่องาน\nก\n'); });
 });
+
+test('L2: goalsCsv กันสูตร Excel (ชื่อขึ้นต้นด้วย = + @ -) เหมือน CSV อื่น', function () {
+  asRole('admin');
+  var g = S.createGoal({ name: '=HYPERLINK("https://evil.example","x")' });
+  ok(g, 'สร้างเป้าหมายไม่ได้');
+  var csv = S.goalsCsv([g]);
+  var row = csv.replace(/^﻿/, '').split('\r\n')[1];
+  ok(row.indexOf('"\'=HYPERLINK') === 0, 'ต้องมี \' นำหน้าสูตร: ' + row.slice(0, 40));
+});
