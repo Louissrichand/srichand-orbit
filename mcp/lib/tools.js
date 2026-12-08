@@ -364,7 +364,8 @@ var DEFS = [
       due_on: { type: 'string', maxLength: 40, description: 'กำหนดส่ง YYYY-MM-DD' },
       parent_task: { type: 'string', maxLength: 100, description: 'รหัสงานแม่ ถ้าต้องการสร้างเป็นงานย่อย' }
     }, required: ['name'], additionalProperties: false },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+    /* เขียนข้อความที่เพื่อนร่วมทีมจะอ่าน (และได้แจ้งเตือน) — ผลกระทบออกไปนอกบทสนทนา จึงเป็น open world */
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   },
   {
     name: 'orbit_update_task', title: 'แก้ไขงาน',
@@ -384,7 +385,8 @@ var DEFS = [
       priority: { type: 'string', maxLength: 40, description: 'urgent/high/medium/low/none หรือ ด่วนมาก/สูง/กลาง/ต่ำ/ไม่ระบุ' },
       status: { type: 'string', maxLength: 200, description: 'ชื่อสถานะของชนิดงานกำหนดเอง (ถ้างานมีชนิดงาน)' }
     }, required: ['task'], additionalProperties: false },
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
+    /* เขียนข้อความที่เพื่อนร่วมทีมจะอ่าน (และได้แจ้งเตือน) — ผลกระทบออกไปนอกบทสนทนา จึงเป็น open world */
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true }
   },
   {
     name: 'orbit_complete_task', title: 'ทำงานเสร็จ / เปิดงานอีกครั้ง',
@@ -404,7 +406,8 @@ var DEFS = [
       mention: { type: 'array', items: { type: 'string', maxLength: 200 }, maxItems: 20, description: 'คนที่จะ @กล่าวถึง (ชื่อหรืออีเมล)' },
       reply_to: { type: 'string', maxLength: 100, description: 'รหัสความเห็นที่จะตอบกลับ (st_…)' }
     }, required: ['task', 'text'], additionalProperties: false },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+    /* เขียนข้อความที่เพื่อนร่วมทีมจะอ่าน (และได้แจ้งเตือน) — ผลกระทบออกไปนอกบทสนทนา จึงเป็น open world */
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   }
 ];
 

@@ -230,6 +230,8 @@ claude mcp add orbit -- node <ที่อยู่ที่ clone>/mcp/server.j
 โปรโตคอล: รับคำขอแบบอาร์เรย์ (JSON-RPC batch ของรุ่น 2025-03-26) ตอบเป็นอาร์เรย์ · ชื่อเมธอด/เครื่องมือตรวจด้วย hasOwnProperty
 · อาร์กิวเมนต์ตรวจตาม `inputSchema` ที่ฝั่งเซิร์ฟเวอร์ทุกครั้ง (ชนิด, enum, `maxLength`, `maxItems`, `maxProperties`, ขอบเขตตัวเลข, ช่องที่ไม่รู้จัก) ไม่ผ่าน = ไม่ทำอะไรเลย ไม่เรียก Graph
 · แนบโทเคนเฉพาะ URL ของ `https://graph.microsoft.com/` (ตรวจด้วย URL parser) URL อื่นไม่ได้โทเคน
+· annotations: เครื่องมืออ่าน `readOnlyHint: true, openWorldHint: false` · `orbit_create_task` / `orbit_update_task` / `orbit_add_comment`
+  `openWorldHint: true` (เขียนข้อความที่เพื่อนร่วมทีมจะอ่านและได้แจ้งเตือน — client จึงควรถามก่อนเสมอ)
 เทสต์ e2e ใช้ `mcp/test/server-fake.js` เป็นจุดเริ่ม (Graph/การเข้าสู่ระบบปลอม) — `server.js` ที่อยู่ใน `.mcpb` ไม่มีทางลัดทดสอบใด ๆ
 
 การเข้าสู่ระบบ: id_token ต้องมี `aud` = client id ของ Orbit, `tid` = tenant ของบริษัท และ `oid` (ขาดตัวไหน = ไม่ยอมรับ)
