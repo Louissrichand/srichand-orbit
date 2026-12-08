@@ -6,6 +6,7 @@
 'use strict';
 
 var ToolError = require('./orbit').ToolError;
+var confirmLib = require('./confirm');
 
 var TH_MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 var ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -416,8 +417,70 @@ var DEFS = [
 function create(ctx) {
   var S = ctx.Store, orbit = ctx.orbit, auth = ctx.auth, settings = ctx.settings;
   var H = helpers(S, settings);
-  /** เขียนพร้อมบริบทของคำขอ (ยกเลิกได้ด้วย notifications/cancelled) */
-  function writeAs(c) { return function (fn) { return orbit.write(fn, c); }; }
+  var confirm = ctx.confirm || confirmLib.create();
+
+  /** ข้อความที่คนพิมพ์ในหน้าต่างยืนยัน — บรรทัดเดียว ตัดความยาว ครอบ «» ให้เห็นขอบชัด */
+  function q(s, n) { return '«' + cut(String(s == null ? '' : s).replace(/\s+/g, ' ').trim(), n || 80) + '»'; }
+  function nameOf(x) { return x && x.untrusted_text ? x.untrusted_text.name : ''; }
+
+  /* สรุปสิ่งที่จะเกิดจากผลซ้อมเขียน (ไม่ใช่จากข้อความของโมเดล) ให้ผู้ใช้อ่านก่อนกดยืนยัน · null = ไม่มีอะไรเปลี่ยน ไม่ต้องถาม */
+  var SUMMARY = {
+    orbit_create_task: function (a, out) {
+      var t = out.task, parts = ['สร้างงาน ' + q(nameOf(t))];
+      if (t.parent && t.parent.untrusted_text) parts.push('เป็นงานย่อยของ ' + q(nameOf(t.parent)));
+      else if (t.projects.length) parts.push('ในโปรเจกต์ ' + q(nameOf(t.projects[0]), 60) + (t.projects[0].untrusted_text.section ? ' / ' + q(t.projects[0].untrusted_text.section, 40) : ''));
+      else if (!t.parent) parts.push('เป็นงานส่วนตัว');
+      if (t.assignee) parts.push('มอบให้ ' + q(nameOf(t.assignee), 60));
+      if (t.start_th) parts.push('เริ่ม ' + t.start_th);
+      if (t.due_th) parts.push('ส่ง ' + t.due_th);
+      if (String(a.description || '').trim()) parts.push('รายละเอียด ' + Array.from(String(a.description)).length + ' ตัวอักษร');
+      return parts.join(' · ');
+    },
+    orbit_update_task: function (a, out) {
+      if (!out.updated) return null;
+      var t = out.task, parts = [];
+      out.changed.forEach(function (k) {
+        if (k === 'name') parts.push('ชื่อใหม่ ' + q(nameOf(t)));
+        else if (k === 'description') parts.push(String(a.description || '').trim() ? 'เขียนทับรายละเอียด (ใหม่ ' + Array.from(String(a.description)).length + ' ตัวอักษร)' : 'ลบรายละเอียด');
+        else if (k === 'assignee') parts.push(t.assignee ? 'ผู้รับผิดชอบ → ' + q(nameOf(t.assignee), 60) : 'เอาผู้รับผิดชอบออก');
+        else if (k === 'start_on') parts.push(t.start_th ? 'วันเริ่ม → ' + t.start_th : 'ล้างวันเริ่ม');
+        else if (k === 'due_on') parts.push(t.due_th ? 'กำหนดส่ง → ' + t.due_th : 'ล้างกำหนดส่ง');
+        else if (k === 'priority') parts.push('ความสำคัญ → ' + (t.priority || 'ไม่ระบุ'));
+        else if (k === 'section') parts.push('ย้ายไปเซกชัน ' + q(out.moved_to ? out.moved_to.untrusted_text.section : a.section, 40));
+        else if (k === 'fields') parts.push('ฟิลด์ ' + (out.fields_changed || []).map(function (f) { return q(nameOf(f), 40); }).join(', '));
+        else if (k === 'status') parts.push('สถานะ → ' + q(t.untrusted_text.status || a.status, 40));
+      });
+      var before = out.untrusted_text && out.untrusted_text.previous_name ? out.untrusted_text.previous_name : nameOf(t);
+      return 'แก้งาน ' + q(before) + ': ' + parts.join(' · ');
+    },
+    orbit_complete_task: function (a, out) {
+      if (!out.changed) return null;
+      return a.reopen ? 'เปิดงาน ' + q(nameOf(out.task)) + ' อีกครั้ง' : 'ทำเครื่องหมายว่างาน ' + q(nameOf(out.task)) + ' เสร็จแล้ว';
+    },
+    orbit_add_comment: function (a, out) {
+      var m = (out.untrusted_text && out.untrusted_text.mentioned) || [];
+      return 'แสดงความเห็นในงาน ' + q(nameOf(out.task)) + ': ' + q(out.comment.untrusted_text.text, 300) +
+        (m.length ? ' · @กล่าวถึงและแจ้งเตือน ' + m.map(function (x) { return q(x, 40); }).join(', ') : '');
+    }
+  };
+  function confirmMessage(summary) {
+    var p = auth.profile();
+    return 'Orbit — ' + summary + '\n\nทำในนามบัญชีของคุณ' + (p && p.email ? ' (' + p.email + ')' : '') +
+      ' เพื่อนร่วมทีมจะเห็นการเปลี่ยนแปลงนี้ (มีป้าย "ผ่าน Claude")\nกดยืนยันเพื่อบันทึก หรือปฏิเสธเพื่อยกเลิก — ถ้าคุณไม่ได้สั่งเรื่องนี้เอง ให้ปฏิเสธ';
+  }
+
+  /** เขียนผ่านการยืนยันของผู้ใช้ (ถ้า client รองรับ elicitation) — ไม่รองรับ = เขียนเลยแบบเดิม (Claude ถามในแชตตามคำแนะนำ)
+   *  fn ทำงานได้หลายรอบ (ซ้อม → เขียนจริง → ลองซ้ำเมื่อ 412) จึงต้องไม่มีผลข้างเคียงนอก Store */
+  function guarded(tool, a, c, fn) {
+    return confirm.run({
+      ctx: c, tool: tool, args: a,
+      principal: function () { var p = auth.profile(); return p ? p.id : null; },
+      summarize: function () {
+        return orbit.dryRun(fn).then(function (out) { var s = SUMMARY[tool](a, out); return s ? confirmMessage(s) : null; });
+      },
+      perform: function () { return orbit.write(fn, c); }
+    });
+  }
 
   /** ค่าฟิลด์ของงาน — ชื่อฟิลด์และค่าที่แสดง (ข้อความ/ชื่อตัวเลือก) อยู่ใต้ untrusted_text · ตัวเลข/วันที่/คนอยู่นอก */
   function fieldsOut(t) {
@@ -634,7 +697,7 @@ function create(ctx) {
     },
 
     orbit_create_task: function (a, c) {
-      return writeAs(c)(function (me, w) {
+      return guarded('orbit_create_task', a, c, function (me, w) {
         var name = String(a.name || '').trim();
         if (!name) throw ToolError('ต้องมีชื่องาน');
         var parent = a.parent_task ? H.findTask(a.parent_task) : null;
@@ -672,7 +735,7 @@ function create(ctx) {
     },
 
     orbit_update_task: function (a, c) {
-      return writeAs(c)(function (me, w) {
+      return guarded('orbit_update_task', a, c, function (me, w) {
         var t = H.findTask(a.task);
         if (!S.can('write', t.id)) throw UErr('คุณไม่มีสิทธิ์แก้งาน "' + t.name + '" (ดู/แสดงความเห็นได้อย่างเดียว)');
         var prevName = t.name, prevNotes = t.notes || '';
@@ -726,6 +789,13 @@ function create(ctx) {
           if (!stt) throw UErr('ไม่พบสถานะ "' + cut(a.status, 40) + '"', { statuses: (ty.statuses || []).map(function (x) { return x.name; }) });
           if (t.cstatus !== stt.id) statusOp = stt;
         }
+        /* ค่าที่เท่าเดิมไม่นับว่าเปลี่ยน (changed ตรงกับที่เกิดจริง และไม่ต้องขอให้ผู้ใช้ยืนยันสิ่งที่ไม่เปลี่ยน) */
+        var same = function (x, y) { return JSON.stringify(x == null || x === '' ? null : x) === JSON.stringify(y == null || y === '' ? null : y); };
+        Object.keys(patch).forEach(function (k) { if (same(t[k], patch[k])) delete patch[k]; });
+        fieldOps = fieldOps.filter(function (op) {
+          var cur = S.fieldValue(t.id, op.f.id);
+          return !same(Array.isArray(cur) && !cur.length ? null : cur, op.v);
+        });
         if (Object.keys(patch).length) {
           var r = S.updateTask(t.id, patch);
           if (!r) throw UErr('แก้งานไม่สำเร็จ (' + (w.denies.join(', ') || 'ไม่ผ่านด่านสิทธิ์') + ')');
@@ -742,6 +812,7 @@ function create(ctx) {
         var out = { updated: changed.length > 0, changed: changed, task: H.summary(after),
           message: changed.length ? 'แก้งานแล้ว' : 'ไม่มีอะไรเปลี่ยน' };
         if (fieldsChanged.length) out.fields_changed = fieldsChanged;
+        if (move) out.moved_to = { project_id: move.pid, section_id: move.sid, untrusted_text: { section: (S.section(move.pid, move.sid) || {}).name || '' } };
         /* เก็บข้อความเดิมที่ถูกเขียนทับไว้ในผล — ผู้ใช้ขอย้อนกลับได้ (ประวัติของแอปไม่เก็บเนื้อรายละเอียดเดิม) */
         var prev = {};
         if ('notes' in patch && (after.notes || '') !== prevNotes) prev.previous_description = prevNotes;
@@ -755,7 +826,7 @@ function create(ctx) {
     },
 
     orbit_complete_task: function (a, c) {
-      return writeAs(c)(function (me, w) {
+      return guarded('orbit_complete_task', a, c, function (me, w) {
         var t = H.findTask(a.task);
         var want = !a.reopen;
         if (!!t.completed === want) return { changed: false, task: H.summary(t), message: want ? 'งานนี้เสร็จอยู่แล้ว' : 'งานนี้ยังไม่เสร็จอยู่แล้ว' };
@@ -777,7 +848,7 @@ function create(ctx) {
     },
 
     orbit_add_comment: function (a, c) {
-      return writeAs(c)(function (me, w) {
+      return guarded('orbit_add_comment', a, c, function (me, w) {
         var t = H.findTask(a.task);
         if (!S.can('comment', t.id)) throw UErr('คุณไม่มีสิทธิ์แสดงความเห็นในงาน "' + t.name + '"');
         var text = String(a.text || '').trim();
