@@ -7061,3 +7061,7 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
 .bucket-head .grow { flex: 1; }
 .bucket-head .adv-selall { font-weight: 500; font-size: 12.5px; }
 
+/* ข้อ 2 — ตัวแก้กฎ: ช่องที่ต้องเลือกเองก่อนบันทึก */
+.modal [aria-invalid="true"] { border-color: var(--danger) !important; box-shadow: 0 0 0 2px var(--danger-bg); }
+.au-need { flex-basis: 100%; font-size: 12px; color: var(--danger); margin-top: 4px; }
+

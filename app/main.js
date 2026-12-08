@@ -5545,7 +5545,10 @@
         var f = auFieldOf(pid, tr.field) || fs[0];
         var h = auSel('ae-tp', fs.map(function (x) { return [x.id, x.name]; }), f.id, d('field'));
         if (f.type === 'select' || f.type === 'multi') {
-          h += auSel('ae-tp', [['', L('ค่าใดก็ได้')]].concat((f.options || []).map(function (o) { return [o.name, o.name]; })), tr.val, d('val'));
+          /* UX ธ.ค. ข้อ 2 — เทมเพลตหาค่าที่ตรงไม่เจอ: ต้องเลือกค่าเอง ("ค่าใดก็ได้" จะทำให้กฎทำงานทุกครั้งที่ค่าเปลี่ยน) */
+          var needV = !!(state.auto.edit && state.auto.edit.a && state.auto.edit.a._needVal && !tr.val);
+          h += auSel('ae-tp', [['', needV ? L('— เลือกค่า —') : L('ค่าใดก็ได้')]].concat((f.options || []).map(function (o) { return [o.name, o.name]; })), tr.val, d('val') + (needV ? ' aria-invalid="true"' : ''));
+          if (needV) h += '<div class="au-need">' + esc(L('เลือกค่าที่ทำให้กฎนี้ทำงาน (ฟิลด์นี้ไม่มีค่าที่แปลว่าอนุมัติ/ผ่าน)')) + '</div>';
         } else if (f.type === 'person') {
           h += auSel('ae-tp', [['', L('ใครก็ได้')]].concat(auUsers()), tr.val, d('val'));
         }
@@ -5647,7 +5650,8 @@
     var p = S.project(pid);
     var k = function (key) { return d + ' data-k="' + key + '"'; };
     switch (a.type) {
-      case 'section': return auSel('ae-ap', auSecOpts(pid), a.sec, k('sec'));
+      /* UX ธ.ค. ข้อ 2 — ยังไม่ได้เลือกเซกชัน: ไม่แสดงเซกชันแรกเหมือนเลือกแล้ว (ค่าจริงว่าง บันทึกไปก็ย้ายไม่ได้) */
+      case 'section': return auSel('ae-ap', (a.sec ? [] : [['', L('— เลือกเซกชัน —')]]).concat(auSecOpts(pid)), a.sec, k('sec') + (a.sec ? '' : ' aria-invalid="true"'));
       case 'complete': return auSel('ae-ap', [['1', L('ทำเครื่องหมายเสร็จ')], ['0', L('เปิดงานใหม่')]], a.v === false ? '0' : '1', k('v') + ' data-t="bool"');
       case 'assign': return auUserSpec(pid, a, d, '', true);
       case 'due': case 'start':
@@ -13617,6 +13621,23 @@
         var hasAct = es.a.paths.some(function (pt) { return pt.acts.length; }) || (es.a.els && es.a.els.length);
         if (!hasAct) { toast(L('ใส่การกระทำอย่างน้อยหนึ่งอย่าง')); break; }
         if (es.a.trigger.type === 'field' && !es.a.trigger.field) { toast(L('เลือกฟิลด์ของทริกเกอร์ก่อน')); break; }
+        /* UX ธ.ค. ข้อ 2 — ค่าที่ต้องเลือกเอง (จากเทมเพลต) และเซกชันปลายทางที่ยังว่าง ต้องเลือกก่อนบันทึก */
+        if (es.a._needVal && es.a.trigger.type === 'field' && !es.a.trigger.val) {
+          toast(L('เลือกค่าของฟิลด์ที่ทำให้กฎทำงานก่อนบันทึก'));
+          var nvSel = document.querySelector('.modal [data-act="ae-tp"][data-k="val"]');
+          if (nvSel) nvSel.focus();
+          break;
+        }
+        var noSec = es.a.paths.concat([{ acts: es.a.els || [] }]).some(function (pt) {
+          return pt.acts.some(function (x) { return x.type === 'section' && !x.sec; });
+        });
+        if (noSec) {
+          toast(L('เลือกเซกชันปลายทางของ “ย้ายไปเซกชัน” ก่อนบันทึก'));
+          var nsSel = document.querySelector('.modal [data-act="ae-ap"][aria-invalid="true"]');
+          if (nsSel) nsSel.focus();
+          break;
+        }
+        delete es.a._needVal;
         var aeSave = function () {
           var saved = S.saveAutomation(es.pid, es.a);
           if (!saved) { denyToast(); if (!$mdBack.classList.contains('open')) openModal(autoModalHtml(), true); return; }

@@ -263,15 +263,17 @@
           { type: 'notify', users: [], vars: ['owner'], text: '{task} รอการอนุมัติจากคุณ' }] }], els: null };
       } },
     { id: 'fda', t: 'ฟิลด์สถานะ อย. = อนุมัติแล้ว → ย้ายไปเซกชันถัดไปและแจ้งทีม',
-      d: 'เมื่อฟิลด์ตัวเลือกที่ชื่อมี “อย.” (หรือฟิลด์แรก) เปลี่ยนเป็นค่าที่มีคำว่า “อนุมัติ” ย้ายงานไปเซกชันสุดท้าย แจ้งผู้รับผิดชอบกับเจ้าของโปรเจกต์',
+      d: 'เมื่อฟิลด์สถานะ อย. เปลี่ยนเป็นค่าที่แปลว่าผ่าน (อนุมัติ/ได้รับ/ผ่าน) ย้ายงานไปเซกชันที่อยู่ถัดจากเซกชัน อย. แจ้งผู้รับผิดชอบกับเจ้าของโปรเจกต์ ไม่เจอค่าหรือเซกชันที่ตรง ให้เลือกเองก่อนบันทึก',
       build: function (pid, p) {
-        var fs = (p.fields || []).filter(function (f) { return f.type === 'select'; });
-        var f = fs.filter(function (x) { return /อย|fda|สถานะ/i.test(x.name); })[0] || fs[0];
-        var op = f ? ((f.options || []).filter(function (o) { return /อนุมัติ/.test(o.name); })[0] || (f.options || [])[0]) : null;
-        return { name: (f && op) ? (f.name + ' = ' + op.name + ' → ไปต่อ') : 'ค่าฟิลด์เปลี่ยน → ไปต่อ', trigger: { type: 'field', field: f ? f.id : '', val: op ? op.name : '' }, paths: [{ conds: [], acts: [
-          { type: 'section', sec: secBy(p, /ถัดไป|ผลิต|เปิดตัว|เสร็จ|done/i, 'last') },
+        /* UX ธ.ค. ข้อ 2 — เดิมไม่เจอค่า "อนุมัติ" ก็หยิบตัวเลือกแรก (ได้ "ยังไม่ยื่น") และเดาเซกชันจากคำว่า "ผลิต"
+         * ตอนนี้: ค่าที่แปลว่าผ่าน ไม่มี = ว่างให้เลือก · เซกชันถัดจากเซกชัน อย. จริง ไม่มี = ว่างให้เลือก (S.autoTplFda) */
+        var pk = S.autoTplFda(p), f = pk.field;
+        var a = { name: (f && pk.val) ? (f.name + ' = ' + pk.val + ' → ไปต่อ') : 'ค่าฟิลด์เปลี่ยน → ไปต่อ', trigger: { type: 'field', field: f ? f.id : '', val: pk.val }, paths: [{ conds: [], acts: [
+          { type: 'section', sec: pk.sec },
           { type: 'comment', text: 'อัปเดต: {task} ผ่านสถานะแล้ว โดย {triggerer}' },
           { type: 'notify', users: [], vars: ['assignee', 'owner'], text: '{task} ผ่านการอนุมัติแล้ว' }] }], els: null };
+        if (f && !pk.val) a._needVal = true;          // ตัวแก้กฎบังคับเลือกค่าก่อนบันทึก (ไม่บันทึกลงข้อมูล)
+        return a;
       } },
     { id: 'od2', t: 'งานเลยกำหนด 2 วัน → แจ้งเจ้าของโปรเจกต์',
       d: 'เมื่อเลยกำหนดไป 2 วัน แจ้งเจ้าของโปรเจกต์ ติดแท็ก “เลยกำหนด” และตั้งความสำคัญสูง (ทำงานตอนมีคนเปิด Orbit)',
