@@ -289,3 +289,41 @@ t('M4: แก้รายละเอียด/ชื่องานทับ �
     assert.ok(!r.data.untrusted_text, 'ไม่ได้แก้รายละเอียด = ไม่ต้องมีข้อความเดิม');
   });
 });
+
+/* ---------- M7: จำการเข้าสู่ระบบ (DPAPI) ---------- */
+
+t('M7: DPAPI — entropy สุ่มต่อที่ติดตั้ง (ไฟล์ .key) · ชื่อไทยไม่เพี้ยน · ไฟล์ไม่มีโทเคนแบบข้อความล้วน · ไฟล์รุ่นเก่าไม่มี .key = ไม่ได้จำ · ลบทั้งคู่', function () {
+  var fs = require('fs'), os = require('os'), path = require('path');
+  var dpapi = require('../lib/dpapi');
+  if (!dpapi.available()) {
+    return dpapi.save({ refresh: 'x' }).then(function (ok) { assert.strictEqual(ok, false, 'ไม่ใช่ Windows = ไม่จำ'); });
+  }
+  var keep = process.env.LOCALAPPDATA;
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-dpapi3-'));
+  process.env.LOCALAPPDATA = dir;
+  var restore = function () { process.env.LOCALAPPDATA = keep; try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* temp */ } };
+  var payload = { refresh: 'RT-SECRET-123', profile: { id: 'u_x', name: 'มานี ใจดี', email: 'manee@orbit.test' }, at: '2026-12-08T00:00:00.000Z' };
+  return dpapi.save(payload).then(function () {
+    assert.ok(fs.existsSync(dpapi.file()) && fs.existsSync(dpapi.keyFile()));
+    var raw = fs.readFileSync(dpapi.file(), 'utf8');
+    assert.ok(raw.indexOf('RT-SECRET') < 0 && Buffer.from(raw, 'base64').toString('latin1').indexOf('RT-SECRET') < 0, 'ไม่มีโทเคนแบบข้อความล้วน');
+    return dpapi.read();
+  }).then(function (back) {
+    assert.deepStrictEqual(back, payload, 'อ่านกลับได้ครบ ชื่อไทยไม่เพี้ยน');
+    var key = fs.readFileSync(dpapi.keyFile(), 'utf8');
+    fs.writeFileSync(dpapi.keyFile(), Buffer.from(crypto32()).toString('base64'));
+    return dpapi.read().then(function (r) {
+      assert.strictEqual(r, null, 'entropy ไม่ตรง = ถอดไม่ได้');
+      fs.writeFileSync(dpapi.keyFile(), key);
+      fs.unlinkSync(dpapi.keyFile());
+      return dpapi.read();
+    });
+  }).then(function (r) {
+    assert.strictEqual(r, null, 'ไฟล์ที่ไม่มี .key (รุ่นเก่า) = ไม่ได้จำ');
+    return dpapi.save(payload).then(function () { return dpapi.clear(); });
+  }).then(function () {
+    assert.ok(!fs.existsSync(dpapi.file()) && !fs.existsSync(dpapi.keyFile()), 'ออกจากระบบลบทั้งสองไฟล์');
+    restore();
+  }, function (err) { restore(); throw err; });
+  function crypto32() { return require('crypto').randomBytes(32); }
+});
