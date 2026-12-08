@@ -2118,11 +2118,17 @@
     $modal.className = 'modal' + (wide ? ' wide' : '');
     $modal.innerHTML = html;
     $mdBack.classList.add('open');
+    /* UX ธ.ค. ข้อ 7 — หน้าต่างใหม่เริ่มที่บนสุดเสมอ (เดิมค้างตำแหน่งเลื่อนของหน้าต่างก่อน/เลื่อนลงไปหาช่องกรอก หัวเรื่องหายไป) */
+    $modal.scrollTop = 0;
     var first = $modal.querySelector('input, select, textarea');
     /* Sprint 1A — select() ใช้กับช่องวันที่/ตัวเลขไม่ได้ (โยน error) ครอบไว้
      * หน้าต่างที่ไม่มีช่องกรอก (askConfirm/askChoice) ย้ายโฟกัสมาที่หน้าต่าง
      * ไม่งั้นปุ่มเดิมที่เปิดหน้าต่างยังโฟกัสอยู่ กด Enter แล้วกลายเป็นกดปุ่มนั้นซ้ำแทนการตอบตกลง */
-    if (first) setTimeout(function () { first.focus(); try { if (first.select) first.select(); } catch (er) { /* ช่องชนิดนี้เลือกข้อความไม่ได้ */ } }, 40);
+    if (first) setTimeout(function () {
+      try { first.focus({ preventScroll: true }); } catch (er) { first.focus(); }
+      try { if (first.select) first.select(); } catch (er) { /* ช่องชนิดนี้เลือกข้อความไม่ได้ */ }
+      $modal.scrollTop = 0;
+    }, 40);
     else {
       $modal.setAttribute('tabindex', '-1');
       try { $modal.focus({ preventScroll: true }); } catch (er) { $modal.focus(); }
@@ -2159,6 +2165,8 @@
   function closeModal() {
     $mdBack.classList.remove('open');
     $modal.innerHTML = '';
+    $modal.className = 'modal';         // UX ธ.ค. ข้อ 25 — ไม่ให้กล่องขาวเปล่าค้าง (คลาสกว้าง/พิเศษของหน้าต่างก่อนหน้าออกด้วย)
+    $modal.scrollTop = 0;
     /* หน้าต่างถามที่เปิดทับหน้าต่างแก้ไข (ฟอร์ม อัตโนมัติ) — ยกเลิกแล้วต้องกลับไปที่หน้าต่างเดิม
      * ไม่ใช่หายไปทั้งคู่พร้อมสิ่งที่แก้ค้างไว้ (askChoice opts.back) */
     var back = askBack;
@@ -6090,6 +6098,8 @@
       h += '<div class="dep-h">' + L('เพิ่มงานที่ต้องรอให้เสร็จก่อน') + '</div>';
       h += '<div class="field"><input id="depSearch" placeholder="' + L('พิมพ์เพื่อค้นหางาน') + '" ' +
         'data-act="dep-search"></div>';
+      /* UX ธ.ค. ข้อ 7 — งานที่เสร็จแล้วซ่อนไว้ก่อน (ติ๊กเพื่อแสดง) */
+      h += '<label class="chk dep-done-tg"><input type="checkbox" id="depDone"> ' + L('แสดงงานที่เสร็จแล้ว') + '</label>';
       h += '<div id="depResults">' + depResults(taskId, '') + '</div>';
     }
     h += '</div>';
@@ -6107,27 +6117,48 @@
     var list = box.querySelector('.dep-list');
     if (list) list.innerHTML = R.depListHtml(tid);
     var res = document.getElementById('depResults');
-    if (res) res.innerHTML = depResults(tid, q);
+    if (res) res.innerHTML = depResults(tid, q, !!(document.getElementById('depDone') || {}).checked);
   }
 
-  function depResults(taskId, q) {
+  /* UX ธ.ค. ข้อ 7 — งานในโปรเจกต์เดียวกันขึ้นก่อน บอกชื่อโปรเจกต์ทุกแถว และซ่อนงานที่เสร็จแล้ว (เดิมงานของโปรเจกต์อื่นขึ้นก่อน ไม่บอกว่ามาจากไหน) */
+  function depResults(taskId, q, showDone) {
     var t = S.task(taskId);
+    if (!t) return '';
     q = (q || '').toLowerCase();
+    var mine = S.projectsOfTask(t.id).map(function (x) { return x.project.id; });
+    var nDone = 0;
     var list = S.db.tasks.filter(function (x) {
       if (x.id === taskId || x.parentId) return false;
       if (t.dependsOn.filter(function (d) { return d.id === x.id; }).length) return false;
       if (q && x.name.toLowerCase().indexOf(q) < 0) return false;
-      return S.canSeeTask(x.id);
-    }).slice(0, 12);
-    if (!list.length) return '<div style="color:var(--fg-faint)">' + L('ไม่พบงาน') + '</div>';
+      if (!S.canSeeTask(x.id)) return false;
+      if (x.completed && !showDone) { nDone++; return false; }
+      return true;
+    }).map(function (x) {
+      var ps = S.projectsOfTask(x.id).map(function (m) { return m.project; });
+      var same = ps.some(function (p) { return mine.indexOf(p.id) >= 0; });
+      return { x: x, ps: ps, same: same };
+    });
+    list.sort(function (a, b) {
+      if (a.same !== b.same) return a.same ? -1 : 1;
+      if (!!a.x.completed !== !!b.x.completed) return a.x.completed ? 1 : -1;
+      return String(a.x.dueOn || '9999').localeCompare(String(b.x.dueOn || '9999'));
+    });
+    list = list.slice(0, 20);
+    var more = nDone && !showDone ? '<div class="dep-hidden">' + R.esc(L('ซ่อนงานที่เสร็จแล้ว {n} งาน', { n: nDone })) + '</div>' : '';
+    if (!list.length) return '<div style="color:var(--fg-faint)">' + L('ไม่พบงาน') + '</div>' + more;
     var h = '';
-    list.forEach(function (x) {
+    list.forEach(function (it) {
+      var x = it.x;
+      var pj = it.ps.length ? it.ps.map(function (p) { return p.name; }).join(', ') : L('งานส่วนตัว');
       h += '<div class="mini-row"><div class="grow"><div>' + R.esc(x.name) + '</div>' +
-        '<div class="sub">' + (x.completed ? L('เสร็จแล้ว') : L('ยังไม่เสร็จ')) + '</div></div>' +
+        '<div class="sub">' + (it.ps[0] ? '<span class="swatch" style="background:' + R.esc(it.ps[0].color) + '"></span>' : '') +
+        R.esc(pj) + (it.same ? ' · ' + R.esc(L('โปรเจกต์เดียวกัน')) : '') + ' · ' +
+        (x.completed ? L('เสร็จแล้ว') : x.dueOn ? R.esc(L('ครบ {d}', { d: R.fmtDate(x.dueOn) })) : L('ยังไม่เสร็จ')) + '</div></div>' +
         '<button class="btn btn-sm btn-primary" data-act="do-add-dependency" data-id="' +
         R.esc(taskId) + '" data-blocker="' + R.esc(x.id) + '">' + L('เลือก') + '</button></div>';
     });
-    return h;
+    return h + more;
   }
 
   /* ---- แนบไฟล์ ----

@@ -5863,10 +5863,13 @@
     var txt = (a && b) ? (a === b ? fmtDate(b) : fmtDate(a) + ' – ' + fmtDate(b)) : fmtDate(b || a);
     return '<span class="dep-when' + dueClass(t.dueOn, t.completed) + '">' + esc(txt) + '</span>';
   }
+  /* UX ธ.ค. ข้อ 7 — ชนิดการรอเป็นคำไทยที่อ่านรู้เรื่อง (รหัส FS/SS/FF/SF เหลือเป็นป้ายเล็กข้างหน้า) */
+  var DEP_PLAIN = { FS: 'ต้องเสร็จก่อนจึงเริ่ม', SS: 'เริ่มได้เมื่ออีกงานเริ่ม', FF: 'เสร็จได้เมื่ออีกงานเสร็จ', SF: 'เสร็จได้เมื่ออีกงานเริ่ม' };
   function depTypeSel(taskId, blockerId, type, can) {
     return '<select class="dep-sel" data-act="edit-dep-type" data-id="' + esc(taskId) + '" data-blocker="' + esc(blockerId) + '"' +
       (can ? '' : ' disabled') + ' aria-label="' + esc(L('ชนิดการรอ')) + '">' + S.DEP_TYPES.map(function (d) {
-        return '<option value="' + d.id + '"' + (d.id === type ? ' selected' : '') + '>' + esc(L(d.label)) + '</option>';
+        return '<option value="' + d.id + '"' + (d.id === type ? ' selected' : '') + ' title="' + esc(L(d.label) + ' — ' + L(d.hint)) + '">' +
+          esc(L(DEP_PLAIN[d.id] || d.label)) + '</option>';
       }).join('') + '</select>';
   }
   function depListHtml(taskId) {
