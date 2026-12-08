@@ -2885,6 +2885,7 @@
     'มีสมาชิก {n} คนที่ชื่อที่แสดงเป็นอีเมล': '[n|1 member has|{n} members have] an email address as the display name', 'แก้ชื่อ': 'Fix name',
     'ชื่อที่แสดงของ {e}': 'Display name for {e}', 'ใส่ชื่อ ไม่ใช่อีเมล': 'Enter a name, not an email address', 'แก้ชื่อแล้ว': 'Name updated', 'เช่น สมชาย ใจดี': 'e.g. Somchai Jaidee',
     'หัวหน้า': 'Manager', 'หัวหน้า: {m}': 'Manager: {m}', 'ตั้งหัวหน้า': 'Set manager', 'ตั้งหัวหน้าแล้ว': 'Manager set', 'ไม่มีหัวหน้า': 'No manager',
+    'ตั้งหัวหน้าไม่ได้ — สายหัวหน้าจะวนกลับมาที่คนเดิม': 'Can’t set this manager — the reporting line would loop back to the same person',
     'หัวหน้าของ {n}': 'Manager of {n}', 'ใช้เลือกผู้รับโอนงานให้อัตโนมัติตอนปิดบัญชี': 'Used to pre-select who takes over their tasks when the account is closed',
     'เงียบมา {n} วันแล้ว — ขอให้ผู้รับผิดชอบอัปเดตสถานะ': 'Quiet for {n} days — asking the assignee for a status update',
     'เงียบนานกว่า {n} วัน — เพิ่มเจ้าของโปรเจกต์เป็นผู้ติดตาม': 'Quiet for over {n} days — added the project owner as a follower',

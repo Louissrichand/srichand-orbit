@@ -3087,7 +3087,7 @@
     /* adm-share A — "ใครเข้าถึงโปรเจกต์นี้ได้" กับ "แชร์ให้ทีม…" รวมเป็นหน้าต่างแชร์เดียว (ปุ่ม "แชร์" บนหัวโปรเจกต์ก็เปิดอันเดียวกัน) */
     h += item('project-access', 'users', L('แชร์…'));
     if (canStruct) {
-      h += item('project-look', 'pencil', L('ตั้งสีและไอคอน'));
+      if (canAdm) h += item('project-look', 'pencil', L('ตั้งสีและไอคอน'));   // M2 รอบสอง — store ตรวจ canStructureProject
       h += item('add-to-portfolio', 'star', L('เพิ่มเข้าพอร์ตโฟลิโอ'));
     }
     h += '<div class="pop-sep"></div>';
@@ -9929,13 +9929,13 @@
       'pick-assignee', 'set-assignee', 'pick-priority', 'set-priority', 'set-approval',
       'add-dependency', 'do-add-dependency', 'remove-dependency', 'g-del-dep', 'g-dep-pop', 'g-dep-type',
       'add-attachment', 'remove-attachment',
-      'add-tag', 'remove-tag', 'task-tags', 'sub-edit',
+      'add-tag', 'remove-tag', 'task-tags', 'sub-edit', 'pick-tag',   // M2 รอบสอง — เลือกแท็กแก้งาน (เดิมอยู่ระดับแสดงความเห็น)
       'edit-cell', 'dp-open', 'cell-set-assignee', 'cell-set-option', 'cell-toggle-option',
       'dw-field-multi', 'dw-clear-dates'
     ]);
     put('comment', [
       'send-comment', 'toggle-follow',
-      'toggle-like', 'react', 'react-menu', 'pick-tag',
+      'toggle-like', 'react', 'react-menu',
       'pick-file', 'att-file', 'sub-dates', 'sub-assign', 'set-sub-assignee',
       'sub-start', 'sub-due', 'sub-clear-dates',
       /* ความเห็นแบบเธรด — แก้และลบได้เฉพาะของตัวเอง ตรวจซ้ำที่ store อีกชั้น */
@@ -10129,7 +10129,9 @@
   ['toggle-archive', 'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field', 'proj-use-prio', 'drop-field',
     'add-field-picker', 'pick-ftype', 'auto-new', 'auto-tpl', 'auto-tpl-prev', 'auto-lib-use', 'auto-lib-save', 'auto-lib-del', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
     'save-project-details', 'set-depmode', 'set-depscope', 'set-workdays', 'import-csv', 'import-asana', 'field-format', 'do-field-format',
-    'required-fields', 'save-required-fields', 'stale-days', 'project-settings', 'auto-open', 'types-open'
+    'required-fields', 'save-required-fields', 'stale-days', 'project-settings', 'auto-open', 'types-open',
+    /* M2 รอบสอง — ชื่อ สี ไอคอนของโปรเจกต์ store ตรวจด้วย canStructureProject แล้ว (updateProject) */
+    'edit-project', 'save-project', 'project-look', 'save-project-look'
   ].forEach(function (a) { PSTRUCT[a] = true; });
 
   /** ผ่านสิทธิ์ไหม ถ้าไม่ผ่านจะเตือนให้ผู้ใช้รู้ว่าทำไม ไม่เงียบหาย */
@@ -14339,6 +14341,7 @@
         });
         renderAll();
         if (mpN) toast(mpIds.length > 1 ? L('ตั้งหัวหน้าให้ {n} คนแล้ว', { n: mpN }) : L('ตั้งหัวหน้าแล้ว'), L('ย้อนกลับ'), 'undo');
+        else if (mpTo && mpIds.length) toast(L('ตั้งหัวหน้าไม่ได้ — สายหัวหน้าจะวนกลับมาที่คนเดิม'));
         break;
       }
       /* --- จัดการองค์กร: แท็บ เมนู ⋯ ของแถว เลือกหลายคน ส่งออก --- */

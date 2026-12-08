@@ -79,7 +79,11 @@ test('M2: updateProject ไม่รับช่องสิทธิ์ (visibi
   apAs('u_nan');
   S.updateProject('p_ops', { visibility: 'org', locked: false, owner: 'u_nan', teams: [{ id: 'tm_x', access: 'admin' }], name: 'เปลี่ยนชื่อ' });
   eq([p.visibility, p.locked, p.owner === 'u_nan', (p.teams || []).length], ['private', true, false, 0]);
-  eq(p.name, 'เปลี่ยนชื่อ', 'ช่องทั่วไปยังแก้ได้ตามสิทธิ์แก้ไข');
+  /* M2 รอบสอง — ชื่อ/สี/ไอคอน = แก้โครงสร้างโปรเจกต์ (เจ้าของ/ผู้ดูแลโปรเจกต์) สมาชิก "แก้ไขได้" เปลี่ยนไม่ได้แล้ว */
+  eq(p.name, 'IT & Operations', 'สมาชิกแก้ไขได้เปลี่ยนชื่อโปรเจกต์ไม่ได้');
+  apPm('p_ops', 'u_nan', 'admin');
+  S.updateProject('p_ops', { name: 'เปลี่ยนชื่อ' });
+  eq(p.name, 'เปลี่ยนชื่อ', 'ผู้ดูแลโปรเจกต์เปลี่ยนชื่อได้');
   /* ผู้ดูแลระบบ: ช่องสิทธิ์ต้องผ่านฟังก์ชันที่มีด่านของมันเอง */
   apAs('u_me');
   S.updateProject('p_ops', { owner: 'u_ploy', visibility: 'org' });

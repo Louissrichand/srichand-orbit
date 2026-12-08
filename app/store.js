@@ -2724,7 +2724,7 @@
    */
   function setBaseline(projectId) {
     var p = project(projectId);
-    if (!p) return false;
+    if (!p || !mayEditProject(projectId)) return false;
     snapshot('บันทึกแผนเดิม');
     var map = {};
     tasksInProject(projectId).forEach(function (x) {
@@ -2740,7 +2740,7 @@
 
   function clearBaseline(projectId) {
     var p = project(projectId);
-    if (!p || !p.baseline) return false;
+    if (!p || !p.baseline || !mayEditProject(projectId)) return false;
     snapshot('ลบแผนเดิม');
     p.baseline = null;
     audit('project.baselineClear', p.name);
@@ -2902,6 +2902,11 @@
     if (mode === 'none') return [];
     var scope = opts.scope || 'downstream';
     var work = opts.workDays || 'all';
+    /* ตรวจความปลอดภัย M2 รอบสอง — ต้องแก้งานต้นทางได้ และงานที่ถูกดันตามต้องเป็นงานที่แก้ได้ด้วย
+     * (เดิมดันวันของงานในโปรเจกต์ที่ดูได้อย่างเดียวหรือมองไม่เห็นได้) ไม่เด้งข้อความ — การลากงานต้นทางแจ้งไปแล้ว */
+    var free = trusted();
+    if (!free && !can('write', startId)) return [];
+    var writable = function (t) { return free || can('write', t.id); };
 
     var moved = {}, guard = 0;
     var queue = [startId];
@@ -2916,7 +2921,7 @@
       /* eslint-disable no-loop-func */
       /* งานที่รอ id นี้อยู่ = อยู่ข้างหน้า */
       db.tasks.forEach(function (t) {
-        if (t.completed || t.id === startId) return;
+        if (t.completed || t.id === startId || !writable(t)) return;
         var dep = (t.dependsOn || []).filter(function (d) { return d.id === id; })[0];
         if (!dep) return;
         /* โหมดรักษาระยะห่างขยับด้วยระยะคงที่ ถ้างานหนึ่งรอสองงานที่อยู่ในสายเดียวกัน
@@ -2934,7 +2939,7 @@
       if (mode === 'maintain' && scope === 'all') {
         (cur.dependsOn || []).forEach(function (d) {
           var b = task(d.id);
-          if (!b || b.completed || b.id === startId || moved[b.id]) return;
+          if (!b || b.completed || b.id === startId || moved[b.id] || !writable(b)) return;
           if (slide(b, delta, work)) { moved[b.id] = true; }
           if (!seen[b.id]) { seen[b.id] = true; queue.push(b.id); }
         });
@@ -4057,7 +4062,7 @@
   /** เปิดหรือปิดมุมมอง คืน false ถ้าปิดไม่ได้เพราะจะไม่เหลือมุมมองเลย */
   function toggleProjectView(projectId, viewId) {
     var p = project(projectId);
-    if (!p) return false;
+    if (!p || !mayEditProject(projectId)) return false;
     var cur = projectViews(projectId);
     var on = cur.indexOf(viewId) >= 0;
     if (on && cur.length <= 1) return false;      // ต้องเหลืออย่างน้อยหนึ่งมุมมอง
@@ -5031,7 +5036,7 @@
 
   function updateSavedView(projectId, id, view) {
     var sv = savedView(projectId, id);
-    if (!sv) return false;
+    if (!sv || !mayEditProject(projectId)) return false;
     snapshot('บันทึกมุมมอง “{n}”', { n: sv.name });
     sv.view = viewDiff(clone(view));
     commit();
@@ -5041,7 +5046,7 @@
   function renameSavedView(projectId, id, name, icon) {
     var sv = savedView(projectId, id);
     var nm = String(name || '').trim().slice(0, 60);
-    if (!sv || !nm) return false;
+    if (!sv || !nm || !mayEditProject(projectId)) return false;
     snapshot('เปลี่ยนชื่อมุมมอง');
     sv.name = nm;
     if (icon) sv.icon = String(icon).slice(0, 4);
@@ -5051,7 +5056,7 @@
 
   function moveSavedView(projectId, id, delta) {
     var p = project(projectId);
-    if (!p) return false;
+    if (!p || !mayEditProject(projectId)) return false;
     var i = -1;
     p.savedViews.forEach(function (v, k) { if (v.id === id) i = k; });
     var j = i + delta;
@@ -5076,7 +5081,7 @@
   /** ตั้งแท็บเริ่มต้นของโปรเจกต์ — รับได้ทั้งมุมมองในตัว ('list') และแท็บที่บันทึกไว้ ('v_…') */
   function setDefaultTab(projectId, tab) {
     var p = project(projectId);
-    if (!p) return false;
+    if (!p || !mayEditProject(projectId)) return false;
     snapshot('ตั้งมุมมองเริ่มต้น');
     var pgT = (p.pages || []).some(function (x) { return x.id === tab && x.tab; }), emT = (p.embeds || []).some(function (x) { return x.id === tab; });
     if (savedView(projectId, tab) || pgT || emT) p.defaultTab = tab;
@@ -5729,6 +5734,11 @@
     /* ตรวจความปลอดภัย M2 — เดิมแก้งานในโปรเจกต์ปิดที่ตัวเองมองไม่เห็นได้ (เช่นเปลี่ยนชื่อจากคอนโซล)
      * อัตโนมัติ (autoCtx) และทางภายในที่ตรวจสิทธิ์มาแล้ว (internalDepth) ไม่ผ่านด่านนี้ */
     if (!autoCtx && !internalDepth && (!isActive() || !canSeeTask(id))) { denied('write'); return null; }
+    /* ตรวจความปลอดภัย M2 รอบสอง — เห็นงานได้ไม่ได้แปลว่าแก้ได้ (ผู้ชม คนที่แสดงความเห็นได้) ต้องแก้งานนี้ได้ (NEEDS write:task)
+     * ยกเว้นผลอนุมัติอย่างเดียว ซึ่ง canApprove ตัดสินข้างล่าง (ผู้อนุมัติที่แสดงความเห็นได้ก็ต้องกดได้) */
+    var pkeys = Object.keys(patch || {});
+    var apvOnly = t.type === 'approval' && pkeys.length > 0 && pkeys.every(function (k) { return k === 'approval' || k === 'completed'; });
+    if (!autoCtx && !internalDepth && !can('write', id) && !(apvOnly && canApprove(id))) { denied('write'); return null; }
     if (patch && patch.completed && !t.completed && !autoCtx && t.type !== 'approval') {
       var reqMiss = missingRequiredFields(id);
       if (reqMiss.length) { denied('required:' + reqMiss.join(', ')); return null; }
@@ -6282,6 +6292,8 @@
     var raw = o || {};
     var opt = dupOpts(raw);
     if (!canCopyTask(t, opt)) return denied('create');
+    /* M2 รอบสอง — คัดลอกงานที่ตัวเองมองไม่เห็น (โปรเจกต์ปิด) มาเป็นงานส่วนตัวไม่ได้ เดิมได้ทั้งชื่อ รายละเอียด และงานย่อย */
+    if (!trusted() && !canSeeTask(id)) return denied('create');
     if (!raw.quiet) snapshot('คัดลอกงาน');
     var copy = copyTaskTree(t, opt, t.parentId, 0);
     copy.name = raw.name || (t.name + ' ' + L('(สำเนา)'));
@@ -6465,7 +6477,7 @@
   /** ขยายวันของงานแม่ให้ครอบงานย่อยทุกชิ้น — ขยายอย่างเดียว ไม่หดช่วงที่ตั้งไว้ */
   function fitParentDates(parentId) {
     var p = task(parentId);
-    if (!p) return false;
+    if (!p || !mayWriteTask(parentId)) return false;
     var lo = null, hi = null;
     subtasks(parentId).forEach(function (s) {
       var ss = spanOf(s);
@@ -6576,6 +6588,7 @@
   function removeTaskFromProject(taskId, projectId) {
     var all = db.memberships.filter(function (m) { return m.taskId === taskId; });
     if (all.length <= 1) return false;
+    if (!mayWriteTask(taskId)) return false;            // M2 รอบสอง — NEEDS 'unhome' (write)
     snapshot('เอาออกจากโปรเจกต์');
     db.memberships = db.memberships.filter(function (m) {
       return !(m.taskId === taskId && m.projectId === projectId);
@@ -6607,7 +6620,9 @@
     if (!t) return false;
     if (t.dependsOn.filter(function (d) { return d.id === blockerId; }).length) return false;
     // กันวนลูป: ตัวที่จะมาบล็อก ต้องไม่ขึ้นกับงานนี้ ไม่ว่าทางตรงหรือทางอ้อม
-    if (dependsOnDeep(blockerId, taskId)) return false;
+    if (!task(blockerId) || dependsOnDeep(blockerId, taskId)) return false;
+    /* M2 รอบสอง — ต้องแก้งานนี้ได้ และต้องเห็นงานที่จะรอ (เดิมผูกกับงานในโปรเจกต์ปิดได้ ชื่อเลยโผล่ในประวัติ) */
+    if (!mayWriteTask(taskId) || !gate(canSeeTask(blockerId), 'write')) return false;
     snapshot('เพิ่มลำดับก่อนหลัง');
     t.dependsOn.push({ id: blockerId, type: type || 'FS' });
     log(taskId, 'รอ “{t}” ให้เสร็จก่อน', { t: task(blockerId).name });
@@ -6619,7 +6634,7 @@
     var t = task(taskId);
     if (!t) return;
     var dp = t.dependsOn.filter(function (d) { return d.id === blockerId; })[0];
-    if (!dp || dp.type === type) return;
+    if (!dp || dp.type === type || !mayWriteTask(taskId)) return;
     snapshot('เปลี่ยนชนิดลำดับก่อนหลัง');
     dp.type = type;
     log(taskId, 'เปลี่ยนชนิดการรอ “{t}” เป็น {y}', { t: task(blockerId) ? task(blockerId).name : '', y: type });
@@ -6641,7 +6656,7 @@
 
   function removeDependency(taskId, blockerId) {
     var t = task(taskId);
-    if (!t) return;
+    if (!t || !mayWriteTask(taskId)) return;
     snapshot('ลบลำดับก่อนหลัง');
     var rb = task(blockerId);
     t.dependsOn = t.dependsOn.filter(function (d) { return d.id !== blockerId; });
@@ -6654,8 +6669,13 @@
   function toggleFollower(taskId, userId) {
     var t = task(taskId);
     if (!t) return;
-    snapshot('เปลี่ยนผู้ติดตาม');
     var i = t.followers.indexOf(userId);
+    /* M2 รอบสอง — ผู้ร่วมงานอยู่ระดับแสดงความเห็นได้ (NEEDS collab-* / toggle-follow)
+     * เลิกติดตามตัวเองทำได้เสมอ (บัญชียังใช้งานได้) — ผู้ชมที่ถูกเพิ่มเป็นผู้ติดตามต้องออกเองได้ */
+    var selfLeave = i >= 0 && userId === db.currentUserId && isActive();
+    if (!selfLeave && !mayCommentTask(taskId)) return;
+    if (i < 0 && !user(userId)) return;
+    snapshot('เปลี่ยนผู้ติดตาม');
     if (i >= 0) t.followers.splice(i, 1);
     else {
       t.followers.push(userId);
@@ -6666,7 +6686,7 @@
 
   function toggleLike(taskId) {
     var t = task(taskId);
-    if (!t) return;
+    if (!t || !mayCommentTask(taskId)) return;          // M2 รอบสอง — NEEDS toggle-like (comment)
     var i = t.likes.indexOf(db.currentUserId);
     if (i >= 0) t.likes.splice(i, 1);
     else {
@@ -6683,6 +6703,8 @@
   function addAttachment(taskId, name, url, meta) {
     var t = task(taskId);
     if (!t || !name) return null;
+    /* M2 รอบสอง — แนบไฟล์ที่ตัวงาน = แก้งานได้ (NEEDS add-attachment) · แนบในความเห็นและส่งฟอร์มผ่าน internalDepth */
+    if (!mayWriteTask(taskId)) return null;
     snapshot('แนบไฟล์');
     /* เก็บคนแนบและเวลาไว้ด้วย หน้ารวมไฟล์ต้องตอบได้ว่าใครเอามาลงเมื่อไหร่
      * ไฟล์เก่าที่ไม่มีสองค่านี้ยังแสดงได้ แค่ไม่มีบรรทัดที่มา
@@ -6702,7 +6724,7 @@
 
   function removeAttachment(taskId, attId) {
     var t = task(taskId);
-    if (!t) return;
+    if (!t || !mayWriteTask(taskId)) return;            // M2 รอบสอง — NEEDS remove-attachment (write:task)
     snapshot('ลบไฟล์แนบ');
     t.attachments = t.attachments.filter(function (a) { return a.id !== attId; });
     if (t.coverId === attId) t.coverId = null;
@@ -6723,6 +6745,7 @@
       if (db.stories[i].id === storyId) { s = db.stories[i]; break; }
     }
     if (!s || REACTIONS.indexOf(emoji) < 0) return false;
+    if (!mayCommentTask(s.taskId)) return false;        // M2 รอบสอง — NEEDS react (comment)
     s.reactions = s.reactions || {};
     var who = (s.reactions[emoji] || []).slice();
     var j = who.indexOf(db.currentUserId);
@@ -6764,7 +6787,8 @@
     });
     var clean = String(text || '').trim();
     if (!clean && !ids.length) return null;
-    if (ids.length && !autoCtx && !internalDepth && !can('comment', taskId)) return denied('comment');
+    /* M2 รอบสอง — เดิมตรวจเฉพาะความเห็นที่มีไฟล์ ความเห็นข้อความล้วนผู้ชมเรียกจากคอนโซลได้ */
+    if (!autoCtx && !internalDepth && !can('comment', taskId)) return denied('comment');
     var parent = parentId ? story(parentId) : null;
     if (parent && parent.parentId) parent = story(parent.parentId);
     if (parent && (parent.type !== 'comment' || parent.taskId !== taskId)) parent = null;
@@ -6868,6 +6892,7 @@
     var s = story(storyId);
     if (!s || s.type !== 'comment' || s.deleted) return false;
     if (s.actorId !== db.currentUserId) return false;
+    if (!mayCommentTask(s.taskId)) return false;       // M2 รอบสอง — NEEDS comment-save (comment)
     var clean = (text || '').trim();
     if (!clean || clean === s.text) return false;
     snapshot('แก้ไขความเห็น');
@@ -6897,6 +6922,7 @@
     var s = story(storyId);
     if (!s || s.type !== 'comment' || s.deleted) return false;
     if (s.actorId !== db.currentUserId) return false;
+    if (!mayCommentTask(s.taskId)) return false;       // M2 รอบสอง — NEEDS comment-delete (comment)
     snapshot('ลบความเห็น');
     /* Sprint 1B — ความเห็นที่ลบไปพักในถังขยะ 30 วันเหมือนงานและโปรเจกต์
      * เดิมมีแค่ปุ่มย้อนกลับไม่กี่วินาที พ้นจากนั้นข้อความ (ซึ่งมักเป็นข้อตกลงหรือตัวเลข) หายถาวร
@@ -6948,6 +6974,7 @@
   function togglePinComment(storyId) {
     var s = story(storyId);
     if (!s || s.type !== 'comment' || s.deleted || s.parentId) return null;
+    if (!mayCommentTask(s.taskId)) return null;        // M2 รอบสอง — NEEDS comment-pin (comment) เดิมไม่มีด่านเลย
     snapshot(s.pinned ? 'เลิกปักหมุดความเห็น' : 'ปักหมุดความเห็น');
     s.pinned = !s.pinned;
     commit();
@@ -6957,6 +6984,7 @@
   function setFieldValue(taskId, fieldId, value) {
     var def = fieldDef(fieldId);
     if (def && (def.type === 'id' || def.type === 'formula')) return;   // รหัสงานออกเลขเอง สูตรคำนวณเอง แก้ด้วยมือไม่ได้
+    if (!mayWriteTask(taskId)) return;                   // M2 รอบสอง — NEEDS edit-field/edit-cell (write:task)
     var fv = db.fieldValues.filter(function (v) { return v.taskId === taskId && v.fieldId === fieldId; })[0];
     var empty = (value === null || value === '' ||
                  (value && value.length === 0 && typeof value !== 'number'));
@@ -6970,6 +6998,8 @@
   /* ---------- bulk ---------- */
 
   function bulkUpdate(ids, patch) {
+    ids = writableIds(ids);                                // M2 รอบสอง — ทุกงานต้องแก้ได้ (แจ้งครั้งเดียว)
+    if (!ids.length) return;
     snapshot('แก้ {n} งานพร้อมกัน', { n: ids.length });
     ids.forEach(function (id) { updateTask(id, clone(patch), { quiet: true }); });
     commit();
@@ -6999,6 +7029,7 @@
    *  Sprint 2B — ไม่ถามก่อน แต่ย้อนกลับได้ (snapshot) กดพลาดแล้วไม่เสียรายการที่ยังไม่ได้อ่าน
    *  รายการที่เลื่อนเตือนไว้ไม่แตะ กลับมาตามเวลาแล้วต้องยังเป็นรายการใหม่ */
   function markAllRead(userId) {
+    if (userId !== db.currentUserId) return 0;          // M2 รอบสอง — การแจ้งเตือนของคนอื่นไม่ใช่ของเรา (เดิมส่ง id คนอื่นมาได้)
     var list = db.notifications.filter(function (n) {
       return n.userId === userId && !n.read && !isSnoozed(n);
     });
@@ -7014,6 +7045,7 @@
   }
   /** @param ids  เก็บเฉพาะรายการเหล่านี้ (ที่ผ่านตัวกรองอยู่) ไม่ส่ง = ทั้งหมด */
   function archiveAll(userId, ids) {
+    if (userId !== db.currentUserId) return;            // M2 รอบสอง — เหมือน markAllRead
     var only = null;
     if (ids) { only = {}; ids.forEach(function (x) { only[x] = true; }); }
     snapshot('เก็บการแจ้งเตือนทั้งหมด');
@@ -7059,6 +7091,8 @@
 
   function createPortfolio(attrs) {
     attrs = attrs || {};
+    if (!gate(can('structure'), 'structure')) return null;     // M2 รอบสอง — NEEDS new-portfolio (structure)
+    attrs.projectIds = (Array.isArray(attrs.projectIds) ? attrs.projectIds : []).filter(function (pid) { return !!projectAccess(pid); });
     snapshot('สร้างพอร์ตโฟลิโอ');
     var f = {
       id: uid('pf'),
@@ -7084,6 +7118,7 @@
   /** UX#12 — "ขอรายงานสถานะ": แจ้งเจ้าของโปรเจกต์ในพอร์ตที่ยังไม่รายงานใน 7 วัน คืนจำนวนคนที่ได้รับแจ้ง
    *  (แค่ส่งแจ้งเตือน ไม่แตะการคำนวณสรุปของพอร์ต) */
   function pfRequestStatus(pfId) {
+    if (!maySelf()) return 0;
     var me = user(db.currentUserId), cutoff = addDays(today(), -7), sent = {};
     portfolioProjects(pfId).forEach(function (p) {
       if (!p || !p.owner || p.owner === db.currentUserId) return;
@@ -7212,7 +7247,7 @@
   /** ตั้งสถานะของพอร์ตโฟลิโอ กติกาเดียวกับสถานะโปรเจกต์ */
   function setPortfolioStatus(id, state, text) {
     var f = portfolio(id);
-    if (!f) return;
+    if (!f || !gate(can('structure'), 'structure')) return;      // M2 รอบสอง — NEEDS pf-pick-status (structure)
     snapshot('อัปเดตสถานะพอร์ตโฟลิโอ');
     var keep = text === null || text === undefined;
     f.status = {
@@ -7291,6 +7326,9 @@
     });
     if (any) {
       if (!can('structure') || !canInProject(id, 'edit')) { denied('structure'); return null; }
+      /* M2 รอบสอง — ชื่อ สี ไอคอน คำอธิบาย วัน มุมมองเริ่มต้น การเลื่อนวันตาม วันทำงาน = แก้โครงสร้างโปรเจกต์
+       * (เจ้าของ/ผู้ดูแลโปรเจกต์/ผู้ดูแลระบบ เหมือนหน้าต่างตั้งค่าโปรเจกต์) สมาชิก "แก้ไขได้" ล้างสถานะได้อย่างเดียว */
+      if (Object.keys(plain).some(function (k) { return k !== 'status'; }) && !canStructureProject(id)) { denied('structure'); return null; }
       Object.keys(plain).forEach(function (k) { p[k] = plain[k]; });
       commit();
     }
@@ -7331,6 +7369,7 @@
     /* สถานะที่ไม่รู้จักเคยถูกเก็บลงไปเงียบ ๆ แล้วหน้าจอตกไปแสดงสถานะแรกของรายการ
      * อ่านแล้วเหมือนโปรเจกต์ตามแผน ทั้งที่ค่าข้างในเป็นขยะ ปฏิเสธไปตรง ๆ ดีกว่า */
     if (!PROJECT_STATES.some(function (x) { return x.id === state; })) return;
+    if (!mayEditProject(id)) return;                     // M2 รอบสอง — NEEDS pick-status/update-status (structure)
     snapshot('อัปเดตสถานะโปรเจกต์');
     var keep = text === null || text === undefined;
     p.status = {
@@ -7562,7 +7601,7 @@
 
   function addSection(projectId, name) {
     var p = project(projectId);
-    if (!p) return null;
+    if (!p || !mayEditProject(projectId)) return null;    // M2 รอบสอง — NEEDS add-section (structure)
     snapshot('เพิ่มเซกชัน');           // 2c — เดิมเพิ่มแล้วย้อนกลับไม่ได้
     var s = { id: uid('s'), name: name || 'คอลัมน์ใหม่' };
     p.sections.push(s);
@@ -7572,7 +7611,7 @@
 
   function renameSection(projectId, sectionId, name) {
     var s = section(projectId, sectionId);
-    if (s && s.name !== name) { snapshot('เปลี่ยนชื่อเซกชัน'); s.name = name; commit(); }
+    if (s && s.name !== name && mayEditProject(projectId)) { snapshot('เปลี่ยนชื่อเซกชัน'); s.name = name; commit(); }
   }
 
   function deleteSection(projectId, sectionId) {
@@ -7605,6 +7644,7 @@
 
   function moveSection(projectId, sectionId, delta) {
     var p = project(projectId);
+    if (!p || !mayEditProject(projectId)) return;        // M2 รอบสอง — NEEDS move-section (structure)
     var i = -1;
     p.sections.forEach(function (s, idx) { if (s.id === sectionId) i = idx; });
     var j = i + delta;
@@ -7621,7 +7661,7 @@
   function addSections(projectId, names) {
     var p = project(projectId);
     names = (names || []).map(function (x) { return String(x).trim(); }).filter(Boolean).slice(0, 100);
-    if (!p || !names.length) return [];
+    if (!p || !names.length || !mayEditProject(projectId)) return [];
     snapshot('เพิ่มหลายเซกชัน');
     var out = names.map(function (n) { var s = { id: uid('s'), name: n.slice(0, 120) }; p.sections.push(s); return s; });
     commit();
@@ -7629,7 +7669,7 @@
   }
   function reorderSection(projectId, sectionId, toIndex) {
     var p = project(projectId);
-    if (!p) return false;
+    if (!p || !mayEditProject(projectId)) return false;
     var i = -1;
     p.sections.forEach(function (s, idx) { if (s.id === sectionId) i = idx; });
     toIndex = Math.max(0, Math.min(p.sections.length - 1, toIndex));
@@ -7706,6 +7746,7 @@
     if (!t) return false;
     if (attId && !isImageAtt((t.attachments || []).filter(function (a) { return a.id === attId; })[0])) return false;
     if ((t.coverId || null) === (attId || null)) return false;
+    if (!mayWriteTask(taskId)) return false;             // M2 รอบสอง — NEEDS set-cover (write:task)
     snapshot(attId ? 'ตั้งรูปปก' : 'เอารูปปกออก');
     t.coverId = attId || null;
     log(taskId, attId ? 'ตั้งรูปปกของการ์ด' : 'เอารูปปกของการ์ดออก');
@@ -7750,7 +7791,9 @@
 
   function setColWidth(projectId, key, px) {
     var p = project(projectId);
-    if (!p) return;
+    /* M2 รอบสอง — ความกว้างคอลัมน์เก็บที่โปรเจกต์ (ทุกคนเห็นเหมือนกัน) = คนที่แก้โปรเจกต์ได้
+     * ไม่เด้งข้อความ (มาจากการลากขอบคอลัมน์ ผู้ชมลากแล้วคอลัมน์แค่กลับที่เดิม) */
+    if (!p || !(trusted() || canEditProject(projectId))) return;
     p.colWidths = p.colWidths || {};
     p.colWidths[key] = Math.round(px);
     commit();
@@ -7758,7 +7801,7 @@
 
   function resetColWidths(projectId) {
     var p = project(projectId);
-    if (!p) return;
+    if (!p || !mayEditProject(projectId)) return;        // M2 รอบสอง — NEEDS reset-cols (structure)
     p.colWidths = {};
     commit();
   }
@@ -7865,7 +7908,7 @@
   function setFieldFormat(projectId, fieldId, format) {
     var p = project(projectId);
     var f = p && p.fields.filter(function (x) { return x.id === fieldId; })[0];
-    if (!f || f.type !== 'number') return false;
+    if (!f || f.type !== 'number' || !mayStructure(projectId)) return false;   // M2 รอบสอง — field-format (PSTRUCT)
     snapshot('ตั้งรูปแบบตัวเลข');
     f.format = normalizeFormat(format);
     propagateField(f);
@@ -7917,7 +7960,7 @@
   function saveView(projectId, name, view, icon, kind) {
     var p = project(projectId);
     var nm = String(name || '').trim().slice(0, 60);
-    if (!p || !nm) return null;
+    if (!p || !nm || !mayEditProject(projectId)) return null;   // M2 รอบสอง — NEEDS save-view (structure)
     var k = SV_KINDS.indexOf(kind) >= 0 ? kind : 'list';
     /* ชื่อซ้ำ (ชนิดเดียวกัน) ให้ทับของเดิม ไม่งั้นกดบันทึกสองครั้งจะได้มุมมองชื่อเดียวกันสองอัน
      * แล้วผู้ใช้จะแยกไม่ออกว่าอันไหนใหม่ */
@@ -7938,7 +7981,7 @@
 
   function deleteSavedView(projectId, viewId) {
     var p = project(projectId);
-    if (!p || !savedView(projectId, viewId)) return false;
+    if (!p || !savedView(projectId, viewId) || !mayEditProject(projectId)) return false;
     snapshot('ลบแท็บมุมมอง');
     p.savedViews = p.savedViews.filter(function (v) { return v.id !== viewId; });
     if (p.defaultTab === viewId) p.defaultTab = null;
@@ -8713,6 +8756,35 @@
     return false;
   }
 
+  /* ตรวจความปลอดภัย M2 รอบสอง (ธ.ค. 2026) — ทุกฟังก์ชันที่แก้ข้อมูลมีด่านในชั้นข้อมูลตรงกับ NEEDS ใน main.js
+   * เดิมหลายฟังก์ชันพึ่งด่านที่ปุ่มอย่างเดียว ผู้ชม/บุคคลภายนอก/คนที่แสดงความเห็นได้เปิดคอนโซลแล้วเรียก
+   * Store.updateTask / setFieldValue / removeAttachment / renameTag / setSetting … ได้ และการแก้นั้นซิงก์ขึ้นไฟล์กลางจริง
+   *   write:task → mayWriteTask(id)    comment → mayCommentTask(id)    self → maySelf()
+   *   structure (ในโปรเจกต์) → mayEditProject(pid)    แก้โครงสร้างโปรเจกต์ (PSTRUCT) → mayStructure(pid)
+   * ระบบอัตโนมัติ (autoCtx) และทางภายในที่ตรวจสิทธิ์ของตัวเองมาแล้ว (internalDepth เช่นส่งฟอร์ม แนบไฟล์ในความเห็น)
+   * ผ่านได้ — สองตัวนี้เป็นตัวแปรภายใน ไม่ใช่พารามิเตอร์ที่คอนโซลส่งเองได้
+   * ยังไม่ใช่การบังคับสิทธิ์จริง (ไฟล์กลางแก้ตรงได้ ดู guardRemote) แต่ปิดทางที่ง่ายที่สุด */
+  function trusted() { return !!autoCtx || internalDepth > 0; }
+  function gate(ok, why) {
+    if (ok || trusted()) return true;
+    denied(why || 'write');
+    return false;
+  }
+  function mayWriteTask(id) { return gate(!!task(id) && can('write', id), 'write'); }
+  function mayCommentTask(id) { return gate(!!task(id) && can('comment', id), 'comment'); }
+  function canEditProject(pid) { return !!project(pid) && can('structure') && canInProject(pid, 'edit'); }
+  function mayEditProject(pid) { return gate(canEditProject(pid), 'structure'); }
+  function mayStructure(pid) { return gate(canStructureProject(pid), 'structure'); }
+  function maySelf() { return gate(isActive(), 'self'); }
+  /** งานที่แก้ได้จากรายการ (แก้หลายงาน) — ไม่ผ่านเลยสักงานแจ้งครั้งเดียว */
+  function writableIds(ids) {
+    var all = [].concat(ids || []);
+    if (trusted()) return all;
+    var ok = all.filter(function (id) { return !!task(id) && can('write', id); });
+    if (all.length && ok.length < all.length) denied('write');
+    return ok;
+  }
+
   /* ตรวจความปลอดภัย L1 — ผู้ดูแลที่ถูกปิดบัญชีต้องไม่ผ่านด่านผู้ดูแล (เดิมดูแค่บทบาท เรียกจากคอนโซลได้) */
   function isAdmin(userId) { return role(userId) === 'admin' && isActive(userId); }
 
@@ -8808,10 +8880,25 @@
     return !!m && !m.removed && m.active !== false && m.role !== 'viewer' && m.role !== 'guest';
   }
 
+  /** QA สิทธิ์ — ตั้ง m เป็นหัวหน้าของ userId แล้วจะวนกลับมาไหม (A→B แล้ว B→A หรือยาวกว่านั้น)
+   *  สายหัวหน้าวนทำให้การโอนงานตอนปิดบัญชี (เลือกหัวหน้าให้อัตโนมัติ) และผังองค์กรวนไม่จบ */
+  function managerCycle(userId, managerId) {
+    var seen = {}, cur = managerId, n = 0;
+    while (cur && n++ < 500) {
+      if (cur === userId) return true;
+      if (seen[cur]) return false;
+      seen[cur] = true;
+      var x = user(cur);
+      cur = x ? x.managerId : null;
+    }
+    return false;
+  }
+
   function setManager(userId, managerId) {
     var u = user(userId), m = managerId ? user(managerId) : null;
     if (!u || !isAdmin() || (managerId && !m) || managerId === userId) return false;
     if (m && !canBeManager(m)) return false;
+    if (m && managerCycle(userId, m.id)) return false;
     snapshot('ตั้งหัวหน้า');
     u.managerId = m ? m.id : null;
     audit('user.manager', u.name, m ? m.name : '—');
@@ -9128,6 +9215,9 @@
   }
 
   function setSetting(key, value) {
+    /* M2 รอบสอง — ค่าตั้งขององค์กร (โดเมนบริษัท ใครสร้างโปรเจกต์ได้ ภาษา ปีงบ …) = ผู้ดูแลระบบเท่านั้น
+     * เดิมไม่มีด่าน สมาชิกเรียก Store.setSetting('orgDomains', …) แล้วคนนอกเข้าระบบเป็นสมาชิกได้ */
+    if (!adminOnly()) return false;
     db.settings = db.settings || {};
     db.settings[key] = value;
     commit();
@@ -9486,6 +9576,8 @@
       ? ((project(projectId) || {}).fields || []).filter(function (x) { return x.id === fieldId; })[0]
       : libField(fieldId);
     if (!f) return false;
+    /* M2 รอบสอง — ฟิลด์ของโปรเจกต์ = แก้โครงสร้างโปรเจกต์ได้ (เหมือน addField/deleteField) · ฟิลด์ในคลัง = structure (NEEDS field-edit) */
+    if (!(projectId ? mayStructure(projectId) : gate(can('structure'), 'structure'))) return false;
     snapshot('แก้ไขฟิลด์ “{f}”', { f: f.name });
     if (typeof patch.name === 'string' && patch.name.trim()) f.name = patch.name.trim().slice(0, 80);
     if (typeof patch.desc === 'string') f.desc = patch.desc.trim().slice(0, 300);
@@ -9517,6 +9609,7 @@
   /** สร้างฟิลด์ใหม่ในคลัง (รหัสงานเป็นของแต่ละโปรเจกต์ จึงอยู่ในคลังไม่ได้) */
   function createLibField(def) {
     if (!def || !def.name || def.type === 'id') return null;
+    if (!gate(can('structure'), 'structure')) return null;       // M2 รอบสอง — NEEDS lib-new (structure)
     snapshot('สร้างฟิลด์ในคลัง');
     var f = normalizeFieldDef({
       id: uid('f'), name: String(def.name).trim().slice(0, 80), type: def.type || 'text',
@@ -9535,6 +9628,7 @@
     var p = project(projectId), lf = libField(libId);
     if (!p || !lf) return false;
     if (p.fields.some(function (f) { return f.id === libId; })) return false;
+    if (!mayStructure(projectId)) return false;          // M2 รอบสอง — เพิ่มฟิลด์ในโปรเจกต์ (เหมือน addField)
     snapshot('เพิ่มฟิลด์จากคลัง');
     var c = clone(lf);
     c.lib = true;
@@ -9548,6 +9642,7 @@
     var p = project(projectId);
     var f = p && p.fields.filter(function (x) { return x.id === fieldId; })[0];
     if (!f || f.lib || f.type === 'id' || libField(fieldId)) return false;
+    if (!mayStructure(projectId)) return false;          // M2 รอบสอง — NEEDS field-promote
     snapshot('บันทึกฟิลด์ลงคลัง');
     var c = clone(f);
     delete c.lib;
@@ -9562,7 +9657,7 @@
   /** เอาออกจากคลัง — โปรเจกต์ที่ใช้อยู่ยังมีฟิลด์และค่าเดิม แต่แก้แยกกันได้แล้ว */
   function deleteLibField(libId) {
     var lf = libField(libId);
-    if (!lf) return false;
+    if (!lf || !gate(can('structure'), 'structure')) return false;   // M2 รอบสอง — NEEDS lib-delete
     snapshot('ลบฟิลด์ออกจากคลัง');
     db.fieldLib = db.fieldLib.filter(function (f) { return f.id !== libId; });
     db.projects.forEach(function (p) {
@@ -9803,19 +9898,39 @@
   }
 
   /** เปลี่ยนชื่อแท็กทั้งองค์กร (รวมกฎอัตโนมัติที่เติมแท็กนี้) — ชื่อใหม่ที่มีอยู่แล้ว = รวมแท็ก */
+  /* M2 รอบสอง — แก้/ลบแท็กทั้งองค์กร = structure (NEEDS tag-rename/tag-delete) และไม่ใช่ผู้ดูแลระบบ
+   * แตะได้เฉพาะงานที่ตัวเองแก้ได้ กับกฎอัตโนมัติของโปรเจกต์ที่ตัวเองแก้โครงสร้างได้
+   * (เดิมสมาชิกเปลี่ยน/ลบแท็กในงานของโปรเจกต์ปิดที่มองไม่เห็นได้ด้วย) */
+  function tagScope() {
+    var all = trusted() || can('manage');
+    return {
+      task: function (t) { return all || can('write', t.id); },
+      acts: function (fn) {
+        db.projects.forEach(function (p) {
+          if (!all && !canStructureProject(p.id)) return;
+          (p.automations || []).forEach(function (a) {
+            (a.paths || []).forEach(function (pt) { (pt.acts || []).forEach(fn); });
+            (a.els || []).forEach(fn);
+          });
+        });
+      }
+    };
+  }
   function renameTag(oldName, newName) {
     var nw = String(newName || '').trim().slice(0, 40);
     if (!oldName || !nw || nw === oldName) return 0;
+    if (!gate(can('structure'), 'structure')) return 0;
+    var sc = tagScope();
     snapshot('เปลี่ยนชื่อแท็ก');
     var n = 0;
     db.tasks.forEach(function (t) {
       var k = (t.tags || []).indexOf(oldName);
-      if (k < 0) return;
+      if (k < 0 || !sc.task(t)) return;
       t.tags.splice(k, 1);
       if (t.tags.indexOf(nw) < 0) t.tags.push(nw);
       n++;
     });
-    autoActsEach(function (a) { if ((a.type === 'tag' || a.type === 'untag') && a.tag === oldName) a.tag = nw; });
+    sc.acts(function (a) { if ((a.type === 'tag' || a.type === 'untag') && a.tag === oldName) a.tag = nw; });
     audit('tag.rename', oldName, '→ {t} ({n})', { t: nw, n: n });
     commit();
     return n;
@@ -9823,13 +9938,15 @@
 
   function deleteTag(name) {
     if (!name) return 0;
+    if (!gate(can('structure'), 'structure')) return 0;
+    var sc = tagScope();
     snapshot('ลบแท็ก');
     var n = 0;
     db.tasks.forEach(function (t) {
       var k = (t.tags || []).indexOf(name);
-      if (k >= 0) { t.tags.splice(k, 1); n++; }
+      if (k >= 0 && sc.task(t)) { t.tags.splice(k, 1); n++; }
     });
-    autoActsEach(function (a) { if ((a.type === 'tag' || a.type === 'untag') && a.tag === name) a.tag = ''; });
+    sc.acts(function (a) { if ((a.type === 'tag' || a.type === 'untag') && a.tag === name) a.tag = ''; });
     audit('tag.delete', name, '{n} งาน', { n: n });
     commit();
     return n;
@@ -10243,6 +10360,7 @@
     if (!p || !user(userId)) return false;
     var r = String(text || '').trim().slice(0, 60);
     if ((p.roles[userId] || '') === r) return false;
+    if (!mayEditProject(projectId)) return false;        // M2 รอบสอง — NEEDS project-roles/do-roles (structure)
     snapshot('ตั้งบทบาทในโปรเจกต์');
     if (r) p.roles[userId] = r; else delete p.roles[userId];
     commit();
@@ -10353,6 +10471,7 @@
     var t = task(taskId);
     if (!t) return null;
     if (!canCreateProject()) { denied('create-project'); return null; }     // adm-share E
+    if (!mayWriteTask(taskId)) return null;              // M2 รอบสอง — แปลงงานที่แก้ไม่ได้ (หรือมองไม่เห็น) ไม่ได้
     var homes = projectsOfTask(rootOf(t).id).map(function (x) { return x.project; });
     var secret = !homes.length || homes.some(function (h) { return h.visibility === 'private'; });
     return batch('แปลงงานเป็นโปรเจกต์', null, function () {
@@ -10475,6 +10594,7 @@
     var list = rootsOnly(ids).filter(function (id) {
       return db.memberships.some(function (m) { return m.taskId === id && m.projectId === projectId; });
     });
+    list = writableIds(list);                            // M2 รอบสอง — NEEDS bulk-section (ทุกงานต้องแก้ได้)
     if (!list.length) return 0;
     return batch('ย้าย {n} งาน', { n: list.length }, function () {
       list.forEach(function (id) { applyGroupValue(id, projectId, 'section', sectionId, null); });
@@ -10485,6 +10605,8 @@
   function bulkSetField(ids, fieldId, value) {
     var f = fieldDef(fieldId);
     if (!f || f.type === 'id' || !ids.length) return 0;
+    ids = writableIds(ids);
+    if (!ids.length) return 0;
     return batch('ตั้ง {f} ให้ {n} งาน', { f: f.name, n: ids.length }, function () {
       ids.forEach(function (id) { setFieldValue(id, fieldId, clone(value)); });
       return ids.length;
@@ -10494,6 +10616,8 @@
   function bulkAddFollowers(ids, userIds) {
     var people = (userIds || []).filter(function (u) { return !!user(u); });
     if (!people.length || !ids.length) return 0;
+    ids = writableIds(ids);                              // M2 รอบสอง — NEEDS bulk-followers (write) เดิมไม่มีด่านเลย
+    if (!ids.length) return 0;
     return batch('เพิ่มผู้ติดตามให้ {n} งาน', { n: ids.length }, function () {
       ids.forEach(function (id) {
         var t = task(id);
@@ -10511,6 +10635,8 @@
   function bulkAddTag(ids, tag) {
     var tg = String(tag || '').trim().slice(0, 40);
     if (!tg || !ids.length) return 0;
+    ids = writableIds(ids);                              // M2 รอบสอง — NEEDS bulk-tag (write)
+    if (!ids.length) return 0;
     return batch('เพิ่มแท็กให้ {n} งาน', { n: ids.length }, function () {
       ids.forEach(function (id) {
         var t = task(id);
@@ -10523,6 +10649,8 @@
   /** ทุกงานที่เลือกรองานนี้ — คืนจำนวนที่ผูกได้ (ข้ามที่จะวนลูป) */
   function bulkDependOn(ids, blockerId) {
     if (!task(blockerId)) return 0;
+    ids = writableIds(ids);
+    if (!ids.length) return 0;
     var n = 0;
     batch('ตั้งให้ {n} งานรองานอื่น', { n: ids.length }, function () {
       ids.forEach(function (id) { if (addDependency(id, blockerId, 'FS')) n++; });
@@ -10532,6 +10660,8 @@
 
   /** รวมงานที่เลือกเข้ากับงานหลักหนึ่งชิ้น */
   function bulkMerge(ids, masterId) {
+    ids = writableIds(ids);
+    if (!ids.length) return 0;
     var n = 0;
     batch('รวมงานซ้ำ', null, function () {
       ids.forEach(function (id) { if (id !== masterId && mergeDuplicate(id, masterId)) n++; });
@@ -11318,15 +11448,7 @@
     return a;
   }
 
-  /** ไล่ทุกการกระทำของทุกอัตโนมัติในทุกโปรเจกต์ (เปลี่ยนชื่อ/ลบแท็ก) */
-  function autoActsEach(fn) {
-    db.projects.forEach(function (p) {
-      (p.automations || []).forEach(function (a) {
-        (a.paths || []).forEach(function (pt) { (pt.acts || []).forEach(fn); });
-        (a.els || []).forEach(fn);
-      });
-    });
-  }
+  /* ไล่ทุกการกระทำของทุกอัตโนมัติ (เปลี่ยนชื่อ/ลบแท็ก) ย้ายไปอยู่ใน tagScope() — กรองตามโปรเจกต์ที่แก้โครงสร้างได้ */
 
   /** สำเนาอัตโนมัติที่ชี้ไปหาคอลัมน์/ฟิลด์ชุดใหม่ (คัดลอกโปรเจกต์) */
   function remapAuto(a, idMap) {
@@ -11712,7 +11834,7 @@
 
   function setTaskType(taskId, typeId) {
     var t = task(taskId);
-    if (!t) return false;
+    if (!t || !mayWriteTask(taskId)) return false;      // M2 รอบสอง — NEEDS edit-type (write:task)
     var ok = false;
     batch('เปลี่ยนชนิดงาน', null, function () { ok = setTypeRaw(t, typeId); });
     return ok;
@@ -11735,7 +11857,7 @@
 
   function setTaskStatus(taskId, sid) {
     var t = task(taskId);
-    if (!t || !statusDef(sid)) return false;
+    if (!t || !statusDef(sid) || !mayWriteTask(taskId)) return false;   // M2 รอบสอง — NEEDS set-cstatus (write:task)
     var ok = false;
     batch('เปลี่ยนสถานะ', null, function () { ok = setStatusRaw(t, sid); });
     return ok;
@@ -12078,7 +12200,9 @@
         var fv = answerFieldValue(fd, fs[1]);
         if (fv !== null) setFieldRaw(t.id, fd.id, fv);
       });
-      files.forEach(function (a) { addAttachment(t.id, String(a.name).slice(0, 200), a.url, a); });
+      /* คนส่งฟอร์มมักแก้โปรเจกต์ไม่ได้ (ตั้งใจ) — ไฟล์ของงานที่เพิ่งสร้างจากฟอร์มจึงแนบผ่านทางภายใน */
+      internalDepth++;
+      try { files.forEach(function (a) { addAttachment(t.id, String(a.name).slice(0, 200), a.url, a); }); } finally { internalDepth--; }
       log(t.id, 'ส่งผ่านฟอร์ม “{f}”', { f: f.name });
       if (t.assigneeId) notifyOnly(t.id, [t.assigneeId], assignKey(t.type === 'approval'), 'assigned', { t: t.name });
       f.n = (f.n || 0) + 1;
@@ -12202,6 +12326,9 @@
     var tt = captureTaskTemplate(taskId);
     if (!t || !tt) return null;
     var p = scope && scope !== '*' ? project(scope) : null;
+    /* M2 รอบสอง — NEEDS save-template (structure) · เทมเพลตของโปรเจกต์ต้องแก้โปรเจกต์นั้นได้
+     * และต้องเห็นงานต้นแบบ (เดิมถอดงานในโปรเจกต์ปิดเป็นเทมเพลตทั้งองค์กรได้ ชื่อ/รายละเอียดหลุดออกมา) */
+    if (!gate(can('structure') && canSeeTask(taskId) && (!p || canEditProject(p.id)), 'structure')) return null;
     var list = p ? (p.taskTemplates = p.taskTemplates || []) : (db.taskTemplates = db.taskTemplates || []);
     snapshot('บันทึกเทมเพลตงาน');
     var x = { id: uid('tt'), name: String(name || t.name).trim().slice(0, 120) || t.name, by: db.currentUserId,
@@ -12214,6 +12341,7 @@
   function updateTaskTemplate(id, input) {
     var x = findTaskTemplate(id);
     if (!x || !input) return null;
+    if (!gate(can('structure') && (x.scope === '*' || canEditProject(x.scope)), 'structure')) return null;   // M2 รอบสอง — tte-save
     snapshot('แก้เทมเพลตงาน');
     x.tpl.name = String(input.name || x.tpl.name).trim().slice(0, 120) || x.tpl.name;
     x.tpl.t = normTT(input.t || x.tpl.t);
@@ -12224,6 +12352,7 @@
   function deleteTaskTemplate(id) {
     var x = findTaskTemplate(id);
     if (!x) return false;
+    if (!gate(can('structure') && (x.scope === '*' || canEditProject(x.scope)), 'structure')) return false;  // M2 รอบสอง — delete-template
     snapshot('ลบเทมเพลตงาน');
     x.list.splice(x.list.indexOf(x.tpl), 1);
     commit();
@@ -12815,6 +12944,7 @@
     var hl = (o.hl || []).filter(function (k, i, a) { return a.indexOf(k) === i && STATUS_HL.some(function (x) { return x.k === k; }); });
     var blocks = all.filter(function (b) { return b.text; });
     var summary = (blocks.filter(function (b) { return b.k === 'summary'; })[0] || blocks[0] || {}).text || '';
+    if (!mayEditProject(pid)) return null;               // M2 รอบสอง — NEEDS save-status (structure)
     snapshot('อัปเดตสถานะโปรเจกต์');
     var entry = { id: uid('ps'), state: o.state, title: String(o.title || '').trim().slice(0, 120), text: summary,
       blocks: blocks, hl: statusHighlights(pid, hl, period), period: period,
@@ -12839,6 +12969,7 @@
   function saveStatusTemplate(name, layout) {
     var nm = String(name || '').trim().slice(0, 80);
     if (!nm || !layout) return null;
+    if (!gate(can('structure'), 'structure')) return null;      // M2 รอบสอง — NEEDS sb-tpl-save (structure)
     snapshot('บันทึกเทมเพลตรายงานสถานะ');
     var x = { id: uid('sx'), name: nm, by: db.currentUserId,
       blocks: (layout.blocks || []).slice(0, 10).map(function (b) { return { k: b.k, title: String(b.title || '').slice(0, 80) }; }),
@@ -12860,7 +12991,7 @@
 
   function setStatusRemind(pid, on) {
     var p = project(pid);
-    if (!p) return false;
+    if (!p || !mayEditProject(pid)) return false;        // M2 รอบสอง — NEEDS sb-remind (structure)
     snapshot(on ? 'เปิดเตือนรายงานสถานะ' : 'ปิดเตือนรายงานสถานะ');
     p.statusRemind = !!on;
     commit();
@@ -13151,7 +13282,7 @@
   }
   function setMsShow(pid, v) {
     var p = project(pid);
-    if (!p) return;
+    if (!p || !mayEditProject(pid)) return;              // M2 รอบสอง — NEEDS ms-show (structure)
     p.msShow = v === 'all' ? 'all' : 'open';
     commit();
   }
@@ -13507,8 +13638,10 @@
   function toggleMessageFollow(pid, msgId) {
     var m = findMessage(pid, msgId);
     if (!m) return null;
-    snapshot('ติดตามประกาศ');
     var i = m.followers.indexOf(db.currentUserId);
+    /* M2 รอบสอง — เข้าร่วม = แสดงความเห็นได้ (NEEDS msg-join) · ออกเองได้เสมอถ้าบัญชียังใช้งานได้ */
+    if (!gate(i >= 0 ? isActive() : canInProject(pid, 'comment'), 'comment')) return null;
+    snapshot('ติดตามประกาศ');
     if (i >= 0) m.followers.splice(i, 1); else m.followers.push(db.currentUserId);
     commit();
     return i < 0;
@@ -13567,7 +13700,7 @@
 
   /** ต่อลำดับก่อนหลังให้งานที่เลือกเป็นสายเดียว เรียงตามวันเริ่ม (ไม่มีวันใช้ลำดับที่เลือก) ย้อนกลับได้ครั้งเดียว */
   function bulkChain(ids) {
-    var list = (ids || []).map(function (id, i) { return { t: task(id), i: i }; }).filter(function (x) { return x.t; });
+    var list = writableIds(ids).map(function (id, i) { return { t: task(id), i: i }; }).filter(function (x) { return x.t; });
     if (list.length < 2) return 0;
     list.sort(function (a, b) {
       var da = a.t.startOn || a.t.dueOn || '9999', dbb = b.t.startOn || b.t.dueOn || '9999';
@@ -13623,7 +13756,7 @@
   }
   function applyDates(taskId, patch, shift) {
     var t = task(taskId);
-    if (!t) return 0;
+    if (!t || !mayWriteTask(taskId)) return 0;          // M2 รอบสอง — เดิมงานถูกปฏิเสธแต่งานที่รออยู่ยังถูกดันตาม
     var opts = depShiftOf(taskId), delta = shiftDelta(t, patch), n = 0;
     batch('เปลี่ยนวัน', null, function () {
       updateTask(taskId, patch);
@@ -14003,6 +14136,7 @@
     if (!t) return false;
     var v = minutes === null || minutes === '' || isNaN(minutes) ? null : Math.max(0, Math.round(minutes));
     if (v === (t.estimate == null ? null : t.estimate)) return false;
+    if (!mayWriteTask(taskId)) return false;             // M2 รอบสอง — NEEDS tt-est/est-open (write:task)
     snapshot('ตั้งเวลาประมาณ');
     t.estimate = v;
     log(taskId, v == null ? 'ล้างเวลาประมาณ' : 'ตั้งเวลาประมาณเป็น {v}', { v: fmtMinutes(v) });
@@ -14013,7 +14147,9 @@
     var t = task(taskId);
     var mins = Math.round(+(e && e.minutes) || 0);
     if (!t || mins <= 0) return null;
-    var who0 = (e.userId && user(e.userId)) ? e.userId : db.currentUserId;
+    /* M2 รอบสอง — บันทึกเวลา = แสดงความเห็นได้ (NEEDS tt-save) · ลงเวลาแทนคนอื่นได้เฉพาะผู้ดูแลระบบ */
+    if (!mayCommentTask(taskId)) return null;
+    var who0 = (e.userId && user(e.userId) && (e.userId === db.currentUserId || trusted() || isAdmin())) ? e.userId : db.currentUserId;
     var day0 = /^\d{4}-\d\d-\d\d$/.test(e.date || '') ? e.date : today();
     if (tsLocked(who0, day0)) return null;           // 4b — สัปดาห์ที่ส่ง/อนุมัติไทม์ชีตแล้วถูกล็อก
     snapshot('บันทึกเวลา');
@@ -14042,7 +14178,7 @@
     return x && task(x.taskId) ? x : null;
   }
   function startTimer(taskId) {
-    if (!task(taskId)) return false;
+    if (!task(taskId) || !mayCommentTask(taskId)) return false;   // M2 รอบสอง — NEEDS timer-start (comment)
     var cur = runningTimer();
     if (cur && cur.taskId === taskId) return false;
     batch('เริ่มจับเวลา', null, function () {
@@ -14376,7 +14512,7 @@
   }
   function removeProofPin(taskId, attId, n) {
     var a = attOf(taskId, attId);
-    if (!a || !a.pins) return false;
+    if (!a || !a.pins || !mayWriteTask(taskId)) return false;   // M2 รอบสอง — NEEDS proof-unpin (write:task)
     snapshot('เอาหมุดบนรูปออก');
     a.pins = a.pins.filter(function (p) { return p.n !== n; });
     commit();
@@ -17950,7 +18086,7 @@
         var m = db.users.filter(function (y) { return String(y.email || '').trim().toLowerCase() === x.em; })[0];
         if (!m || m.id === x.u.id) { out.managerMissing.push(x.em); return; }
         /* ผู้ชม/บุคคลภายนอก/บัญชีที่ปิด เป็นหัวหน้าไม่ได้ (เหมือน setManager) — บอกในสรุป */
-        if (!canBeManager(m)) { out.managerSkipped.push(x.em); return; }
+        if (!canBeManager(m) || managerCycle(x.u.id, m.id)) { out.managerSkipped.push(x.em); return; }
         x.u.managerId = m.id;
         audit('user.manager', x.u.name, m.name);
         out.managers++;
