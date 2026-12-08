@@ -1304,6 +1304,8 @@
     state.lastRouteKey = rkNow;
     /* UX ธ.ค. ข้อ 1 — ตัวกรองชั่วคราวจากการ์ดตัวเลขไม่ติดไปกับการค้นหาครั้งหน้า */
     if (state.route.type !== 'search' && state.adv.temp) state.adv = S.searchAdvNext(state.adv, null, state.route.type);
+    /* UX ธ.ค. ข้อ 17 — ออกจากหน้าจัดการองค์กรแล้ว คนที่ติ๊กเลือกไว้ไม่ค้าง (กลับมาแล้วเผลอทำกับคนที่ลืมว่าเลือกไว้) */
+    if (state.route.type !== 'admin' && state.adminUi && state.adminUi.sel && Object.keys(state.adminUi.sel).length) state.adminUi.sel = {};
     /* บัญชีถูกปิดใช้งาน — กั้นไว้ก่อนวาดแอป และบอกเหตุผลให้ชัด
      * ไม่ปล่อยให้เห็นหน้าจอที่กดอะไรก็ไม่ขึ้นโดยไม่รู้ว่าทำไม */
     if (!S.isActive()) {
@@ -2805,11 +2807,15 @@
         (on ? '<span class="asg-on">' + I('check', 14) + '</span>' : '') + '</button>';
     };
     var people = S.orgPeople().filter(function (x) { return ids.indexOf(x.id) < 0 && S.canBeManager(x); });   // กติกาเดียวกับ Store.setManager
+    /* UX ธ.ค. ข้อ 17 — เลือกทุกคนไว้ = ไม่เหลือใครเป็นหัวหน้าได้ (หัวหน้าต้องไม่อยู่ในกลุ่มที่เลือก) บอกเหตุผลแทนรายการว่าง */
+    var nobody = !people.length ? '<div class="pop-empty asg-empty">' + R.esc(ids.length > 1
+      ? L('ไม่มีใครให้เลือก — หัวหน้าต้องเป็นคนที่ไม่ได้อยู่ใน {n} คนที่เลือก และเป็นสมาชิกหรือผู้ดูแลที่ยังใช้งานอยู่ ลองเลือกน้อยลง', { n: ids.length })
+      : L('ไม่มีใครให้เลือก — หัวหน้าต้องเป็นสมาชิกหรือผู้ดูแลที่ยังใช้งานอยู่')) + '</div>' : '';
     var h = '<div class="asg-head"><b>' + R.esc(one ? L('หัวหน้าของ {n}', { n: one.name }) : L('หัวหน้าของ {n} คนที่เลือก', { n: ids.length })) + '</b>' +
       '<button class="asg-x" data-act="asg-close" title="' + R.esc(L('ปิด')) + '">' + I('close', 13) + '</button></div>' +
       '<div class="asg-search"><input class="pop-filter asg-q" type="search" autocomplete="off" placeholder="' + R.esc(L('ค้นหาชื่อหรืออีเมล')) +
       '" aria-label="' + R.esc(L('ค้นหาชื่อหรืออีเมล')) + '"></div>' +
-      '<div class="asg-list">' + (cur ? row(null) : '') + people.map(row).join('') + '</div>' +
+      '<div class="asg-list">' + (cur ? row(null) : '') + people.map(row).join('') + nobody + '</div>' +
       '<div class="asg-note">' + R.esc(L('ใช้เลือกผู้รับโอนงานให้อัตโนมัติตอนปิดบัญชี')) + '</div>';
     var pop = openPop(anchor, h);
     if (pop) pop.classList.add('asg-pop');
@@ -7452,9 +7458,13 @@
     if (askTo) {
     h += '<div class="field" style="margin-top:14px"><label for="hoTo">' + L('โอนให้ใคร') + '</label>' +
       '<select id="hoTo">';
+    /* UX ธ.ค. ข้อ 17 — หัวหน้าของคนที่ออกขึ้นก่อนและเลือกไว้ให้ · บอกทีมกับอีเมลในรายชื่อ (ชื่อซ้ำกันแยกออก) */
+    staff.sort(function (a, b) { return (b.id === u.managerId) - (a.id === u.managerId); });
     staff.forEach(function (x) {
+      var tms = (S.teamsOfUser(x.id) || []).map(function (t) { return t.name; }).slice(0, 2).join(', ');
+      var extra = [x.title, tms, x.email].filter(Boolean).join(' · ');
       h += '<option value="' + R.esc(x.id) + '"' + (x.id === u.managerId ? ' selected' : '') + '>' + R.esc(x.name) + (x.id === u.managerId ? ' (' + L('หัวหน้า') + ')' : '') +
-        (x.title ? ' — ' + R.esc(x.title) : '') + '</option>';
+        (extra ? ' — ' + R.esc(extra) : '') + '</option>';
     });
     if (showGuests && guests.length) {
       h += '<optgroup label="' + R.esc(L('บุคคลภายนอก — จะเห็นงานและความเห็นทั้งหมดที่โอนไป')) + '">';
@@ -14733,6 +14743,7 @@
         S.batch(mpIds.length > 1 ? 'ตั้งหัวหน้าหลายคน' : 'ตั้งหัวหน้า', null, function () {
           mpIds.forEach(function (x) { if (x !== mpTo && S.setManager(x, mpTo)) mpN++; });
         });
+        if (mpIds.length > 1) state.adminUi.sel = {};          // UX ธ.ค. ข้อ 17 — ทำกับที่เลือกเสร็จแล้ว ล้างการเลือก
         renderAll();
         if (mpN) toast(mpIds.length > 1 ? L('ตั้งหัวหน้าให้ {n} คนแล้ว', { n: mpN }) : L('ตั้งหัวหน้าแล้ว'), L('ย้อนกลับ'), 'undo');
         break;
@@ -14740,6 +14751,7 @@
       /* --- จัดการองค์กร: แท็บ เมนู ⋯ ของแถว เลือกหลายคน ส่งออก --- */
       case 'admin-tab':
         closePops();
+        if ((el.dataset.v || 'members') !== (state.route.view || 'members')) state.adminUi.sel = {};   // UX ธ.ค. ข้อ 17 — ออกจากแท็บสมาชิกแล้วไม่ค้างการเลือก
         state.route = { type: 'admin', view: el.dataset.v || 'members' };
         renderAll();
         if (el.dataset.v === 'security' && el.closest('#view')) {
@@ -14812,6 +14824,7 @@
           S.batch('เปลี่ยนบทบาทหลายคน', null, function () {
             ids.forEach(function (x) { var u = S.user(x); if (u && u.role !== brRole && S.setRole(x, brRole)) brN++; });
           });
+          state.adminUi.sel = {};                             // UX ธ.ค. ข้อ 17 — ล้างการเลือกหลังทำเสร็จ
           renderAll();
           toast(L('เปลี่ยนบทบาท {n} คนเป็น {r}', { n: brN, r: R.roleLabel(brRole) }) + (brSelf ? ' · ' + L('ข้ามบัญชีของคุณเอง') : '') +
             (after ? ' · ' + after : ''), brN ? L('ย้อนกลับ') : null, brN ? 'undo' : null);
@@ -14859,6 +14872,7 @@
         S.batch('เพิ่มเข้าทีม', null, function () {
           admSelected().forEach(function (x) { if (!S.isTeamMember(id, x) && S.addTeamMember(id, x, 'member')) btN++; });
         });
+        state.adminUi.sel = {};                               // UX ธ.ค. ข้อ 17 — ล้างการเลือกหลังทำเสร็จ
         renderAll();
         toast(L('เพิ่ม {n} คนเข้าทีม {t} แล้ว', { n: btN, t: btT.name }), btN ? L('ย้อนกลับ') : null, btN ? 'undo' : null);
         break;
@@ -14903,6 +14917,13 @@
         closePops();
         var srU = S.user(id), srRole = el.dataset.role, srId = id;
         var srOpen = S.openTasksOf(id).length;
+        /* UX ธ.ค. ข้อ 17 — ผู้ดูแลคนสุดท้ายลดสิทธิ์ไม่ได้: บอกเหตุผลทันที ไม่ต้องให้กดยืนยันก่อนแล้วค่อยโดนปฏิเสธ */
+        if (srU && srU.role === 'admin' && srRole !== 'admin' && S.isLastActiveAdmin && S.isLastActiveAdmin(srId)) {
+          openModal('<h2>' + R.esc(srId === S.db.currentUserId ? L('ลดสิทธิ์ตัวเองไม่ได้') : L('เปลี่ยนบทบาทไม่ได้')) + '</h2>' +
+            '<p class="ask-body">' + R.esc(L('{name} เป็นผู้ดูแลระบบคนสุดท้ายที่ยังใช้งานอยู่ องค์กรต้องมีผู้ดูแลระบบอย่างน้อยหนึ่งคน ตั้งคนอื่นเป็นผู้ดูแลระบบก่อน แล้วค่อยเปลี่ยนบทบาทของ {name}', { name: srU.name })) + '</p>' +
+            '<div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + L('เข้าใจแล้ว') + '</button></div>');
+          break;
+        }
         /* QA-3 — ผู้ดูแลลดสิทธิ์ตัวเอง เดิมเกิดทันทีและกลับมาเองไม่ได้ ถามก่อน */
         if (srU && srId === S.db.currentUserId && srU.role === 'admin' && srRole !== 'admin') {
           askConfirm(L('ลดสิทธิ์ผู้ดูแลของตัวเอง?'),

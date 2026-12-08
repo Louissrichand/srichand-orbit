@@ -12946,7 +12946,9 @@
       return out;
     }
     ['users', 'projects', 'tasks'].forEach(function (k) {
-      if (!Array.isArray(parsed[k])) out.errors.push(L('ไม่มีรายการ {k} ในข้อมูลนี้', { k: k }));
+      /* UX ธ.ค. ข้อ 18 — บอกเป็นคำ ไม่ใช่ชื่อคีย์ในไฟล์ (users/projects/tasks) */
+      var kTh = { users: 'สมาชิก', projects: 'โปรเจกต์', tasks: 'งาน' }[k];
+      if (!Array.isArray(parsed[k])) out.errors.push(L('ไม่มีรายการ{k}ในข้อมูลนี้ (ไฟล์นี้อาจไม่ใช่ไฟล์สำรองของ Orbit)', { k: L(kTh) }));
     });
     if (out.errors.length) return out;
     var users = parsed.users.filter(function (u) { return u && typeof u === 'object' && u.id; });
@@ -17923,7 +17925,8 @@
     var seen = {}, wantMgr = [];
     batch('เพิ่มสมาชิกหลายคน', null, function () {
       (rows || []).forEach(function (r) {
-        var em = String(r.email || '').trim(), key = em.toLowerCase();
+        /* UX ธ.ค. ข้อ 17 — เก็บอีเมลเป็นตัวพิมพ์เล็ก (ล็อกอินด้วยบัญชีบริษัทเทียบแบบไม่สนตัวพิมพ์อยู่แล้ว ไม่ให้ได้ "Somchai@" กับ "somchai@" ปนกัน) */
+        var em = String(r.email || '').trim().toLowerCase(), key = em;
         if (!em) return;
         var prob = emailProblem(em);
         if (prob) { (prob.key.indexOf('มีอยู่แล้ว') >= 0 ? out.dup : out.bad).push(em); return; }
@@ -17940,7 +17943,8 @@
           var tm = (db.teams || []).filter(function (x) { return String(x.name || '').trim().toLowerCase() === tn; })[0];
           if (!tm) {
             tm = createTeam({ name: String(r.team).trim() });
-            if (tm) out.teamsCreated.push(tm.name);
+            /* UX ธ.ค. ข้อ 17 — ทีมที่สร้างจากไฟล์นำเข้าไม่ต้องมีผู้ดูแลที่กดนำเข้าเป็นสมาชิก (ผู้ดูแลระบบจัดการทีมได้ทุกทีมอยู่แล้ว) */
+            if (tm) { tm.members = (tm.members || []).filter(function (m) { return m.u !== db.currentUserId; }); out.teamsCreated.push(tm.name); }
           }
           if (tm) addTeamMember(tm.id, u.id, 'member');
         }
@@ -18060,7 +18064,7 @@
         var rr = roleFromText(c[3]);
         if (rr) role = rr; else out.badRole.push({ line: i + 1, text: c[3] });
       }
-      out.rows.push({ email: c[0], name: c[1] || '', team: c[2] || '', role: role, managerEmail: c[4] || '' });
+      out.rows.push({ email: c[0].toLowerCase(), name: c[1] || '', team: c[2] || '', role: role, managerEmail: (c[4] || '').toLowerCase() });
       var tk = (c[2] || '').toLowerCase();
       if (tk && !have[tk] && !seenNew[tk]) { seenNew[tk] = true; out.newTeams.push(c[2]); }
     });

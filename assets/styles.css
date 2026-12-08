@@ -7161,3 +7161,26 @@ body.dw-open #timerPill { bottom: calc(var(--dwfoot, 64px) + 12px); }
   .row .meta > .cst-pill, .row .meta > .chip.blocked, .row .meta > .approval-pill { order: -1; }
 }
 
+/* ข้อ 17 — เพิ่มสมาชิกหลายคน: ปุ่มเลือกไฟล์ภาษาไทย ป้าย "ข้าม" อีเมลหัวหน้าที่ใช้ไม่ได้ ตารางไม่ต้องเลื่อนแนวนอน */
+.bi-file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bi-file label.btn { cursor: pointer; }
+.bi-file:focus-within label.btn { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bi-file-nm { font-size: 12.5px; color: var(--fg-soft); overflow-wrap: anywhere; }
+.fld-lbl { display: block; font-size: 12.5px; font-weight: 600; color: var(--fg-soft); margin-bottom: 6px; }
+.bi-prev { overflow-x: visible; }
+.bi-prev table { table-layout: fixed; }
+.bi-prev th, .bi-prev td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+.bi-prev th:nth-child(1) { width: 30%; } .bi-prev th:nth-child(2) { width: 16%; } .bi-prev th:nth-child(3) { width: 13%; }
+.bi-prev th:nth-child(4) { width: 15%; } .bi-prev th:nth-child(5) { width: 26%; }
+.bi-prev tr.is-skip td { text-decoration: none; }
+.bi-prev tr.is-skip .bi-em { text-decoration: line-through; }
+.bi-skip { display: inline-block; margin-top: 2px; padding: 0 6px; border-radius: 4px; background: var(--bg-sunk); color: var(--fg-soft); font-size: 11px; font-weight: 600; text-decoration: none; }
+.bi-warn { display: block; color: var(--danger); font-size: 11.5px; margin-top: 2px; }
+.asg-empty { white-space: normal; line-height: 1.45; }
+
+/* ข้อ 19 — แท็บจัดการองค์กรบนจอแคบ: แท็บกว้างตามข้อความ เลื่อนแนวนอนได้ ไม่ทับกัน · บันทึกการทำงานชื่อยาวขึ้นบรรทัดใหม่ */
+.tb-tabs > .tb-tab { flex: none; }
+.tb-tabs[role="tablist"] { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.tb-tabs[role="tablist"]::-webkit-scrollbar { display: none; }
+ul.audit li > div { min-width: 0; overflow-wrap: anywhere; }
+

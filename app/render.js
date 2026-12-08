@@ -6715,7 +6715,15 @@
   }
   /** ชื่อสิ่งที่ถูกกระทำ — ค่าตั้งค่าขององค์กรเก็บเป็นคำไทยตายตัว แปลตามภาษาคนอ่าน (ชื่อคน/โปรเจกต์ไม่แปล) */
   function auditTarget(r) {
-    if (String(r.action).indexOf('perm.') === 0) return permWho(r.target);     // ย้อน/รับทราบการแจ้งเตือน — ชื่อที่จดไว้อาจมีรหัสคน
+    if (String(r.action).indexOf('perm.') === 0) {     // ย้อน/รับทราบการแจ้งเตือน — ชื่อที่จดไว้อาจมีรหัสคน
+      /* UX ธ.ค. ข้อ 18 — การแจ้งเตือน "บันทึกการทำงานถูกลบ" จดจำนวนไว้แทนชื่อ เดิมขึ้นห้วน ๆ ว่า "ของ 59" */
+      var pk = r.detailParams && r.detailParams.k;
+      if (/^\d+$/.test(String(r.target || ''))) {
+        return pk === 'audit.delete' ? L('บันทึกการทำงาน {n} รายการที่ถูกลบ', { n: r.target })
+          : L('{k} ({n} รายการ)', { k: L(PERM_KIND[pk] || 'การเปลี่ยนสิทธิ์'), n: r.target });
+      }
+      return permWho(r.target);
+    }
     if (String(r.action).indexOf('settings.') !== 0) return r.target;
     if (r.action === 'settings.orgPrivacy' && r.target === 'ปิด') return L('ส่วนตัว — เห็นเฉพาะสมาชิก');
     return L(r.target);
