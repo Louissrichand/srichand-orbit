@@ -7092,20 +7092,23 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
  * ขยายพื้นที่กดเป็นอย่างน้อย 24×24 px ด้วย ::after ที่มองไม่เห็น — ขนาดที่ตาเห็นและเลย์เอาต์ไม่เปลี่ยน · จอสัมผัส 44 px */
 :is(.at-x, .sb-sec-tog, .sb-label button, .sb-labelbtn, .search-adv, .tb-tab-caret, .sec-caret, .sub-caret, .dw-caret, .dw-psec,
   .sub-open, .sub-date, .rx-add, .rx-chip, .dw-actsort, .as-link, .cf-x, .dp-x, .th-menu, .tb-star, .asg-x, .asg-clear, .addcol,
-  .dw-acttab, .x[data-act]) { position: relative; }
+  .dw-acttab, .x[data-act], .cmt-more, .nm-btn, .card-edit, .card-av, [data-act="ms-show"], .ms-nm, .calx-dbtn,
+  .asg-cell, .chip.tag[data-act], .btn-sm[data-act="move-section"]) { position: relative; }
 :is(.at-x, .sb-sec-tog, .sb-label button, .sb-labelbtn, .search-adv, .tb-tab-caret, .sec-caret, .sub-caret, .dw-caret, .dw-psec,
   .sub-open, .sub-date, .rx-add, .rx-chip, .dw-actsort, .as-link, .cf-x, .dp-x, .th-menu, .tb-star, .asg-x, .asg-clear, .addcol,
-  .dw-acttab, .x[data-act])::after {
+  .dw-acttab, .x[data-act], .cmt-more, .nm-btn, .card-edit, .card-av, [data-act="ms-show"], .ms-nm, .calx-dbtn,
+  .asg-cell, .chip.tag[data-act], .btn-sm[data-act="move-section"])::after {
   content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 24px); height: max(100%, 24px); transform: translate(-50%, -50%);
 }
 @media (pointer: coarse) {
   :is(.at-x, .sb-sec-tog, .sb-label button, .sb-labelbtn, .search-adv, .tb-tab-caret, .sec-caret, .sub-caret, .dw-caret, .dw-psec,
     .sub-open, .sub-date, .rx-add, .rx-chip, .dw-actsort, .as-link, .cf-x, .dp-x, .th-menu, .tb-star, .asg-x, .asg-clear, .addcol,
-    .dw-acttab, .x[data-act])::after { width: max(100%, 44px); height: max(100%, 44px); }
+    .dw-acttab, .x[data-act], .cmt-more, .nm-btn, .card-edit, .card-av, [data-act="ms-show"], .ms-nm, .calx-dbtn,
+  .asg-cell, .chip.tag[data-act], .btn-sm[data-act="move-section"])::after { width: max(100%, 44px); height: max(100%, 44px); }
 }
 /* ช่องเลือกแถวในตารางสมาชิก (checkbox ของเบราว์เซอร์ใส่ ::after ไม่ได้) — ใหญ่ขึ้นเล็กน้อยและเว้นระยะรอบให้ครบ 24 px */
-.admin input[type="checkbox"], .pf-chk { width: 18px; height: 18px; margin: 3px; }
-@media (pointer: coarse) { .admin input[type="checkbox"], .pf-chk { width: 22px; height: 22px; margin: 11px; } }
+.admin input[type="checkbox"], .pf-chk, input[data-act="goal-closed"] { width: 18px; height: 18px; min-width: 18px; flex: none; margin: 3px; }
+@media (pointer: coarse) { .admin input[type="checkbox"], .pf-chk, input[data-act="goal-closed"] { width: 22px; height: 22px; min-width: 22px; margin: 11px; } }
 
 /* WCAG 2.4.7/2.4.13 — ตัวเลือกในเมนูผู้รับผิดชอบ/แชร์: เดิมโฟกัสเห็นแค่พื้นเทาจาง ๆ (outline: none) → มีเส้นขอบโฟกัสชัด */
 .pop .asg-opt:focus-visible, .sh-opt:focus-visible, .pop button:focus-visible {
