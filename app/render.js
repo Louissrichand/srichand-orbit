@@ -5392,19 +5392,19 @@
       var v = S.fieldValue(t.id, f.id);
       var s = '';
       if (f.type === 'id') {
-        return '<span class="fld-code">' + (v == null ? '—' : esc(S.fieldText(f, v))) + '</span>' +
+        return '<span class="fld-code">' + (v == null ? '–' : esc(S.fieldText(f, v))) + '</span>' +
           (v == null ? '' : '<button class="as-link" data-act="copy-code" data-v="' + esc(S.fieldText(f, v)) +
             '">' + L('คัดลอก') + '</button>');
       }
       if (f.type === 'formula') {       // 3c — คำนวณเอง แก้ไม่ได้
-        return '<span class="fld-code fld-formula" title="' + esc(S.formulaText(f)) + '">ƒ ' + (v == null ? '—' : esc(f.out === 'date' ? fmtDate(v) : S.formatNumber(f, v))) + '</span>';
+        return '<span class="fld-code fld-formula" title="' + esc(S.formulaText(f)) + '">ƒ ' + (v == null ? '–' : esc(f.out === 'date' ? fmtDate(v) : S.formatNumber(f, v))) + '</span>';
       }
       if (f.type === 'ref') {
         return '<div class="fld-ref">' + refChips(v) + (S.can('write', t.id) ? '<button class="btn btn-sm btn-ghost" data-act="ref-pick" data-id="' + esc(t.id) + '" data-field="' + esc(f.id) + '">+ ' + L('อ้างอิง') + '</button>' : '') + '</div>';
       }
       if (f.type === 'select') {
         s += '<select class="inp" data-act="edit-field" data-field="' + esc(f.id) +
-          '"><option value="">—</option>';
+          '"><option value="">–</option>';
         /* ตัวเลือกเก็บเป็น { name, color } มาตั้งแต่ v4 แล้ว
          * เดิมเอาทั้งก้อนไปต่อสตริงจึงขึ้นเป็น [object Object] และเลือกอะไรไม่ได้เลย */
         f.options.forEach(function (o) {
@@ -5423,11 +5423,11 @@
           s += '<span class="opt-pill" style="background:' + esc(o.color) + '22;color:' +
             esc(o.color) + '">' + esc(o.name) + '</span>';
         });
-        if (!chosen.length) s += '<span class="fld-multi-empty">—</span>';
+        if (!chosen.length) s += '<span class="fld-multi-empty">–</span>';
         s += '</button>';
       } else if (f.type === 'person') {
         s += '<select class="inp" data-act="edit-field" data-field="' + esc(f.id) +
-          '"><option value="">—</option>';
+          '"><option value="">–</option>';
         S.orgPeople().forEach(function (usr) {
           s += '<option value="' + esc(usr.id) + '"' + (v === usr.id ? ' selected' : '') +
             '>' + esc(usr.name) + '</option>';
@@ -5438,12 +5438,12 @@
         var dec = f.format && f.format.decimals != null ? f.format.decimals : null;
         s += '<div class="fld-inline"><input class="inp" type="number" step="' +
           (dec == null ? 'any' : (dec ? (1 / Math.pow(10, dec)).toFixed(dec) : '1')) +
-          '" placeholder="—" data-act="edit-field" data-field="' + esc(f.id) + '" value="' + esc(v == null ? '' : v) +
+          '" placeholder="–" data-act="edit-field" data-field="' + esc(f.id) + '" value="' + esc(v == null ? '' : v) +
           '" style="flex:1">' + (v !== null && v !== undefined && v !== '' && f.format
             ? '<span class="num-fmt">' + esc(S.formatNumber(f, v)) + '</span>' : '') + '</div>';
       } else {
         var typ = f.type === 'date' ? 'date' : 'text';
-        s += '<input class="inp" type="' + typ + '" placeholder="—" data-act="edit-field" data-field="' +
+        s += '<input class="inp" type="' + typ + '" placeholder="–" data-act="edit-field" data-field="' +
           esc(f.id) + '" value="' + esc(v == null ? '' : v) + '">';
       }
       return s;
