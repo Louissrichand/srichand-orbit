@@ -6800,52 +6800,52 @@ body.has-apptabs .drawer { top: var(--apptabs-h); }
 body.has-apptabs .tab-warn { top: calc(var(--apptabs-h) + 8px + env(safe-area-inset-top, 0px)); }
 body.has-apptabs .upd-bar { top: calc(64px + var(--apptabs-h)); }
 
-.at-list { display: flex; align-items: flex-end; min-width: 0; flex: 0 1 auto; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
-.at-list::-webkit-scrollbar { display: none; }
-.at-item {
+.apptabs .at-list { display: flex; align-items: flex-end; min-width: 0; flex: 0 1 auto; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.apptabs .at-list::-webkit-scrollbar { display: none; }
+.apptabs .at-item {
   position: relative; display: flex; align-items: center; flex: 0 0 auto; width: clamp(150px, 16vw, 240px); min-width: 150px; max-width: 240px;
   height: 26px; border-radius: 6px 6px 0 0; color: var(--sidebar-fg); font-size: 12px; line-height: 1;
 }
 /* เส้นคั่นบาง ๆ ระหว่างแท็บที่ไม่ได้เปิด (หายเมื่ออยู่ติดแท็บที่เปิดหรือชี้อยู่) */
-.at-item + .at-item::before {
+.apptabs .at-item + .at-item::before {
   content: ''; position: absolute; left: -1px; top: 7px; bottom: 7px; width: 1px; background: var(--sidebar-line);
 }
-.at-item.on::before, .at-item.on + .at-item::before, .at-item:hover::before, .at-item:hover + .at-item::before { display: none; }
-.at-item:hover { background: var(--sidebar-hl); color: var(--sidebar-on); }
-.at-item.on { background: var(--bg); color: var(--fg); }
-.at-tab {
+.apptabs .at-item.on::before, .apptabs .at-item.on + .at-item::before, .apptabs .at-item:hover::before, .apptabs .at-item:hover + .at-item::before { display: none; }
+.apptabs .at-item:hover { background: var(--sidebar-hl); color: var(--sidebar-on); }
+.apptabs .at-item.on { background: var(--bg); color: var(--fg); }
+.apptabs .at-tab {
   display: flex; align-items: center; gap: 7px; flex: 1 1 auto; min-width: 0; height: 100%;
   padding: 0 4px 0 10px; cursor: default; outline: none; border-radius: 6px 6px 0 0;
 }
-.at-tab:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
-.at-tt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.at-item.on .at-tt { font-weight: 600; }
-.at-dot { width: 9px; height: 9px; border-radius: 3px; flex: none; }
-.at-ic { display: inline-flex; flex: none; color: var(--sidebar-dim); }
-.at-item.on .at-ic { color: var(--fg-soft); }
-.at-item.at-gone .at-tt { font-style: italic; opacity: .8; }
-.at-x {
+.apptabs .at-tab:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.apptabs .at-tt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apptabs .at-item.on .at-tt { font-weight: 600; }
+.apptabs .at-dot { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+.apptabs .at-ic { display: inline-flex; flex: none; color: var(--sidebar-dim); }
+.apptabs .at-item.on .at-ic { color: var(--fg-soft); }
+.apptabs .at-item.at-gone .at-tt { font-style: italic; opacity: .8; }
+.apptabs .at-x {
   flex: none; width: 18px; height: 18px; margin-right: 5px; border-radius: 4px; border: 0; padding: 0;
   display: inline-flex; align-items: center; justify-content: center; background: transparent; color: inherit;
   opacity: 0; cursor: pointer;
 }
-.at-item:hover .at-x, .at-item.on .at-x { opacity: .75; }
-.at-x:hover { opacity: 1 !important; background: var(--sidebar-pill); }
-.at-item.on .at-x:hover { background: var(--bg-inset); }
-.at-new {
+.apptabs .at-item:hover .at-x, .apptabs .at-item.on .at-x { opacity: .75; }
+.apptabs .at-x:hover { opacity: 1 !important; background: var(--sidebar-pill); }
+.apptabs .at-item.on .at-x:hover { background: var(--bg-inset); }
+.apptabs .at-new {
   flex: none; width: 26px; height: 24px; margin: 0 0 1px 2px; border: 0; border-radius: 6px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
   background: transparent; color: var(--sidebar-fg); cursor: pointer; align-self: center;
 }
-.at-new:hover { background: var(--sidebar-hl); color: var(--sidebar-on); }
-.at-new:focus-visible, .at-x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.apptabs .at-new:hover { background: var(--sidebar-hl); color: var(--sidebar-on); }
+.apptabs .at-new:focus-visible, .apptabs .at-x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* ลากสลับลำดับ */
 .apptabs.at-dragging { cursor: grabbing; }
-.at-item.at-drag { opacity: .85; box-shadow: 0 0 0 1px var(--accent) inset; }
+.apptabs .at-item.at-drag { opacity: .85; box-shadow: 0 0 0 1px var(--accent) inset; }
 /* เปิดแท็บเบื้องหลังด้วย Ctrl/ปุ่มกลาง — กะพริบให้รู้ว่าแท็บมาอยู่ตรงไหน */
-.at-item.at-flash { animation: at-flash .7s ease-out; }
+.apptabs .at-item.at-flash { animation: at-flash .7s ease-out; }
 @keyframes at-flash { from { background: var(--accent); color: #fff; } to { background: transparent; } }
-@media (prefers-reduced-motion: reduce) { .at-item.at-flash { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .apptabs .at-item.at-flash { animation: none; } }
 /* เมนูคลิกขวา (ใช้หน้าตา .pop เดิม) */
 .pop.at-menu { min-width: 180px; }
 .pop.at-menu .at-mi { display: flex; width: 100%; text-align: left; padding: 7px 10px; border-radius: 5px; font-size: 13px; }
@@ -7064,4 +7064,8 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
 /* ข้อ 2 — ตัวแก้กฎ: ช่องที่ต้องเลือกเองก่อนบันทึก */
 .modal [aria-invalid="true"] { border-color: var(--danger) !important; box-shadow: 0 0 0 2px var(--danger-bg); }
 .au-need { flex-basis: 100%; font-size: 12px; color: var(--danger); margin-top: 4px; }
+
+/* ข้อ 4 — กันชื่อคลาสชนกัน: แถบแท็บของแอปจำกัดอยู่ใน .apptabs แล้ว เมนู + ของแท็บโปรเจกต์กลับมาสูงตามเนื้อหา */
+.pop-addtab .at-item { height: auto; width: auto; min-width: 0; max-width: none; line-height: 1.35; color: var(--fg); }
+.pop-addtab .at-ic { color: var(--fg-soft); }
 
