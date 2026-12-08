@@ -186,7 +186,13 @@
     toastStart = Date.now();
     toastTimer = setTimeout(function () { $toast.classList.remove('show'); }, ms);
   }
-  function toast(msg, actionLabel, actionAttr) {
+  /* ข้อความแจ้งเป็น live region (index.html: role=status) — ข้อความผิดพลาด/ไม่มีสิทธิ์ สลับเป็น role=alert ให้อ่านทันที
+   * kind: 'err' บังคับเป็นข้อผิดพลาด · ไม่ส่ง = เดาจากถ้อยคำ */
+  var TOAST_ERR = /ไม่สำเร็จ|ไม่มีสิทธิ์|ทำไม่ได้|ทำสิ่งนี้ไม่ได้|ผิดพลาด|ล้มเหลว|failed|couldn.t|can.t|cannot|error|permission/i;
+  function toast(msg, actionLabel, actionAttr, kind) {
+    var err = kind === 'err' || (kind !== 'ok' && TOAST_ERR.test(String(msg || '')));
+    $toast.setAttribute('role', err ? 'alert' : 'status');
+    $toast.setAttribute('aria-live', err ? 'assertive' : 'polite');
     var kbd = actionAttr === 'undo' && !isTouch() ? ' <span class="toast-kbd">Ctrl+Z</span>' : '';
     $toast.innerHTML = '<span class="toast-msg">' + R.esc(msg) + '</span>' +
       (actionLabel ? ' <button data-act="' + actionAttr + '">' + R.esc(actionLabel) + '</button>' + kbd : '');
@@ -205,7 +211,24 @@
     toastLeft = Math.max(2000, toastLeft - (Date.now() - toastStart));
   });
   $toast.addEventListener('mouseleave', function () {
-    if ($toast.classList.contains('show')) armToast(toastLeft);
+    if ($toast.classList.contains('show') && !$toast.contains(document.activeElement)) armToast(toastLeft);
+  });
+  /* WCAG 2.2.1 — ปุ่มในข้อความแจ้ง (ย้อนกลับ) ต้องกดทันด้วยคีย์บอร์ด: โฟกัสอยู่ในกล่อง = หยุดนับเวลา ออกจากกล่องค่อยนับต่อ
+   * กดปุ่มแล้วกล่องหาย = โฟกัสกลับไปที่เดิมก่อนเข้ากล่อง */
+  var toastFrom = null;
+  $toast.addEventListener('focusin', function (e) {
+    if (!$toast.contains(e.relatedTarget)) toastFrom = global.A11y.describe(e.relatedTarget);
+    if (!$toast.classList.contains('show')) return;
+    clearTimeout(toastTimer);
+    toastLeft = Math.max(2000, toastLeft - (Date.now() - toastStart));
+  });
+  $toast.addEventListener('focusout', function (e) {
+    if ($toast.contains(e.relatedTarget)) return;
+    if ($toast.classList.contains('show') && !$toast.matches(':hover')) armToast(toastLeft);
+  });
+  $toast.addEventListener('click', function () {
+    var back = toastFrom;
+    setTimeout(function () { if (back && global.A11y.lost()) global.A11y.restore(back); }, 0);
   });
 
   /* ---------- theme ---------- */
@@ -1734,7 +1757,15 @@
       var h = e.target.closest && e.target.closest('.dw-resize');
       if (!h) return;
       var step = e.key === 'ArrowLeft' ? 24 : e.key === 'ArrowRight' ? -24 : 0;
-      if (e.key === 'Home') { e.preventDefault(); dwApply(0); dwSave(0); return; }
+      /* Home = กลับเป็นความกว้างเดิม · End = กว้างสุด — บอกค่าใหม่ให้โปรแกรมอ่านหน้าจอด้วย (aria-valuenow) */
+      if (e.key === 'Home' || e.key === 'End') {
+        e.preventDefault();
+        dwLeaveWide();
+        if (e.key === 'Home') { dwApply(0); dwSave(0); } else { dwApply(dwMaxW()); dwSave(dwClamp(dwMaxW())); }
+        h.setAttribute('aria-valuenow', String(Math.round($drawer.getBoundingClientRect().width)));
+        h.setAttribute('aria-valuemax', String(dwMaxW()));
+        return;
+      }
       if (!step) return;
       e.preventDefault();
       dwLeaveWide();
@@ -2104,7 +2135,37 @@
 
   /* ---------- modal ---------- */
 
+  /* WCAG 2.4.3 / 2.1.2 — หน้าต่าง (modal) จำปุ่มที่เปิด กักโฟกัสไว้ข้างใน (Tab วน + inert ด้านหลัง) Esc ปิด
+   * ปิดแล้วคืนโฟกัสให้ปุ่มเดิม (หรือปุ่มเทียบเท่าตาม data-act/data-id ถ้าหน้าถูกวาดใหม่) — ทุกหน้าต่างผ่านจุดนี้จุดเดียว */
+  var modalOpener = null;
+  var recentPopOpener = null;      // เมนูลอยที่เพิ่งปิดเพื่อเปิดหน้าต่างนี้ — หน้าต่างปิดแล้วโฟกัสกลับไปที่ปุ่มของเมนู
+  var BG_INERT = ['.app', '#drawer', '#optPanel', '#gate'];
+  function setBgInert(on) {
+    BG_INERT.forEach(function (sel) {
+      var el = document.querySelector(sel);
+      if (!el) return;
+      if (on) el.setAttribute('inert', ''); else el.removeAttribute('inert');
+    });
+  }
+  function labelModal() {
+    var hd = $modal.querySelector('h1, h2, h3');
+    if (hd) {
+      $modal.setAttribute('aria-labelledby', global.A11y.idOf(hd, 'modal-h'));
+      $modal.removeAttribute('aria-label');
+    } else {
+      $modal.removeAttribute('aria-labelledby');
+      if (!$modal.getAttribute('aria-label')) $modal.setAttribute('aria-label', L('หน้าต่าง'));
+    }
+  }
+
   function openModal(html, wide) {
+    var wasOpen = $mdBack.classList.contains('open');
+    if (!wasOpen) {
+      var ae = document.activeElement;
+      modalOpener = global.A11y.lost() || (ae && $modal.contains(ae))
+        ? (recentPopOpener && Date.now() - recentPopOpener.t < 1500 ? recentPopOpener.d : null)
+        : global.A11y.describe(ae);
+    }
     closeSidebar();
     /* เมนูลอยที่เปิดหน้าต่างนี้ (เมนูโปรเจกต์ เมนูอวาตาร์ เมนูงาน …) ต้องปิดไปด้วย
      * เดิมแต่ละคำสั่งต้องจำเรียก closePops เอง ที่ลืมไว้เมนูจึงลอยค้างอยู่หลังหน้าต่าง — ปิดที่จุดเดียวตรงนี้ */
@@ -2113,6 +2174,9 @@
     $modal.className = 'modal' + (wide ? ' wide' : '');
     $modal.innerHTML = html;
     $mdBack.classList.add('open');
+    labelModal();
+    global.A11y.patch($modal);
+    setBgInert(true);
     var first = $modal.querySelector('input, select, textarea');
     /* Sprint 1A — select() ใช้กับช่องวันที่/ตัวเลขไม่ได้ (โยน error) ครอบไว้
      * หน้าต่างที่ไม่มีช่องกรอก (askConfirm/askChoice) ย้ายโฟกัสมาที่หน้าต่าง
@@ -2123,6 +2187,13 @@
       try { $modal.focus({ preventScroll: true }); } catch (er) { $modal.focus(); }
     }
   }
+  /* Tab/Shift+Tab ในหน้าต่างวนอยู่ข้างใน — เมนูลอยที่เปิดจากในหน้าต่าง (อยู่นอก #modal) ปล่อยให้เมนูจัดการเอง */
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab' || !$mdBack.classList.contains('open') || e.defaultPrevented) return;
+    var ae = document.activeElement, pop = ae && ae.closest && ae.closest('.pop');
+    if (pop) return;
+    global.A11y.trap(e, $modal);
+  });
 
   /* Sprint 1A — Enter ในหน้าต่างถาม = ปุ่มหลัก (ตกลง / บันทึก / สร้าง) · Esc = ยกเลิก (ตัวจัดการคีย์หลัก)
    * เดิมมีแค่ช่อง askText ที่ Enter ใช้ได้ หน้าต่างเพิ่มฟิลด์ สร้างแท็ก ยืนยัน/เลือกทาง กด Enter แล้วไม่เกิดอะไร
@@ -2154,11 +2225,21 @@
   function closeModal() {
     $mdBack.classList.remove('open');
     $modal.innerHTML = '';
+    $modal.removeAttribute('aria-labelledby');
+    $modal.removeAttribute('aria-label');
+    setBgInert(false);
+    var op = modalOpener;
+    modalOpener = null;
     /* หน้าต่างถามที่เปิดทับหน้าต่างแก้ไข (ฟอร์ม อัตโนมัติ) — ยกเลิกแล้วต้องกลับไปที่หน้าต่างเดิม
      * ไม่ใช่หายไปทั้งคู่พร้อมสิ่งที่แก้ค้างไว้ (askChoice opts.back) */
     var back = askBack;
     askBack = null;
     if (back) back();
+    if ($mdBack.classList.contains('open')) { modalOpener = op; return; }      // หน้าต่างเดิมกลับมา — ยังจำปุ่มที่เปิดไว้
+    /* คืนโฟกัสหลังตัวจัดการปุ่มทำงานเสร็จ (บางปุ่มวาดหน้าใหม่ต่อจากปิดหน้าต่าง) — เฉพาะตอนโฟกัสหลุดไปที่ body */
+    if (op) setTimeout(function () {
+      if (!$mdBack.classList.contains('open') && global.A11y.lost()) global.A11y.restore(op);
+    }, 0);
   }
 
   /* ---------- ถามผู้ใช้ด้วยหน้าต่างของแอปเอง ----------
@@ -2321,10 +2402,27 @@
 
   /* ---------- popover ---------- */
 
+  /* WCAG 2.4.3 / 4.1.2 — เมนูลอยทุกอันผ่าน openPop/closePops: มีบทบาท (dialog) และชื่อตามปุ่มที่เปิด
+   * เปิดด้วยคีย์บอร์ด = โฟกัสเข้าไปในเมนู (ช่องค้นหา > ตัวที่เลือกอยู่ > ตัวเลือกแรก) ลูกศรขึ้นลงย้ายตัวเลือก
+   * ปิด (Esc / เลือกแล้ว) ตอนโฟกัสอยู่ในเมนู = โฟกัสกลับไปที่ปุ่มที่เปิด (หรือปุ่มเทียบเท่าถ้าหน้าวาดใหม่) */
+  var popOpener = null, popExpanded = null;
   function closePops() {
-    Array.prototype.forEach.call(document.querySelectorAll('.pop'), function (p) { p.remove(); });
+    var pops = document.querySelectorAll('.pop');
+    var ae = document.activeElement;
+    var had = Array.prototype.some.call(pops, function (p) { return p.contains(ae); });
+    Array.prototype.forEach.call(pops, function (p) { p.remove(); });
+    if (popExpanded) { popExpanded.setAttribute('aria-expanded', 'false'); popExpanded = null; }
+    var back = popOpener;
+    popOpener = null;
     popAnchor = null;
     dp = null;
+    if (!back || !(had || global.A11y.lost())) return;
+    recentPopOpener = { d: back, t: Date.now() };
+    setTimeout(function () {
+      /* หน้าต่างที่เปิดต่อจากเมนูจัดการโฟกัสเอง · เมนูใหม่ที่เปิดแทนก็เช่นกัน */
+      if ($mdBack.classList.contains('open') || document.querySelector('.pop') || !global.A11y.lost()) return;
+      global.A11y.restore(back);
+    }, 0);
   }
   /* เมนูลอยผูกไว้กับ body และวางด้วยพิกัดจริง
    * ถ้าแปะไว้ในตารางจะโดน overflow:hidden ของหัวคอลัมน์และกรอบเลื่อนตัดหายไป */
@@ -2338,15 +2436,41 @@
     var pop = document.createElement('div');
     pop.className = 'pop';
     pop.innerHTML = html;
+    pop.setAttribute('role', 'dialog');
+    var nm = global.A11y.nameOf(anchorEl);
+    if (nm) pop.setAttribute('aria-label', nm);
     document.body.appendChild(pop);
     popAnchor = anchorEl;
+    popOpener = global.A11y.describe(anchorEl);
+    /* ปุ่มที่เปิดเมนูบอกสถานะ "กางอยู่" (เฉพาะปุ่มที่ไม่ได้ใช้ aria-expanded ของตัวเองอยู่แล้ว) */
+    if (anchorEl && anchorEl.matches && anchorEl.matches('button, [role="button"]') &&
+        (!anchorEl.hasAttribute('aria-expanded') || anchorEl.hasAttribute('data-pop-exp'))) {
+      anchorEl.setAttribute('aria-expanded', 'true');
+      anchorEl.setAttribute('data-pop-exp', '');
+      popExpanded = anchorEl;
+    }
 
     var a = anchorEl.getBoundingClientRect();
     pop.style.top = (a.bottom + 5) + 'px';
     pop.style.left = a.left + 'px';
     keepInView(pop, a);
+    /* ผู้เรียกมักเติมเนื้อหา/ชื่อ/บทบาทต่อหลัง openPop คืนค่า — รอให้เสร็จก่อนค่อยเติม ARIA และย้ายโฟกัส */
+    var kb = global.A11y.viaKeyboard();
+    setTimeout(function () {
+      if (!pop.isConnected) return;
+      global.A11y.patch(pop);
+      if (kb && !pop.contains(document.activeElement)) global.A11y.focusInto(pop);
+    }, 0);
     return pop;
   }
+  /* ลูกศรขึ้นลง/Home/End ในเมนูลอย ย้ายตัวเลือก — ฟังช่วง bubble: เมนูที่มีลูกศรของตัวเอง (ผู้รับผิดชอบ แชร์ เมนูแท็บ
+   * ตัวเลือกวันที่) จัดการไปก่อนแล้ว (defaultPrevented) จึงไม่ย้ายซ้ำ */
+  document.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented) return;
+    var ae = document.activeElement, pop = ae && ae.closest && ae.closest('.pop');
+    if (!pop || pop.classList.contains('dp-pop') || pop.classList.contains('asg-pop')) return;
+    global.A11y.popKey(e, pop);
+  });
 
   function popIsOpenFor(el) {
     return popAnchor === el && !!document.querySelector('.pop');
@@ -6943,18 +7067,22 @@
     ['data',     'ข้อมูลและสำรอง']
   ];
 
+  /* สวิตช์มีชื่อจากหัวข้อตัวหนา และคำอธิบายจากบรรทัดใต้ (aria-labelledby/-describedby) — เดิมโปรแกรมอ่านหน้าจออ่านแค่ "สวิตช์ ปิด" */
+  var setToggleSeq = 0;
   function setToggle(act, label, on, desc, extra) {
-    return '<div class="opt-toggle"><div class="grow"><b>' + R.esc(label) + '</b>' +
-      (desc ? '<em>' + R.esc(desc) + '</em>' : '') + '</div>' +
+    var tid = 'stg-' + (++setToggleSeq);
+    return '<div class="opt-toggle"><div class="grow"><b id="' + tid + '">' + R.esc(label) + '</b>' +
+      (desc ? '<em id="' + tid + '-d">' + R.esc(desc) + '</em>' : '') + '</div>' +
       '<button class="switch' + (on ? ' on' : '') + '" data-act="' + act + '"' +
-      (extra || '') + ' role="switch" aria-checked="' + (on ? 'true' : 'false') + '"><i></i></button></div>';
+      (extra || '') + ' role="switch" aria-checked="' + (on ? 'true' : 'false') + '" aria-labelledby="' + tid + '"' +
+      (desc ? ' aria-describedby="' + tid + '-d"' : '') + '><i></i></button></div>';
   }
 
-  function segmented(act, options, current) {
-    var h = '<div class="segmented">';
+  function segmented(act, options, current, label) {
+    var h = '<div class="segmented" role="group"' + (label ? ' aria-label="' + R.esc(label) + '"' : '') + '>';
     options.forEach(function (o) {
       h += '<button data-act="' + act + '" data-v="' + R.esc(o[0]) + '" class="' +
-        (current === o[0] ? 'on' : '') + '">' + R.esc(o[1]) + '</button>';
+        (current === o[0] ? 'on' : '') + '" aria-pressed="' + (current === o[0]) + '">' + R.esc(o[1]) + '</button>';
     });
     return h + '</div>';
   }
@@ -8587,7 +8715,7 @@
       case 'pg-quote': {
         var mk = $view.querySelector('mark.pg-anc[data-c="' + el.dataset.c + '"]');
         if (!mk) { toast(L('ไม่พบข้อความนี้ในหน้าแล้ว')); return true; }
-        mk.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        mk.scrollIntoView({ block: 'center', behavior: global.A11y.scrollBehavior() });
         mk.classList.add('flash');
         setTimeout(function () { mk.classList.remove('flash'); }, 1600);
         return true;
@@ -15551,7 +15679,10 @@
 
   /* ---------- keyboard ---------- */
 
-  var tabHeld = false;
+  /* คีย์ลัด Tab+ปุ่ม แบบ Asana — Tab ย้ายโฟกัสตามปกติเสมอ (WCAG 2.1.1) ดู A11y.chord */
+  var chord = global.A11y.chord();
+  /* ปุ่มที่ใช้เป็นคอร์ดได้ (ตรงกับรายการใน shortcutsModal) — ปุ่มอื่นระหว่างกด Tab ค้าง ไม่ใช่คอร์ด */
+  var CHORD_KEYS = 'h o enter delete backspace d a t p s f j l k r y z i q n m c x'.split(' ');
 
   function focusSearch() {
     var si = document.getElementById('searchInput');
@@ -15609,9 +15740,13 @@
     }, 300);
   });
   document.addEventListener('keyup', function (e) {
-    if (e.key === 'Tab') tabHeld = false;
+    if (e.key === 'Tab') chord.up();
   });
-  global.addEventListener('blur', function () { tabHeld = false; });
+  global.addEventListener('blur', function () { chord.up(); });
+  /* ลูกศร/Home/End ในแถบแท็บ (role=tablist) ที่ไม่ได้จัดการเอง — เช่นแท็บจัดการองค์กร */
+  document.addEventListener('keydown', function (e) {
+    if (!e.defaultPrevented) global.A11y.tabKey(e);
+  });
 
 document.addEventListener('click', function (e) { global.__depClick = { x: e.clientX, y: e.clientY }; }, true);
   document.addEventListener('keydown', function (e) {
@@ -15721,7 +15856,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     /* Sprint 1A — "?" (Shift+/) เปิดหน้าคีย์ลัดเหมือนแอปทั่วไป เฉพาะตอนไม่ได้พิมพ์อยู่
      * ดูตำแหน่งปุ่มด้วย แป้นไทย Shift+/ ไม่ได้ตัว "?" */
     if ((e.key === '?' || (kc === '/' && e.shiftKey)) && !typing && !e.ctrlKey && !e.metaKey && !e.altKey &&
-        !tabHeld && !$mdBack.classList.contains('open')) {
+        !chord.held() && !$mdBack.classList.contains('open')) {
       e.preventDefault();
       openModal(shortcutsModal(), true);
       return;
@@ -15732,7 +15867,8 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
      *   Ctrl+↑ / Ctrl+↓           เลื่อนงานขึ้นลงในคอลัมน์
      *   Ctrl+Shift+↑ / ↓          ย้ายงานไปคอลัมน์ก่อนหน้า / ถัดไป */
     var inList = state.route.type === 'project' && state.route.view === 'list' && !typing &&
-      state.cursor && !$mdBack.classList.contains('open');
+      state.cursor && !$mdBack.classList.contains('open') && !chord.held() && !e.defaultPrevented &&
+      !document.querySelector('.pop');     // Enter ในตัวเลือกวันที่/เมนูลอย ไม่ใช่ "เพิ่มงานใต้แถว"
     if (inList && e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey &&
         ['BUTTON', 'A'].indexOf(e.target.tagName) < 0) {
       if (!S.can('write') || !S.canInProject(state.route.id, 'edit')) { denyToast(); return; }
@@ -15745,13 +15881,19 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       return;
     }
 
-    // Tab + key แบบ Asana
-    if (e.key === 'Tab' && !typing && S.pref('shortcuts')) {
-      tabHeld = true;
-      e.preventDefault();
+    /* Tab + ปุ่ม แบบ Asana — ห้ามกัน Tab เอง (เดิม preventDefault ทุกครั้ง Tab จึงไม่เคยย้ายโฟกัส · WCAG 2.1.1)
+     * จำแค่ว่ากด Tab ค้างจากที่ที่ไม่ได้พิมพ์ ถ้าปุ่มคอร์ดมาระหว่างนั้น: กันปุ่มนั้น คืนโฟกัสที่เดิม แล้วทำคำสั่ง */
+    if (e.key === 'Tab') {
+      chord.down(!typing && !!S.pref('shortcuts') && !$mdBack.classList.contains('open') &&
+        !e.ctrlKey && !e.altKey && !e.metaKey, document.activeElement);
       return;
     }
-    if (tabHeld && !typing) {
+    if (chord.held() && CHORD_KEYS.indexOf(kc) >= 0) {
+      e.preventDefault();                    // ปุ่มที่สองไม่พิมพ์ลงช่องที่ Tab เพิ่งพาโฟกัสไป
+      var cFrom = chord.origin(), cNow = document.activeElement;
+      if (cFrom && cFrom !== document.body && cFrom.isConnected) {
+        if (cFrom !== cNow) { try { cFrom.focus({ preventScroll: true }); } catch (er) { cFrom.focus(); } }
+      } else if (cNow && cNow !== document.body && cNow.blur) cNow.blur();
       var k = kc;
       var handled = true;
       var ft = focusTaskId();
@@ -15874,14 +16016,14 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
         applyTheme();
         toast(L('สลับธีมแล้ว'));
       } else { handled = false; }
-      if (handled) { e.preventDefault(); tabHeld = false; return; }
+      if (handled) { e.preventDefault(); chord.take(); return; }
     }
 
     if ((e.key === '/' || (kc === '/' && !e.shiftKey)) && !typing && !e.ctrlKey && !e.metaKey) {
       focusSearch(); e.preventDefault(); return;
     }
 
-    var noMod = !e.ctrlKey && !e.metaKey && !e.altKey && !tabHeld;
+    var noMod = !e.ctrlKey && !e.metaKey && !e.altKey && !chord.held();
     var modalOpen = $mdBack.classList.contains('open') || !!document.querySelector('.pop');
 
     /* 2c — กล่องแจ้งเตือน J/K เลื่อน F บุ๊กมาร์ก I เก็บ U อ่านแล้ว/ยังไม่อ่าน (แป้นไทยใช้ได้ผ่าน e.code) */
