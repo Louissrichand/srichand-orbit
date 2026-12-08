@@ -3088,6 +3088,13 @@
    * เป็นเมนูลอย ไม่ใช่หน้าต่างซ้อน เพราะเกินครึ่งของรายการเป็นทางผ่านไปหน้าอื่นอยู่แล้ว
    * ถ้าเปิดเป็นหน้าต่างจะต้องปิดสองชั้นทุกครั้งกว่าจะถึงของจริง
    */
+  /** UX ธ.ค. ข้อ 14 — โปรเจกต์ประชุม = มีวันประชุมครั้งถัดไป หรือมีหน้าบันทึกประชุม (สร้างจากเทมเพลตประชุม/แม่แบบบันทึกประชุม) */
+  function isMeetingProject(p) {
+    if (!p) return false;
+    if (p.nextMeeting) return true;
+    return (p.pages || []).some(function (g) { return g && (g.meeting || g.icon === '🗓️'); });
+  }
+
   function projectMenu(projectId) {
     var p = S.project(projectId);
     var d = ' data-id="' + R.esc(projectId) + '"';
@@ -3096,59 +3103,72 @@
       return '<button data-act="' + act + '"' + d + (extra || '') + '>' +
         I(icon, 14) + '<span class="grow">' + label + '</span></button>';
     }
+    /* UX ธ.ค. ข้อ 11 — เมนู ⋯ เดิมยาว ~35 รายการ จัดของที่ใช้นาน ๆ ครั้งเป็นเมนูย่อย (กดแล้วกางในเมนูเดิม ใช้แป้นพิมพ์ได้) */
+    function sub(k, icon, label, body) {
+      if (!body) return '';
+      return '<button class="pm-sub" data-act="pm-sub" data-k="' + k + '" aria-expanded="false" aria-controls="pmsub-' + k + '">' +
+        I(icon, 14) + '<span class="grow">' + label + '</span><span class="pm-caret" aria-hidden="true">' + I('chevronRight', 12) + '</span></button>' +
+        '<div class="pm-sub-list" id="pmsub-' + k + '" role="group" aria-label="' + R.esc(label) + '" hidden>' + body + '</div>';
+    }
     /* Sprint 1B — เมนูตามสิทธิ์ เดิมทุกคนเห็นครบ (ลบโปรเจกต์ นำเข้า CSV อัตโนมัติ คัดลอก…)
      * กดแล้วค่อยโดนปฏิเสธ คนที่แก้ไม่ได้เห็นแค่ของที่ใช้ได้จริง: ดูสิทธิ์ แจ้งเตือน ลิงก์ ส่งออก ฟอร์ม */
     var canStruct = S.can('structure') && S.canInProject(projectId, 'edit');
     var canCreate = S.canCreateTask(projectId);
     var canAdm = S.canStructureProject(projectId);   /* Pre-pilot B — เจ้าของ/ผู้ดูแลโปรเจกต์/ผู้ดูแลระบบ */
+    var canW = S.can('write') && S.canInProject(projectId, 'edit');
     if (canAdm) h += item('project-settings', 'settings', L('ตั้งค่าโปรเจกต์'));
     /* adm-share A — "ใครเข้าถึงโปรเจกต์นี้ได้" กับ "แชร์ให้ทีม…" รวมเป็นหน้าต่างแชร์เดียว (ปุ่ม "แชร์" บนหัวโปรเจกต์ก็เปิดอันเดียวกัน) */
     h += item('project-access', 'users', L('แชร์…'));
-    if (canStruct) {
-      h += item('project-look', 'pencil', L('ตั้งสีและไอคอน'));
-      h += item('add-to-portfolio', 'star', L('เพิ่มเข้าพอร์ตโฟลิโอ'));
-    }
-    h += '<div class="pop-sep"></div>';
     if (canStruct) h += item('update-status', 'flag', L('อัปเดตสถานะโปรเจกต์'));
     /* Sprint 2B — ติดตาม/เลิกติดตามจากเมนูด้วย (จอแคบซ่อนปุ่มบนหัวโปรเจกต์ไว้ ไม่ให้เบียดชื่อกับสถานะ) */
     h += item('follow-toggle', 'bell', S.projFollowing(projectId) ? L('เลิกติดตามโปรเจกต์') : L('ติดตามโปรเจกต์'),
       ' data-kind="project"');
     h += item('proj-notify-menu', 'bell', L('การแจ้งเตือนของโปรเจกต์นี้'));
     h += item('copy-project-link', 'link', L('คัดลอกลิงก์โปรเจกต์'));
-    if (canStruct) {
-      if (S.canCreateProject()) h += item('dup-project', 'copy', L('คัดลอกโปรเจกต์'));     // adm-share E
-      h += item('pt-save', 'star', L('บันทึกเป็นเทมเพลตโปรเจกต์…'));
-    }
-    if (S.can('write') && S.canInProject(projectId, 'edit')) {      // Sprint 3
-      h += item('slip-overdue', 'calendar', L('เลื่อนงานเลยกำหนดไปรอบถัดไป…'));
-      h += item('carry-open', 'calendar', L('ยกงานที่ยังไม่เสร็จไปประชุมครั้งหน้า…'));
-      h += item('set-next-meeting', 'calendar', L('ตั้งวันประชุมครั้งถัดไป…'));
-      if ((S.project(projectId).pages || []).length) h += item('new-meeting-page', 'text', L('บันทึกประชุมครั้งใหม่'));
-    }
     h += '<div class="pop-sep"></div>';
-    if (canAdm) {
-      h += item('manage-fields', 'filter', L('จัดการฟิลด์'));
-      h += item('required-fields', 'check', L('ฟิลด์ที่ต้องกรอกก่อนทำเสร็จ…'));   // Sprint 4
-      h += item('stale-days', 'bell', L('เตือนงานไม่มีความเคลื่อนไหว…'));
-      h += item('auto-open', 'bolt', L('ระบบอัตโนมัติ'));
+    /* ประชุม — เฉพาะโปรเจกต์ประชุม (UX ธ.ค. ข้อ 14) · เลื่อนงานเลยกำหนดใช้ได้ทุกโปรเจกต์ */
+    var meet = '';
+    if (canW && isMeetingProject(p)) {
+      meet += item('carry-open', 'calendar', L('ยกงานที่ยังไม่เสร็จไปประชุมครั้งหน้า…'));
+      meet += item('set-next-meeting', 'calendar', L('ตั้งวันประชุมครั้งถัดไป…'));
+      if ((p.pages || []).length) meet += item('new-meeting-page', 'text', L('บันทึกประชุมครั้งใหม่'));
     }
+    h += sub('meet', 'calendar', L('ประชุม'), meet);
+    if (canW) h += item('slip-overdue', 'calendar', L('เลื่อนงานเลยกำหนดไปรอบถัดไป…'));
     h += item('forms-open', 'note', L('ฟอร์ม'));          // ฟอร์มเปิดให้คนนอกส่งเรื่องเข้ามาได้โดยตั้งใจ
-    if (canAdm) h += item('types-open', 'diamond', L('ชนิดงานและสถานะ'));
-    if (canStruct) {
-      h += item('manage-templates', 'star', L('เทมเพลตงาน'));
-      h += item('reset-cols', 'arrowLeft', L('คืนความกว้างคอลัมน์เดิม'));
+    if (canAdm) h += item('auto-open', 'bolt', L('ระบบอัตโนมัติ'));
+    var setup = '';
+    if (canStruct) setup += item('project-look', 'pencil', L('ตั้งสีและไอคอน'));
+    if (canAdm) {
+      setup += item('manage-fields', 'filter', L('จัดการฟิลด์'));
+      setup += item('required-fields', 'check', L('ฟิลด์ที่ต้องกรอกก่อนทำเสร็จ…'));   // Sprint 4
+      setup += item('stale-days', 'bell', L('เตือนงานไม่มีความเคลื่อนไหว…'));
+      setup += item('types-open', 'diamond', L('ชนิดงานและสถานะ'));
     }
-    h += '<div class="pop-sep"></div>';
-    if (canAdm && canCreate) h += item('import-csv', 'archive', L('นำเข้างานจาก CSV / Excel'));
-    if (canAdm && canCreate) h += item('import-asana', 'archive', L('นำเข้าจาก Asana'));
-    h += item('export-csv', 'send', L('ส่งออกเป็น CSV'));
-    h += item('export-xlsx', 'send', L('ส่งออกเป็น Excel (.xlsx)'));          // Sprint 4c
-    h += item('time-csv', 'send', L('ส่งออกเวลาที่บันทึก (CSV)'));          // 3c
-    h += item('export-json', 'send', L('ส่งออกเป็น JSON'));
-    h += item('export-ics', 'calendar', L('ดาวน์โหลดปฏิทิน .ics'));
-    h += item('print-list', 'note', L('พิมพ์รายการงาน'));
+    if (canStruct) {
+      setup += item('manage-templates', 'star', L('เทมเพลตงาน'));
+      setup += item('reset-cols', 'arrowLeft', L('คืนความกว้างคอลัมน์เดิม'));
+    }
+    h += sub('setup', 'settings', L('ฟิลด์ ชนิดงาน และการแสดงผล'), setup);
+    var copy = '';
+    if (canStruct) {
+      copy += item('add-to-portfolio', 'star', L('เพิ่มเข้าพอร์ตโฟลิโอ'));
+      if (S.canCreateProject()) copy += item('dup-project', 'copy', L('คัดลอกโปรเจกต์'));     // adm-share E
+      copy += item('pt-save', 'star', L('บันทึกเป็นเทมเพลตโปรเจกต์…'));
+    }
+    h += sub('copy', 'copy', L('คัดลอกและเทมเพลต'), copy);
+    var io = '';
+    if (canAdm && canCreate) io += item('import-csv', 'archive', L('นำเข้างานจาก CSV / Excel'));
+    if (canAdm && canCreate) io += item('import-asana', 'archive', L('นำเข้าจาก Asana'));
+    io += item('export-csv', 'send', L('ส่งออกเป็น CSV'));
+    io += item('export-xlsx', 'send', L('ส่งออกเป็น Excel (.xlsx)'));          // Sprint 4c
+    io += item('time-csv', 'send', L('ส่งออกเวลาที่บันทึก (CSV)'));          // 3c
+    io += item('export-json', 'send', L('ส่งออกเป็น JSON'));
+    io += item('export-ics', 'calendar', L('ดาวน์โหลดปฏิทิน .ics'));
+    io += item('print-list', 'note', L('พิมพ์รายการงาน'));
+    h += sub('io', 'send', canAdm && canCreate ? L('นำเข้า / ส่งออก') : L('ส่งออก / พิมพ์'), io);
+    if (canCreate || canAdm || S.can('manage')) h += '<div class="pop-sep"></div>';
     if (canCreate) h += item('project-trash', 'trash', L('ถังขยะของโปรเจกต์นี้'));
-    if (canAdm || S.can('manage')) h += '<div class="pop-sep"></div>';
     if (canAdm) {
       h += item('toggle-archive', p.archived ? 'arrowLeft' : 'archive',
         p.archived ? L('เอากลับจากคลัง') : L('เก็บโปรเจกต์เข้าคลัง'));
@@ -8708,13 +8728,38 @@
     switch (act) {
       /* --- หน้าเอกสาร --- */
       case 'pg-new': {
+        /* UX ธ.ค. ข้อ 14 — เลือกแม่แบบได้ตอนสร้างหน้า: หน้าว่าง หรือบันทึกประชุม (วาระ · มติ · งานที่ต้องตามต่อ) */
         var npid = el.dataset.project || '';
-        askText(L('ชื่อหน้า'), '', function (title) {
-          var x = S.createPage(npid || null, { title: title || '', private: false });
-          if (!x) { toast(L('สร้างหน้าไม่ได้ (สิทธิ์หรือครบจำนวนแล้ว)')); return; }
-          pageRoute(npid, x.id);
-          setTimeout(function () { var ed = $view.querySelector('.rte-page[contenteditable="true"]'); if (ed) ed.focus(); }, 50);
-        }, { ok: L('สร้าง'), note: npid ? '' : L('หน้าใหม่ทุกคนในองค์กรเห็นได้ เปลี่ยนเป็นส่วนตัวได้จากปุ่มรูปกุญแจ') });
+        var tpl = function (v, icon, name, desc, on) {
+          return '<label class="pg-tpl"><input type="radio" name="pgTpl" value="' + v + '"' + (on ? ' checked' : '') + '>' +
+            '<span class="pg-tpl-ic" aria-hidden="true">' + icon + '</span><span class="grow"><b>' + esc(name) + '</b><em>' + esc(desc) + '</em></span></label>';
+        };
+        openModal('<h2>' + esc(L('หน้าใหม่')) + '</h2>' +
+          '<div class="field"><label for="pgNewTitle">' + esc(L('ชื่อหน้า')) + '</label><input id="pgNewTitle" maxlength="200" placeholder="' + esc(L('ไม่ใส่ก็ได้')) + '"></div>' +
+          '<div class="opt-lbl">' + esc(L('แม่แบบ')) + '</div><div class="pg-tpls" role="radiogroup" aria-label="' + esc(L('แม่แบบ')) + '">' +
+          tpl('blank', '📄', L('หน้าว่าง'), L('เริ่มจากหน้าเปล่า'), true) +
+          tpl('meeting', '🗓️', L('บันทึกประชุม'), L('หัวข้อ วาระ · มติ · งานที่ต้องตามต่อ — พิมพ์ @ชื่อ กับวันที่ในบรรทัดงาน แล้วแปลงเป็นงานได้'), false) + '</div>' +
+          (npid ? '' : '<p class="prj-note">' + esc(L('หน้าใหม่ทุกคนในองค์กรเห็นได้ เปลี่ยนเป็นส่วนตัวได้จากปุ่มรูปกุญแจ')) + '</p>') +
+          '<div class="modal-acts"><button class="btn" data-act="close-modal">' + esc(L('ยกเลิก')) + '</button>' +
+          '<button class="btn btn-primary" data-act="pg-new-go" data-project="' + esc(npid) + '">' + esc(L('สร้าง')) + '</button></div>');
+        return true;
+      }
+      case 'pg-new-go': {
+        var ngPid = el.dataset.project || '';
+        var ngTitle = (($modal.querySelector('#pgNewTitle') || {}).value || '').trim();
+        var ngTpl = ($modal.querySelector('input[name="pgTpl"]:checked') || {}).value || 'blank';
+        var ngO = { title: ngTitle, private: false };
+        if (ngTpl === 'meeting') {
+          var ngD = new Date();
+          ngO.icon = '🗓️';
+          ngO.title = ngTitle || L('บันทึกประชุม {d}', { d: ngD.getDate() + ' ' + global.I18N.monthsShort()[ngD.getMonth()] });
+          ngO.body = '## ' + L('วาระ') + '\n- \n\n## ' + L('มติ') + '\n- \n\n## ' + L('งานที่ต้องตามต่อ') + '\n- ' + L('ส่งสไลด์ @ชื่อ ศุกร์') + '\n';
+        }
+        closeModal();
+        var x = S.createPage(ngPid || null, ngO);
+        if (!x) { toast(L('สร้างหน้าไม่ได้ (สิทธิ์หรือครบจำนวนแล้ว)')); return true; }
+        pageRoute(ngPid, x.id);
+        setTimeout(function () { var ed = $view.querySelector('.rte-page[contenteditable="true"]'); if (ed) ed.focus(); }, 50);
         return true;
       }
       /* Sprint 3 — ย้ายหน้าเดี่ยวเข้าโปรเจกต์ (ถามก่อน เพราะสมาชิกโปรเจกต์จะเห็นหน้านี้) */
@@ -13204,10 +13249,29 @@
         toast(L('สร้างโปรเจกต์แล้ว'));
         break;
       }
-      case 'project-menu':
+      case 'project-menu': {
         if (popIsOpenFor(el)) { closePops(); break; }
-        openPop(el, projectMenu(id || state.route.id));
+        var pmPop = openPop(el, projectMenu(id || state.route.id));
+        if (pmPop) pmPop.classList.add('pm-pop');
         break;
+      }
+      case 'pm-sub': {                 // UX ธ.ค. ข้อ 11 — กาง/หุบเมนูย่อยในเมนู ⋯ ของโปรเจกต์ (เปิดได้ทีละอัน)
+        var pmBox = el.closest('.pop');
+        var pmList = pmBox && pmBox.querySelector('#pmsub-' + el.dataset.k);
+        if (!pmList) break;
+        var pmOpen = pmList.hidden;
+        Array.prototype.forEach.call(pmBox.querySelectorAll('.pm-sub-list'), function (x) { x.hidden = true; });
+        Array.prototype.forEach.call(pmBox.querySelectorAll('.pm-sub'), function (x) { x.setAttribute('aria-expanded', 'false'); });
+        pmList.hidden = !pmOpen;
+        el.setAttribute('aria-expanded', String(pmOpen));
+        if (pmOpen) {
+          var pmFirst = pmList.querySelector('button');
+          if (pmFirst && e.detail === 0) pmFirst.focus();          // เปิดด้วยแป้นพิมพ์ — โฟกัสรายการแรก
+          if (popAnchor) keepInView(pmBox, popAnchor.getBoundingClientRect());
+          try { pmList.scrollIntoView({ block: 'nearest' }); } catch (er) { /* เบราว์เซอร์เก่า */ }
+        }
+        break;
+      }
 
       /* --- พอร์ตโฟลิโอ --- */
       case 'new-portfolio': {

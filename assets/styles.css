@@ -7111,8 +7111,32 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
 .dw-prow.dw-req-miss .dw-pv { flex-wrap: wrap; }
 .dw-req-msg { flex-basis: 100%; font-size: 12px; color: var(--danger); padding: 0 0 4px 2px; }
 
+/* ข้อ 11 — หัวโปรเจกต์: ช่องค้นหาทั้งองค์กรหุบเป็นแว่นขยาย คลิกหรือกด / แล้วกางออก · เมนู ⋯ มีเมนูย่อย */
+@media (min-width: 861px) {
+  .search.search-compact { width: 34px; height: 32px; padding: 0; justify-content: center; flex: none; cursor: pointer; }
+  .search.search-compact:not(:focus-within) input { position: absolute; inset: 0; opacity: 0; cursor: pointer; padding: 0; }
+  .search.search-compact:not(:focus-within) .search-adv { display: none; }
+  .search.search-compact:hover { background: var(--bg-inset); }
+  .search.search-compact:focus-within { width: 260px; padding: 6px 14px; justify-content: flex-start; cursor: text; }
+}
+.pop.pm-pop { max-height: min(78vh, 620px); }
+.pop .pm-sub .pm-caret { display: inline-flex; color: var(--fg-faint); transition: transform .12s; }
+.pop .pm-sub[aria-expanded="true"] { background: var(--bg-sunk); font-weight: 600; }
+.pop .pm-sub[aria-expanded="true"] .pm-caret { transform: rotate(90deg); }
+.pop .pm-sub-list { margin: 0 0 4px 12px; padding-left: 6px; border-left: 2px solid var(--line); }
+.pop .pm-sub-list[hidden] { display: none; }
+
 /* ข้อ 25 — หน้าต่างปิดแล้วต้องหายทันที ไม่เหลือกล่องขาวค้าง: เดิมพึ่งการจางหาย (opacity transition) ซึ่งหน้าที่อยู่เบื้องหลัง/บานหน้าต่างในแอป
  * ไม่เดินแอนิเมชัน กล่องเลยค้างกลางทาง — ตอนปิดซ่อนทันที (ตอนเปิดยังจางเข้าเหมือนเดิม) */
 .modal-backdrop:not(.open) { visibility: hidden; transition: none; }
 .modal-backdrop:not(.open) .modal { box-shadow: none; transition: none; }
+
+/* ข้อ 14 — แม่แบบตอนสร้างหน้า */
+.pg-tpls { display: grid; gap: 8px; margin-bottom: 8px; }
+.pg-tpl { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.pg-tpl:has(input:checked) { border-color: var(--accent); background: var(--accent-bg, var(--bg-sunk)); }
+.pg-tpl input { margin-top: 3px; }
+.pg-tpl-ic { font-size: 20px; line-height: 1; }
+.pg-tpl .grow { display: flex; flex-direction: column; min-width: 0; }
+.pg-tpl em { font-style: normal; font-size: 12.5px; color: var(--fg-soft); }
 

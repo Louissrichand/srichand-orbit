@@ -639,7 +639,9 @@
     h += saveChip();
     h += syncChip();
     /* Sprint 2A — จอมือถือช่องค้นหาเหลือแว่นขยาย แตะแล้วกางเต็มแถว (mobile.js) ปุ่ม × ไว้หุบกลับ */
-    h += '<div class="search" role="search">' + ICON.search +
+    /* UX ธ.ค. ข้อ 11 — หัวโปรเจกต์: ช่องค้นหาทั้งองค์กรหุบเหลือแว่นขยาย (กด / หรือคลิกแล้วกางออก) ชื่อโปรเจกต์ไม่ถูกตัด
+     * ค้นหาในโปรเจกต์ใช้ปุ่มแว่นขยายบนแถบเครื่องมือของมุมมอง */
+    h += '<div class="search' + (route.type === 'project' ? ' search-compact' : '') + '" role="search">' + ICON.search +
          '<input id="searchInput" type="search" placeholder="' + L('ค้นหางาน…  (/)') + '" value="' +
          esc(route.type === 'search' ? route.q : '') + '" aria-label="' + esc(L('ค้นหางาน')) + '">' +
          '<button class="search-adv" data-act="adv-open" title="' + L('ค้นหาขั้นสูง') + '" aria-label="' +
