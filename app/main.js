@@ -53,7 +53,7 @@
     selAnchor: null,         // จุดเริ่มของการเลือกช่วงด้วย Shift+คลิก
     calx: {},                // วันที่ที่ปฏิทินแต่ละขอบเขตกำลังแสดง
     /* 2c — ค้นหาขั้นสูง เงื่อนไขอยู่แค่ในหน้าจอจนกว่าจะกดบันทึก (ของที่บันทึกแล้วอยู่ใน db.personal) */
-    adv: { conds: [], mode: 'list', open: false, help: false },
+    adv: { conds: [], mode: 'list', open: false, help: false, temp: false },   // temp = ตัวกรองจากการ์ดตัวเลข หายเมื่อออกจากหน้าค้นหา
     csv: null,               // ไฟล์ CSV ที่กำลังจับคู่คอลัมน์ { pid, file, text, enc, map }
     /* 3b — คำตอบที่กรอกค้างในหน้าส่งฟอร์ม ตัวแก้ฟอร์ม ตัวแก้ชนิดงาน ตัวแก้เทมเพลตงาน ตัวสร้างรายงานสถานะ */
     ff: null, fe: null, te: null, tte: null, sb: null, npTab: 'blank', ttSec: null
@@ -1302,6 +1302,8 @@
     var rkNow = state.route.type + '/' + (state.route.id || '') + '/' + (state.route.view || '');
     if (state.lastRouteKey && state.lastRouteKey !== rkNow) closePops();
     state.lastRouteKey = rkNow;
+    /* UX ธ.ค. ข้อ 1 — ตัวกรองชั่วคราวจากการ์ดตัวเลขไม่ติดไปกับการค้นหาครั้งหน้า */
+    if (state.route.type !== 'search' && state.adv.temp) state.adv = S.searchAdvNext(state.adv, null, state.route.type);
     /* บัญชีถูกปิดใช้งาน — กั้นไว้ก่อนวาดแอป และบอกเหตุผลให้ชัด
      * ไม่ปล่อยให้เห็นหน้าจอที่กดอะไรก็ไม่ขึ้นโดยไม่รู้ว่าทำไม */
     if (!S.isActive()) {
@@ -6244,6 +6246,32 @@
       JSON.stringify(ss.conds || []) !== JSON.stringify(state.adv.conds);
   }
 
+  /** เงื่อนไขค้นหาหนึ่งข้อเป็นข้อความสั้น ๆ สำหรับชิป เช่น "กำหนดส่ง เลยมาแล้ว" "ผู้รับผิดชอบ เป็น ฉัน" */
+  function advCondText(c) {
+    var def = S.filterField('*', c.f);
+    if (!def) return L('(ฟิลด์ถูกลบแล้ว)');
+    var name = def.custom ? def.label : L(def.label);
+    var op = (S.FILTER_OPS[def.kind] || []).filter(function (o) { return o[0] === c.op; })[0];
+    var opT = op ? L(op[1]) : '';
+    if (def.kind === 'bool') return name + ': ' + opT;
+    var v = '';
+    if (Array.isArray(c.v) && c.v.length) {
+      if (def.kind === 'person' || def.kind === 'select' || def.kind === 'multi') {
+        var ch = S.filterChoices('*', c.f) || [];
+        v = c.v.map(function (x) {
+          if (x === S.ME) return L('ฉัน');
+          var o = ch.filter(function (y) { return y[0] === x; })[0];
+          return o ? (def.custom || def.kind === 'person' || c.f === 'project' || c.f === 'tags' ? o[1] : L(o[1])) : x;
+        }).join(', ');
+      } else v = c.v.filter(Boolean).map(function (x) { return R.fmtDate(x); }).join(' – ');
+    } else if (c.v != null && c.v !== '' && typeof c.v !== 'object') {
+      if (c.op === 'next') return name + ' ' + L('ภายใน {n} วันข้างหน้า', { n: c.v });
+      if (c.op === 'last') return name + ' ' + L('ย้อนหลัง {n} วัน', { n: c.v });
+      v = def.kind === 'date' && /^\d{4}-/.test(String(c.v)) ? R.fmtDate(c.v) : String(c.v);
+    }
+    return name + ' ' + opT + (v ? ' ' + v : '');
+  }
+
   /** แถบบนของหน้าค้นหา — ตัวกรอง ทางลัด รายการ/ปฏิทิน บันทึก และแถวเงื่อนไข */
   function advPanelHtml() {
     var a = state.adv, r = state.route;
@@ -6278,7 +6306,20 @@
     }
     h += '</div>';
     if (a.help) h += R.searchHelp();
-    if (a.open || n) {
+    /* UX ธ.ค. ข้อ 1/9 — ตัวกรองที่หุบไว้แสดงเป็นชิปบรรทัดเดียว ผลค้นหาจึงอยู่บนจอทันที (เดิมแถวเงื่อนไข 4 แถวดันผลลงไปใต้จอ)
+     * และเห็นชัดว่ามีตัวกรองค้างอยู่ ล้างได้ในคลิกเดียว */
+    if (!a.open && n) {
+      h += '<div class="adv-chips" role="group" aria-label="' + esc(L('ตัวกรองที่ใช้อยู่')) + '">' +
+        '<span class="adv-chips-l">' + esc(L('มีตัวกรอง {n} ข้อ', { n: n })) + '</span>';
+      a.conds.forEach(function (c, i) {
+        h += '<span class="adv-chip">' + esc(advCondText(c)) +
+          '<button type="button" class="adv-chip-x" data-act="as-del" data-i="' + i + '" aria-label="' +
+          esc(L('เอาเงื่อนไขนี้ออก')) + '" title="' + esc(L('เอาเงื่อนไขนี้ออก')) + '">' + I('close', 11) + '</button></span>';
+      });
+      h += '<button type="button" class="btn btn-sm btn-ghost" data-act="adv-toggle">' + I('pencil', 12) + ' ' + L('แก้ไขตัวกรอง') + '</button>' +
+        '<button type="button" class="btn btn-sm btn-ghost" data-act="as-clear">' + L('ล้างตัวกรอง') + '</button></div>';
+    }
+    if (a.open) {
       var ffs = S.filterFields('*');
       h += '<div class="adv-conds">';
       a.conds.forEach(function (c, i) {
@@ -11511,7 +11552,15 @@
         setCursor(id);
         updateSelectionUI(id);
         break;
-      case 'task-menu': openModal(taskMenuModal(id)); break;
+      case 'search-sel-all': {      // UX ธ.ค. ข้อ 9 — เลือกผลค้นหาทั้งหมด แล้วมอบหมายใหม่ทีเดียวจากแถบคำสั่ง
+        var ssIds = Array.prototype.map.call($view.querySelectorAll('.list-wrap .row[data-id]'), function (n) { return n.dataset.id; })
+          .filter(function (x, i, arr) { return x && arr.indexOf(x) === i; });
+        var ssAll = ssIds.length && ssIds.every(function (x) { return state.sel[x]; });
+        if (ssAll) clearSel(); else ssIds.forEach(function (x) { state.sel[x] = true; });
+        renderViewBody();
+        break;
+      }
+      case 'task-menu': openTaskMenu(el, id); break;
       case 'go-trash':
         closeModal();
         state.route = { type: 'trash' };
@@ -15405,6 +15454,8 @@
       var q = e.target.value;
       clearTimeout(searchTimer);
       searchTimer = setTimeout(function () {
+        /* UX ธ.ค. ข้อ 1 — พิมพ์ค้นหาจากหน้าอื่น = เริ่มสะอาด ไม่เอาเงื่อนไขที่ค้างจากครั้งก่อน (เช่นการ์ด "งานเลยกำหนด") มากรองทิ้ง */
+        if (state.route.type !== 'search' && q.trim()) state.adv = S.searchAdvNext(state.adv, state.route.type, 'search');
         /* อยู่ในหน้าค้นหาที่มีเงื่อนไขหรือเป็นการค้นหาที่บันทึกไว้ — ลบคำค้นหมดแล้วยังอยู่หน้าเดิม */
         var keep = state.route.type === 'search' && (state.adv.conds.length || state.route.ss);
         if (q.trim() || keep) {

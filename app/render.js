@@ -4763,12 +4763,19 @@
     }
     if (!res.length && docs.length) return h + searchDocsBlock(docs) + '</div>';
     if (!res.length) {
+      /* UX ธ.ค. ข้อ 1 — ไม่พบเพราะมีตัวกรองค้างอยู่ บอกให้รู้และล้างได้ทันที */
       return h + '<div class="empty"><div class="big">🔍</div>' +
-        (q ? L('ไม่พบงานที่ตรงกับ “') + esc(q) + '”' : L('ไม่พบงานที่ตรงเงื่อนไข')) + '</div></div>';
+        (q ? L('ไม่พบงานที่ตรงกับ “') + esc(q) + '”' : L('ไม่พบงานที่ตรงเงื่อนไข')) +
+        (conds.length ? '<p class="adv-stale">' + esc(L('มีตัวกรองค้างอยู่ {n} ข้อ', { n: conds.length })) +
+          ' · <button type="button" class="as-link" data-act="as-clear">' + L('ล้างตัวกรอง') + '</button></p>' : '') + '</div></div>';
     }
     h += '<div class="list-wrap">';
+    /* UX ธ.ค. ข้อ 9 — เลือกทั้งหมดในคลิกเดียว แล้วใช้แถบคำสั่งด้านล่างมอบหมายใหม่/เลื่อนกำหนดส่งทีเดียว */
+    var shown = res.slice(0, 300), allSel = shown.length && shown.every(function (t) { return sel[t.id]; });
     h += '<div class="bucket-head">' + L('พบ {n} รายการ', { n: '<span class="n">' + res.length + '</span>' }) +
-      (res.length >= 300 ? ' <span class="adv-cap">' + L('(แสดง 300 รายการแรก)') + '</span>' : '') + '</div>';
+      (res.length >= 300 ? ' <span class="adv-cap">' + L('(แสดง 300 รายการแรก)') + '</span>' : '') +
+      '<span class="grow"></span><button type="button" class="btn btn-sm btn-ghost adv-selall" data-act="search-sel-all" aria-pressed="' + (allSel ? 'true' : 'false') + '">' +
+      I('check', 12) + ' ' + (allSel ? L('ยกเลิกการเลือก') : L('เลือกทั้งหมด')) + '</button></div>';
     res.forEach(function (t) {
       h += taskRow(t, { showProject: true, selectable: true, selected: !!sel[t.id] });
     });

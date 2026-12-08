@@ -18417,6 +18417,76 @@
   };
   Object.keys(X_SHARE).forEach(function (k) { global.Store[k] = X_SHARE[k]; });
 
+  /* ---------- UX ธ.ค. — ตัวช่วยล้วน (ไม่แตะข้อมูล) ที่หน้าจอใช้ และเทสต์หน่วยเรียกตรงได้ ---------- */
+
+  /** สถานะค้นหาขั้นสูงเมื่อเปลี่ยนหน้า
+   *  - เริ่มค้นหาด่วนจากหน้าอื่น = เริ่มสะอาด (เดิมเงื่อนไขที่ค้างจากการ์ด "งานเลยกำหนด" ทำให้ค้นงานที่มีอยู่จริงแล้ว "ไม่พบงาน")
+   *  - ตัวกรองชั่วคราว (temp: เปิดจากการ์ดตัวเลข) หายเมื่อออกจากหน้าค้นหา
+   *  คืนออบเจกต์ใหม่เมื่อต้องรีเซ็ต ไม่งั้นคืนตัวเดิม */
+  function searchAdvNext(adv, fromType, toType) {
+    var blank = { conds: [], mode: 'list', open: false, help: !!(adv && adv.help), temp: false };
+    if (!adv) return blank;
+    if (toType !== 'search') return adv.temp ? blank : adv;
+    if (fromType !== 'search') return blank;
+    return adv;
+  }
+
+  /** วันที่ที่พิมพ์ในช่องวันที่ — ตัวอ่านเดียวกับช่องเพิ่มงาน (quickAdd): วันนี้ พรุ่งนี้ มะรืน ศุกร์ วันจันทร์หน้า friday
+   *  15/12 15/12/2569 15 ธ.ค. 15 ธันวาคม 2569 และ 2026-12-15
+   *  คืน 'YYYY-MM-DD' · ข้อความว่าง = '' · อ่านไม่ออก = null (มีคำอื่นปนอยู่ก็ถือว่าอ่านไม่ออก ไม่เดา) */
+  function parseDateText(text) {
+    var s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    var m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(s);
+    if (m) {
+      var y = +m[1]; if (y > 2400) y -= 543;
+      var d0 = new Date(y, +m[2] - 1, +m[3]);
+      return d0.getFullYear() === y && d0.getMonth() === +m[2] - 1 && d0.getDate() === +m[3] ? iso(d0) : null;
+    }
+    s = s.replace(/^(\d{1,2})[-.](\d{1,2})(?:[-.](\d{4}))?$/, function (a, d, mo, yr) { return d + '/' + mo + (yr ? '/' + yr : ''); });
+    var probe = 'ก ' + s;                       // ชื่องานหลอกหนึ่งตัวอักษร — quickAdd ไม่แยกอะไรถ้าชื่องานจะว่าง
+    var r = quickAdd(probe, null, true);
+    return r && r.dueOn && r.name === 'ก' ? r.dueOn : null;
+  }
+
+  /** เทมเพลตกฎ "สถานะ อย. = อนุมัติแล้ว → ไปเซกชันถัดไป"
+   *  ฟิลด์: ตัวเลือกที่ชื่อมี อย./FDA/สถานะ (ไม่มีก็ฟิลด์ตัวเลือกแรก)
+   *  ค่า: ตัวเลือกที่มี อนุมัติ / ได้รับ / ผ่าน — ไม่มี = ว่าง (คนต้องเลือกเองก่อนบันทึก เดิมหยิบตัวเลือกแรก "ยังไม่ยื่น")
+   *  เซกชัน: เซกชันที่อยู่ถัดจากเซกชัน อย. จริง ๆ — ไม่มีเซกชัน อย. หรือเป็นเซกชันสุดท้าย = ว่าง (ให้เลือกเอง) */
+  function autoTplFda(p) {
+    var out = { field: null, val: '', sec: '' };
+    if (!p) return out;
+    var fs = (p.fields || []).filter(function (f) { return f.type === 'select'; });
+    var f = fs.filter(function (x) { return /อย\.?|fda/i.test(x.name); })[0] ||
+            fs.filter(function (x) { return /สถานะ/.test(x.name); })[0] || fs[0] || null;
+    out.field = f;
+    if (f) {
+      var opt = (f.options || []).filter(function (o) { return /อนุมัติ|ได้รับ|ผ่าน|approv/i.test(o.name) && !/ไม่|ยัง/.test(o.name); })[0];
+      out.val = opt ? opt.name : '';
+    }
+    var arr = p.sections || [], at = -1;
+    arr.forEach(function (s, i) { if (at < 0 && /อย\.?|fda|จดแจ้ง/i.test(s.name)) at = i; });
+    if (at >= 0 && arr[at + 1]) out.sec = arr[at + 1].id;
+    return out;
+  }
+
+  /** UX ธ.ค. ข้อ 13 — ใครจะได้รับ "ขอรายงานสถานะ" (ชุดเดียวกับที่ pfRequestStatus ส่งจริง) ไว้ให้ดูก่อนกดส่ง
+   *  คืน [{ owner: user, projects: [project] }] เรียงตามชื่อ */
+  function pfStatusRequestPlan(pfId) {
+    var cutoff = addDays(today(), -7), by = {}, out = [];
+    portfolioProjects(pfId).forEach(function (p) {
+      if (!p || !p.owner || p.owner === db.currentUserId || !user(p.owner)) return;
+      var lg = p.statusLog || [], last = lg[lg.length - 1], at = last && String(last.at || last.createdAt || '').slice(0, 10);
+      if (p.status && at && at >= cutoff) return;
+      if (!by[p.owner]) { by[p.owner] = { owner: user(p.owner), projects: [] }; out.push(by[p.owner]); }
+      by[p.owner].projects.push(p);
+    });
+    return out.sort(function (a, b) { return String(a.owner.name).localeCompare(String(b.owner.name), 'th'); });
+  }
+
+  var X_UXDEC = { searchAdvNext: searchAdvNext, parseDateText: parseDateText, autoTplFda: autoTplFda, pfStatusRequestPlan: pfStatusRequestPlan };
+  Object.keys(X_UXDEC).forEach(function (k) { global.Store[k] = X_UXDEC[k]; });
+
 
   /* ---------- D4 — งานเบื้องหลังส่วนตัวไม่ส่งไฟล์ขึ้นทันที (ดู bgWrap) ----------
    * ห่อเฉพาะทางเข้าจากหน้าจอ/ตัวจับเวลา ฟังก์ชันภายในที่เรียกกันเองไม่เปลี่ยน */

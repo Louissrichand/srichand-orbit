@@ -494,7 +494,9 @@
           state.route = { type: 'search', q: '' };
           state.adv.conds = S.execConds(el.dataset.v);
           state.adv.mode = 'list';
-          state.adv.open = true;
+          /* UX ธ.ค. ข้อ 9 — ผลขึ้นก่อน ตัวกรองหุบเป็นชิป (กดแก้ไขได้) และเป็นตัวกรองชั่วคราว ไม่ค้างไปถึงการค้นหาครั้งหน้า */
+          state.adv.open = false;
+          state.adv.temp = true;
           api.clearSel();
           api.renderAll();
           return true;

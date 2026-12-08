@@ -7041,3 +7041,23 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
 .tbl-sec { position: relative; left: auto; width: auto; min-width: var(--tblw, max-content); display: block; }
 .tbl-sec .sec-in { display: flex; align-items: center; gap: 8px; position: sticky; left: 34px; width: max-content; }
 @media (max-width: 600px) { .tbl-sec { min-width: 0; } .tbl-sec .sec-in { position: static; width: auto; } }
+
+/* ====================== UX ธ.ค. — แก้จาก QA + เดินตามผู้ใช้จริง (main 87155f7) ====================== */
+
+/* ข้อ 1/9 — ตัวกรองค้นหาที่หุบไว้เป็นชิปบรรทัดเดียว ผลค้นหาขึ้นบนจอทันที · บอกเมื่อมีตัวกรองค้าง */
+.adv-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0 2px; }
+.adv-chips-l { font-size: 12.5px; color: var(--fg-soft); font-weight: 600; margin-right: 2px; }
+.adv-chip {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 320px; height: 28px; padding: 0 4px 0 10px;
+  border-radius: 14px; background: var(--accent-bg, var(--bg-sunk)); color: var(--fg); font-size: 12.5px;
+  border: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.adv-chip-x {
+  flex: none; width: 22px; height: 22px; border-radius: 50%; border: 0; background: transparent; color: var(--fg-soft);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.adv-chip-x:hover { background: var(--bg-inset); color: var(--fg); }
+.adv-stale { margin-top: 10px; font-size: 13px; color: var(--fg-soft); }
+.bucket-head .grow { flex: 1; }
+.bucket-head .adv-selall { font-weight: 500; font-size: 12.5px; }
+
