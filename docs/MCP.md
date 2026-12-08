@@ -108,7 +108,7 @@ Authentication → Advanced settings → **Allow public client flows** = **Yes**
 
 ### ตรวจไฟล์ `.mcpb` ก่อนติดตั้ง
 
-ไฟล์ใน Release สร้างโดย GitHub Actions (`.github/workflows/release-mcp.yml`) จาก tag `v*` เท่านั้น พร้อมไฟล์ `.sha256` และ build provenance attestation
+ไฟล์ใน Release สร้างโดย GitHub Actions (`.github/workflows/release-mcp.yml`) จาก tag `mcp-v*` เท่านั้น (เช่น `mcp-v0.1.0`) พร้อมไฟล์ `.sha256` และ build provenance attestation
 (ลายเซ็น Sigstore ที่ผูกไฟล์กับ repo + workflow + commit ที่สร้าง)
 
 1. **เทียบ SHA-256** (PowerShell ในโฟลเดอร์ที่ดาวน์โหลด):
@@ -121,7 +121,7 @@ Authentication → Advanced settings → **Allow public client flows** = **Yes**
 2. **ตรวจ attestation** (แนะนำสำหรับ IT/ผู้ดูแล ต้องมี GitHub CLI):
    `gh attestation verify .\orbit-0.1.0.mcpb --repo Louissrichand/srichand-orbit`
    ผ่าน = ไฟล์นี้สร้างจาก workflow ของ repo นี้จริง (ไม่ได้ถูกแก้หลังสร้าง)
-3. **สร้างเองแล้วเทียบ** (ไม่บังคับ): ไฟล์ `.mcpb` สร้างซ้ำได้ไบต์เดิม — `git checkout <tag>` แล้ว `node mcp/build.js` ได้ SHA-256 เดียวกับใน Release
+3. **สร้างเองแล้วเทียบ** (ไม่บังคับ): ไฟล์ `.mcpb` สร้างซ้ำได้ไบต์เดิม — `git checkout mcp-v<รุ่น>` แล้ว `node mcp/build.js` ได้ SHA-256 เดียวกับใน Release
 
 **การลงนามไฟล์ด้วย `mcpb sign` (งานของ IT/เจ้าของระบบ — ยังไม่ได้ทำ):** ไฟล์ `.mcpb` ลงนามด้วยใบรับรอง code signing ได้ (`mcpb verify` ตรวจได้ และ Claude Desktop แสดงได้ว่าไฟล์ลงนามแล้วหรือไม่)
 ต้องมีใบรับรอง (เช่นของบริษัท) และกุญแจที่เก็บอย่างปลอดภัย จึงไม่ทำใน CI ของ repo สาธารณะนี้ — ถ้าจะทำ: ดาวน์โหลด `.mcpb` จาก Release → ตรวจตามข้อ 1–2
@@ -283,8 +283,9 @@ claude mcp add orbit -- node <ที่อยู่ที่ clone>/mcp/server.j
 - สร้างไฟล์ `.mcpb`: `powershell -ExecutionPolicy Bypass -File mcp\build.ps1` หรือ `node mcp/build.js` → `mcp/dist/orbit-<รุ่น>.mcpb` + `.mcpb.sha256`
   สร้างซ้ำได้ไบต์เดิม (เวลาในไฟล์คงที่ ลำดับคงที่ ไม่บีบอัด ไฟล์ข้อความเป็น LF) — มีเทสต์สร้างสองรอบแล้วเทียบไบต์
 - CI (`ci.yml`): เทสต์ MCP ทุก branch แต่ **สร้าง `.mcpb` เฉพาะ push เข้า `main` (และ tag)** เก็บเป็น workflow artifact `orbit-mcpb-<commit SHA>` (ไว้ตรวจ ไม่ใช่ให้ผู้ใช้ติดตั้ง)
-- ออกรุ่นให้ผู้ใช้: push tag `v*` (เช่น `v0.1.0`) → `release-mcp.yml` เทสต์ สร้างสองรอบเทียบไบต์ ออก attestation แล้วแนบ `.mcpb` + `.sha256` กับ GitHub Release
-  (สิทธิ์ `contents: write`, `id-token: write`, `attestations: write` ให้เฉพาะงานนั้น action ปักด้วย commit SHA) · tag `v*` ทุกอันได้ไฟล์แนบ รวม tag ของรุ่นแอป
+- ออกรุ่นให้ผู้ใช้: push tag `mcp-v<version>` (เช่น `mcp-v0.1.0` — ต้องตรงกับ `version` ใน `mcp/manifest.json` ไม่ตรง = workflow หยุด)
+  → `release-mcp.yml` เทสต์ สร้างสองรอบเทียบไบต์ ออก attestation แล้วแนบ `.mcpb` + `.sha256` กับ GitHub Release ของ tag นั้น
+  (สิทธิ์ `contents: write`, `id-token: write`, `attestations: write` ให้เฉพาะงานนั้น action ปักด้วย commit SHA) · tag รุ่นของแอป (`v9` ฯลฯ) ไม่ได้ไฟล์ `.mcpb` แนบ — ใช้ tag `mcp-v*` แยกกัน
 - ขึ้นรุ่นส่วนขยาย: แก้ `VERSION` ใน `mcp/server.js` และ `version` ใน `mcp/manifest.json` ให้ตรงกัน (มีเทสต์ตรวจ)
 - ส่วนขยายฝังสำเนา `app/store.js`, `app/i18n.js`, `app/config.js` ตอนสร้างไฟล์ — เปลี่ยน SCHEMA ของแอปเมื่อไหร่ต้องออก `.mcpb` รุ่นใหม่
   (รุ่นเก่ายังอ่านได้แต่ไม่ยอมเขียน — กติกา D5 เดียวกับแอป)
