@@ -7709,7 +7709,17 @@
     pop.addEventListener('keydown', dpKey);
     pop.addEventListener('mouseover', dpOver);
     dpRender(true);
-    pop.focus();
+    /* UX ธ.ค. ข้อ 3 — โฟกัสช่องที่กำลังแก้ (วันเริ่ม/กำหนดส่ง) พิมพ์ได้ทันที เดิมโฟกัสอยู่ที่กรอบป๊อปอัป
+     * ตัวอักษรที่พิมพ์จึงหายไป แล้ว Enter ไปเลือกวันที่ชี้อยู่ (วันนี้) และหลุดไปเปิดแถวเพิ่มงานในรายการ */
+    dpFocusInput();
+  }
+  /** โฟกัสและเลือกข้อความในช่องวันที่ที่กำลังแก้ ไม่มีช่องก็โฟกัสกรอบป๊อปอัป */
+  function dpFocusInput() {
+    if (!dp || !dp.pop) return;
+    var inp = dp.pop.querySelector('.dp-i[data-dpi="' + dp.active + '"]');
+    if (!inp) { dp.pop.focus(); return; }
+    inp.focus();
+    try { inp.select(); } catch (e) { /* บางเบราว์เซอร์เลือกข้อความไม่ได้ ไม่เป็นไร */ }
   }
 
   function dpRender(place) {
@@ -7718,7 +7728,7 @@
     var mf = global.I18N.monthsFull(), ws = R.weekStart(), today = S.today();
     var inp = function (k, val, ph) {
       return '<label class="dp-f' + (dp.active === k ? ' on' : '') + '"><input class="dp-i" data-dpi="' + k + '" value="' + esc(dpShow(val)) +
-        '" placeholder="' + esc(ph) + '" inputmode="numeric" autocomplete="off" aria-label="' + esc(ph) + '">' +
+        '" placeholder="' + esc(ph) + '" autocomplete="off" aria-label="' + esc(ph) + '" title="' + esc(L('พิมพ์ได้ เช่น พรุ่งนี้ ศุกร์ 15/12 หรือ 15 ธ.ค.')) + '">' +
         (val ? '<button type="button" class="dp-x" data-dpx="' + k + '" aria-label="' + esc(L('ล้าง')) + '">' + I('close', 11) + '</button>' : '') + '</label>';
     };
     var h = '<div class="dp-in">' + (range ? inp('start', s, L('วันเริ่ม')) : '') + inp('due', e, range ? L('กำหนดส่ง') : L('วันที่')) + '</div>';
@@ -7742,9 +7752,15 @@
     }
     h += '<span class="grow"></span><button type="button" class="dp-tx" data-dpt="1">' + esc(L('วันนี้')) + '</button>' +
       '<button type="button" class="dp-tx" data-dpc="1">' + esc(L('ล้าง')) + '</button></div>';
+    /* วาดใหม่แล้วโฟกัสไม่หลุดออกไปที่ body (ไม่งั้นปุ่มที่กดต่อไปเข้าคีย์ลัดของรายการ) */
+    var ae = document.activeElement, hadFocus = !!(ae && dp.pop.contains(ae)), aeDpi = hadFocus && ae.dataset ? ae.dataset.dpi : '';
     dp.pop.innerHTML = h;
     dpPaint();
     if (place) keepInView(dp.pop, dp.anchor.getBoundingClientRect());
+    if (hadFocus && !dp.pop.contains(document.activeElement)) {
+      var again = aeDpi ? dp.pop.querySelector('.dp-i[data-dpi="' + aeDpi + '"]') : null;
+      if (again) again.focus(); else dpFocusInput();
+    }
   }
 
   /** ระบายแถบช่วง/ปลายช่วง/วันโฟกัสลงปุ่มวันโดยไม่วาดใหม่ (ใช้ตอนเมาส์ผ่านด้วย) */
@@ -7781,10 +7797,31 @@
     if (dp.active === 'start') {
       if (e && key > e) dpApply({ start: e, due: key });      // กดหลังกำหนดส่ง — ขยายช่วงไปถึงวันนั้น
       else dpApply({ start: key });
-      if (dp) { dp.active = 'due'; dpMarkActive(); }
+      if (dp) { dp.active = 'due'; dpMarkActive(); dpFocusInput(); }
     } else if (s && key < s) {                                 // กดก่อนวันเริ่ม — วันนั้นเป็นวันเริ่มใหม่ ช่วงยาวถึงวันเริ่มเดิม/กำหนดส่งเดิม
       dpApply({ start: key, due: e && e > s ? e : s });
     } else dpApply({ due: key });
+  }
+  /** UX ธ.ค. ข้อ 3 — ปุ่ม "วันนี้" ตั้งวันนี้ลงช่องที่กำลังแก้ (เดิมผ่าน dpPick ซึ่งกดวันก่อนวันเริ่มจะกลายเป็นตั้งวันเริ่มเสมอ)
+   *  ช่วงที่จะกลับด้าน (วันเริ่มหลังกำหนดส่ง) ย่อเหลือวันนี้วันเดียว ไม่ให้กฎวันเริ่ม ≤ กำหนดส่งตีกลับเงียบ ๆ */
+  function dpToday(td) {
+    if (!dp) return;
+    dp.focus = td;
+    if (!dp.cfg.range) { dpApply({ due: td }); closePops(); return; }
+    var v = dp.cfg.read(), s = v.start || '', e = v.due || '';
+    if (dp.active === 'start') dpApply(e && e < td ? { start: td, due: td } : { start: td });
+    else dpApply(s && s > td ? { start: td, due: td } : { due: td });
+    if (dp) dpFocusInput();
+  }
+  /** ข้อความในช่องวันที่ → 'YYYY-MM-DD' | '' (ว่าง) | null (อ่านไม่ออก)
+   *  ตัวเลขแบบเดิม (4/12/2569, 2026-12-04) ก่อน แล้วตัวอ่านเดียวกับช่องเพิ่มงาน (ศุกร์ พรุ่งนี้ 15/12 15 ธ.ค.) */
+  function dpParseAny(txt) {
+    var v = dpParse(txt);
+    if (v !== null) return v;
+    v = S.parseDateText(txt);
+    if (!v) return v === '' ? '' : null;
+    var y = +v.slice(0, 4);
+    return y < DATE_Y_MIN || y > DATE_Y_MAX ? null : v;
   }
   /** ไฮไลต์ช่องที่กำลังเลือก (วันเริ่ม/กำหนดส่ง) โดยไม่วาดใหม่ — ไม่ให้ช่องที่กำลังพิมพ์เสียโฟกัส */
   function dpMarkActive() {
@@ -7820,7 +7857,7 @@
     } else if (d.dpn) dpGo(+d.dpn);
     else if (d.dpx) { dp.active = d.dpx; dpApply(d.dpx === 'start' ? { start: null } : { due: null }); if (dp && !dp.cfg.range) closePops(); }
     else if (d.dpc) { var single = !dp.cfg.range; dpApply(single ? { due: null } : { start: null, due: null }); if (single) closePops(); }
-    else if (d.dpt) { var td = S.today(), tp = dpParts(td); dp.y = tp.y; dp.m = tp.m; dpPick(td); }
+    else if (d.dpt) { var td = S.today(), tp = dpParts(td); dp.y = tp.y; dp.m = tp.m; dpToday(td); }
     else if (d.dpo) {
       /* เวลา/ทำซ้ำเปิดเป็นแถวในตัวเลือกวันที่เอง (เหมือน Asana) ไม่ต้องกลับไปแผงงาน */
       if (dp.cfg.tid && state.openTaskId !== dp.cfg.tid) { var keep = dp; openTask(dp.cfg.tid); dp = keep; }   // ตัวจัดการเวลา/ทำซ้ำทำงานกับงานที่เปิดในแผง
@@ -7831,14 +7868,28 @@
   function dpChange(ev) {
     var el = ev.target;
     if (!dp || !el.dataset || !el.dataset.dpi) return;
-    var k = el.dataset.dpi, val = dpParse(el.value);
-    if (val === null) { toast(L('พิมพ์วันที่เป็น วัน/เดือน/ปี เช่น 4/12/2569')); dpRender(); return; }
+    var k = el.dataset.dpi;
+    var cur = dp.cfg.read()[k] || '';
+    if (el.value.trim() === dpShow(cur)) return;                 // ไม่ได้แก้ข้อความ (แค่ออกจากช่อง) — ไม่ต้องทำอะไร
+    var val = dpParseAny(el.value);
+    if (val === null) {
+      toast(L('อ่านวันที่ไม่ออก พิมพ์เช่น พรุ่งนี้ ศุกร์ 15/12 15/12/2569 หรือ 15 ธ.ค.'));
+      dpRender(); dpFocusInput(); return;
+    }
     var p = {}; p[k] = val || null;
+    /* ช่วงที่จะกลับด้าน — วันเริ่มที่พิมพ์เลยกำหนดส่ง/กำหนดส่งก่อนวันเริ่ม ขยับอีกฝั่งตาม (แบบเดียวกับคลิกในปฏิทิน) */
+    var v0 = dp.cfg.read();
+    if (val && dp.cfg.range && k === 'start' && v0.due && val > v0.due) p.due = val;
+    if (val && dp.cfg.range && k === 'due' && v0.start && val < v0.start) p.start = val;
     dp.active = k;
     if (val) { var q = dpParts(val); dp.y = q.y; dp.m = q.m; dp.focus = val; }
     dpApply(p);
     if (dp && !dp.cfg.range) closePops();
-    else if (dp) dp.pop.focus();
+    else if (dp) {
+      /* พิมพ์วันเริ่มเสร็จ → ไปช่องกำหนดส่งต่อ (แบบ Asana) */
+      if (k === 'start') { dp.active = 'due'; dpMarkActive(); }
+      dpFocusInput();
+    }
   }
   function dpOver(ev) {
     var t = ev.target.closest ? ev.target.closest('.dp-d') : null;
@@ -7848,13 +7899,34 @@
   function dpKey(ev) {
     if (!dp) return;
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closePops(); return; }
-    var inInput = ev.target && ev.target.tagName === 'INPUT';
+    var inInput = ev.target && ev.target.tagName === 'INPUT' && ev.target.classList.contains('dp-i');
+    /* UX ธ.ค. ข้อ 3 — ปุ่มที่กดในตัวเลือกวันที่ไม่หลุดไปถึงคีย์ลัดของรายการ (Enter เคยเปิดแถวเพิ่มงานในเซกชันอื่น)
+     * ปล่อยเฉพาะ Tab ให้ระบบโฟกัส/ตัวกักโฟกัสจัดการตามปกติ */
+    if (ev.key !== 'Tab') ev.stopPropagation();
     if (ev.key === 'Enter') {
-      ev.preventDefault();
-      if (inInput) dpChange({ target: ev.target }); else dpPick(dp.focus);
+      if (inInput) {
+        ev.preventDefault();
+        var cur = dp.cfg.read()[ev.target.dataset.dpi] || '';
+        var same = ev.target.value.trim() === dpShow(cur);
+        /* ไม่ได้พิมพ์อะไรใหม่แต่เลื่อนวันด้วยลูกศรขึ้น/ลง = เลือกวันที่ชี้อยู่ */
+        if (same && dp.focus && dp.focus !== cur) dpPick(dp.focus);
+        else if (same) { if (!dp.cfg.range) closePops(); }
+        else dpChange({ target: ev.target });
+      } else if (ev.target === dp.pop) { ev.preventDefault(); dpPick(dp.focus); }
+      /* ปุ่ม (วันนี้ ล้าง เวลา…) และช่องในแถวเวลา/ทำซ้ำ ทำงานด้วยตัวจัดการของมันเอง */
       return;
     }
-    if (inInput) { ev.stopPropagation(); return; }
+    if (inInput) {
+      /* ขึ้น/ลง/PageUp/PageDown ในช่องพิมพ์ = เลื่อนวันในปฏิทิน (ซ้าย/ขวาไว้เลื่อนเคอร์เซอร์ในข้อความ) */
+      if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        var fi = dpParts(dp.focus), ni = new Date(fi.y, fi.m, fi.d + (ev.key === 'ArrowUp' ? -7 : 7));
+        dp.focus = dpIso(ni.getFullYear(), ni.getMonth(), ni.getDate());
+        if (ni.getMonth() !== dp.m || ni.getFullYear() !== dp.y) { dp.y = ni.getFullYear(); dp.m = ni.getMonth(); dpRender(); dpFocusInput(); } else dpPaint();
+      } else if (ev.key === 'PageUp' || ev.key === 'PageDown') { ev.preventDefault(); dpGo(ev.key === 'PageUp' ? -1 : 1); dpFocusInput(); }
+      return;
+    }
+    if (ev.target && ev.target.tagName === 'INPUT') return;
     var step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[ev.key];
     if (step) {
       ev.preventDefault();
