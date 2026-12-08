@@ -1323,6 +1323,26 @@
     return out;
   }
 
+  /** H2 รอบสอง — ไฟล์รุ่นนี้หน้าตาเหมือน "กู้คืนทั้งก้อน" ไหม: เนื้อหาของรายการหลัก (คน โปรเจกต์ งาน สมาชิกโปรเจกต์ ทีม)
+   *  อย่างน้อยครึ่งหนึ่งต่างจากรุ่นตั้งต้น (เทียบโดยไม่นับ _m — ปั๊ม _m ทุกรายการไม่ทำให้ผ่าน ต้องแก้เนื้อหาจริงซึ่งทุกคนเห็น) */
+  function wholeDocChanged(base, remote) {
+    var COLLS = ['users', 'projects', 'tasks', 'projectMembers', 'teams'];
+    var key = function (c, e) { return c === 'projectMembers' ? e.projectId + '|' + e.userId : e.id; };
+    var strip = function (e) { var o = {}; Object.keys(e).forEach(function (k) { if (k !== '_m') o[k] = e[k]; }); return JSON.stringify(o); };
+    var total = 0, diff = 0;
+    COLLS.forEach(function (c) {
+      var r = {};
+      (Array.isArray(remote[c]) ? remote[c] : []).forEach(function (e) { if (e) r[key(c, e)] = strip(e); });
+      (Array.isArray(base[c]) ? base[c] : []).forEach(function (e) {
+        if (!e) return;
+        total++;
+        var k = key(c, e);
+        if (!(k in r) || r[k] !== strip(e)) diff++;
+      });
+    });
+    return total > 0 && diff * 2 >= total;
+  }
+
   function permIndex(d) {
     var o = { users: {}, removed: {}, pm: {}, projects: {}, teams: {}, audit: {} };
     (d.users || []).forEach(function (u) { if (u && u.id) o.users[u.id] = u; });
@@ -1367,12 +1387,29 @@
       var t = B.teams[tid];
       return !!bUser(id) && !!t && (t.members || []).some(function (m) { return m && m.u === id && m.role === 'admin'; });
     }
-    /** มีบันทึกใหม่ที่ตรงการกระทำ + ตรงสิ่งที่ถูกกระทำ (ref หรือชื่อสำหรับบันทึกรุ่นเก่า) + คนทำมีสิทธิ์ในรุ่นตั้งต้นไหม */
-    function backed(actions, refs, names, who) {
+    /* ตรวจความปลอดภัย H2 รอบสอง — บันทึกที่ "รองรับ" การเปลี่ยนสิทธิ์ต้อง
+     *   (1) ใหม่ในไฟล์รุ่นนี้ (ไม่อยู่ในรุ่นตั้งต้น — fresh)  (2) คนทำมีสิทธิ์นั้นในรุ่นตั้งต้น (เช่นผู้ดูแลที่ใช้งานอยู่)
+     *   (3) การกระทำ/ref/ค่าในบันทึกตรงกับสิ่งที่เปลี่ยนจริง (user.role → บทบาทเดียวกัน, enable/disable ทิศเดียวกัน, lock/unlock …)
+     *   (4) SharePoint บอกว่าคนบันทึกไฟล์รุ่นนี้ (opts.by) คือคนที่ได้สิทธิ์เพิ่มเอง แต่บันทึกอ้างว่าคนอื่นทำ = ไม่เชื่อ (selfGrant)
+     * ยกระดับความยากเท่านั้น แก้ให้หายขาดฝั่งเครื่องไม่ได้: actorId/ref ในบันทึกเป็นข้อความที่ใครแก้ไฟล์กลางได้ก็เขียนเองได้
+     * (ปลอมเป็นผู้ดูแลได้ถ้ารู้รหัส) การบังคับสิทธิ์จริงต้องอยู่ฝั่งเซิร์ฟเวอร์/SharePoint — ดู SETUP-M365.md "ความปลอดภัย" */
+    var saver = null;
+    if (opts.by) {
+      var byL = String(opts.by).toLowerCase().trim();
+      var hits = Object.keys(B.users).map(function (k) { return B.users[k]; }).filter(function (u) {
+        return String(u.email || '').toLowerCase().trim() === byL || String(u.name || '').toLowerCase().trim() === byL;
+      });
+      if (hits.length === 1) saver = hits[0];
+    }
+    function selfGrant(target, a) { return !!saver && saver.id === target && a.actorId !== saver.id; }
+
+    /** มีบันทึกใหม่ที่ตรงการกระทำ + ตรงสิ่งที่ถูกกระทำ (ref หรือชื่อสำหรับบันทึกรุ่นเก่า) + คนทำมีสิทธิ์ในรุ่นตั้งต้นไหม
+     *  match(a) (ไม่บังคับ) = ค่าในบันทึกตรงกับการเปลี่ยนจริงไหม */
+    function backed(actions, refs, names, who, match) {
       return fresh.some(function (a) {
         if (actions.indexOf(a.action) < 0) return false;
         var hit = a.ref ? refs.indexOf(a.ref) >= 0 : (a.target != null && names.indexOf(a.target) >= 0);
-        return hit && who(a.actorId, a);
+        return hit && who(a.actorId, a) && (!match || match(a));
       });
     }
     function add(kind, ref, name, from, to, stamp) {
@@ -1383,8 +1420,13 @@
       });
     }
     var hasRealAdmin = Object.keys(B.users).some(function (k) { var u = B.users[k]; return u.role === 'admin' && u.lastSeenAt && u.active !== false; });
-    /* กู้คืนทั้งก้อนโดยผู้ดูแล (นำเข้า/สำรองอัตโนมัติ) = ตั้งใจแทนทุกอย่าง ไม่แจ้งรายการย่อย (บันทึกที่หายยังถูกคืนด้วยการรวมแบบเพิ่มอย่างเดียว) */
-    if (fresh.some(function (a) { return (a.action === 'system.import' || a.action === 'system.restore') && bAdmin(a.actorId); })) return [];
+    /* กู้คืนทั้งก้อนโดยผู้ดูแล (นำเข้า/สำรองอัตโนมัติ) = ตั้งใจแทนทุกอย่าง ไม่แจ้งรายการย่อย (บันทึกที่หายยังถูกคืนด้วยการรวมแบบเพิ่มอย่างเดียว)
+     * H2 รอบสอง — เดิมบันทึก system.import ปลอม (actorId = ผู้ดูแล) แถวเดียวทำให้ไม่แจ้งอะไรเลย ตอนนี้ยอมทั้งก้อนเฉพาะเมื่อ
+     * ไฟล์เปลี่ยนแบบการกู้คืนจริง (เนื้อหาของรายการส่วนใหญ่ต่างจากรุ่นตั้งต้น ไม่นับ _m) และคนบันทึกไฟล์ (ถ้ารู้) เป็นผู้ดูแล
+     * ไม่เข้าเงื่อนไข = บันทึกกู้คืนรองรับได้เฉพาะการ "ลด" สิทธิ์ (impOk) การเพิ่มสิทธิ์ยังต้องมีบันทึกของมันเอง */
+    var importRow = fresh.filter(function (a) { return (a.action === 'system.import' || a.action === 'system.restore') && bAdmin(a.actorId); })[0];
+    if (importRow && (!saver || bAdmin(saver.id)) && wholeDocChanged(base, remote)) return [];
+    var impOk = !!importRow;
     /* D11 — คนที่เพิ่มไว้ล่วงหน้าล็อกอินครั้งแรก รหัสเปลี่ยน (user.merge 'เก่า → ใหม่' โดยเจ้าตัว) สิทธิ์ทุกที่ย้ายตามรหัส ไม่ใช่การยกสิทธิ์ */
     var rekey = {};
     fresh.forEach(function (a) {
@@ -1404,12 +1446,12 @@
           var t0 = atMs(rem.at);
           var ok = fresh.some(function (a) {
             return (a.action === 'user.add' || a.action === 'perm.revert') && bAdmin(a.actorId) && a.actorId !== id &&
-              atMs(a.at) >= t0 && (a.ref ? a.ref === id : a.target === r.name);
+              atMs(a.at) >= t0 && (a.ref ? a.ref === id : a.target === r.name) && !selfGrant(id, a);
           });
           if (!ok) add('user.readd', id, r.name, rem, role, r._m);
           return;
         }
-        var byAdmin = backed(['user.add', 'perm.revert'], [id], nm, bAdmin);
+        var byAdmin = backed(['user.add', 'perm.revert'], [id], nm, bAdmin, function (a) { return role !== 'admin' || !selfGrant(id, a); });
         var selfLogin = fresh.some(function (a) {
           return (a.action === 'auth.first-login' || a.action === 'auth.login') && a.actorId === id;
         });
@@ -1421,15 +1463,25 @@
         if (!okNew) add('user.new', id, r.name, null, role, r._m);
         return;
       }
-      if ((b.role || 'member') !== role &&
-          !backed(['user.role', 'perm.revert'], [id], nm, bAdmin)) add('user.role', id, r.name, b.role || 'member', role, r._m);
-      if ((b.active !== false) !== (r.active !== false) &&
-          !backed(['user.enable', 'user.disable', 'perm.revert'], [id], nm, bAdmin)) add('user.active', id, r.name, b.active !== false, r.active !== false, r._m);
+      var bRole = b.role || 'member', roleUp = (ROLE_RANK[role] || 0) > (ROLE_RANK[bRole] || 0);
+      if (bRole !== role && !(impOk && !roleUp) &&
+          !backed(['user.role', 'perm.revert'], [id], nm, bAdmin, function (a) {
+            if (roleUp && selfGrant(id, a)) return false;
+            /* บันทึก user.role ต้องบอกบทบาทใหม่ตรงกับที่เปลี่ยนจริง (เดิมบันทึก "→ ผู้ชม" รองรับการยกเป็นผู้ดูแลได้) */
+            return a.action !== 'user.role' || !!(a.detailParams && a.detailParams.v === role);
+          })) add('user.role', id, r.name, bRole, role, r._m);
+      var nowOn = r.active !== false;
+      if ((b.active !== false) !== nowOn && !(impOk && !nowOn) &&
+          !backed(['user.enable', 'user.disable', 'perm.revert'], [id], nm, bAdmin, function (a) {
+            if (a.action === 'user.enable') return nowOn && !selfGrant(id, a);
+            if (a.action === 'user.disable') return !nowOn;
+            return true;
+          })) add('user.active', id, r.name, b.active !== false, nowOn, r._m);
     });
     Object.keys(B.users).forEach(function (id) {
       if (R.users[id] || B.users[id].sample) return;
       var b = B.users[id];
-      var ok = backed(['user.remove', 'perm.revert'], [id], [b.name], bAdmin) ||
+      var ok = impOk || backed(['user.remove', 'perm.revert'], [id], [b.name], bAdmin) ||
         fresh.some(function (a) { return a.action === 'user.merge' && String(a.detail || '').indexOf(id + ' → ') === 0; });
       if (!ok) add('user.remove', id, b.name, b, null, b._m);
     });
@@ -1455,7 +1507,21 @@
       if (!b && r && rekey[uid0] && B.pm[pid + '|' + rekey[uid0]] && B.pm[pid + '|' + rekey[uid0]].access === r.access) return;
       var pname = [R.projects[pid].name, B.projects[pid].name];
       var who = function (id) { return bProjAdmin(pid, id) || (bOwner(pid, id) && !B.projects[pid].locked); };
-      var ok = backed(['project.member', 'project.member-remove', 'perm.revert'], ['pm:' + k], pname, who) ||
+      var pmUp = !!r && (!b || (ACCESS_RANK[r.access] || 0) > (ACCESS_RANK[b.access] || 0));
+      /* H2 รอบสอง — บันทึกต้องบอกการกระทำ/ระดับเดียวกับที่เปลี่ยนจริง: เพิ่ม/เปลี่ยน = project.member "… → ระดับ" · เอาออก = project.member-remove */
+      var pmMatch = function (a) {
+        if (a.action === 'project.member') {
+          if (!r) return false;
+          var d = String(a.detail || ''), at = d.lastIndexOf('→ ');
+          if (at < 0) return false;
+          var lvl = d.slice(at + 2).trim(), ru = R.users[uid0] || {};
+          if (lvl !== r.access && !(lvl === 'edit' && r.access === 'admin' && ru.role === 'guest')) return false;   // บุคคลภายนอก: บันทึกเขียน edit (เพดาน)
+          return !(pmUp && selfGrant(uid0, a));
+        }
+        if (a.action === 'project.member-remove') return !r;
+        return true;
+      };
+      var ok = (impOk && !pmUp) || backed(['project.member', 'project.member-remove', 'perm.revert'], ['pm:' + k], pname, who, pmMatch) ||
         (r && !b && backed(['project.visibility'], [pid], pname, function (id) { return id === uid0 && who(id); })) ||
         backed(['user.handover'], [uid0], [], bAdmin);
       if (ok) return;
@@ -1475,11 +1541,19 @@
           !backed(['user.handover', 'user.remove'], [r.owner, b.owner].filter(Boolean), [], bAdmin)) {
         add('project.owner', pid, r.name, b.owner || null, r.owner || null, r._m);
       }
-      if (!!b.locked !== !!r.locked && !backed(['project.lock', 'project.unlock', 'perm.revert'], [pid], pname, bAdmin)) {
+      if (!!b.locked !== !!r.locked && !(impOk && r.locked) &&
+          !backed(['project.lock', 'project.unlock', 'perm.revert'], [pid], pname, bAdmin, function (a) {
+            return a.action === 'perm.revert' || (a.action === 'project.lock') === !!r.locked;     // H2 รอบสอง — ทิศเดียวกัน
+          })) {
         add('project.locked', pid, r.name, !!b.locked, !!r.locked, r._m);
       }
-      if ((b.visibility || 'org') !== (r.visibility || 'org') &&
-          !backed(['project.visibility', 'perm.revert'], [pid], pname, function (id) { return bAdmin(id) || (padm(id) && !b.locked); })) {
+      var toOrg = (r.visibility || 'org') !== 'private';
+      if ((b.visibility || 'org') !== (r.visibility || 'org') && !(impOk && !toOrg) &&
+          !backed(['project.visibility', 'perm.revert'], [pid], pname, function (id) { return bAdmin(id) || (padm(id) && !b.locked); }, function (a) {
+            if (a.action !== 'project.visibility') return true;
+            var d = String(a.detail || '');
+            return toOrg ? d === 'เปลี่ยนเป็นเปิดให้ทั้งองค์กร' : /^เปลี่ยนเป็นโปรเจกต์ปิด/.test(d);       // H2 รอบสอง — ทิศเดียวกัน
+          })) {
         add('project.visibility', pid, r.name, b.visibility || 'org', r.visibility || 'org', r._m);
       }
       var bt = {}, rt = {};
@@ -1489,7 +1563,8 @@
         if ((bt[tid] || null) === (rt[tid] || null) || (tid in bt && tid in rt && bt[tid] === rt[tid])) return;
         if (tid in bt && !(tid in rt) && !R.teams[tid]) return;           // ลบทีมทิ้ง
         var lvl = rt[tid] || bt[tid];
-        var okT = backed(['project.team', 'perm.revert'], [pid + '|' + tid], pname, function (id) {
+        var tDown = !(tid in rt) || (ACCESS_RANK[rt[tid]] || 0) < (ACCESS_RANK[bt[tid]] || 0);
+        var okT = (impOk && tDown) || backed(['project.team', 'perm.revert'], [pid + '|' + tid], pname, function (id) {
           if (bAdmin(id)) return true;
           if (lvl === 'admin' || b.locked) return false;
           return padm(id) || bOwner(pid, id);
@@ -1514,14 +1589,15 @@
         if (u in bm && !(u in rm) && B.users[u] && !R.users[u]) return;   // ลบคนออกจากองค์กร
         if (!(u in bm) && rekey[u] && bm[rekey[u]] === rm[u]) return;      // D11 รหัสเปลี่ยน
         var ref = 'tm:' + tid + '|' + u, ta = function (id) { return bTeamAdmin(tid, id); };
+        var noSelf = function (a) { return !selfGrant(u, a); };          // H2 รอบสอง — คนบันทึกไฟล์เพิ่มตัวเองโดยอ้างผู้ดูแลทีม
         var ok;
         if (!(u in bm)) {
-          ok = backed(['team.member', 'team.request', 'perm.revert'], [ref], tname, ta) ||
+          ok = backed(['team.member', 'team.request', 'perm.revert'], [ref], tname, ta, noSelf) ||
             (rm[u] === 'member' && b.privacy === 'public' && backed(['team.join'], [ref], tname, function (id) { return id === u && !!bUser(id); }));
         } else if (!(u in rm)) {
-          ok = backed(['team.member-remove', 'perm.revert'], [ref], tname, function (id) { return id === u || ta(id); });
+          ok = impOk || backed(['team.member-remove', 'perm.revert'], [ref], tname, function (id) { return id === u || ta(id); });
         } else {
-          ok = backed(['team.role', 'team.member', 'perm.revert'], [ref], tname, ta);
+          ok = (impOk && rm[u] !== 'admin') || backed(['team.role', 'team.member', 'perm.revert'], [ref], tname, ta, rm[u] === 'admin' ? noSelf : null);
         }
         if (ok) return;
         var usr = R.users[u] || B.users[u];
