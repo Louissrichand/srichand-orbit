@@ -168,11 +168,18 @@ test('QA สิทธิ์: บุคคลภายนอกเห็นรา
   S.db.projectMembers = (S.db.projectMembers || []).filter(function (m) { return m.userId !== 'u_nan'; });
   S.db.projectMembers.push({ projectId: 'p_ops', userId: 'u_nan', access: 'edit' });
   S.db.projectMembers.push({ projectId: 'p_ops', userId: 'u_ploy', access: 'edit' });
+  /* งานทุกชิ้นให้ u_tor (เจ้าของ p_ops) เป็นคู่กรณีอย่างเดียว — u_me ไม่ได้ทำงานอะไรร่วมกับ u_nan */
+  S.db.tasks.forEach(function (t) { t.assigneeId = 'u_tor'; t.createdBy = 'u_tor'; t.followers = []; });
+  S.db.teams = [];
   S.db.currentUserId = 'u_nan';
   S.reindex();
   var ids = S.orgPeople().map(function (u) { return u.id; }).sort();
   /* u_tor = เจ้าของ p_ops, u_ploy = สมาชิกร่วม, u_nan = ตัวเอง — u_me (ไม่ได้อยู่ในรายชื่อสมาชิก p_ops) ไม่โผล่ */
   eq(ids, ['u_nan', 'u_ploy', 'u_tor']);
+  /* คู่กรณีของงานในโปรเจกต์เดียวกันก็นับว่าอยู่ด้วยกัน */
+  S.tasksInProject('p_ops')[0].task.followers = ['u_me'];
+  S.reindex();
+  ok(S.orgPeople().some(function (u) { return u.id === 'u_me'; }), 'ผู้ติดตามงานในโปรเจกต์เดียวกันต้องโผล่');
   S.db.currentUserId = 'u_me';
   S.reindex();
   eq(S.orgPeople().length >= 4, true, 'ผู้ดูแลระบบยังเห็นทุกคน');

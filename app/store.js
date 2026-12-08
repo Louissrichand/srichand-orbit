@@ -9051,21 +9051,29 @@
     }
     return list;
   }
-  /** คนที่บุคคลภายนอกคนนี้ "อยู่ด้วยกัน": สมาชิก/เจ้าของของโปรเจกต์ที่เขาเข้าได้ สมาชิกทีมที่ได้รับแชร์โปรเจกต์นั้น
-   *  และสมาชิกทีมที่เขาอยู่ (โปรเจกต์เปิดทั้งองค์กรไม่นับทุกคนในองค์กร — นับเฉพาะคนที่อยู่ในรายชื่อสมาชิกจริง) */
+  /** คนที่บุคคลภายนอกคนนี้ "อยู่ด้วยกัน": เจ้าของ/สมาชิกในรายชื่อของโปรเจกต์ที่เขาเข้าได้ คู่กรณีของงานในโปรเจกต์นั้น
+   *  (ผู้รับผิดชอบ คนสร้าง ผู้ติดตาม) และของงานที่เขาเป็นคู่กรณีเอง สมาชิกทีมที่ได้รับแชร์โปรเจกต์ และทีมที่เขาอยู่
+   *  โปรเจกต์เปิดทั้งองค์กรไม่นับทุกคนในองค์กร — นับเฉพาะคนที่อยู่ในรายชื่อสมาชิกหรือทำงานในโปรเจกต์นั้นจริง */
   function guestCircle(uid0) {
-    var ok = {}, ix = index();
+    var ok = {}, ix = index(), inP = {};
     ok[uid0] = true;
     var addTeam = function (tid) {
       var t = team(tid);
       (t && t.members || []).forEach(function (m) { if (m && m.u) ok[m.u] = true; });
     };
+    var addTask = function (t) {
+      if (!t) return;
+      [t.assigneeId, t.createdBy].concat(t.followers || []).forEach(function (u) { if (u) ok[u] = true; });
+    };
     db.projects.forEach(function (p) {
       if (!projectAccess(p.id, uid0)) return;
+      inP[p.id] = true;
       if (p.owner) ok[p.owner] = true;
       Object.keys(ix.pmByProject[p.id] || {}).forEach(function (u) { ok[u] = true; });
       (p.teams || []).forEach(function (s) { if (s && s.id) addTeam(s.id); });
     });
+    db.memberships.forEach(function (m) { if (inP[m.projectId]) addTask(ix.task[m.taskId]); });
+    db.tasks.forEach(function (t) { if (isTaskParticipant(t.id, uid0)) addTask(t); });
     (db.teams || []).forEach(function (t) { if (isTeamMember(t.id, uid0)) addTeam(t.id); });
     return ok;
   }
