@@ -2888,6 +2888,12 @@
     'หัวหน้า': 'Manager', 'หัวหน้า: {m}': 'Manager: {m}', 'ตั้งหัวหน้า': 'Set manager', 'ตั้งหัวหน้าแล้ว': 'Manager set', 'ไม่มีหัวหน้า': 'No manager',
     'ตั้งหัวหน้าไม่ได้ — สายหัวหน้าจะวนกลับมาที่คนเดิม': 'Can’t set this manager — the reporting line would loop back to the same person',
     'อยู่ในโปรเจกต์อื่นอีก {n} โปรเจกต์ที่คุณไม่มีสิทธิ์เห็น': 'Also in [n|1 other project|{n} other projects] you don’t have access to',
+    // ตรวจความปลอดภัย L4 — สื่อฝังเฉพาะบริการในรายการ
+    'เนื้อหาในกรอบนี้มาจาก {d}': 'The content in this frame comes from {d}', 'ลิงก์นี้': 'This link',
+    '{d} ไม่อยู่ในรายการบริการที่ฝังในหน้าได้ — กด “เปิดในแท็บใหม่” เพื่อดู': '{d} isn’t one of the services that can be embedded — use “Open in new tab” to view it',
+    'อนุญาตแท็บลิงก์ไปเว็บอื่น': 'Allow link tabs to other websites', 'ตั้งค่าแล้ว': 'Setting saved',
+    'ปิดอยู่ = แท็บสื่อฝังรับเฉพาะ Google, Figma, Miro, Loom, YouTube, Canva และ Microsoft 365 · เปิด = ใส่ลิงก์เว็บอื่นได้ แต่จะเปิดในแท็บใหม่ ไม่ฝังในหน้า':
+      'Off = embed tabs accept only Google, Figma, Miro, Loom, YouTube, Canva and Microsoft 365 · On = other websites can be added, but they open in a new tab instead of being embedded',
     'หัวหน้าของ {n}': 'Manager of {n}', 'ใช้เลือกผู้รับโอนงานให้อัตโนมัติตอนปิดบัญชี': 'Used to pre-select who takes over their tasks when the account is closed',
     'เงียบมา {n} วันแล้ว — ขอให้ผู้รับผิดชอบอัปเดตสถานะ': 'Quiet for {n} days — asking the assignee for a status update',
     'เงียบนานกว่า {n} วัน — เพิ่มเจ้าของโปรเจกต์เป็นผู้ติดตาม': 'Quiet for over {n} days — added the project owner as a follower',
