@@ -1821,7 +1821,10 @@
         };
         if (fs) { scrollToStory(); setTimeout(scrollToStory, 220); }
       }
+      markReqMiss();
+      watchDwFoot();
     } else {
+      document.body.classList.remove('dw-open');
       delete $drawer.dataset.task;
       $drawer.classList.remove('open');
       $dwBack.classList.remove('open');
@@ -1830,6 +1833,8 @@
     }
   }
 
+  /* UX ธ.ค. ข้อ 8 — ติ๊กเสร็จไม่ได้เพราะฟิลด์ที่ต้องกรอกยังว่าง: เปิดแผงงาน ไฮไลต์ช่องที่ขาด บอกเหตุผลที่ช่อง และโฟกัสช่องแรก
+   * (เดิมขึ้นแค่ข้อความลอยแวบเดียว ต้องไปหาเองว่าช่องไหน) ไฮไลต์หายเองเมื่อกรอกครบ */
   function autoGrow(el) {
     if (!el) return;
     el.style.height = 'auto';
@@ -6480,6 +6485,7 @@
     var t = S.task(id);
     if (!t) return;
     var was = t.completed;
+    if (!was) state.doneTry = { id: id, at: Date.now() };       // UX ธ.ค. ข้อ 8 — ถ้าติดฟิลด์ที่ต้องกรอก จะได้รู้ว่างานไหน
     S.updateTask(id, { completed: !was });
     var now = S.task(id);
     if (now && now.completed !== was) {
@@ -10240,7 +10246,7 @@
     put('write', ['bulk-chain', 'shift-apply', 'shift-only']);
     /* 3c ส่วนที่ 2 — หน้าเอกสาร (store ตรวจสิทธิ์ของหน้า: หน้าของโปรเจกต์ = แก้โปรเจกต์ได้ หน้าเดี่ยว = เจ้าของ/ทุกคน)
      * เวลา: ประมาณ = แก้งานได้ บันทึกเวลา/จับเวลา = แสดงความเห็นได้ ตรวจรูป/อ้างอิง = แก้งานได้ */
-    put('self', ['pg-new', 'pg-del', 'pg-private', 'pg-restore', 'pg-comment', 'pg-reply', 'pg-resolve', 'pg-cdel', 'pg-title',
+    put('self', ['pg-new', 'pg-new-go', 'pg-del', 'pg-private', 'pg-restore', 'pg-comment', 'pg-reply', 'pg-resolve', 'pg-cdel', 'pg-title',
       'timer-stop', 'timer-discard']);
     put('create', ['pg-task', 'pg-task-go']);       // Sprint 1C — pg-task-go = ยืนยันสร้างหลายงาน
     put('write:task', ['tt-est', 'proof-pin', 'proof-unpin', 'ref-toggle']);
@@ -10323,6 +10329,9 @@
     deniedAt = Date.now();
     if (typeof why === 'string' && why.indexOf('required:') === 0) {      // Sprint 4 — ฟิลด์ที่ต้องกรอกก่อนทำเสร็จยังว่าง
       toast(L('กรอกให้ครบก่อนทำเสร็จ: {f}', { f: why.slice(9) }));
+      /* UX ธ.ค. ข้อ 8 — งานที่เพิ่งกดเสร็จ (ชิ้นเดียว) เปิดแผงแล้วชี้ช่องที่ขาดให้เลย */
+      var rt = state.doneTry;
+      if (rt && Date.now() - rt.at < 1500) { state.doneTry = null; showReqMiss(rt.id); }
       return;
     }
     if (why === 'approval') {
@@ -10435,14 +10444,14 @@
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
 
     if (!el || ['pick-assignee', 'pick-priority',
-         'add-field-picker', 'field-menu', 'opt-color', 'edit-cell', 'dp-open',
+         'add-field-picker', 'field-menu', 'opt-color', 'edit-cell', 'dp-open', 'dp-field',
          'project-menu', 'status-menu', 'g-zoom-menu', 'g-views-menu', 'pf-menu', 'pf-status',
          'view-menu', 'toggle-view', 'tab-add', 'add-menu', 'react-menu', 'g-filter', 'g-sort', 'g-group',
          'add-tag', 'tag-search', 'sub-dates', 'sub-assign',
          'sub-start', 'sub-due', 'comment-menu', 'dw-field-multi',
          'mt-filter', 'mt-sort', 'mt-group', 'inbox-filter', 'inbox-sort', 'dnd-menu', 'notif-snooze',
          'sec-menu', 'foot-menu', 'tab-menu', 'col-menu', 'bulk-more', 'bulk-section', 'cell-status',
-         'collab-open', 'collab-add', 'task-share'].indexOf(el.dataset.act) < 0) {
+         'collab-open', 'collab-add', 'task-share', 'task-menu'].indexOf(el.dataset.act) < 0) {
       if (!e.target.closest || !e.target.closest('.pop')) closePops();
     }
 
