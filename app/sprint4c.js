@@ -14,7 +14,7 @@
   var DEC = { approved: ['อนุมัติ', '#37c5ab'], changes: ['ขอให้แก้ไข', '#fd612c'], rejected: ['ปฏิเสธ', '#e8384f'], pending: ['รอ', '#f5a623'] };
   function pill(k) {
     var d = DEC[k] || DEC.pending;
-    return '<span class="approval-pill" style="background:' + d[1] + '22;color:' + d[1] + '">' + esc(L(d[0])) + '</span>';
+    return '<span class="approval-pill" data-tint style="' + global.A11y.tintStyle(d[1]) + '">' + esc(L(d[0])) + '</span>';
   }
 
   /* ====================== ผู้อนุมัติหลายคน + ประวัติ ====================== */

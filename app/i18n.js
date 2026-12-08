@@ -9,6 +9,11 @@
   'use strict';
 
   var EN = {
+    // การเข้าถึง (WCAG 2.2 AA) — ชื่อสำหรับโปรแกรมอ่านหน้าจอ
+    'หน้าต่าง': 'Dialog', 'ความเห็นและความเคลื่อนไหว': 'Comments and activity',
+    'ว่าง — เพิ่มวันที่': 'empty — add a date', 'ว่าง — เพิ่มค่า': 'empty — add a value',
+    'เลือกวันเริ่มและกำหนดส่ง': 'Choose start and due dates', 'เลือกวันที่': 'Choose a date',
+    'จัดรูปแบบข้อความ': 'Text formatting',
     // แผงงาน — ลากขอบเพื่อปรับความกว้าง
     'ดับเบิลคลิกเพื่อกลับเป็นขนาดเดิม': 'Double-click to reset',
     'แผงงานกลับเป็นความกว้างเดิมแล้ว': 'Task panel width reset',

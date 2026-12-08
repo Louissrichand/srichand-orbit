@@ -30,6 +30,10 @@
   /* ตัวย่อชื่อ — ตรรกะอยู่ใน store (S.initials) ให้เทสต์ใน Node ได้: ตัดสัญลักษณ์ทิ้ง ไทยข้ามสระหน้า อังกฤษคำเดียว "So" */
   function initials(name) { return S.initials ? S.initials(name) : String(name || '?').slice(0, 2); }
 
+  /* WCAG 1.4.3 — ป้ายสี (สถานะ ความสำคัญ ตัวเลือก โปรเจกต์ การอนุมัติ …) พื้นจางสีเดิม ตัวอักษรเข้ม/สว่างพอให้ได้ ≥ 4.5:1
+   * ใช้คู่กับ data-tint (ธีมมืดสลับไปใช้ --ink-d ใน styles.css) — คำนวณใน A11y.tintStyle (เทสต์ใน a11y.test.js) */
+  function tint(c) { return global.A11y.tintStyle(c); }
+
   function avatar(u, size) {
     var cls = 'avatar' + (size ? ' ' + size : '');
     if (!u) return '<span class="' + cls + ' avatar-empty">+</span>';
@@ -43,10 +47,13 @@
      * รูปที่อัปเองใน Orbit มาก่อน ไม่มีค่อยใช้รูปจาก Microsoft 365 (ตรงกับ Teams)
      * สีพื้นยังใส่ไว้ใต้รูป ระหว่างที่รูปยังไม่ขึ้นจะได้ไม่เป็นช่องโหว่ */
     var photo = u.photo || (global.OrbitPhotos ? global.OrbitPhotos.url(u) : null);
+    /* role=img + ชื่อเต็ม (โปรแกรมอ่านหน้าจออ่านชื่อ ไม่ใช่ตัวย่อ) · ตัวย่อขาวหรือเข้มตามพื้น (ความต่างสี ≥ 4.5:1)
+     * อวาตาร์ในปุ่มที่มีชื่ออยู่แล้วถูกซ่อนจากโปรแกรมอ่านหน้าจอใน A11y.patch ไม่ให้อ่านชื่อซ้ำ */
+    var avc = global.A11y.avatarColors(u.color);
     if (photo && S.safeImgUrl && !S.safeImgUrl(photo)) photo = null;   // L3 — รูปโปรไฟล์จากเว็บภายนอก (แก้ไฟล์กลางตรง) ไม่โหลด
     return '<span class="' + cls + (away ? ' is-away' : '') +
-      (photo ? ' has-photo' : '') + '" data-uid="' + esc(u.id) + '" style="background:' + esc(u.color) +
-      '" title="' + tip + '">' +
+      (photo ? ' has-photo' : '') + '" data-uid="' + esc(u.id) + '" role="img" aria-label="' + tip + '" style="background:' + esc(avc.bg || u.color) +
+      (photo ? '' : ';color:' + avc.fg) + '" title="' + tip + '">' +
       (photo ? '<img src="' + esc(photo) + '" alt="">' : esc(initials(u.name))) +
       '</span>';
   }
@@ -556,7 +563,7 @@
       if (p.status) {
         var st = projectState(p.status.state);
         h += '<button class="status-pill" data-act="status-menu" data-id="' + esc(p.id) +
-             '" style="background:' + st.color + '22;color:' + st.color + '">' +
+             '" data-tint style="' + tint(st.color) + '">' +
              '<i style="background:' + st.color + '"></i>' + esc(L(st.label)) +
              I('chevronDown', 12) + '</button>';
       } else {
@@ -581,7 +588,7 @@
       if (f.status) {
         var fst = projectState(f.status.state);
         h += '<button class="status-pill" data-act="pf-status" data-id="' + esc(f.id) +
-             '" style="background:' + fst.color + '22;color:' + fst.color + '">' +
+             '" data-tint style="' + tint(fst.color) + '">' +
              '<i style="background:' + fst.color + '"></i>' + esc(L(fst.label)) +
              I('chevronDown', 12) + '</button>';
       } else {
@@ -788,11 +795,12 @@
       h += '</div>';
     }
     if (route.type === 'admin') {          // จัดการองค์กร — แท็บอยู่ใน URL (#/admin/<แท็บ>)
-      h += '<div class="tb-tabs" role="tablist">';
+      /* WCAG 4.1.2 — แถบแท็บจริง: ชื่อแถบ, id ของแท็บ, aria-controls ไปที่เนื้อหา (adminView), roving tabindex (A11y.patch/tabKey) */
+      h += '<div class="tb-tabs" role="tablist" aria-label="' + esc(L('จัดการองค์กร')) + '">';
       ADMIN_TABS.forEach(function (v) {
         var on = (route.view || 'members') === v[0];
         var nAl = v[0] === 'security' ? permAlertCount() : 0;
-        h += '<button class="tb-tab' + (on ? ' active' : '') + '" role="tab" aria-selected="' + on + '" data-act="admin-tab" data-v="' + v[0] + '">' + (v[2] && global.I18N && global.I18N.getLang() === 'en' ? v[2] : L(v[1])) +
+        h += '<button class="tb-tab' + (on ? ' active' : '') + '" role="tab" id="adm-tab-' + v[0] + '" aria-selected="' + on + '" aria-controls="admPanel" tabindex="' + (on ? '0' : '-1') + '" data-act="admin-tab" data-v="' + v[0] + '">' + (v[2] && global.I18N && global.I18N.getLang() === 'en' ? v[2] : L(v[1])) +
           (nAl ? ' <span class="count alert adm-tab-n" title="' + esc(L('การแจ้งเตือนเรื่องสิทธิ์ ({n})', { n: nAl })) + '">' + nAl + '</span>' : '') + '</button>';
       });
       h += '</div>';
@@ -914,8 +922,10 @@
     var cls = 'check' + (t.completed ? ' on' : '') + (t.type === 'milestone' ? ' milestone' : '');
     /* Sprint 1B — งานขออนุมัติปิดด้วยปุ่มอนุมัติ/ปฏิเสธ ติ๊กเองไม่ได้ บอกไว้ที่ป้ายของช่องติ๊ก */
     var tip = t.type === 'approval' && !t.completed ? L('ปิดงานนี้ด้วยการอนุมัติหรือปฏิเสธของผู้อนุมัติ') : L('ทำเสร็จ');
+    /* ชื่อบอกว่าเป็นของงานไหน (เดิมโปรแกรมอ่านหน้าจออ่าน "ทำเสร็จ" ซ้ำทุกแถว) และสถานะเสร็จ/ยังไม่เสร็จ */
     return '<button class="' + cls + '" data-act="toggle" data-id="' + esc(t.id) +
-      '" title="' + esc(tip) + '">' + '<span>' + ICON.check + '</span></button>';
+      '" title="' + esc(tip) + '" aria-label="' + esc(L('ทำเสร็จ') + ': ' + t.name) + '" aria-pressed="' + !!t.completed + '">' +
+      '<span aria-hidden="true">' + ICON.check + '</span></button>';
   }
 
   /** Sprint 1B — ป้ายบอกสิทธิ์ของเราในโปรเจกต์ (เฉพาะคนที่แก้ไม่ได้)
@@ -941,7 +951,7 @@
     if (t.type !== 'approval') return '';
     var a = approvalState(t.approval);
     var ic = { pending: 'checkCircle', approved: 'check', changes: 'pencil', rejected: 'close' }[a.id] || 'checkCircle';
-    return '<span class="appr-ic" style="color:' + a.color + ';background:' + a.color + '22" title="' +
+    return '<span class="appr-ic" data-tint style="' + tint(a.color) + '" title="' +
       esc(L('การอนุมัติ') + ': ' + L(a.label)) + '">' + I(ic, 11) + '</span>';
   }
 
@@ -950,7 +960,7 @@
     var sd = t && t.ctype ? S.statusDef(t.cstatus) : null;
     if (!sd) return '';
     var c = esc(sd.st.color || '#9ca0a8');
-    return '<span class="cst-pill' + (sd.st.done ? ' done' : '') + '" style="background:' + c + '22;color:' + c +
+    return '<span class="cst-pill' + (sd.st.done ? ' done' : '') + '" data-tint style="' + tint(c) +
       '" title="' + esc(sd.ty.name + ' · ' + sd.st.name) + '"><i style="background:' + c + '"></i>' + esc(sd.st.name) + '</span>';
   }
 
@@ -966,7 +976,7 @@
     if (t.type === 'milestone') h += '<span class="chip">' + I('diamond', 11) + ' ' + L('หมุดหมาย') + '</span>';
     if (t.type === 'approval') {
       var a = approvalState(t.approval);
-      h += '<span class="approval-pill" style="background:' + a.color + '22;color:' + a.color +
+      h += '<span class="approval-pill" data-tint style="' + tint(a.color) +
         '">' + esc(L(a.label)) + '</span>';
     }
     h += blockedChip(t);
@@ -1065,7 +1075,7 @@
 
     var foot = statusPill(t) + blockedChip(t);
     if (show('priority') && S.taskShowsPriority(t) && size !== 's') {
-      foot += '<span class="chip" style="background:' + pr.color + '22;color:' + pr.color +
+      foot += '<span class="chip" data-tint style="' + tint(pr.color) +
         '"><span class="swatch" style="background:' + pr.color + '"></span>' + L(pr.label) + '</span>';
     }
     if (show('due') && t.dueOn) {
@@ -1117,7 +1127,7 @@
 
     var foot = blockedChip(t);
     if (S.taskShowsPriority(t)) {
-      foot += '<span class="chip" style="background:' + pr.color + '22;color:' + pr.color +
+      foot += '<span class="chip" data-tint style="' + tint(pr.color) +
         '"><span class="swatch" style="background:' + pr.color + '"></span>' + L(pr.label) + '</span>';
     }
     /* การ์ดบอร์ดเหลือความสำคัญเป็นป้ายเดียว ไม่มีแท็ก ตัวนับ หรือสถานะอื่นเลย
@@ -1173,8 +1183,7 @@
 
   function optionPill(f, name) {
     var o = fieldOption(f, name);
-    return '<span class="opt-pill" style="background:' + esc(o.color) + '22;color:' +
-      esc(o.color) + '">' + esc(o.name) + '</span>';
+    return '<span class="opt-pill" data-tint style="' + tint(esc(o.color)) + '">' + esc(o.name) + '</span>';
   }
 
   /** ค่าในเซลล์ตามชนิดฟิลด์ */
@@ -1240,7 +1249,7 @@
       var pr = prio(t.priority);
       return '<div class="td td-edit" data-act="edit-cell" data-cell="priority" data-id="' + id + '">' +
         (S.taskShowsPriority(t)
-          ? '<span class="opt-pill" style="background:' + pr.color + '22;color:' + pr.color + '">' + L(pr.label) + '</span>'
+          ? '<span class="opt-pill" data-tint style="' + tint(pr.color) + '">' + L(pr.label) + '</span>'
           : '<span class="cell-empty">—</span>') + '</div>';
     }
     if (c.id === 'cstatus') {       // 3b — สถานะของชนิดงานกำหนดเอง กดเพื่อเปลี่ยน
@@ -1292,9 +1301,11 @@
       h += '<span class="prio-bar" style="background:' + pr.color + '" title="' + esc(L('ความสำคัญ: {p}', { p: L(pr.label) })) + '"></span>';
     }
     var lty = S.typeOf(t);
-    h += '<span class="nm">' + (lty ? '<span class="ty-ic" title="' + esc(lty.name) + '">' + esc(lty.icon) + '</span> ' : '') +
+    /* ชื่องานเป็นปุ่มจริง (คีย์บอร์ด/โปรแกรมอ่านหน้าจอเปิดงานได้) — คลิกยังไหลขึ้นไปที่แถว (data-act="open-task") เหมือนเดิม
+     * Tab ถึงชื่องานทุกแถว ส่วนช่องติ๊กและเซลล์ Tab ถึงเฉพาะแถวที่เคอร์เซอร์อยู่ (main.js syncRowTabStops) */
+    h += '<button type="button" class="nm nm-btn">' + (lty ? '<span class="ty-ic" title="' + esc(lty.name) + '">' + esc(lty.icon) + '</span> ' : '') +
       /* UX#9 — วงกลมเป็นข้าวหลามตัดอยู่แล้ว ไม่ต้องใส่ ◇ ซ้ำหน้าชื่อ */
-      esc(t.name) + '</span>' + approvalIcon(t);
+      esc(t.name) + '</button>' + approvalIcon(t);
     if (subs.length) {
       h += '<span class="cell-mini">' + I('subtask', 11) + ' ' +
         subs.filter(function (s) { return s.completed; }).length + '/' + subs.length + '</span>';
@@ -1395,7 +1406,7 @@
         '<div class="sec-in">' +
         '<button class="sec-caret" data-act="sec-collapse" data-key="' + esc(g.key || '_') + '" title="' +
         (collapsed ? L('ขยาย') : L('ย่อ')) + '">' + I('chevronDown', 14) + '</button>' +
-        groupMark(g) + '<span class="sec-nm">' + esc(groupLabel(g)) + '</span>' +
+        groupMark(g) + '<span class="sec-nm" role="heading" aria-level="2">' + esc(groupLabel(g)) + '</span>' +
         '<span class="sec-n">' + g.items.length + '</span>' +
         (g.isSection ? secBolt(projectId, g.key, canStruct) : '');
       h += '<span class="sec-acts">';
@@ -1733,8 +1744,10 @@
           esc(t.name) + '</div>';
       } else {
         var blocked = !t.completed && S.isBlocked(t.id);
+        /* ชื่องานบนแถบ: ตัวขาวหรือเข้มตามสีแถบ (สีกลาง ๆ เข้มขึ้นนิดให้ตัวขาวได้ ≥ 4.5:1) — เดิมขาวเสมอ ได้ 2–4:1 บนแถบส้ม/เหลือง */
+        var tbc = global.A11y.avatarColors(color);
         h += '<div class="tl-bar' + (t.completed ? ' done' : '') + (blocked ? ' blocked' : '') + (crit && crit.ids[t.id] ? ' crit' : '') +
-          '" style="left:' + x0 + 'px;width:' + Math.max(w, 8) + 'px;background:' + color +
+          '" style="left:' + x0 + 'px;width:' + Math.max(w, 8) + 'px;background:' + (tbc.bg || color) + ';color:' + tbc.fg +
           '" data-act="open-task" data-id="' + esc(t.id) + '" data-tid="' + esc(t.id) +
           '" data-role="move" title="' + esc(t.name) + ' ' + L('— ลากเพื่อเลื่อน ลากขอบเพื่อยืด/หด') + '">' +
           '<span class="tl-handle l" data-role="start" data-tid="' + esc(t.id) + '"></span>' +
@@ -1861,7 +1874,7 @@
         var st = projectState(sl.state);
         var by = S.user(sl.by);
         h += '<div class="ovw-logrow">' +
-          '<span class="status-pill" style="background:' + st.color + '22;color:' + st.color +
+          '<span class="status-pill" data-tint style="' + tint(st.color) +
           '"><i style="background:' + st.color + '"></i>' + esc(L(st.label)) + '</span>' +
           '<div class="grow">' + (sl.title ? '<div class="t"><b>' + esc(sl.title) + '</b></div>' : '') +
           (sl.text ? '<div class="t">' + esc(S.plainText(sl.text).slice(0, 300)) + '</div>' : '') +
@@ -2066,8 +2079,8 @@
   function statusEntryHtml(p, e, full) {
     if (!e) return '';
     var st = projectState(e.state), by = S.user(e.by);
-    var h = '<article class="sth"><div class="sth-head"><span class="status-pill" style="background:' + st.color +
-      '22;color:' + st.color + '"><i style="background:' + st.color + '"></i>' + esc(L(st.label)) + '</span>' +
+    var h = '<article class="sth"><div class="sth-head"><span class="status-pill" data-tint style="' + tint(st.color) +
+      '"><i style="background:' + st.color + '"></i>' + esc(L(st.label)) + '</span>' +
       '<div class="grow">' + (e.title ? '<b>' + esc(e.title) + '</b>' : '<b>' + L('รายงานสถานะ') + '</b>') +
       '<em title="' + esc(fmtExact(e.at)) + '">' + esc(by ? by.name : '—') + ' · ' + esc(fmtWhen(e.at)) + '</em></div></div>';
     /* Sprint 2C — อะไรเปลี่ยนจากรอบก่อน (สถานะ งานเสร็จ งานเลยกำหนด) ไว้บนสุดเพราะเป็นสิ่งที่ผู้บริหารอ่านก่อน */
@@ -2212,7 +2225,7 @@
 
     function statusPill(p) {
       var st = p.status ? projectState(p.status.state) : null;
-      return st ? '<span class="status-pill" style="background:' + st.color + '22;color:' + st.color +
+      return st ? '<span class="status-pill" data-tint style="' + tint(st.color) +
         '"><i style="background:' + st.color + '"></i>' + esc(L(st.label)) + '</span>'
         : '<span class="pf-none">' + L('ยังไม่รายงาน') + '</span>';
     }
@@ -2264,7 +2277,7 @@
           '<span role="cell" class="c-prio">' + (function () {
             var pr = p.priority ? prio(p.priority) : null, ed = S.can('structure') && S.canInProject(p.id, 'edit');
             return '<span class="pfx-cell' + (ed ? ' ed' : '') + '"' + (ed ? ' data-act="pf-prio" data-id="' + esc(p.id) + '" title="' + esc(L('เปลี่ยนความสำคัญ')) + '"' : '') + '>' +
-              (pr ? '<span class="chip" style="background:' + pr.color + '22;color:' + pr.color + '">' + esc(L(pr.label)) + '</span>' : '<span class="pf-none">—</span>') + '</span>';
+              (pr ? '<span class="chip" data-tint style="' + tint(pr.color) + '">' + esc(L(pr.label)) + '</span>' : '<span class="pf-none">—</span>') + '</span>';
           })() + '</span>' +
           '<span role="cell" class="c-prog">' + progress(p, s) + '</span>' +
           '<span role="cell" class="c-due' + (late ? ' late' : '') + '">' + (p.dueOn ? esc(fmtDate(p.dueOn)) : '<span class="pf-none">—</span>') + '</span>' +
@@ -2508,14 +2521,14 @@
     if (fd.type === 'person') { var u = S.user(v); return u ? avatar(u, 'sm') + '<span class="pf-owner">' + esc(u.name) + '</span>' : '—'; }
     if (fd.type === 'select') {
       var o = (fd.options || []).filter(function (x) { return x.name === v; })[0];
-      return '<span class="chip" style="' + (o && o.color ? 'background:' + esc(o.color) + '22;color:' + esc(o.color) : '') + '">' + esc(v) + '</span>';
+      return '<span class="chip"' + (o && o.color ? ' data-tint style="' + tint(o.color) + '"' : '') + '>' + esc(v) + '</span>';
     }
     return esc(v);
   }
 
   function pfStatePill(state) {
     var stt = state ? projectState(state) : null;
-    return stt ? '<span class="status-pill" style="background:' + stt.color + '22;color:' + stt.color +
+    return stt ? '<span class="status-pill" data-tint style="' + tint(stt.color) +
       '"><i style="background:' + stt.color + '"></i>' + esc(L(stt.label)) + '</span>'
       : '<span class="pf-none">' + L('ยังไม่รายงาน') + '</span>';
   }
@@ -2567,7 +2580,7 @@
             var pp = s.priority ? prio(s.priority) : null;
             var pEd = cs && it.kind === 'project' && S.canInProject(it.id, 'edit');   // Portfolios 2 — คลิกเซลล์เพื่อแก้ความสำคัญ
             h += '<span class="pfx-cell' + (pEd ? ' ed' : '') + '"' + (pEd ? ' data-act="pf-prio" data-id="' + esc(it.id) + '"' : '') + '>' +
-              (pp ? '<span class="chip" style="background:' + pp.color + '22;color:' + pp.color + '">' + esc(L(pp.label)) + '</span>' : '<span class="pf-none">—</span>') + '</span>';
+              (pp ? '<span class="chip" data-tint style="' + tint(pp.color) + '">' + esc(L(pp.label)) + '</span>' : '<span class="pf-none">—</span>') + '</span>';
           }
           else if (k === 'due') h += '<span class="' + (s.due ? dueClass(s.due, false) : '') + '">' + (s.due ? fmtDate(s.due) : '<span class="pf-none">—</span>') + '</span>';
           else if (k === 'overdue') h += '<span class="' + (s.overdue ? 'pf-bad' : 'pf-none') + '">' + (s.overdue || '—') + '</span>';
@@ -2784,7 +2797,7 @@
         '<span class="pft-pj">' + esc(r.project.icon) + ' ' + esc(r.project.name) + '</span>' +
         '<span class="pft-as">' + (u ? avatar(u, 'sm') + '<span class="pf-owner">' + esc(u.name) + '</span>' : '<span class="pf-none">—</span>') + '</span>' +
         '<span class="' + (t.dueOn ? dueClass(t.dueOn, t.completed) : '') + '">' + (t.dueOn ? fmtDate(t.dueOn) : '<span class="pf-none">—</span>') + '</span>' +
-        '<span>' + (t.priority && t.priority !== 'none' ? '<span class="chip" style="background:' + pr.color + '22;color:' + pr.color + '">' + esc(L(pr.label)) + '</span>' : '') + '</span></div>';
+        '<span>' + (t.priority && t.priority !== 'none' ? '<span class="chip" data-tint style="' + tint(pr.color) + '">' + esc(L(pr.label)) + '</span>' : '') + '</span></div>';
     });
     if (rows.length > 300) h += '<div class="pf-none" style="padding:8px">' + esc(L('แสดง 300 งานแรก')) + '</div>';
     return h + '</div>';
@@ -2812,7 +2825,7 @@
         '<span class="grow"><b>' + esc(p.name) + '</b>' +
         (p.status && p.status.text ? '<em>' + esc(S.plainText(p.status.text)) + '</em>' : '') +
         '<em>' + (sAt ? esc(L('รายงานล่าสุด {w}', { w: fmtWhen(sAt) })) : esc(L('ยังไม่เคยรายงานสถานะ'))) + '</em></span>' +
-        (stt ? '<span class="status-pill" style="background:' + stt.color + '22;color:' + stt.color +
+        (stt ? '<span class="status-pill" data-tint style="' + tint(stt.color) +
           '"><i style="background:' + stt.color + '"></i>' + esc(L(stt.label)) + '</span>' : '') +
         (s.overdue ? '<span class="pf-bad">' + L('เลยกำหนด {n}', { n: s.overdue }) + '</span>' : '') +
         '</div>';
@@ -2864,10 +2877,10 @@
   function goalPill(g) {
     if (g.closed) {
       var o = goalOutcome(g.closed.outcome) || { label: g.closed.outcome, color: '#9ca0a8' };
-      return '<span class="status-pill" style="background:' + o.color + '22;color:' + o.color + '"><i style="background:' + o.color + '"></i>' + esc(L(o.label)) + '</span>';
+      return '<span class="status-pill" data-tint style="' + tint(o.color) + '"><i style="background:' + o.color + '"></i>' + esc(L(o.label)) + '</span>';
     }
     var st = g.status ? goalState(g.status.state) : null;
-    return st ? '<span class="status-pill" style="background:' + st.color + '22;color:' + st.color + '"><i style="background:' + st.color + '"></i>' +
+    return st ? '<span class="status-pill" data-tint style="' + tint(st.color) + '"><i style="background:' + st.color + '"></i>' +
       esc(L(st.label)) + '</span>' : '<span class="pf-none">' + L('ยังไม่อัปเดต') + '</span>';
   }
   function goalColor(g) {
@@ -3019,7 +3032,7 @@
     if (!g.updates.length) h += '<div class="ovw-empty">' + L('ยังไม่เคยอัปเดตสถานะ') + '</div>';
     g.updates.slice().reverse().slice(0, 10).forEach(function (u) {
       var st = goalState(u.state) || { label: u.state, color: '#9ca0a8' }, by = S.user(u.by);
-      h += '<article class="sth"><div class="sth-head"><span class="status-pill" style="background:' + st.color + '22;color:' + st.color + '"><i style="background:' +
+      h += '<article class="sth"><div class="sth-head"><span class="status-pill" data-tint style="' + tint(st.color) + '"><i style="background:' +
         st.color + '"></i>' + esc(L(st.label)) + '</span><div class="grow"><b>' + Math.round(u.pct) + '%</b><em>' + esc(by ? by.name : '—') + ' · ' +
         esc(fmtWhen(u.at)) + '</em></div></div>' + (u.text ? '<div class="sth-txt">' + richText(u.text) + '</div>' : '') + '</article>';
     });
@@ -3407,8 +3420,8 @@
     h += checkbox(t);
     h += '<span class="nm">' + esc(t.name) + '</span>';
     if (pj) {
-      h += '<span class="hchip" style="background:' + esc(pj.project.color) +
-        '22;color:' + esc(pj.project.color) + '" title="' + esc(pj.project.name) + '">' +
+      h += '<span class="hchip" data-tint style="' + tint(esc(pj.project.color)) +
+        '" title="' + esc(pj.project.name) + '">' +
         esc(pj.project.name) + '</span>';
     }
     if (t.dueOn) {
@@ -3602,7 +3615,7 @@
         sb += '<button class="hstatus" data-act="go-project-view" data-id="' + esc(f.project.id) +
           '" data-view="overview"><span class="hproj-ic" style="background:' + esc(f.project.color) + '22">' +
           esc(f.project.icon) + '</span><span class="grow"><span class="hstatus-top"><b>' + esc(f.project.name) +
-          '</b><span class="approval-pill" style="background:' + stt.color + '22;color:' + stt.color + '">' +
+          '</b><span class="approval-pill" data-tint style="' + tint(stt.color) + '">' +
           esc(L(stt.label)) + '</span></span>' +
           (f.entry.text ? '<span class="hstatus-txt">' + esc(S.plainText(f.entry.text).slice(0, 140)) + '</span>' : '') +
           '<span class="hact-sub" title="' + esc(fmtExact(f.entry.at)) + '">' + esc(by ? by.name : '?') +
@@ -4439,7 +4452,7 @@
       var first = String(e.title || '').trim() ||
         (S.plainText(e.text || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean)[0] || '');
       if (first.length > 200) first = first.slice(0, 200) + '…';
-      return '<div class="nrow-status"><span class="approval-pill" style="background:' + stt.color + '22;color:' + stt.color + '">' +
+      return '<div class="nrow-status"><span class="approval-pill" data-tint style="' + tint(stt.color) + '">' +
         esc(L(stt.label)) + '</span>' + (first ? '<span class="nrow-status-t">' + esc(first) + '</span>' : '') + '</div>';
     }
     return '';
@@ -4498,7 +4511,7 @@
       '<div class="apv-sub">' + esc(L('{who} ขออนุมัติจากคุณ', { who: req ? req.name : '?' })) +
         (at ? ' · ' + whenTag(at, 'apv-when') : '') +
         (t.dueOn ? ' · <span class="hdue' + dueClass(t.dueOn, false) + '">' + esc(L('ครบกำหนด {d}', { d: fmtDate(t.dueOn) })) + '</span>' : '') +
-        (pj ? ' <span class="hchip" style="background:' + esc(pj.project.color) + '22;color:' + esc(pj.project.color) + '">' +
+        (pj ? ' <span class="hchip" data-tint style="' + tint(esc(pj.project.color)) + '">' +
           esc(pj.project.name) + '</span>' : '') + '</div>' +
       (note ? '<div class="nrow-quote one">' + esc(note) + '</div>' : '') +
       '</div>' + (S.canApprove(t.id) ? approvalBtns(t) : '') + '</div>';     // canApprove — บทบาทดูอย่างเดียวไม่เห็นปุ่ม
@@ -4630,8 +4643,7 @@
       var pj = t ? S.projectsOfTask(S.rootOf(t).id)[0] : null;
       h += '<div class="sub" title="' + esc(fmtExact(at)) + '">' +
         '<span class="nsub-where">' + esc(where) + '</span>' +
-        (pj ? '<span class="hchip" style="background:' + esc(pj.project.color) + '22;color:' +
-          esc(pj.project.color) + '">' + esc(pj.project.name) + '</span>'
+        (pj ? '<span class="hchip" data-tint style="' + tint(esc(pj.project.color)) + '">' + esc(pj.project.name) + '</span>'
           : (t && !t.parentId && S.isPrivate(t.id) ? privateChip() : '')) +
         '<span class="nsub-when">' + esc(fmtWhen(at)) + '</span></div>';
     }
@@ -4924,7 +4936,8 @@
     uploading = uploading || [];
     return '<div class="rte-wrap rte-mini' + (withFiles ? ' cf-wrap' + (files.length || uploading.length ? ' cf-has' : '') : '') + '">' +
       global.RichText.toolbar(true) +
-      '<div class="rte rte-compose" contenteditable="true" spellcheck="true"' +
+      '<div class="rte rte-compose" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="' +
+      esc(placeholder) + '"' +
       (domId ? ' id="' + esc(domId) + '"' : '') + ' data-key="' + esc(key) +
       '" data-id="' + esc(taskId) + '" data-placeholder="' + esc(placeholder) + '">' +
       global.RichText.toHtml(md || '', { editable: true }) + '</div>' +
@@ -4957,7 +4970,7 @@
       '<button type="button" class="cf-b" data-act="cf-pick" data-key="' + esc(key) + '" data-id="' + esc(taskId) + '" title="' +
       esc(L('แนบไฟล์ (ไม่เกิน {n} MB ต่อไฟล์) — ลากไฟล์มาวางหรือวางรูปจากคลิปบอร์ดก็ได้', { n: 2 })) + '">' +
       I('paperclip', 14) + '<span>' + L('แนบไฟล์') + '</span></button>' +
-      '<button type="button" class="cf-b" data-rte="mention" tabindex="-1" title="' + esc(L('กล่าวถึงคน งาน หรือโปรเจกต์')) + '">' +
+      '<button type="button" class="cf-b" data-rte="mention" title="' + esc(L('กล่าวถึงคน งาน หรือโปรเจกต์')) + '">' +
       '<span class="cf-at" aria-hidden="true">@</span><span>' + L('กล่าวถึง') + '</span></button></div>';
     return h;
   }
@@ -5139,7 +5152,7 @@
     }
 
     h += '<textarea class="dw-title' + (t.completed ? ' done' : '') +
-      '" data-act="edit-title" rows="1">' + esc(t.name) + '</textarea>';
+      '" data-act="edit-title" rows="1" aria-label="' + esc(L('ชื่องาน')) + '">' + esc(t.name) + '</textarea>';
     /* Sprint 3 — "ทำเสร็จโดย X · วันที่" (งานเก่าที่ไม่มีคนทำ ไม่โชว์ ไม่เดา) */
     if (t.completed && t.completedBy) {
       var cbU = S.user(t.completedBy);
@@ -5211,8 +5224,8 @@
       var ACTS = [['approved', 'อนุมัติ', 'check'], ['changes', 'ขอให้แก้ไข', 'pencil'],   // ปุ่มเป็นคำกริยา (อังกฤษ "Request changes") ต่างจากชื่อสถานะ "ขอแก้ไข" = Changes requested
                   ['rejected', 'ปฏิเสธ', 'close']];
       h += '<div class="fld"><label title="' + esc(L('สถานะรออนุมัติ / อนุมัติ / ไม่อนุมัติ ของงานนี้ ผู้อนุมัติเป็นคนเปลี่ยน')) + '">' + L('การอนุมัติ') + ' <span class="fld-info">ⓘ</span></label><div class="val">' +
-        '<div class="fld-inline appr-row"><span class="approval-pill" style="background:' + a.color +
-        '22;color:' + a.color + '">' + esc(L(a.label)) + '</span>';
+        '<div class="fld-inline appr-row"><span class="approval-pill" data-tint style="' + tint(a.color) +
+        '">' + esc(L(a.label)) + '</span>';
       if (mayApprove) {
         ACTS.forEach(function (x) {
           if (x[0] === t.approval) return;
@@ -5252,7 +5265,7 @@
             var st = av === 'approved' ? ['อนุมัติแล้ว', '#37c5ab'] : av === 'rejected' ? ['ปฏิเสธ', '#e8384f']
               : av === 'changes' ? ['ขอให้แก้ไข', '#fd612c'] : ['รอ', '#f5a623'];
             return '<div class="apv4c-p">' + avatar(au, 'sm') + '<span class="grow">' + esc(au ? au.name : '?') +
-              '</span><span class="approval-pill" style="background:' + st[1] + '22;color:' + st[1] + '">' + esc(L(st[0])) + '</span></div>';
+              '</span><span class="approval-pill" data-tint style="' + tint(st[1]) + '">' + esc(L(st[0])) + '</span></div>';
           }).join('') + '</div>' : '') + '</div></div>';
 
     /* ---- ฟิลด์ที่ซ่อนไว้เป็นค่ามาตรฐาน ----
@@ -5420,8 +5433,7 @@
           '" data-field="' + esc(f.id) + '"' + (canW ? '' : ' disabled') + '>';
         f.options.forEach(function (o) {
           if (chosen.indexOf(o.name) < 0) return;
-          s += '<span class="opt-pill" style="background:' + esc(o.color) + '22;color:' +
-            esc(o.color) + '">' + esc(o.name) + '</span>';
+          s += '<span class="opt-pill" data-tint style="' + tint(esc(o.color)) + '">' + esc(o.name) + '</span>';
         });
         if (!chosen.length) s += '<span class="fld-multi-empty">–</span>';
         s += '</button>';
@@ -5467,7 +5479,8 @@
      * บันทึกตอนออกจากช่อง (main.js) ส่วนคนที่แก้งานนี้ไม่ได้เห็นเป็นข้อความอ่านอย่างเดียว */
     if (S.can('write', t.id)) {
       h += '<div class="rte-wrap rte-notes-wrap">' + global.RichText.toolbar(false) +
-        '<div class="rte rte-notes" contenteditable="true" spellcheck="true" data-save="notes" data-key="n:' +
+        '<div class="rte rte-notes" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="' +
+        esc(L('รายละเอียด')) + '" data-save="notes" data-key="n:' +
         esc(t.id) + '" data-id="' + esc(t.id) + '" data-placeholder="' +
         esc(L('เพิ่มรายละเอียด ลิงก์ หรือไฟล์…')) + '">' +
         global.RichText.toHtml(t.notes, { editable: true }) + '</div></div>';
@@ -5648,13 +5661,13 @@
       shown = sortNewest ? shown.slice(0, ACT_MAX) : shown.slice(hiddenN);
     }
 
-    h += '<div class="dw-acttabs">' +
-      '<button class="dw-acttab' + (tab === 'comments' ? ' on' : '') +
-      '" data-act="dw-act-tab" data-tab="comments">' + L('ความเห็น') +
+    h += '<div class="dw-acttabs" role="group" aria-label="' + esc(L('ความเห็นและความเคลื่อนไหว')) + '">' +
+      '<button class="dw-acttab' + (tab === 'comments' ? ' on' : '') + '"' + (tab === 'comments' ? ' aria-current="true"' : '') +
+      ' data-act="dw-act-tab" data-tab="comments">' + L('ความเห็น') +
       (liveCount ? ' <span class="n">' + liveCount + '</span>' : '') +
       '</button>' +
-      '<button class="dw-acttab' + (tab === 'all' ? ' on' : '') +
-      '" data-act="dw-act-tab" data-tab="all">' + L('ความเคลื่อนไหวทั้งหมด') + '</button>' +
+      '<button class="dw-acttab' + (tab === 'all' ? ' on' : '') + '"' + (tab === 'all' ? ' aria-current="true"' : '') +
+      ' data-act="dw-act-tab" data-tab="all">' + L('ความเคลื่อนไหวทั้งหมด') + '</button>' +
       '<span class="grow"></span>' +
       '<button class="dw-actsort" data-act="dw-act-sort" title="' +
       L('สลับลำดับเวลา') + '">' + I(sortNewest ? 'arrowDown' : 'arrowUp', 13) +
@@ -6334,7 +6347,7 @@
   /** @param filter ตัวกรองบันทึกการทำงาน · tab แท็บ · ui สถานะแท็บสมาชิก { q, role, status, sel, rolesClosed, removedOpen } */
   function adminView(filter, tab, ui) {
     if (!ADMIN_TABS.some(function (x) { return x[0] === tab; })) tab = 'members';
-    var h = '<div class="admin adm-tab-' + esc(tab) + '">';
+    var h = '<div class="admin adm-tab-' + esc(tab) + '" id="admPanel" role="tabpanel" aria-labelledby="adm-tab-' + esc(tab) + '" tabindex="-1">';
     if (tab === 'members') h += adminMembers(ui || {});
     else if (tab === 'teams') h += adminTeams();
     else if (tab === 'security') h += adminSecurity();
@@ -6901,7 +6914,7 @@
       var st = f.status ? projectState(f.status.state) : null;
       h += '<button class="ovw-pf" data-act="go" data-route="portfolio" data-id="' + esc(f.id) + '">' +
         '<span class="swatch" style="background:' + esc(f.color || 'var(--accent)') + '"></span><span class="grow">' + esc(f.name) + '</span>' +
-        (st ? '<span class="status-pill" style="background:' + st.color + '22;color:' + st.color + '"><i style="background:' + st.color +
+        (st ? '<span class="status-pill" data-tint style="' + tint(st.color) + '"><i style="background:' + st.color +
           '"></i>' + esc(L(st.label)) + '</span>' : '') + '</button>';
     });
     return h + '</section>';

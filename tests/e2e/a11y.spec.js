@@ -1,0 +1,106 @@
+/* E2E การเข้าถึง (WCAG 2.2 AA) ด้วยคีย์บอร์ดจริงของ Playwright — โหมดสาธิตในเครื่อง (?demo=1) ไม่ต่อ Microsoft
+ * Tab ย้ายโฟกัสได้ + คอร์ด Tab+ปุ่มยังใช้ได้ · หน้าต่างกักและคืนโฟกัส · ตัวเลือกวันที่ใช้คีย์บอร์ดได้และคืนโฟกัสให้เซลล์ */
+'use strict';
+
+const { test, expect } = require('@playwright/test');
+
+const IGNORED = /Failed to load resource|net::ERR_|msal-browser|jsdelivr|^\[Orbit\]/i;
+
+test.describe('a11y', () => {
+  let problems;
+
+  test.beforeEach(async ({ page }) => {
+    problems = [];
+    page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error' && !IGNORED.test(m.text())) problems.push('console.error: ' + m.text());
+    });
+    await page.goto('/?demo=1#/project/p_launch/list');
+    await expect(page.locator('#view .tr').first()).toBeVisible();
+  });
+
+  test.afterEach(async ({ page }) => {
+    const logged = await page.evaluate(() => (window.OrbitGuard ? window.OrbitGuard.list() : []));
+    expect(logged, 'บันทึกข้อผิดพลาดของแอปต้องว่าง').toEqual([]);
+    expect(problems, 'ต้องไม่มี error ในคอนโซล').toEqual([]);
+  });
+
+  const active = (page) => page.evaluate(() => {
+    const a = document.activeElement;
+    return a ? (a.getAttribute('aria-label') || a.textContent || '').trim().slice(0, 40) + '|' + a.className : '';
+  });
+
+  test('Tab เปล่า ๆ ย้ายโฟกัส · Tab+O ยังพับแถบข้าง และโฟกัสกลับที่เดิม', async ({ page }) => {
+    await page.locator('.tb-tab.active').focus();
+    const before = await active(page);
+    await page.keyboard.press('Tab');
+    expect(await active(page), 'Tab ต้องย้ายโฟกัสไปตัวถัดไป').not.toBe(before);
+
+    await page.locator('.tb-tab.active').focus();
+    const collapsed = () => page.evaluate(() => document.body.classList.contains('sb-collapsed'));
+    const was = await collapsed();
+    await page.keyboard.down('Tab');
+    await page.keyboard.press('o');
+    await page.keyboard.up('Tab');
+    expect(await collapsed(), 'Tab+O พับ/กางแถบข้าง').toBe(!was);
+    expect(await active(page), 'คอร์ดคืนโฟกัสที่เดิม').toBe(before);
+    await page.keyboard.down('Tab');
+    await page.keyboard.press('o');
+    await page.keyboard.up('Tab');
+    expect(await collapsed()).toBe(was);
+  });
+
+  test('หน้าต่าง: Tab วนอยู่ข้างใน มีชื่อจากหัวข้อ Esc ปิดแล้วโฟกัสกลับปุ่มเดิม', async ({ page }) => {
+    await page.locator('.tb-tab.active').focus();
+    const before = await active(page);
+    await page.keyboard.press('Control+/');
+    const modal = page.locator('#modal');
+    await expect(page.locator('#modalBackdrop.open')).toBeVisible();
+    await expect(modal).toHaveAttribute('aria-labelledby', /.+/);
+    expect(await page.evaluate(() => document.querySelector('.app').hasAttribute('inert'))).toBe(true);
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => document.getElementById('modal').contains(document.activeElement))).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modalBackdrop.open')).toHaveCount(0);
+    await expect.poll(() => active(page)).toBe(before);
+  });
+
+  test('ตัวเลือกวันที่: เปิดด้วย Enter โฟกัสที่ปุ่มวัน ลูกศร+Enter เลือกวัน Esc คืนโฟกัสให้เซลล์ ไม่เปิดช่องเพิ่มงาน', async ({ page }) => {
+    const row = page.locator('#view .tr[data-id]').nth(1);
+    const id = await row.getAttribute('data-id');
+    await row.locator('.nm-btn').focus();
+    await expect(row).toHaveClass(/cursor/);                              // โฟกัสเข้าแถว = เคอร์เซอร์
+    const cell = row.locator('[data-cell="due"]');
+    await expect(cell).toHaveAttribute('tabindex', '0');
+    await cell.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.dp-pop')).toBeVisible();
+    expect(await page.evaluate(() => document.activeElement.classList.contains('dp-d'))).toBe(true);
+    const before = await page.evaluate((tid) => window.Store.task(tid).dueOn, id);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate((tid) => window.Store.task(tid).dueOn, id)).not.toBe(before);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.dp-pop')).toHaveCount(0);
+    await expect(page.locator('.tr-new-input')).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => (document.activeElement.getAttribute('data-cell') || ''))).toBe('due');
+  });
+
+  test('ชื่อและบทบาท: ช่องพิมพ์ในแผงงานมีชื่อ แท็บแอปผูกกับ #view ข้อความแจ้งเป็น live region', async ({ page }) => {
+    await page.locator('#view .tr[data-id] .nm-btn').first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#drawer.open')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.activeElement.classList.contains('dw-title'))).toBe(true);
+    await expect(page.locator('#drawer .dw-title')).toHaveAttribute('aria-label', /.+/);
+    await expect(page.locator('#commentInput')).toHaveAttribute('role', 'textbox');
+    await expect(page.locator('#commentInput')).toHaveAttribute('aria-label', /.+/);
+    await expect(page.locator('#drawer .rte-notes')).toHaveAttribute('aria-label', /.+/);
+    await expect(page.locator('#view')).toHaveAttribute('role', 'tabpanel');
+    await expect(page.locator('#toast')).toHaveAttribute('aria-live', /polite|assertive/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#drawer.open')).toHaveCount(0);
+    expect(await page.evaluate(() => document.activeElement.classList.contains('nm-btn'))).toBe(true);
+  });
+});

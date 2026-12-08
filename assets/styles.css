@@ -23,11 +23,11 @@
   --accent-dk:   #3A62B5;
   --accent-bg:   #E8EEFB;
 
-  --danger:      #E03E52;   /* แดงแบบ Asana (เลยกำหนด ลบ ด่วน) */
+  --danger:      #C43648;   /* แดงแบบ Asana (เลยกำหนด ลบ ด่วน) — เข้มขึ้นจาก #E03E52 ให้ตัวอักษรบนพื้นขาว/ชมพูอ่อนได้ ≥ 4.5:1 */
   --danger-bg:   #FDECEE;
   --warn:        #f5a623;
   --warn-bg:     #fff4e0;
-  --warn-fg:     #b8730a;
+  --warn-fg:     #9c6209;   /* เดิม #b8730a = 3.8:1 บนขาว (กำหนดส่งวันนี้) */
   --ok:          #37c5ab;
   --ok-bg:       #e4f7f3;
   --info:        #14aaf5;
@@ -42,7 +42,7 @@
   --sidebar:     #1e1f21;
   --sidebar-fg:  #c5c7cb;
   --sidebar-hl:  #2e2f33;
-  --sidebar-dim: #7e8085;
+  --sidebar-dim: #98999d;   /* เดิม #7e8085 = 4.17:1 บนแถบข้าง */
   --sidebar-on:  #ffffff;
   --sidebar-line:#2e2f33;
   --sidebar-pill:rgba(255,255,255,.08);
@@ -7202,3 +7202,83 @@ ul.audit li > div { min-width: 0; overflow-wrap: anywhere; }
 .dpk-opt.on { background: var(--accent-bg, var(--bg-sunk)); font-weight: 600; }
 .dpk-ck { margin-left: auto; color: var(--accent); display: inline-flex; }
 .dpk-none { padding: 10px; font-size: 13px; color: var(--fg-faint); }
+
+/* ==================== การเข้าถึง (WCAG 2.2 AA) — ชุดแก้ร่วม ====================
+ * ใช้คลาส/โทเคนร่วม (ไม่ผูกกับคอมโพเนนต์ใดคอมโพเนนต์หนึ่ง) เพื่อให้ได้ผลกับทุกหน้าที่ใช้คลาสเดียวกัน */
+
+/* ชื่องานในแถวรายการเป็นปุ่มจริง — หน้าตาเหมือนข้อความเดิม */
+.td .nm-btn { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: left; cursor: inherit; display: block; border-radius: 3px; }
+
+/* ปุ่มในข้อความแจ้งที่จางหายไปแล้ว Tab ไม่ถึง (ไม่ให้โฟกัสตกบนปุ่มที่มองไม่เห็น) — ข้อความยังอยู่ให้ live region อ่าน */
+.toast:not(.show) button { visibility: hidden; }
+
+/* ป้ายสี (data-tint) ธีมมืด: ตัวอักษรสว่างขึ้นจนได้ ≥ 4.5:1 (คำนวณใน A11y.tintStyle) */
+:root[data-theme="dark"] [data-tint] { color: var(--ink-d) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) [data-tint] { color: var(--ink-d) !important; } }
+
+/* ตัวเลขนับในแถบข้าง: สีอ่อนบนพื้นแคปซูล/แถวที่เลือก ได้แค่ 2.6–3.3:1 → ใช้สีตัวอักษรหลักของแถบข้าง (≥ 6:1)
+ * ตัวเลขแจ้งเตือนสีแดง: แดงเข้มคงที่ทั้งสองธีม (แถบข้างเป็นพื้นเข้มเสมอ) ตัวขาวได้ 5.5:1 */
+.sb-item .count { color: var(--sidebar-fg); }
+.sb-item .count.alert, .count.alert { background: #c8283e; color: #fff; }
+
+/* แถบไทม์ไลน์ของงานที่เสร็จแล้ว: เดิมจางทั้งแถบ (opacity .5) ชื่องานเหลือ 1.7:1 — จางเฉพาะพื้น ชื่องานใช้สีตัวอักษรหลัก + ขีดฆ่า */
+.tl-bar.done { opacity: 1; }
+.tl-bar.done::before { content: ''; position: absolute; inset: 0; background: var(--bg); opacity: .55; border-radius: inherit; pointer-events: none; }
+.tl-bar.done .tl-bar-txt { position: relative; color: var(--fg); text-decoration: line-through; }
+
+/* ตัวอักษรรองบนพื้นเทา/ฟ้าอ่อน (ชิป แถวแจ้งเตือนที่ยังไม่อ่าน) เดิม 4.3–4.49:1 · ลิงก์/ป้ายสีน้ำเงินบนพื้นฟ้าอ่อน 3.9–4.3:1
+ * เขียว "ทำซ้ำ" / ✓ ในตารางสมาชิก 2.7–3.1:1 — ปรับโทเคนเข้มขึ้นเล็กน้อย (ธีมสว่างเท่านั้น ธีมมืดผ่านอยู่แล้ว) */
+:root:not([data-theme="dark"]) { --fg-soft: #5f6062; --accent: #3b62b3; --accent-dk: #2f5296; --ok: #3f7a60; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg-soft: #a2a5ab; --accent: #6A9AF5; --accent-dk: #A3C1FA; --ok: #6fbf9c; } }
+.nsub-where, .nsub-when { color: var(--fg-soft); }
+/* ชิป "ทำซ้ำ" ตัวอักษรเขียวบนพื้นเขียวอ่อน · แถบปฏิทินของงานที่เสร็จ (เดิมจางทั้งแถบ 3.5:1) — จางแค่พื้น ตัวอักษรคงความต่างสี */
+:root:not([data-theme="dark"]) .chip.recur { color: #33664f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chip.recur { color: var(--ok); } }
+.calx-bar.done { opacity: 1; color: var(--fg-soft); background: var(--bg-inset) !important; }
+
+/* ธีมมืด: --accent เป็นฟ้าสว่าง (อ่านง่ายเมื่อเป็นตัวอักษรบนพื้นเข้ม) แต่ปุ่ม/ป้ายพื้นฟ้าตัวขาวได้แค่ 2.8:1
+ * ปุ่มและป้ายพื้นทึบในธีมมืดใช้ฟ้าเข้มขึ้น (--accent-fill) ตัวขาว ≥ 4.5:1 — ตัวอักษร/ลิงก์สีฟ้ายังใช้ --accent เดิม */
+:root { --accent-fill: var(--accent); --accent-fill-dk: var(--accent-dk); }
+:root[data-theme="dark"] { --accent-fill: #5074b8; --accent-fill-dk: #4868a5; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --accent-fill: #5074b8; --accent-fill-dk: #4868a5; } }
+:is(.btn-primary, .btn.btn-primary, .segmented button.on, .selbox.on, .cal-cell.is-today .d, .chip.on, .vtb-n,
+  .recur-day.on, .calx-day.is-today .calx-dbtn, .hstat-btn.on, .pgv-item .count, .upd-go, .m2a-bn-plus, .tab-n,
+  .tb-follow.on .tb-follow-n, .pop .dp-d.s, .pop .dp-d.e, .pop .tb-cnt) { background-color: var(--accent-fill); }
+:is(.btn-primary, .btn.btn-primary, .selbox.on, .chip.on, .recur-day.on, .hstat-btn.on) { border-color: var(--accent-fill); }
+:is(.btn-primary, .btn.btn-primary):hover { background-color: var(--accent-fill-dk); border-color: var(--accent-fill-dk); }
+/* ป้ายชนิดลำดับก่อนหลัง (.g-deptag .dep-type) ไม่อยู่ในรายการนี้: ตั้งแต่ปรับหน้าตา (บรรทัด .g-deptag, .dep-type { background: transparent })
+ * เป็นตัวอักษรบนพื้นโปร่ง ส่วน :is() ข้างบนมีน้ำหนักเท่าตัวเลือกที่หนักสุดในวงเล็บ (3 คลาส) จะทับพื้นโปร่งเป็นพื้นฟ้า + ตัวอักษรจาง */
+/* ป้าย "ตัวอย่าง" ในตารางสมาชิก: พื้นอ่อนคงที่ → ใช้โทเคนของธีม */
+.smp-pill { background: var(--accent-bg); color: var(--accent); }
+
+/* WCAG 2.5.8 — ปุ่มไอคอน/ปุ่มข้อความเล็ก (× ปิดแท็บ, ลูกศรพับ, + ในแถบข้าง, ปุ่มในแผงงาน, อีโมจิ, เรียง, ลิงก์ข้อความในภาพรวม/Gantt …)
+ * ขยายพื้นที่กดเป็นอย่างน้อย 24×24 px ด้วย ::after ที่มองไม่เห็น — ขนาดที่ตาเห็นและเลย์เอาต์ไม่เปลี่ยน · จอสัมผัส 44 px */
+:is(.at-x, .sb-sec-tog, .sb-label button, .sb-labelbtn, .search-adv, .tb-tab-caret, .sec-caret, .sub-caret, .dw-caret, .dw-psec,
+  .sub-open, .sub-date, .rx-add, .rx-chip, .dw-actsort, .as-link, .cf-x, .dp-x, .th-menu, .tb-star, .asg-x, .asg-clear, .addcol,
+  .dw-acttab, .x[data-act], .cmt-more, .nm-btn, .card-edit, .card-av, [data-act="ms-show"], .ms-nm, .calx-dbtn,
+  .asg-cell, .chip.tag[data-act], .btn-sm[data-act="move-section"]) { position: relative; }
+:is(.at-x, .sb-sec-tog, .sb-label button, .sb-labelbtn, .search-adv, .tb-tab-caret, .sec-caret, .sub-caret, .dw-caret, .dw-psec,
+  .sub-open, .sub-date, .rx-add, .rx-chip, .dw-actsort, .as-link, .cf-x, .dp-x, .th-menu, .tb-star, .asg-x, .asg-clear, .addcol,
+  .dw-acttab, .x[data-act], .cmt-more, .nm-btn, .card-edit, .card-av, [data-act="ms-show"], .ms-nm, .calx-dbtn,
+  .asg-cell, .chip.tag[data-act], .btn-sm[data-act="move-section"])::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 24px); height: max(100%, 24px); transform: translate(-50%, -50%);
+}
+@media (pointer: coarse) {
+  :is(.at-x, .sb-sec-tog, .sb-label button, .sb-labelbtn, .search-adv, .tb-tab-caret, .sec-caret, .sub-caret, .dw-caret, .dw-psec,
+    .sub-open, .sub-date, .rx-add, .rx-chip, .dw-actsort, .as-link, .cf-x, .dp-x, .th-menu, .tb-star, .asg-x, .asg-clear, .addcol,
+    .dw-acttab, .x[data-act], .cmt-more, .nm-btn, .card-edit, .card-av, [data-act="ms-show"], .ms-nm, .calx-dbtn,
+  .asg-cell, .chip.tag[data-act], .btn-sm[data-act="move-section"])::after { width: max(100%, 44px); height: max(100%, 44px); }
+}
+/* ช่องเลือกแถวในตารางสมาชิก (checkbox ของเบราว์เซอร์ใส่ ::after ไม่ได้) — ใหญ่ขึ้นเล็กน้อยและเว้นระยะรอบให้ครบ 24 px */
+.admin input[type="checkbox"], .pf-chk, input[data-act="goal-closed"] { width: 18px; height: 18px; min-width: 18px; flex: none; margin: 3px; }
+@media (pointer: coarse) { .admin input[type="checkbox"], .pf-chk, input[data-act="goal-closed"] { width: 22px; height: 22px; min-width: 22px; margin: 11px; } }
+
+/* WCAG 2.4.7/2.4.13 — ตัวเลือกในเมนูผู้รับผิดชอบ/แชร์: เดิมโฟกัสเห็นแค่พื้นเทาจาง ๆ (outline: none) → มีเส้นขอบโฟกัสชัด */
+.pop .asg-opt:focus-visible, .sh-opt:focus-visible, .pop button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -2px; background: var(--bg-sunk);
+}
+/* ที่จับปรับความกว้างแผงงาน: โฟกัสด้วยคีย์บอร์ดเห็นแถบ 4 px สีเข้ม + เส้นขอบ (เดิมแค่เส้น 2 px สีเดียวกับตอนชี้เมาส์) */
+.dw-resize:focus-visible::after { width: 4px; background: var(--accent); }
+.dw-resize:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* แถบเครื่องมือตัวแก้ไข (B I S </> @): Tab ถึงได้แล้ว — โฟกัสต้องเห็น */
+.rte-bar .rte-b:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

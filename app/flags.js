@@ -11,7 +11,7 @@
   'use strict';
 
   /* ต้องตรงกับ VERSION ใน sw.js (มีเทสต์เช็กให้) */
-  var VERSION = 'v8';
+  var VERSION = 'v9';
 
   var DEFAULTS = { automations: true, gantt: true, portfolios: true, asanaImport: true, embeds: true, mcpWrites: true };
   var LABELS = {
