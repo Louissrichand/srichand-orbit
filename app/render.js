@@ -498,16 +498,18 @@
      * แต่ละหมวดพับได้ (จำไว้ในเบราว์เซอร์) ตั้งค่า ถังขยะ ผู้ดูแลระบบ อยู่ล่างสุด · รางไอคอนโผล่เฉพาะตอนยุบแถบ */
     var closed = {};
     try { closed = JSON.parse(global.localStorage.getItem('orbit.sbGrpClosed') || '{}') || {}; } catch (e) { closed = {}; }
-    var SINGLE_LABEL = { work: '', strategy: 'ภาพรวม', knowledge: 'ความรู้', people: 'ทีม' };
+    /* UX ธ.ค. ข้อ 5 — หัวหมวดของแถบเต็มใช้ชื่อเดียวกับรางไอคอน (เดิม "ภาพรวม"/"ทีม" แต่รางเขียน "กลยุทธ์"/"คนและทีม" ยุบแล้วหาไม่เจอ) */
+    var SINGLE_LABEL = { work: '' };
+    NAV_GROUPS.forEach(function (g) { if (g.id !== 'work') SINGLE_LABEL[g.id] = g; });
     var sp = '<div class="sb-panel-head sb-single-head"><button class="sb-single-brand" data-act="go" data-route="home" title="Orbit">' +
       global.Icons.logoMark(24) + '<b>Orbit</b></button>' +
       '<button class="sb-panel-hide" data-act="toggle-sidebar" title="' + esc(L('ซ่อนแถบเมนู')) + ' (Tab+O)">' + I('menu', 16) + '</button></div>';
     ['work', 'strategy', 'knowledge', 'people'].forEach(function (g) {
-      var body = build(g), lbl = SINGLE_LABEL[g];
+      var body = build(g), lbl = SINGLE_LABEL[g] ? gLabel(SINGLE_LABEL[g]) : '';
       if (!lbl) { sp += '<div class="sb-grp sb-grp-top">' + body + '</div>'; return; }
       var off = !!closed[g];
       sp += '<div class="sb-grp' + (off ? ' closed' : '') + '" data-g="' + g + '"><button class="sb-grp-h" data-act="sb-grp-toggle" data-g="' + g +
-        '" aria-expanded="' + !off + '">' + I('chevronDown', 12) + '<span>' + esc(L(lbl)) + '</span></button><div class="sb-grp-b">' + body + '</div></div>';
+        '" aria-expanded="' + !off + '">' + I('chevronDown', 12) + '<span>' + esc(lbl) + '</span></button><div class="sb-grp-b">' + body + '</div></div>';
     });
     sp += '<div class="sb-grp sb-grp-more">' + build('more') + '</div>';
     sp += '<div class="sb-single-me">' + railAccount(me) + '<span class="grow">' + esc(me ? me.name : '') + '</span></div>';

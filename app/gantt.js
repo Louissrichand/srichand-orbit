@@ -231,7 +231,8 @@
       '"><div class="gantt-body" style="width:' + (leftW + chartW) + 'px">';
 
     /* ---------------- ฝั่งซ้าย ---------------- */
-    h += '<div class="g-left" style="width:' + leftW + 'px;--gtpl:' + tpl + '">' +
+    /* UX ธ.ค. ข้อ 5 — --gnw = ความกว้างช่องชื่ออย่างเดียว: เปิดแผงงานลอยทับ ตารางเหลือคอลัมน์ชื่อ แผนภูมิยังมีที่ให้เห็น */
+    h += '<div class="g-left" style="width:' + leftW + 'px;--gtpl:' + tpl + ';--gnw:' + gLeft(projectId) + 'px">' +
       '<span class="g-left-grip" data-act="col-resize" data-col="gName" data-extra="' + extraW +
       '" title="' + L('ลากเพื่อปรับความกว้าง') + '"></span>';
     h += '<div class="g-lhead"><span class="g-caret"></span>' +

@@ -1780,8 +1780,11 @@
   }
 
   function renderDrawerRaw() {
-    /* UX#3 — จอ < 1440 เปิดแผงงาน = แถบข้ายยุบเหลือราง (ชั่วคราว ไม่จำ) ปิดแผงแล้วกลับมาเหมือนเดิม */
-    document.body.classList.toggle('sb-auto', !!(state.openTaskId && S.task(state.openTaskId)) && global.innerWidth < 1440);
+    /* UX ธ.ค. ข้อ 5 — จอเดสก์ท็อป (≥ 1024) แผงงานลอยทับเนื้อหาแบบ Asana แถบซ้ายไม่ยุบเอง (เดิม < 1440 ยุบเหลือราง หาเมนูไม่เจอ)
+     * ยุบเหลือรางเฉพาะจอแคบ 861–1023 ที่แผงงานกินเกือบครึ่งจอ · dw-over = มีแผงลอยอยู่ (Gantt/ไทม์ไลน์ปรับตัวให้ยังใช้ได้) */
+    var dwOn = !!(state.openTaskId && S.task(state.openTaskId));
+    document.body.classList.toggle('sb-auto', dwOn && global.innerWidth < 1024);
+    document.body.classList.toggle('dw-over', dwOn && global.innerWidth >= 1024);
     if (state.openTaskId && S.task(state.openTaskId)) {
       var keep = captureEditor();
       var body = $drawer.querySelector('.dw-body');
