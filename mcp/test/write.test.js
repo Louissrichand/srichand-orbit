@@ -13,7 +13,7 @@ t('เขียน: สร้างงานในเซกชัน มอบ�
     assert.ok(r.ok, JSON.stringify(r.data));
     assert.strictEqual(r.data.task.assignee.email, 'somchai@orbit.test');
     assert.strictEqual(r.data.task.due_th, '15 ธ.ค. 2569');
-    assert.strictEqual(r.data.task.projects[0].section, 'กำลังทำ');
+    assert.strictEqual(r.data.task.projects[0].untrusted_text.section, 'กำลังทำ');
     assert.strictEqual(e.g.state.puts, 1);
     var put = e.g.log.filter(function (x) { return x.method === 'PUT'; })[0];
     assert.ok(put.ifMatch, 'PUT ต้องมี If-Match');
@@ -124,7 +124,7 @@ t('เขียน: แก้งานผิดหนึ่งช่อง = ไ
     assert.strictEqual(e.g.state.puts, 0);
     return e.call('orbit_get_task', { task: e.ids.launch });
   }).then(function (r) {
-    assert.strictEqual(r.data.name, 'เตรียมหน้าร้าน Shopee', 'ของในหน่วยความจำต้องถูกโหลดใหม่ ไม่ค้างค่าที่ยกเลิก');
+    assert.strictEqual(r.data.untrusted_text.name, 'เตรียมหน้าร้าน Shopee', 'ของในหน่วยความจำต้องถูกโหลดใหม่ ไม่ค้างค่าที่ยกเลิก');
   });
 });
 
@@ -168,8 +168,8 @@ t('ความเห็น: @กล่าวถึงด้วยชื่อ �
   var cid;
   return e.call('orbit_add_comment', { task: e.ids.banner, text: 'ช่วยตรวจขนาดไฟล์ด้วย', mention: ['สมชาย'] }).then(function (r) {
     assert.ok(r.ok, JSON.stringify(r.data));
-    assert.strictEqual(r.data.comment.text, '@สมชาย รักงาน ช่วยตรวจขนาดไฟล์ด้วย');
-    assert.deepStrictEqual(r.data.mentioned, ['สมชาย รักงาน']);
+    assert.strictEqual(r.data.comment.untrusted_text.text, '@สมชาย รักงาน ช่วยตรวจขนาดไฟล์ด้วย');
+    assert.deepStrictEqual(r.data.untrusted_text.mentioned, ['สมชาย รักงาน']);
     cid = r.data.comment.id;
     var d = e.doc();
     assert.ok(d.notifications.some(function (n) { return n.userId === 'u_member2' && n.kind === 'mention'; }));

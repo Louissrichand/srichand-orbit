@@ -103,7 +103,7 @@ t('@คนนอก: บุคคลภายนอกที่ไม่ได�
     var g = H.env('guest');
     return g.call('orbit_add_comment', { task: g.ids.guestTask, text: 'ส่งแล้วครับ', mention: ['มานี'] }).then(function (r2) {
       assert.ok(r2.ok, JSON.stringify(r2.data));
-      assert.deepStrictEqual(r2.data.mentioned, ['มานี ใจดี']);
+      assert.deepStrictEqual(r2.data.untrusted_text.mentioned, ['มานี ใจดี']);
     });
   });
 });
@@ -115,7 +115,7 @@ t('งานส่วนตัว: ไม่ระบุโปรเจกต์
     assert.strictEqual(r.data.task.assignee.id, 'u_member1');
     return e.call('orbit_my_tasks');
   }).then(function (r) {
-    assert.ok(r.data.next_7_days.tasks.some(function (x) { return x.name === 'โน้ตส่วนตัว'; }));
+    assert.ok(r.data.next_7_days.tasks.some(function (x) { return x.untrusted_text.name === 'โน้ตส่วนตัว'; }));
   });
 });
 
@@ -214,7 +214,7 @@ t('ค้นหา: กรองโปรเจกต์+เซกชันน�
   var e = H.env('member');
   return e.call('orbit_search_tasks', { project: 'p_org', section: 'รอเริ่ม', assignee: 'me' }).then(function (r) {
     assert.ok(r.ok);
-    var names = r.data.tasks.map(function (x) { return x.name; }).sort();
+    var names = r.data.tasks.map(function (x) { return x.untrusted_text.name; }).sort();
     assert.deepStrictEqual(names, ['ถ่ายรูปสินค้า', 'เตรียมหน้าร้าน Shopee'].sort());
   });
 });
