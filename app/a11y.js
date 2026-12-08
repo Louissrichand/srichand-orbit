@@ -236,6 +236,9 @@
       var host = el.parentNode && el.parentNode.closest ? el.parentNode.closest('[data-id]') : null;
       if (host) { d.ctx = host.getAttribute('data-id'); d.cls = el.classList[el.classList.length - 1]; }
     }
+    /* ส่วนของหน้าที่ปุ่มอยู่ (แผงงาน/เนื้อหา/แถบข้าง …) — ปุ่ม data-act เดียวกันมีได้หลายที่ (ติ๊กเสร็จในแถวกับในแผงงาน) หาในส่วนเดิมก่อน */
+    var sc = el.closest ? el.closest('#drawer, #view, #sidebar, #topbar, #modal, #optPanel, .pop') : null;
+    if (sc && sc.id) d.scope = sc.id;
     return d;
   }
 
@@ -243,16 +246,21 @@
     if (!d) return null;
     if (d.el && d.el.isConnected && visible(d.el)) return d.el;
     if (d.id && !/^(a11y|modal-h|sw-lbl)-\d+$/.test(d.id)) { var x = document.getElementById(d.id); if (x && visible(x)) return x; }
-    var all, i;
-    if (d.ctx && d.cls) {
-      all = document.querySelectorAll('[data-id="' + cssEsc(d.ctx) + '"] .' + cssEsc(d.cls));
+    var roots = [];
+    if (d.scope && document.getElementById(d.scope)) roots.push(document.getElementById(d.scope));
+    roots.push(document);
+    var all, i, r;
+    for (r = 0; r < roots.length; r++) {
+      if (d.ctx && d.cls) {
+        all = roots[r].querySelectorAll('[data-id="' + cssEsc(d.ctx) + '"] .' + cssEsc(d.cls));
+        for (i = 0; i < all.length; i++) if (visible(all[i])) return all[i];
+      }
+      var keys = Object.keys(d.attrs || {});
+      if (!keys.length || !d.attrs['data-act']) continue;
+      var sel = keys.map(function (k) { return '[' + k + '="' + cssEsc(d.attrs[k]) + '"]'; }).join('');
+      all = roots[r].querySelectorAll(sel);
       for (i = 0; i < all.length; i++) if (visible(all[i])) return all[i];
     }
-    var keys = Object.keys(d.attrs || {});
-    if (!keys.length || !d.attrs['data-act']) return null;
-    var sel = keys.map(function (k) { return '[' + k + '="' + cssEsc(d.attrs[k]) + '"]'; }).join('');
-    all = document.querySelectorAll(sel);
-    for (i = 0; i < all.length; i++) if (visible(all[i])) return all[i];
     return null;
   }
 
@@ -390,6 +398,25 @@
     return true;
   }
 
+  /** แถบเครื่องมือ (role=toolbar): ลูกศรซ้าย/ขวา Home/End ย้ายปุ่ม และจำปุ่มล่าสุดเป็นจุดที่ Tab เข้า (roving tabindex) */
+  function toolbarKey(e) {
+    var t = e.target;
+    if (!t || !t.closest || e.ctrlKey || e.metaKey || e.altKey) return false;
+    var tb = t.closest('[role="toolbar"]');
+    if (!tb || t === tb || ['ArrowLeft', 'ArrowRight', 'Home', 'End'].indexOf(e.key) < 0) return false;
+    var tag = t.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable) return false;
+    var items = Array.prototype.filter.call(tb.querySelectorAll('button:not([disabled]), [role="button"]'), visible);
+    var i = items.indexOf(t);
+    if (i < 0) return false;
+    var j = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 :
+      (i + (e.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length;
+    e.preventDefault();
+    items.forEach(function (x, k) { x.setAttribute('tabindex', k === j ? '0' : '-1'); });
+    focusEl(items[j]);
+    return true;
+  }
+
   /** ลูกศรขึ้น/ลงในเมนูลอย (.pop) ย้ายระหว่างตัวเลือก — ไม่ยุ่งกับช่องพิมพ์และตัวเลือกวันที่ (มีลูกศรของตัวเอง) */
   function popKey(e, pop) {
     if (!pop || ['ArrowDown', 'ArrowUp', 'Home', 'End'].indexOf(e.key) < 0) return false;
@@ -455,7 +482,7 @@
     parse: parse, hex: hex, luminance: luminance, contrast: contrast, mix: mix, over: over, readable: readable,
     tintInk: tintInk, tintStyle: tintStyle, onColor: onColor, avatarColors: avatarColors, SURF: SURF,
     /* คีย์บอร์ด */
-    chord: chord, viaKeyboard: viaKeyboard, tabKey: tabKey, popKey: popKey,
+    chord: chord, viaKeyboard: viaKeyboard, tabKey: tabKey, toolbarKey: toolbarKey, popKey: popKey,
     /* โฟกัส */
     FOCUSABLE: FOCUSABLE, focusables: focusables, trap: trap, focusInto: focusInto, lost: lost,
     describe: describe, locate: locate, restore: restore,

@@ -4957,7 +4957,7 @@
       '<button type="button" class="cf-b" data-act="cf-pick" data-key="' + esc(key) + '" data-id="' + esc(taskId) + '" title="' +
       esc(L('แนบไฟล์ (ไม่เกิน {n} MB ต่อไฟล์) — ลากไฟล์มาวางหรือวางรูปจากคลิปบอร์ดก็ได้', { n: 2 })) + '">' +
       I('paperclip', 14) + '<span>' + L('แนบไฟล์') + '</span></button>' +
-      '<button type="button" class="cf-b" data-rte="mention" tabindex="-1" title="' + esc(L('กล่าวถึงคน งาน หรือโปรเจกต์')) + '">' +
+      '<button type="button" class="cf-b" data-rte="mention" title="' + esc(L('กล่าวถึงคน งาน หรือโปรเจกต์')) + '">' +
       '<span class="cf-at" aria-hidden="true">@</span><span>' + L('กล่าวถึง') + '</span></button></div>';
     return h;
   }

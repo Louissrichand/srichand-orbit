@@ -7087,3 +7087,32 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
 :is(.btn-primary, .btn.btn-primary):hover { background-color: var(--accent-fill-dk); border-color: var(--accent-fill-dk); }
 /* ป้าย "ตัวอย่าง" ในตารางสมาชิก: พื้นอ่อนคงที่ → ใช้โทเคนของธีม */
 .smp-pill { background: var(--accent-bg); color: var(--accent); }
+
+/* WCAG 2.5.8 — ปุ่มไอคอน/ปุ่มข้อความเล็ก (× ปิดแท็บ, ลูกศรพับ, + ในแถบข้าง, ปุ่มในแผงงาน, อีโมจิ, เรียง, ลิงก์ข้อความในภาพรวม/Gantt …)
+ * ขยายพื้นที่กดเป็นอย่างน้อย 24×24 px ด้วย ::after ที่มองไม่เห็น — ขนาดที่ตาเห็นและเลย์เอาต์ไม่เปลี่ยน · จอสัมผัส 44 px */
+:is(.at-x, .sb-sec-tog, .sb-label button, .sb-labelbtn, .search-adv, .tb-tab-caret, .sec-caret, .sub-caret, .dw-caret, .dw-psec,
+  .sub-open, .sub-date, .rx-add, .rx-chip, .dw-actsort, .as-link, .cf-x, .dp-x, .th-menu, .tb-star, .asg-x, .asg-clear, .addcol,
+  .dw-acttab, .x[data-act]) { position: relative; }
+:is(.at-x, .sb-sec-tog, .sb-label button, .sb-labelbtn, .search-adv, .tb-tab-caret, .sec-caret, .sub-caret, .dw-caret, .dw-psec,
+  .sub-open, .sub-date, .rx-add, .rx-chip, .dw-actsort, .as-link, .cf-x, .dp-x, .th-menu, .tb-star, .asg-x, .asg-clear, .addcol,
+  .dw-acttab, .x[data-act])::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 24px); height: max(100%, 24px); transform: translate(-50%, -50%);
+}
+@media (pointer: coarse) {
+  :is(.at-x, .sb-sec-tog, .sb-label button, .sb-labelbtn, .search-adv, .tb-tab-caret, .sec-caret, .sub-caret, .dw-caret, .dw-psec,
+    .sub-open, .sub-date, .rx-add, .rx-chip, .dw-actsort, .as-link, .cf-x, .dp-x, .th-menu, .tb-star, .asg-x, .asg-clear, .addcol,
+    .dw-acttab, .x[data-act])::after { width: max(100%, 44px); height: max(100%, 44px); }
+}
+/* ช่องเลือกแถวในตารางสมาชิก (checkbox ของเบราว์เซอร์ใส่ ::after ไม่ได้) — ใหญ่ขึ้นเล็กน้อยและเว้นระยะรอบให้ครบ 24 px */
+.admin input[type="checkbox"], .pf-chk { width: 18px; height: 18px; margin: 3px; }
+@media (pointer: coarse) { .admin input[type="checkbox"], .pf-chk { width: 22px; height: 22px; margin: 11px; } }
+
+/* WCAG 2.4.7/2.4.13 — ตัวเลือกในเมนูผู้รับผิดชอบ/แชร์: เดิมโฟกัสเห็นแค่พื้นเทาจาง ๆ (outline: none) → มีเส้นขอบโฟกัสชัด */
+.pop .asg-opt:focus-visible, .sh-opt:focus-visible, .pop button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -2px; background: var(--bg-sunk);
+}
+/* ที่จับปรับความกว้างแผงงาน: โฟกัสด้วยคีย์บอร์ดเห็นแถบ 4 px สีเข้ม + เส้นขอบ (เดิมแค่เส้น 2 px สีเดียวกับตอนชี้เมาส์) */
+.dw-resize:focus-visible::after { width: 4px; background: var(--accent); }
+.dw-resize:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* แถบเครื่องมือตัวแก้ไข (B I S </> @): Tab ถึงได้แล้ว — โฟกัสต้องเห็น */
+.rte-bar .rte-b:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

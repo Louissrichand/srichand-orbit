@@ -481,11 +481,18 @@
         ['hr', '―', L('เส้นคั่น'), '---']);
       if (!opts || opts.image !== false) B.push(['image', icon('image', 13), L('แทรกรูป (ไม่เกิน 500 KB)'), '']);
     }
-    var h = '<div class="rte-bar' + (mini ? ' mini' : '') + (page ? ' page' : '') + '">';
+    /* WCAG 2.1.1/4.1.2 — แถบเครื่องมือแบบ role=toolbar: Tab เข้าได้หนึ่งจุด (roving tabindex) ลูกศรซ้าย/ขวาย้ายปุ่ม (A11y.toolbarKey)
+     * ทุกปุ่มมีชื่อ (aria-label) ปุ่มตัวหนา/เอียง/ขีดเส้นใต้/ขีดฆ่ามี aria-pressed (syncBar) — เมาส์ยังไม่แย่งโฟกัสจากช่องพิมพ์เหมือนเดิม */
+    var h = '<div class="rte-bar' + (mini ? ' mini' : '') + (page ? ' page' : '') + '" role="toolbar" aria-label="' + esc(L('จัดรูปแบบข้อความ')) + '">';
+    var first = true;
     B.forEach(function (b) {
       if (mini && (b[0] === 'underline' || b[0] === 'h')) return;
-      h += '<button type="button" tabindex="-1" class="rte-b" data-rte="' + b[0] + '" title="' +
-        esc(b[2] + (b[3] ? ' (' + b[3] + ')' : '')) + '">' + b[1] + '</button>';
+      var tog = ['bold', 'italic', 'underline', 'strike'].indexOf(b[0]) >= 0;
+      h += '<button type="button" tabindex="' + (first ? '0' : '-1') + '" class="rte-b" data-rte="' + b[0] + '" title="' +
+        esc(b[2] + (b[3] ? ' (' + b[3] + ')' : '')) + '" aria-label="' + esc(b[2]) + '"' +
+        (b[3] && /^Ctrl/.test(b[3]) ? ' aria-keyshortcuts="' + esc(b[3].replace(/Ctrl/g, 'Control')) + '"' : '') +
+        (tog ? ' aria-pressed="false"' : '') + '><span aria-hidden="true">' + b[1] + '</span></button>';
+      first = false;
     });
     return h + '</div>';
   }
@@ -724,7 +731,7 @@
       var b = wrap.querySelector('[data-rte="' + ['bold', 'italic', 'underline', 'strike'][i] + '"]');
       var on = false;
       try { on = document.queryCommandState(c); } catch (e) {}
-      if (b) b.classList.toggle('on', !!on);
+      if (b) { b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     });
   }
 

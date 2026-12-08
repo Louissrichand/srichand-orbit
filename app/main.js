@@ -1876,6 +1876,9 @@
     document.body.classList.toggle('sb-auto', !!(state.openTaskId && S.task(state.openTaskId)) && global.innerWidth < 1440);
     if (state.openTaskId && S.task(state.openTaskId)) {
       var keep = captureEditor();
+      /* ปุ่มในแผงที่โฟกัสอยู่ (ทำเสร็จ ถูกใจ แท็บความเห็น …) ถูกวาดใหม่ — โฟกัสกลับไปที่ปุ่มเทียบเท่าในแผงใหม่ */
+      var dfa = document.activeElement;
+      var dKeep = dfa && dfa !== $drawer && $drawer.contains(dfa) && !dfa.isContentEditable ? global.A11y.describe(dfa) : null;
       var body = $drawer.querySelector('.dw-body');
       var sameTask = $drawer.dataset.task === state.openTaskId;
       var scroll = body && sameTask ? body.scrollTop : 0;
@@ -1901,6 +1904,7 @@
       if (nb) nb.scrollTop = scroll;
       dwWatchTitle(nb);
       restoreEditor(keep);
+      if (dKeep && global.A11y.lost() && !$mdBack.classList.contains('open')) global.A11y.restore(dKeep, true);
       if (state.flashStory) {
         var fs = document.getElementById('st-' + state.flashStory);
         state.flashStory = null;
@@ -2783,6 +2787,7 @@
       } else if (e.key === 'Escape') {
         input.value = '';
         input.blur();
+        if (btn.isConnected) btn.focus();        // ช่องหายไปแล้ว — โฟกัสกลับปุ่ม "เพิ่มงาน" ไม่หลุดไป body
       }
     });
     input.addEventListener('blur', done);
@@ -4004,6 +4009,7 @@
       } else if (e.key === 'Escape') {
         input.value = '';
         input.blur();
+        if (btn.isConnected) btn.focus();        // ช่องหายไปแล้ว — โฟกัสกลับปุ่ม "เพิ่มงาน" ไม่หลุดไป body
       }
     });
     input.addEventListener('blur', done);
@@ -4337,7 +4343,14 @@
     }
     inp.addEventListener('keydown', function (ev) {
       ev.stopPropagation();
-      if (ev.key === 'Escape') { ev.preventDefault(); finish(); return; }
+      if (ev.key === 'Escape') {
+        ev.preventDefault(); finish();
+        /* ช่องหายไปแล้ว — โฟกัสกลับแถวที่เพิ่มต่อ (หรือปุ่ม "เพิ่มงาน" ของเซกชัน) ไม่หลุดไป body */
+        var back = o.refId && $view.querySelector('.tr[data-id="' + o.refId + '"] .nm-btn, .card[data-id="' + o.refId + '"]');
+        if (!back && o.secId) back = $view.querySelector('[data-act="inline-add"][data-section="' + o.secId + '"]');
+        if (back && back.focus) back.focus();
+        return;
+      }
       if (ev.key !== 'Enter') return;
       ev.preventDefault();
       var v = inp.value.trim();
@@ -15913,7 +15926,7 @@
   global.addEventListener('blur', function () { chord.up(); });
   /* ลูกศร/Home/End ในแถบแท็บ (role=tablist) ที่ไม่ได้จัดการเอง — เช่นแท็บจัดการองค์กร */
   document.addEventListener('keydown', function (e) {
-    if (!e.defaultPrevented) global.A11y.tabKey(e);
+    if (!e.defaultPrevented && !global.A11y.tabKey(e)) global.A11y.toolbarKey(e);
   });
 
 document.addEventListener('click', function (e) { global.__depClick = { x: e.clientX, y: e.clientY }; }, true);
