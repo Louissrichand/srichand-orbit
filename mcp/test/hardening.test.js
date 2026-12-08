@@ -82,3 +82,28 @@ t('M5: งานในโปรเจกต์เปิด — มอบให�
 });
 
 module.exports = { secretAssignedToManee: secretAssignedToManee };
+
+/* ---------- L7 ---------- */
+
+t('L7: แนบ Bearer เฉพาะ https://graph.microsoft.com/ — URL อื่น (รวมโดเมนหน้าตาคล้าย) ไม่ได้โทเคน และไม่ขอโทเคนด้วย', function () {
+  var graphLib = require('../lib/graph');
+  var seen = [], asked = 0;
+  var g = graphLib.create({ settings: H.settings, token: function () { asked++; return Promise.resolve('TOKEN-X'); },
+    fetch: function (u, o) { seen.push({ u: u, auth: (o.headers || {}).Authorization || null }); return Promise.resolve({ status: 200, ok: true, headers: { get: function () { return null; } } }); } });
+  var bad = ['https://evil.test/x', 'https://graph.microsoft.com.evil.test/v1.0/me', 'https://graph.microsoft.com@evil.test/v1.0/me',
+    'http://graph.microsoft.com/v1.0/me', 'https://graph.microsoft.com:8443/v1.0/me', 'https://fake-upload.test/session'];
+  var chain = Promise.resolve();
+  bad.forEach(function (u) { chain = chain.then(function () { return g.call(u, { headers: { Authorization: 'Bearer smuggled' } }); }); });
+  return chain.then(function () {
+    assert.strictEqual(asked, 0, 'ไม่ขอโทเคนสำหรับ URL ที่ไม่ใช่ Graph');
+    seen.forEach(function (x) { assert.strictEqual(x.auth, null, 'ไม่มี Authorization: ' + x.u); });
+    return g.call('/me/drive').then(function () { return g.call('https://graph.microsoft.com/v1.0/me'); });
+  }).then(function () {
+    assert.strictEqual(seen[seen.length - 2].u, 'https://graph.microsoft.com/v1.0/me/drive');
+    assert.strictEqual(seen[seen.length - 2].auth, 'Bearer TOKEN-X');
+    assert.strictEqual(seen[seen.length - 1].auth, 'Bearer TOKEN-X');
+    assert.strictEqual(asked, 2);
+    assert.ok(graphLib.isGraphUrl('https://graph.microsoft.com/v1.0/sites/x'));
+    assert.ok(!graphLib.isGraphUrl('https://GRAPH.microsoft.com.evil.test/'));
+  });
+});

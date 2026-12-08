@@ -4,7 +4,8 @@
  * - เขียนด้วย If-Match: eTag เสมอ มีคนแก้ก่อนได้ 412 → โยน conflict ให้ชั้นบนโหลดใหม่แล้วทำซ้ำ
  * - ไม่สร้างไฟล์ใหม่เด็ดขาด (ไม่มีไฟล์ = ยังไม่ได้ตั้งโหมดทีม ให้ไปเปิดแอปก่อน)
  * - 429/502/503/504 ลองใหม่ตาม Retry-After (สูงสุด 2 ครั้ง ไม่เกิน 20 วินาที)
- * - ไฟล์ใหญ่กว่า 4 MB ส่งผ่าน upload session เป็นท่อน (If-Match เหมือนกัน) */
+ * - ไฟล์ใหญ่กว่า 4 MB ส่งผ่าน upload session เป็นท่อน (If-Match เหมือนกัน)
+ * - แนบโทเคนเฉพาะ URL ของ https://graph.microsoft.com/ เท่านั้น (URL ของ upload session ยืนยันตัวตนในตัว ส่งโดยไม่มีโทเคน) */
 'use strict';
 
 var RETRY = { 429: true, 502: true, 503: true, 504: true };
@@ -12,6 +13,14 @@ var SESSION_BYTES = 4 * 1024 * 1024;
 var CHUNK = 320 * 1024 * 12;
 
 function enc(p) { return String(p).split('/').map(encodeURIComponent).join('/'); }
+
+/** แนบโทเคนได้เฉพาะ https://graph.microsoft.com/ เท่านั้น (ไม่ใช่ทุก URL ที่ขึ้นต้นด้วย https://)
+ *  กันโทเคนหลุดไปโดเมนอื่น เช่น URL ที่มาจากคำตอบของเซิร์ฟเวอร์ หรือ graph.microsoft.com.evil.test / graph.microsoft.com@evil.test */
+function isGraphUrl(u) {
+  var x;
+  try { x = new URL(String(u)); } catch (e) { return false; }
+  return x.protocol === 'https:' && x.hostname === 'graph.microsoft.com' && !x.port && !x.username && !x.password;
+}
 
 function GraphError(message, status) {
   var e = new Error(message);
@@ -36,11 +45,14 @@ function create(opts) {
   function call(p, o) {
     o = o || {};
     var attempt = 0, method = String(o.method || 'GET').toUpperCase();
+    var url = /^[a-z][a-z0-9+.-]*:/i.test(p) ? String(p) : s.graph + p;
+    var auth = isGraphUrl(url);
     function once() {
-      return opts.token().then(function (tok) {
+      return (auth ? opts.token() : Promise.resolve(null)).then(function (tok) {
         var headers = Object.assign({}, o.headers || {});
-        headers.Authorization = 'Bearer ' + tok;
-        return doFetch(p.indexOf('https://') === 0 ? p : s.graph + p, { method: o.method || 'GET', headers: headers, body: o.body });
+        delete headers.Authorization;
+        if (auth) headers.Authorization = 'Bearer ' + tok;
+        return doFetch(url, { method: o.method || 'GET', headers: headers, body: o.body });
       }).then(function (res) {
         if (!RETRY[res.status] || attempt >= 2) return res;
         var raw = res.headers && res.headers.get ? res.headers.get('Retry-After') : null;
@@ -146,7 +158,7 @@ function create(opts) {
     return go.then(function (item) { return { eTag: item && item.eTag, id: item && item.id }; });
   }
 
-  return { stat: stat, load: load, put: put, reset: function () { driveId = null; } };
+  return { stat: stat, load: load, put: put, call: call, reset: function () { driveId = null; } };
 }
 
-module.exports = { create: create };
+module.exports = { create: create, isGraphUrl: isGraphUrl };
