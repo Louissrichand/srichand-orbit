@@ -319,7 +319,7 @@
         case 'emb-save': {
           var res = S.addEmbed(id, (document.getElementById('embName') || {}).value, (document.getElementById('embUrl') || {}).value);
           if (!res.ok) {
-            var msg = { host: L('ฝังได้เฉพาะ Google Docs/Sheets/Slides, Figma, Miro, Loom, YouTube และ Microsoft 365/SharePoint'),
+            var msg = { host: L('ฝังได้เฉพาะ Google Docs/Sheets/Slides, Figma, Miro, Loom, YouTube, Canva และ Microsoft 365/SharePoint'),
               https: L('ต้องเป็นลิงก์ https'), invalid: L('ลิงก์ไม่ถูกต้อง'), max: L('ครบจำนวนสื่อฝังแล้ว'), perm: L('คุณแก้โปรเจกต์นี้ไม่ได้') }[res.reason] || L('ฝังไม่ได้');
             var box = document.getElementById('embErr');
             if (box) box.innerHTML = '<div class="att-err">' + I('alert', 14) + '<span>' + esc(msg) + '</span></div>';

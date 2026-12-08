@@ -43,6 +43,7 @@
      * รูปที่อัปเองใน Orbit มาก่อน ไม่มีค่อยใช้รูปจาก Microsoft 365 (ตรงกับ Teams)
      * สีพื้นยังใส่ไว้ใต้รูป ระหว่างที่รูปยังไม่ขึ้นจะได้ไม่เป็นช่องโหว่ */
     var photo = u.photo || (global.OrbitPhotos ? global.OrbitPhotos.url(u) : null);
+    if (photo && S.safeImgUrl && !S.safeImgUrl(photo)) photo = null;   // L3 — รูปโปรไฟล์จากเว็บภายนอก (แก้ไฟล์กลางตรง) ไม่โหลด
     return '<span class="' + cls + (away ? ' is-away' : '') +
       (photo ? ' has-photo' : '') + '" data-uid="' + esc(u.id) + '" style="background:' + esc(u.color) +
       '" title="' + tip + '">' +
@@ -6509,6 +6510,10 @@
     h += '<div class="adm-set"><div><b>' + L('ให้เฉพาะผู้ดูแลระบบปรับแต่ง/แชร์พอร์ตโฟลิโอ') + '</b><em>' +
       L('เมื่อเปิด เฉพาะผู้ดูแลระบบที่เปลี่ยนฟิลด์ คอลัมน์ การแชร์ สมาชิก และเก็บพอร์ตได้ คนอื่นยังดูและโพสต์อัปเดตสถานะได้') + '</em></div>' +
       '<label class="chk"><input type="checkbox" data-act="set-pf-admin"' + (S.pfAdminOnly() ? ' checked' : '') + '> ' + L('เปิด') + '</label></div>';
+    /* ตรวจความปลอดภัย L4 — แท็บสื่อฝังรับเฉพาะบริการในรายการ เปิดตรงนี้ = ใส่ลิงก์เว็บอื่นเป็นแท็บได้ (เปิดในแท็บใหม่ ไม่ฝังในหน้า) */
+    h += '<div class="adm-set"><div><b>' + L('อนุญาตแท็บลิงก์ไปเว็บอื่น') + '</b><em>' +
+      L('ปิดอยู่ = แท็บสื่อฝังรับเฉพาะ Google, Figma, Miro, Loom, YouTube, Canva และ Microsoft 365 · เปิด = ใส่ลิงก์เว็บอื่นได้ แต่จะเปิดในแท็บใหม่ ไม่ฝังในหน้า') + '</em></div>' +
+      '<label class="chk"><input type="checkbox" data-act="set-embed-any"' + (S.embedAnyHost && S.embedAnyHost() ? ' checked' : '') + '> ' + L('เปิด') + '</label></div>';
     h += '</section>';
 
     /* ช่องสำหรับการตั้งค่าขององค์กรเพิ่มเติม (โดเมนอีเมลขององค์กร ใครสร้างโปรเจกต์/ทีมได้ รายการตรวจก่อนปิดบัญชี)

@@ -9384,6 +9384,11 @@
       renderAll();
       return true;
     }
+    if (act === 'set-embed-any') {            // L4 — store ตรวจซ้ำ (adminOnly)
+      if (S.setEmbedAnyHost(!!el.checked)) toast(L('ตั้งค่าแล้ว'));
+      renderAll();
+      return true;
+    }
     if (/^pftk-/.test(act)) {
       state.pfTk = state.pfTk || { done: 'open' };
       state.pfTk[act.slice(5)] = el.value;
@@ -10054,6 +10059,7 @@
     /* adm-share A — หน้าต่างแชร์: เลือกคน/ระดับเป็นแค่ร่างบนจอ · แชร์ให้ทีม = แก้โครงสร้าง (store ตรวจซ้ำ) */
     put('self', ['share-pick', 'share-unpick', 'share-level']);
     put('manage', ['org-domains-save', 'set-create-policy']);      // adm-share D+E — store ตรวจซ้ำ (adminOnly)
+    put('manage', ['set-embed-any']);                               // L4 — แท็บลิงก์เว็บนอกรายการ (store ตรวจซ้ำ)
     put('structure', ['share-team-add', 'share-team-drop']);
     /* งานย่อยในแผงงาน — เดิมเป็น comment คนที่แสดงความเห็นได้จึงตั้งวัน/มอบงานย่อยได้ทั้งที่แก้งานไม่ได้
      * ปุ่มที่เปิดเมนู (sub-dates/sub-assign) ซ่อนในแผงงานแล้ว ตัวที่แก้ค่าจริงต้องแก้งานย่อยนั้นได้ */
@@ -11245,7 +11251,7 @@
         var taKind = el.dataset.kind, taPid = id || state.route.id;
         if (taKind === 'embed') {
           openModal('<h2>' + L('ฝังเนื้อหา') + '</h2><p class="prj-note">' +
-            esc(L('วางลิงก์ https ของ YouTube, Google Docs/Sheets/Slides, Figma, Miro, Microsoft 365 หรือเว็บอื่น ๆ — ลิงก์แชร์ปกติจะถูกแปลงเป็นลิงก์ฝังให้เอง')) + '</p>' +
+            esc(L('วางลิงก์ https ของ YouTube, Google Docs/Sheets/Slides, Figma, Miro, Loom, Canva หรือ Microsoft 365 — ลิงก์แชร์ปกติจะถูกแปลงเป็นลิงก์ฝังให้เอง')) + '</p>' +
             '<div class="field"><label>' + L('ลิงก์') + ' *</label><input id="embUrl" placeholder="https://…"></div>' +
             '<div class="field"><label>' + L('ชื่อแท็บ') + '</label><input id="embName" maxlength="60" placeholder="' + esc(L('ไม่ใส่ = ใช้ชื่อเว็บไซต์')) + '"></div>' +
             '<div id="embErr"></div><div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
@@ -11270,7 +11276,8 @@
       case 'tab-embed-save': {
         var er = S.addEmbed(id, (document.getElementById('embName') || {}).value, (document.getElementById('embUrl') || {}).value);
         if (!er.ok) {
-          var emsg = { https: L('ต้องเป็นลิงก์ https'), invalid: L('ลิงก์ไม่ถูกต้อง'), max: L('ครบจำนวนสื่อฝังแล้ว'), perm: L('คุณแก้โปรเจกต์นี้ไม่ได้') }[er.reason] || L('ฝังไม่ได้');
+          var emsg = { https: L('ต้องเป็นลิงก์ https'), invalid: L('ลิงก์ไม่ถูกต้อง'), max: L('ครบจำนวนสื่อฝังแล้ว'), perm: L('คุณแก้โปรเจกต์นี้ไม่ได้'),
+            host: L('ฝังได้เฉพาะ Google Docs/Sheets/Slides, Figma, Miro, Loom, YouTube, Canva และ Microsoft 365/SharePoint') }[er.reason] || L('ฝังไม่ได้');   // L4
           var ebox = document.getElementById('embErr');
           if (ebox) ebox.innerHTML = '<div class="att-err">' + I('alert', 14) + '<span>' + esc(emsg) + '</span></div>';
           break;

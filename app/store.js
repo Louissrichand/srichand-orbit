@@ -7737,10 +7737,29 @@
     return { projectId: toPid, sectionId: ns.id, n: roots.length };
   }
 
+  /* ตรวจความปลอดภัย L3 — รูปจากลิงก์ https ทั่วไปเป็น "พิกเซลติดตาม" ได้ (เจ้าของเว็บรู้ว่าใครเปิดงานเมื่อไหร่ จาก IP/เวลา)
+   * แสดงเป็นรูปในหน้าได้เฉพาะ data: / blob: / ไฟล์บน SharePoint/OneDrive ของบริษัท (โฮสต์จาก OrbitConfig.siteHostname)
+   * ที่เหลือแสดงเป็นลิงก์ให้กดเปิดเอง · ต้องตรงกับ img-src ใน CSP ของ index.html */
+  function tenantHosts() {
+    var c = global.OrbitConfig || {}, h = String(c.siteHostname || '').toLowerCase().trim();
+    if (!h) return [];
+    var m = /^([a-z0-9-]+)\.sharepoint\.com$/.exec(h);
+    return m ? [h, m[1] + '-my.sharepoint.com'] : [h];
+  }
+  function safeImgUrl(u) {
+    u = String(u || '');
+    if (/^data:image\/(png|jpe?g|gif|webp|svg\+xml)[;,]/i.test(u)) return true;
+    if (/^blob:/i.test(u)) return true;
+    var m = /^https:\/\/([^/?#:@]+)(?:[/?#]|$)/i.exec(u);
+    return !!m && tenantHosts().indexOf(m[1].toLowerCase()) >= 0;
+  }
   function isImageAtt(a) {
     if (!a) return false;
-    if (a.mime && /^image\//.test(a.mime)) return true;
-    return /^data:image\//.test(a.url || '') || /\.(png|jpe?g|gif|webp|svg)(\?|#|$)/i.test(a.url || a.name || '');
+    var looks = (a.mime && /^image\//.test(a.mime)) || /^data:image\//.test(a.url || '') ||
+      /\.(png|jpe?g|gif|webp|svg)(\?|#|$)/i.test(a.url || a.name || '');
+    if (!looks) return false;
+    if (a.remote && a.driveItemId) return true;          // ไฟล์บนไดรฟ์ โหลดผ่าน Graph เป็น blob:
+    return !a.url || safeImgUrl(a.url);                  // L3 — ลิงก์รูปภายนอก = ไฟล์ธรรมดา (แสดงเป็นลิงก์)
   }
 
   /** ตั้งรูปปกของการ์ดจากไฟล์แนบที่เป็นรูป  attId = null คือเอารูปปกออก */
@@ -17296,7 +17315,7 @@
   /** src ของรูปจากไฟล์แนบ — ไฟล์บนไดรฟ์ใช้รูปที่โหลดผ่าน Graph แล้ว ไม่งั้นพิกเซลใสพร้อมรหัสให้ files.js มาเติม */
   function attImgSrc(a) {
     if (!a) return '';
-    if (!a.remote || !a.driveItemId) return a.url || '';
+    if (!a.remote || !a.driveItemId) return safeImgUrl(a.url) ? a.url : '';     // L3 — ไม่โหลดรูปจากเว็บภายนอก
     var F = global.OrbitFiles, hit = F && F.cachedUrl ? F.cachedUrl(a) : null;
     return hit || PIXEL + '#gfile=' + encodeURIComponent((a.driveId || '') + '|' + a.driveItemId);
   }
@@ -17356,8 +17375,22 @@
     { id: 'miro', label: 'Miro', re: /^https:\/\/miro\.com\// },
     { id: 'loom', label: 'Loom', re: /^https:\/\/(www\.)?loom\.com\// },
     { id: 'youtube', label: 'YouTube', re: /^https:\/\/(www\.)?(youtube\.com|youtube-nocookie\.com|youtu\.be)\// },
-    { id: 'm365', label: 'Microsoft 365 / SharePoint', re: /^https:\/\/([a-z0-9-]+\.sharepoint\.com|[a-z0-9-]+-my\.sharepoint\.com|onedrive\.live\.com|1drv\.ms|[a-z0-9-]+\.officeapps\.live\.com|forms\.office\.com|view\.officeapps\.live\.com)\// }
+    { id: 'm365', label: 'Microsoft 365 / SharePoint', re: /^https:\/\/([a-z0-9-]+\.sharepoint\.com|[a-z0-9-]+-my\.sharepoint\.com|onedrive\.live\.com|1drv\.ms|[a-z0-9-]+\.officeapps\.live\.com|forms\.office\.com|view\.officeapps\.live\.com)\// },
+    { id: 'canva', label: 'Canva', re: /^https:\/\/(www\.)?canva\.com\// }
   ];
+  /* ตรวจความปลอดภัย L4 — เดิมฝังเว็บ https อะไรก็ได้ (หน้าเลียนแบบหน้าเข้าสู่ระบบ Microsoft ในแท็บโปรเจกต์ก็ได้)
+   * ตอนนี้ฝังได้เฉพาะบริการในรายการ (ต้องตรงกับ frame-src ใน CSP ของ index.html)
+   * ผู้ดูแลระบบเปิด "อนุญาตเว็บอื่น" ได้ — เว็บนอกรายการเป็นแท็บลิงก์ (เปิดในแท็บใหม่) ไม่ฝังในหน้า เพราะ CSP ไม่ให้ฝังอยู่แล้ว */
+  function embedAnyHost() { return !!(db.settings && db.settings.embedAnyHost); }
+  function setEmbedAnyHost(on) {
+    if (!adminOnly()) return false;
+    snapshot(on ? 'อนุญาตแท็บลิงก์เว็บอื่น' : 'ปิดแท็บลิงก์เว็บอื่น');
+    db.settings = db.settings || {};
+    db.settings.embedAnyHost = !!on;
+    audit('settings.embedAnyHost', on ? 'เปิด' : 'ปิด');
+    commit();
+    return true;
+  }
   var EMBED_MAX = 20;
   /** { ok, src, host } หรือ { ok: false, reason } — reason: invalid | https | host */
   function embedSrc(raw) {
@@ -17369,8 +17402,9 @@
     try { url = new URL(u); } catch (e) { return { ok: false, reason: 'invalid' }; }
     if (url.protocol !== 'https:') return { ok: false, reason: 'https' };
     var s = url.href;
-    /* Add tab — โฮสต์นอกรายการก็ฝังได้ (ลิงก์ https อะไรก็ได้) ใส่ในกรอบ sandbox เหมือนกัน */
+    /* L4 — โฮสต์นอกรายการ: ปฏิเสธ (reason host) เว้นแต่ผู้ดูแลระบบอนุญาต — ถึงอนุญาตก็เป็นแท็บลิงก์ ไม่ฝัง (embedFrame คืน null) */
     var host = EMBED_HOSTS.filter(function (h) { return h.re.test(s); })[0] || { id: 'web', label: url.hostname };
+    if (host.id === 'web' && !embedAnyHost()) return { ok: false, reason: 'host', domain: url.hostname };
     var g;
     if (host.id === 'youtube') {
       var vid = url.hostname === 'youtu.be' ? url.pathname.slice(1) : (url.searchParams.get('v') || ((/\/(embed|shorts|live)\/([\w-]+)/.exec(url.pathname) || [])[2]));
@@ -17399,26 +17433,32 @@
         url.searchParams.set('action', 'embedview');
         s = url.href;
       }
+    } else if (host.id === 'canva') {
+      /* ลิงก์ดูของ Canva (/design/<id>/view) ฝังได้ด้วย ?embed */
+      if (/^\/design\//.test(url.pathname) && !url.searchParams.has('embed')) { url.searchParams.set('embed', ''); s = url.href; }
     }
-    return { ok: true, src: s, host: host.id, hostLabel: host.label };
+    var dom = url.hostname;
+    try { dom = new URL(s).hostname; } catch (x) { /* ใช้โดเมนของลิงก์ที่วาง */ }
+    return { ok: true, src: s, host: host.id, hostLabel: host.label, domain: dom };
   }
   /* ตรวจรอบ 2 S7 — ตรวจ src ซ้ำตอนแสดงผล (ค่าในไฟล์กลางถูกแก้มือได้) และให้สิทธิ์ sandbox ตามโฮสต์
    * allow-same-origin ให้เฉพาะบริการในรายการที่ต้องใช้คุกกี้/ที่เก็บของตัวเองจริง (ล็อกอิน Google/Microsoft, ตัวเล่น YouTube, Figma …)
    * ลิงก์เว็บทั่วไปไม่ได้ allow-same-origin — หน้าในกรอบเป็น origin ทึบ อ่านคุกกี้/ที่เก็บของใครไม่ได้
    * ลิงก์ที่ชี้กลับมาโดเมนของแอปเอง (หรือ github.io เดียวกัน) ไม่ฝังเลย ไม่งั้นได้สิทธิ์เต็มของ Orbit */
   var EMBED_SANDBOX_BASE = 'allow-scripts allow-popups allow-forms';
-  var EMBED_SAME_ORIGIN = { gdocs: 1, gdrive: 1, figma: 1, miro: 1, loom: 1, youtube: 1, m365: 1 };
-  /** { src, sandbox, allow, host } สำหรับวาด iframe หรือ null ถ้าไม่ควรโหลด */
+  var EMBED_SAME_ORIGIN = { gdocs: 1, gdrive: 1, figma: 1, miro: 1, loom: 1, youtube: 1, m365: 1, canva: 1 };
+  /** { src, sandbox, allow, host, domain } สำหรับวาด iframe หรือ null ถ้าไม่ควรโหลด
+   *  L4 — เว็บนอกรายการ (host 'web') ไม่ฝังเลย แม้ผู้ดูแลระบบอนุญาตแท็บลิงก์ไว้ (หน้าจอแสดงโดเมน + ปุ่มเปิดในแท็บใหม่) */
   function embedFrame(src) {
     var e = embedSrc(src);
-    if (!e.ok || !/^https:\/\//i.test(e.src)) return null;
+    if (!e.ok || !/^https:\/\//i.test(e.src) || e.host === 'web') return null;
     var h;
     try { h = new URL(e.src).hostname.toLowerCase(); } catch (x) { return null; }
     var here = String((global.location && global.location.hostname) || '').toLowerCase();
     if (h === here) return null;
     var same = !!EMBED_SAME_ORIGIN[e.host];
     return {
-      src: e.src, host: e.host,
+      src: e.src, host: e.host, domain: h,
       sandbox: EMBED_SANDBOX_BASE + (same ? ' allow-same-origin' : ''),
       allow: same ? 'fullscreen; clipboard-write; encrypted-media; picture-in-picture' : 'fullscreen'
     };
@@ -17459,7 +17499,9 @@
   var X4B3 = {
     withRemote: withRemote, attImgSrc: attImgSrc, inlineBlobs: inlineBlobs, replaceInlineBlobs: replaceInlineBlobs,
     EMBED_HOSTS: EMBED_HOSTS, EMBED_MAX: EMBED_MAX, embedSrc: embedSrc, embedFrame: embedFrame, projectEmbeds: projectEmbeds,
-    addEmbed: addEmbed, removeEmbed: removeEmbed, renameEmbed: renameEmbed
+    addEmbed: addEmbed, removeEmbed: removeEmbed, renameEmbed: renameEmbed,
+    embedAnyHost: embedAnyHost, setEmbedAnyHost: setEmbedAnyHost,          // L4
+    safeImgUrl: safeImgUrl, tenantHosts: tenantHosts                       // L3
   };
   Object.keys(X4B3).forEach(function (k) { global.Store[k] = X4B3[k]; });
 

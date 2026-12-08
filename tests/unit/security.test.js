@@ -1,11 +1,10 @@
 /* ตรวจรอบ 2 — ความปลอดภัยฝั่งข้อมูล (S7 สื่อฝัง) */
 
-test('S7: เว็บทั่วไปไม่ได้ allow-same-origin บริการในรายการได้', function () {
-  var web = S.embedFrame('https://example.org/page');
-  ok(web, 'ลิงก์ https ทั่วไปยังฝังได้');
-  ok(web.sandbox.indexOf('allow-same-origin') < 0, 'เว็บทั่วไปต้องไม่มี allow-same-origin: ' + web.sandbox);
-  ok(web.sandbox.indexOf('allow-scripts') >= 0);
-  eq(web.allow, 'fullscreen');
+test('S7: เว็บทั่วไปไม่ฝังเลย (L4) บริการในรายการได้ allow-same-origin', function () {
+  /* L4 (ธ.ค. 2026) — เดิมเว็บทั่วไปฝังได้ใน sandbox ที่ไม่มี allow-same-origin ตอนนี้ไม่ฝังเลย (แม้ผู้ดูแลอนุญาตแท็บลิงก์) */
+  eq(S.embedFrame('https://example.org/page'), null);
+  S.db.settings.embedAnyHost = true;
+  eq(S.embedFrame('https://example.org/page'), null, 'อนุญาตแท็บลิงก์แล้วก็ยังไม่ฝังในกรอบ');
   var yt = S.embedFrame('https://www.youtube.com/watch?v=abc123');
   ok(yt && yt.src.indexOf('https://www.youtube-nocookie.com/embed/abc123') === 0, 'แปลงเป็นลิงก์ฝัง');
   ok(yt.sandbox.indexOf('allow-same-origin') >= 0, 'YouTube ต้องมี allow-same-origin');
