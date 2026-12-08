@@ -124,10 +124,10 @@
     '{name} มีงานที่ยังไม่เสร็จ {n} งาน บทบาทผู้ชมติ๊กเสร็จหรือแก้งานเหล่านี้ไม่ได้อีก': '{name} has {n} open tasks. Viewers can no longer complete or edit them',
     'รูปแบบ: อีเมล, ชื่อ, ทีม, บทบาท, อีเมลหัวหน้า — บทบาทและหัวหน้าไม่บังคับ บทบาทพิมพ์ไทยหรืออังกฤษได้ (เช่น สมาชิก / member)': 'Format: email, name, team, role, manager email — role and manager are optional; role can be Thai or English (e.g. สมาชิก / member)',
     'หรืออัปโหลดไฟล์ CSV (คอลัมน์เดียวกัน)': 'Or upload a CSV file (same columns)', 'บทบาทเริ่มต้น (ใช้กับบรรทัดที่ไม่ได้ระบุบทบาท)': 'Default role (for lines without a role)',
-    'ตรวจก่อนเพิ่ม': 'Review', 'ตรวจก่อนเพิ่มสมาชิก': 'Review before adding', 'จะเพิ่ม {n} คน': 'Will add {n} people', 'จะสร้างทีมใหม่: {t}': 'Will create new teams: {t}',
+    'ตรวจก่อนเพิ่ม': 'Review', 'ตรวจก่อนเพิ่มสมาชิก': 'Review before adding', 'จะเพิ่ม {n} คน': 'Will add [n|1 person|{n} people]', 'จะสร้างทีมใหม่: {t}': 'Will create new teams: {t}',
     'อ่านบทบาทไม่ออก {n} บรรทัด ใช้บทบาทเริ่มต้นแทน': 'Could not read the role on {n} lines — using the default role', 'บรรทัด {l} “{t}”': 'line {l} “{t}”',
     'ข้าม (มีอยู่แล้วหรืออีเมลไม่ถูกต้อง) {n} รายการ': 'Skipped (already exists or invalid email): {n}',
-    'ข้าม (มีอยู่แล้ว ซ้ำในรายการ หรืออีเมลไม่ถูกต้อง) {n} รายการ': 'Skipped (already exists, duplicate in the list, or invalid email): {n}', 'เพิ่มสมาชิก {n} คน': 'Add {n} members',
+    'ข้าม (มีอยู่แล้ว ซ้ำในรายการ หรืออีเมลไม่ถูกต้อง) {n} รายการ': 'Skipped (already exists, duplicate in the list, or invalid email): {n}', 'เพิ่มสมาชิก {n} คน': 'Add [n|1 member|{n} members]',
     'ตั้งหัวหน้า {n} คน': 'Manager set for {n}', 'ไม่พบอีเมลหัวหน้า {n} รายการ': 'Manager email not found: {n}',
     'ไม่ได้ตั้งหัวหน้า {n} รายการ — ผู้ชม บุคคลภายนอก หรือบัญชีที่ปิดเป็นหัวหน้าไม่ได้': 'Manager not set for {n} — viewers, guests and deactivated accounts can’t be managers',
     // Customize
@@ -3314,6 +3314,64 @@
     'ใช้แท็บของ Orbit ด้านบนแทนการเปิดหลายแท็บในเบราว์เซอร์': 'Use Orbit’s own tabs at the top instead of several browser tabs'
   };
   Object.keys(EN_TABS).forEach(function (k) { if (!(k in EN)) EN[k] = EN_TABS[k]; });
+
+  /* UX ธ.ค. — ข้อความใหม่จากรอบแก้ QA + เดินตามผู้ใช้จริง */
+  var EN_UXDEC = {
+    'ตัวกรองที่ใช้อยู่': 'Active filters', 'มีตัวกรอง {n} ข้อ': '[n|1 filter|{n} filters]', 'แก้ไขตัวกรอง': 'Edit filters',
+    'มีตัวกรองค้างอยู่ {n} ข้อ': '[n|1 filter is still applied|{n} filters are still applied]',
+    'ภายใน {n} วันข้างหน้า': 'within the next [n|day|{n} days]', 'ย้อนหลัง {n} วัน': 'in the last [n|day|{n} days]',
+    'พิมพ์ได้ เช่น พรุ่งนี้ ศุกร์ 15/12 หรือ 15 ธ.ค.': 'You can type e.g. tomorrow, Fri, 15/12 or 15 Dec',
+    'อ่านวันที่ไม่ออก พิมพ์เช่น พรุ่งนี้ ศุกร์ 15/12 15/12/2569 หรือ 15 ธ.ค.': 'Couldn’t read that date. Try tomorrow, Fri, 15/12, 15/12/2026 or 15 Dec',
+    '— เลือกค่า —': '— Choose a value —', '— เลือกเซกชัน —': '— Choose a section —',
+    'เลือกค่าที่ทำให้กฎนี้ทำงาน (ฟิลด์นี้ไม่มีค่าที่แปลว่าอนุมัติ/ผ่าน)': 'Choose the value that triggers this rule (this field has no “approved/passed” value)',
+    'เลือกค่าของฟิลด์ที่ทำให้กฎทำงานก่อนบันทึก': 'Choose the field value that triggers the rule before saving',
+    'เลือกเซกชันปลายทางของ “ย้ายไปเซกชัน” ก่อนบันทึก': 'Choose the target section for “Move to section” before saving',
+    'เมื่อฟิลด์สถานะ อย. เปลี่ยนเป็นค่าที่แปลว่าผ่าน (อนุมัติ/ได้รับ/ผ่าน) ย้ายงานไปเซกชันที่อยู่ถัดจากเซกชัน อย. แจ้งผู้รับผิดชอบกับเจ้าของโปรเจกต์ ไม่เจอค่าหรือเซกชันที่ตรง ให้เลือกเองก่อนบันทึก':
+      'When the FDA status field becomes an “approved/received/passed” value, move the task to the section right after the FDA section and notify the assignee and owner. If no matching value or section is found, you choose it before saving',
+    'ค่าฟิลด์เปลี่ยน → ไปต่อ': 'Field changes → move on', 'อนุมัติแล้ว (ได้รับเลขจดแจ้ง)': 'Approved (notification number received)',
+    'งานนี้': 'This task', 'จัดระเบียบ': 'Organize', 'ลำดับ เวลา และอัตโนมัติ': 'Dependencies, time & automation', 'เมนูงาน': 'Task menu',
+    'ต้องเสร็จก่อนจึงเริ่ม': 'Must finish before this starts', 'เริ่มได้เมื่ออีกงานเริ่ม': 'Starts when the other starts',
+    'เสร็จได้เมื่ออีกงานเสร็จ': 'Finishes when the other finishes', 'เสร็จได้เมื่ออีกงานเริ่ม': 'Finishes when the other starts',
+    'ซ่อนงานที่เสร็จแล้ว {n} งาน': '[n|1 completed task hidden|{n} completed tasks hidden]', 'โปรเจกต์เดียวกัน': 'Same project', 'ครบ {d}': 'Due {d}',
+    'แสดงงานที่เสร็จแล้ว': 'Show completed tasks',
+    'ต้องกรอกช่องนี้ก่อนทำงานให้เสร็จ': 'Fill this in before completing the task',
+    'ฟิลด์ ชนิดงาน และการแสดงผล': 'Fields, task types & display', 'คัดลอกและเทมเพลต': 'Copy & templates',
+    'นำเข้า / ส่งออก': 'Import / export', 'ส่งออก / พิมพ์': 'Export / print', 'ประชุม': 'Meetings',
+    '{n} คน': '[n|1 person|{n} people]',
+    'ตัวเลข = {u} ต่อ{p}': 'Numbers = {u} per {p}', 'ความจุ {c} {u}/{p} ({n} ต่อวัน)': 'Capacity {c} {u}/{p} ({n} per day)',
+    'สัปดาห์นี้มีงาน {v} จากความจุ {c} งาน': 'This week: {v} tasks of {c} capacity',
+    'สัปดาห์นี้มีงาน {v} จากความจุ {c} งาน (เกินความจุ)': 'This week: {v} tasks of {c} capacity (over capacity)',
+    'จะส่งแจ้งเตือนถึงเจ้าของโปรเจกต์ที่ยังไม่รายงานสถานะใน 7 วัน {n} คน': 'A notification will go to [n|1 project owner|{n} project owners] who haven’t posted a status in 7 days',
+    'ส่งคำขอถึง {n} คน': 'Send to [n|1 person|{n} people]',
+    'แม่แบบ': 'Template', 'หน้าว่าง': 'Blank page', 'เริ่มจากหน้าเปล่า': 'Start from an empty page', 'บันทึกประชุม': 'Meeting notes',
+    'หัวข้อ วาระ · มติ · งานที่ต้องตามต่อ — พิมพ์ @ชื่อ กับวันที่ในบรรทัดงาน แล้วแปลงเป็นงานได้': 'Agenda · Decisions · Follow-ups — add @name and a date on a follow-up line, then turn it into a task',
+    'หน้าใหม่': 'New page', 'ไม่ใส่ก็ได้': 'Optional',
+    'ลดสิทธิ์ตัวเองไม่ได้': 'You can’t remove your own admin role', 'เปลี่ยนบทบาทไม่ได้': 'Can’t change this role',
+    '{name} เป็นผู้ดูแลระบบคนสุดท้ายที่ยังใช้งานอยู่ องค์กรต้องมีผู้ดูแลระบบอย่างน้อยหนึ่งคน ตั้งคนอื่นเป็นผู้ดูแลระบบก่อน แล้วค่อยเปลี่ยนบทบาทของ {name}':
+      '{name} is the last active admin. The organization needs at least one admin — make someone else an admin first, then change {name}’s role',
+    'เข้าใจแล้ว': 'Got it',
+    'ไม่มีใครให้เลือก — หัวหน้าต้องเป็นคนที่ไม่ได้อยู่ใน {n} คนที่เลือก และเป็นสมาชิกหรือผู้ดูแลที่ยังใช้งานอยู่ ลองเลือกน้อยลง':
+      'No one to choose — the manager must be outside the {n} selected people and be an active member or admin. Try selecting fewer people',
+    'ไม่มีใครให้เลือก — หัวหน้าต้องเป็นสมาชิกหรือผู้ดูแลที่ยังใช้งานอยู่': 'No one to choose — the manager must be an active member or admin',
+    'somchai@example.com, สมชาย ใจดี, ฝ่ายขาย, สมาชิก, boss@example.com': 'somchai@example.com, Somchai Jaidee, Sales, member, boss@example.com',
+    'somying@example.com, สมหญิง, ฝ่ายออกแบบ': 'somying@example.com, Somying, Design',
+    'เลือกไฟล์': 'Choose file', 'ยังไม่ได้เลือกไฟล์': 'No file chosen', 'ข้าม': 'Skipped', 'ซ้ำในรายการ': 'duplicate in the list',
+    'อีเมลไม่ถูกต้อง': 'invalid email', 'มีอยู่แล้ว': 'already exists',
+    'เป็นหัวหน้าตัวเองไม่ได้': 'can’t be their own manager', 'เป็นหัวหน้าไม่ได้': 'can’t be a manager', 'ไม่พบอีเมลนี้': 'email not found',
+    'อีเมลหัวหน้าใช้ไม่ได้ {n} บรรทัด จะเพิ่มคนแต่ไม่ตั้งหัวหน้าให้': '[n|1 line has|{n} lines have] an unusable manager email — the person is added without a manager',
+    'บันทึกการทำงาน {n} รายการที่ถูกลบ': '[n|1 deleted audit entry|{n} deleted audit entries]', '{k} ({n} รายการ)': '{k} ({n})',
+    'ไม่มีรายการ{k}ในข้อมูลนี้ (ไฟล์นี้อาจไม่ใช่ไฟล์สำรองของ Orbit)': 'This data has no {k} list (it may not be an Orbit backup file)',
+    'สำรองอัตโนมัติในเครื่องนี้': 'Automatic backups on this device',
+    'เก็บข้อมูลที่ส่งขึ้นส่วนกลางสำเร็จ 5 รุ่นล่าสุด (ห่างกันอย่างน้อย 1 นาที) ไว้ในเบราว์เซอร์นี้เท่านั้น กู้คืนแล้วเป็นการแก้ครั้งหนึ่ง กดย้อนกลับได้ และจะส่งขึ้นส่วนกลางตามปกติ':
+      'Keeps the last 5 versions that were uploaded successfully (at least 1 minute apart) in this browser only. Restoring counts as one edit, can be undone, and is uploaded as usual',
+    'ยังไม่มีสำรอง จะเริ่มเก็บหลังส่งข้อมูลขึ้นส่วนกลางครั้งแรก': 'No backups yet — they start after the first upload',
+    'เลือกวันที่': 'Pick a date', 'แกนต์': 'Gantt',
+    'ค้นหาโปรเจกต์หรือเซกชัน': 'Search projects or sections', 'ปลายทาง': 'Destination', 'ไม่มีโปรเจกต์ให้เลือก': 'No projects to choose from',
+    'ไม่พบโปรเจกต์หรือเซกชันที่ตรง': 'No matching project or section', 'เลือกโปรเจกต์และเซกชัน': 'Choose a project and section',
+    'เลือกโปรเจกต์และเซกชันก่อน': 'Choose a project and section first'
+  };
+  Object.keys(EN_UXDEC).forEach(function (k) { if (!(k in EN)) EN[k] = EN_UXDEC[k]; });
+
 
   var lang = 'th';
 
