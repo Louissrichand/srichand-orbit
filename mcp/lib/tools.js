@@ -163,20 +163,25 @@ function helpers(S, settings) {
     return s;
   }
 
-  /** ผู้รับผิดชอบต้องเห็นโปรเจกต์ปลายทางได้ (ไม่ทำให้คนนอกได้เห็นงานในโปรเจกต์ปิดโดยไม่มีใครตั้งใจ) */
-  function checkAssignable(u, projectIds) {
-    var blocked = projectIds.map(function (pid) { return S.project(pid); }).filter(function (p) {
-      return p && !S.projectAccess(p.id, u.id);
-    });
-    if (blocked.length) {
-      throw ToolError(u.name + ' ไม่ได้เป็นสมาชิกโปรเจกต์ "' + blocked[0].name + '" — มอบงานให้คนนอกโปรเจกต์ปิดต้องทำในแอป (แอปจะถามยืนยันว่าจะให้เขาเห็นงาน)');
-    }
+  /** มอบงานให้คนที่จะได้เห็นงานเพราะการกระทำนี้ แต่ไม่ได้เป็นสมาชิกโปรเจกต์ของงาน = ปฏิเสธ (แอปถามยืนยันก่อน จึงให้ทำในแอป)
+   *  ใช้ตัวตรวจของ Store ตัวเดียวกับหน้าต่างถามในแอป ซึ่งดูทุกโปรเจกต์ของงาน (รวมโปรเจกต์ปิดที่ผู้ใช้เองไม่ได้เป็นสมาชิก
+   *  แต่เห็นงานเพราะเป็นผู้รับผิดชอบ/ผู้ติดตาม) — ไม่ใช่เฉพาะโปรเจกต์ที่ผู้ใช้เห็น ซึ่งเป็นรายการว่างในกรณีนั้น
+   *  @param where { taskId } งานที่มีอยู่แล้ว หรืองานแม่ของงานย่อยที่จะสร้าง (S.revealOutsiders)
+   *               { projectId } งานใหม่ในโปรเจกต์ (S.outsidersOf — งานยังไม่เกิด) · ไม่มีทั้งสอง = งานส่วนตัว ไม่ต้องตรวจ */
+  function refuseOutsiders(userIds, where) {
+    var r = where.taskId ? S.revealOutsiders([where.taskId], userIds)
+      : where.projectId ? S.outsidersOf(where.projectId, userIds) : { users: [] };
+    if (!r.users.length) return;
+    var names = r.users.map(function (u) { return u.name; });
+    /* ไม่บอกชื่อโปรเจกต์ (อาจเป็นโปรเจกต์ปิดที่ผู้ใช้เองไม่เห็น) */
+    throw ToolError(names.join(', ') + ' ไม่ได้เป็นสมาชิกโปรเจกต์ของงานนี้ — ถ้ามอบงานให้ เขาจะได้เห็นทั้งงาน (รายละเอียดและความเห็นทุกอัน) ' +
+      'การมอบงานให้คนนอกโปรเจกต์ต้องทำในแอป ซึ่งจะถามยืนยันก่อน', { outsiders: names });
   }
 
   return {
     userBrief: userBrief, summary: summary, link: link, findTask: findTask, findProject: findProject,
     findSection: findSection, findPerson: findPerson, dateArg: dateArg, visibleHomes: visibleHomes,
-    hiddenHomes: hiddenHomes, visibleProjectsAll: visibleProjectsAll, checkAssignable: checkAssignable
+    hiddenHomes: hiddenHomes, visibleProjectsAll: visibleProjectsAll, refuseOutsiders: refuseOutsiders
   };
 }
 
@@ -554,8 +559,8 @@ function create(ctx) {
         var who = null;
         if (a.assignee) {
           who = H.findPerson(a.assignee, me.id);
-          var homes = parent ? H.visibleHomes(parent).map(function (x) { return x.project.id; }) : p ? [p.id] : [];
-          H.checkAssignable(who, homes);
+          /* งานย่อย = ตรวจจากงานแม่ (ทุกโปรเจกต์ของงานต้นทาง) · งานในโปรเจกต์ = สมาชิกของโปรเจกต์ปลายทาง */
+          H.refuseOutsiders([who.id], parent ? { taskId: parent.id } : p ? { projectId: p.id } : {});
         } else if (!p && !parent) {
           attrs.assigneeId = me.id;                  // งานส่วนตัวไม่มีผู้รับผิดชอบจะหายจากงานของฉัน — แอปสร้างงานส่วนตัวเป็นของคนสร้างแบบเดียวกัน
         }
@@ -577,7 +582,7 @@ function create(ctx) {
         var homes = H.visibleHomes(t).map(function (x) { return x.project.id; });
         if (a.assignee !== undefined) {
           if (a.assignee === null || /^(none|ไม่มี|unassigned)$/i.test(String(a.assignee).trim())) patch.assigneeId = null;
-          else { var u = H.findPerson(a.assignee, me.id); H.checkAssignable(u, homes); patch.assigneeId = u.id; }
+          else { var u = H.findPerson(a.assignee, me.id); H.refuseOutsiders([u.id], { taskId: t.id }); patch.assigneeId = u.id; }
         }
         var start = H.dateArg(a.start_on, 'start_on'), due = H.dateArg(a.due_on, 'due_on');
         if (start !== undefined) patch.startOn = start;
