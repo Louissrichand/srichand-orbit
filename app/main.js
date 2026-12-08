@@ -331,8 +331,10 @@
       if (seg[2] === 'embed' && seg[3] && S.projectEmbeds(seg[1]).some(function (e) { return e.id === seg[3]; })) return { route: { type: 'project', id: seg[1], view: 'embed', embed: seg[3] }, taskId: taskId };
       if (seg[2] === 'pages' && (okViews.indexOf('pages') >= 0 || (tabPg && tabPg.project && tabPg.project.id === seg[1] && tabPg.page.tab))) return { route: { type: 'project', id: seg[1], view: 'pages', page: seg[3] && S.pageLoc(seg[3]) ? seg[3] : null }, taskId: taskId };
       var v = seg[2] || p.defaultView || okViews[0];
-      if (okViews.indexOf(v) < 0) v = okViews[0];
-      return { route: { type: 'project', id: seg[1], view: v }, taskId: taskId };
+      /* UX ธ.ค. ข้อ 24 — แท็บที่โปรเจกต์ไม่มี (#/project/p/gantt) ไปมุมมองเริ่มต้น และแก้ที่อยู่ให้ตรง (fixHash) */
+      var vBad = okViews.indexOf(v) < 0;
+      if (vBad) v = okViews.indexOf(p.defaultView) >= 0 ? p.defaultView : okViews[0];
+      return { route: { type: 'project', id: seg[1], view: v }, taskId: taskId, fixHash: vBad && !!seg[2] };
     }
     if (type === 'portfolio' && seg[1]) {
       var pfx = S.portfolio(seg[1]);
@@ -410,6 +412,15 @@
     focusStory(parsed.storyId);
     clearSel();
     renderAll(true);
+    /* UX ธ.ค. ข้อ 24 — ที่อยู่ชี้แท็บที่ไม่มี: แทนที่ด้วยที่อยู่ของหน้าที่เปิดจริง (replace ไม่เพิ่มประวัติ กดย้อนกลับไม่วนมาหน้าเดิม) */
+    if (parsed.fixHash) {
+      var fixTo = buildHash();
+      if (global.location.hash !== fixTo) {
+        state.suppressHash = true;
+        global.location.replace(global.location.pathname + global.location.search + fixTo);
+        setTimeout(function () { state.suppressHash = false; }, 0);
+      }
+    }
   });
 
   /** เปิดแผงงานมาที่ความเห็นนี้ — กางเธรดถ้าเป็นคำตอบ แล้วเลื่อนไปหาพร้อมไฮไลต์ */
@@ -4619,7 +4630,7 @@
   var ADD_TAB_ITEMS = {
     popular: [
       ['list', 'รายการ', 'จัดงานในตารางที่ใช้ง่าย'], ['page', 'หน้า', 'เขียน แก้ และทำงานร่วมกัน'],
-      ['gantt', 'Gantt', 'ติดตามความเชื่อมโยงและแผนเดิม'], ['board', 'บอร์ด', 'ติดตามงานแบบคัมบัง'],
+      ['gantt', 'แกนต์', 'ติดตามความเชื่อมโยงและแผนเดิม'], ['board', 'บอร์ด', 'ติดตามงานแบบคัมบัง'],
       ['calendar', 'ปฏิทิน', 'วางแผนรายสัปดาห์หรือรายเดือน'], ['timeline', 'ไทม์ไลน์', 'วางกำหนดการตามเวลา']
     ],
     other: [
@@ -5056,6 +5067,8 @@
     var h = '';
     [[true, L('เทมเพลตตั้งต้น')], [false, L('เทมเพลตขององค์กร')]].forEach(function (g) {
       var list = all.filter(function (x) { return !!x.builtin === g[0]; });
+      /* UX ธ.ค. ข้อ 21 — เทมเพลตพัฒนาสินค้าใหม่ (NPD) เป็นงานหลักของทีม BD ขึ้นก่อน */
+      list.sort(function (a, b) { return (b.id === 'bt_npd') - (a.id === 'bt_npd'); });
       h += '<label class="opt-lbl">' + esc(g[1]) + '</label>';
       if (!list.length) {
         h += '<p class="au-empty">' + L('ยังไม่มี — เปิดโปรเจกต์ที่อยากใช้เป็นแบบ แล้วกดเมนู ⋯ → “บันทึกเป็นเทมเพลตโปรเจกต์…”') + '</p>';
@@ -5086,7 +5099,8 @@
     var h = '<h2>' + esc(x.icon) + ' ' + L('ใช้เทมเพลต “{t}”', { t: esc(x.name) }) + '</h2>';
     if (x.desc) h += '<p class="opt-note" style="margin-top:0">' + esc(x.desc) + '</p>';
     h += '<div class="field"><label>' + L('ชื่อโปรเจกต์') + '</label><input id="ptuName" value="' + esc(x.name) + '"></div>';
-    h += '<div class="field"><label>' + L('วันเริ่มโปรเจกต์ (วันของงานนับจากวันนี้)') + '</label><input id="ptuStart" type="date" value="' + S.today() + '"></div>';
+    /* UX ธ.ค. ข้อ 21 — ใช้ตัวเลือกวันที่ของ Orbit (พ.ศ. แบบเดียวกับทั้งแอป) แทนช่องวันที่ของเบราว์เซอร์ที่ขึ้น ค.ศ. 08/12/2026 */
+    h += '<div class="field"><label for="ptuStartBtn">' + L('วันเริ่มโปรเจกต์ (วันของงานนับจากวันนี้)') + '</label>' + dateFieldHtml('ptuStart', S.today()) + '</div>';
     h += '<label class="chk"><input type="checkbox" id="ptuSkip"' + (x.skipWeekends ? ' checked' : '') + '> ' +
       L('ข้ามเสาร์-อาทิตย์ (นับเฉพาะวันทำงาน)') + '</label>';
     if ((d.roles || []).length) {
@@ -5105,6 +5119,14 @@
     h += '<div class="modal-acts"><button class="btn" data-act="np-tab" data-v="tpl">' + L('กลับ') + '</button>' +
       '<button class="btn btn-primary" data-act="pt-use" data-id="' + esc(x.id) + '">' + L('สร้างโปรเจกต์') + '</button></div>';
     return h;
+  }
+
+  function dateFull(iso) { var p = String(iso).split('-'); return (+p[2]) + ' ' + global.I18N.monthsShort()[+p[1] - 1] + ' ' + global.I18N.year(+p[0]); }
+  /** ช่องวันที่ในหน้าต่าง: ปุ่มแสดงวันแบบของแอป (พ.ศ.) กดแล้วเปิดตัวเลือกวันที่ตัวเดียวกับงาน ค่าเก็บใน input ซ่อน id เดิม (YYYY-MM-DD) */
+  function dateFieldHtml(id, iso) {
+    return '<input type="hidden" id="' + esc(id) + '" value="' + esc(iso || '') + '">' +
+      '<button type="button" class="inp dp-field" id="' + esc(id) + 'Btn" data-act="dp-field" data-for="' + esc(id) + '">' +
+      I('calendar', 14) + '<span>' + esc(iso ? dateFull(iso) : L('เลือกวันที่')) + '</span></button>';
   }
 
   function ptSaveModal(pid) {
@@ -6161,24 +6183,45 @@
     }).join('');
   }
 
+  /* UX ธ.ค. ข้อ 22 — ตัวเลือกปลายทางแบบค้นหาได้ แยกตามโปรเจกต์ › เซกชัน (ใช้กับ "เพิ่มเข้าโปรเจกต์อื่น" และ "สร้างงานจากหน้าเอกสาร")
+   * ค่าที่เลือกอยู่ใน input ซ่อน id ที่ให้มา รูป "pid|sid" (personal = ค่าว่าง "งานของฉัน") ตัวจัดการเดิมอ่านค่าจากช่องนั้นได้เหมือนเดิม */
+  function destPickerHtml(id, projects, opts) {
+    opts = opts || {};
+    var cur = opts.value || '';
+    var h = '<input type="hidden" id="' + R.esc(id) + '" value="' + R.esc(cur) + '">' +
+      '<div class="dpk" data-for="' + R.esc(id) + '"><input class="dpk-q inp" type="search" autocomplete="off" placeholder="' +
+      R.esc(L('ค้นหาโปรเจกต์หรือเซกชัน')) + '" aria-label="' + R.esc(L('ค้นหาโปรเจกต์หรือเซกชัน')) + '">' +
+      '<div class="dpk-list" role="listbox" aria-label="' + R.esc(opts.label || L('ปลายทาง')) + '">';
+    var opt = function (v, label, search, sub) {
+      var on = v === cur;
+      return '<button type="button" class="dpk-opt' + (sub ? ' sub' : '') + (on ? ' on' : '') + '" role="option" aria-selected="' + on + '" data-act="dpk-pick" data-v="' +
+        R.esc(v) + '" data-s="' + R.esc(String(search).toLowerCase()) + '">' + label + (on ? '<span class="dpk-ck">' + I('check', 13) + '</span>' : '') + '</button>';
+    };
+    if (opts.personal) h += '<div class="dpk-grp">' + opt('', I('lock', 13) + ' <span class="grow">' + R.esc(opts.personal) + '</span>', opts.personal) + '</div>';
+    projects.forEach(function (p) {
+      h += '<div class="dpk-grp"><div class="dpk-h"><span class="swatch" style="background:' + R.esc(p.color) + '"></span>' + R.esc(p.name) + '</div>';
+      (p.sections || []).forEach(function (s) {
+        h += opt(p.id + '|' + s.id, '<span class="grow">' + R.esc(s.name) + '</span>', p.name + ' ' + s.name, true);
+      });
+      h += '</div>';
+    });
+    if (!projects.length && !opts.personal) h += '<div class="dpk-none">' + R.esc(L('ไม่มีโปรเจกต์ให้เลือก')) + '</div>';
+    return h + '<div class="dpk-none" hidden>' + R.esc(L('ไม่พบโปรเจกต์หรือเซกชันที่ตรง')) + '</div></div></div>';
+  }
+
   function addHomeModal(taskId) {
     var current = {};
     S.projectsOfTask(taskId).forEach(function (x) { current[x.project.id] = true; });
     var h = '<h2>' + L('เพิ่มงานนี้เข้าโปรเจกต์อื่น') + '</h2>';
     h += '<p style="font-size:13px;color:var(--fg-soft);margin:0 0 14px">' +
       L('งานชิ้นเดียวอยู่ได้หลายโปรเจกต์ แก้ที่ไหนก็อัปเดตทุกที่') + '</p>';
-    var any = false;
-    S.visibleProjects().forEach(function (p) {
-      if (!S.canInProject(p.id, "edit")) return;   // เพิ่มงานเข้าโปรเจกต์ที่แก้ไม่ได้ ไม่ควรทำได้
-      if (current[p.id]) return;
-      any = true;
-      h += '<div class="mini-row"><span>' + R.esc(p.icon) + '</span>' +
-        '<div class="grow">' + R.esc(p.name) + '</div>' +
-        '<button class="btn btn-sm btn-primary" data-act="do-add-home" data-id="' +
-        R.esc(taskId) + '" data-project="' + R.esc(p.id) + '">' + L('เพิ่ม') + '</button></div>';
+    var list = S.visibleProjects().filter(function (p) {
+      return S.canInProject(p.id, 'edit') && !current[p.id];   // เพิ่มงานเข้าโปรเจกต์ที่แก้ไม่ได้ ไม่ควรทำได้
     });
-    if (!any) h += '<div style="color:var(--fg-faint)">' + L('อยู่ครบทุกโปรเจกต์แล้ว') + '</div>';
-    h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
+    if (!list.length) h += '<div style="color:var(--fg-faint)">' + L('อยู่ครบทุกโปรเจกต์แล้ว') + '</div>';
+    else h += destPickerHtml('ahTarget', list, { label: L('เลือกโปรเจกต์และเซกชัน') });
+    h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ปิด') + '</button>' +
+      (list.length ? '<button class="btn btn-primary" data-act="do-add-home" data-id="' + R.esc(taskId) + '">' + L('เพิ่ม') + '</button>' : '') + '</div>';
     return h;
   }
 
@@ -8648,17 +8691,12 @@
         (x.dueOn ? '<span class="pgt-due">' + esc(R.fmtDate(x.dueOn)) + '</span>' : '') + '</div>';
     });
     h += '</div>';
-    h += '<div class="field"><label>' + L('สร้างไว้ที่') + '</label><select id="pgtTarget">' +
-      '<option value=""' + (defP ? '' : ' selected') + '>' + esc(L('งานของฉัน (ส่วนตัว)')) + '</option>';
-    S.activeProjects().filter(function (p) { return S.canInProject(p.id, 'edit'); }).forEach(function (p) {
-      h += '<optgroup label="' + esc(p.name) + '">';
-      p.sections.forEach(function (s, i) {
-        h += '<option value="' + esc(p.id + '|' + s.id) + '"' + (defP && defP.id === p.id && i === 0 ? ' selected' : '') + '>' +
-          esc(p.name + ' › ' + s.name) + '</option>';
-      });
-      h += '</optgroup>';
-    });
-    h += '</select></div>';
+    /* UX ธ.ค. ข้อ 22 — ปลายทางค้นหาได้ แยกตามโปรเจกต์ › เซกชัน (เดิมรายการเลื่อนยาวทุกโปรเจกต์ทุกเซกชัน) */
+    var pgtPs = S.activeProjects().filter(function (p) { return S.canInProject(p.id, 'edit'); });
+    if (defP) pgtPs.sort(function (a, b) { return (b.id === defP.id) - (a.id === defP.id); });
+    h += '<div class="field"><label>' + L('สร้างไว้ที่') + '</label>' +
+      destPickerHtml('pgtTarget', pgtPs, { personal: L('งานของฉัน (ส่วนตัว)'), label: L('สร้างไว้ที่'),
+        value: defP && defP.sections[0] ? defP.id + '|' + defP.sections[0].id : '' }) + '</div>';
     if (S.canEditPage(id)) {
       h += '<label class="chk"><input type="checkbox" id="pgtReplace" checked> ' +
         esc(L('แทนแต่ละบรรทัดในหน้าด้วยลิงก์ไปงานที่สร้าง')) + '</label>';
@@ -10915,6 +10953,24 @@
         e.stopPropagation();
         openTaskDatePicker(el, el.dataset.id, el.dataset.f === 'start' ? 'start' : 'due');
         break;
+      case 'dp-field': {          // UX ธ.ค. ข้อ 21 — ช่องวันที่ในหน้าต่าง (พ.ศ.) ใช้ตัวเลือกวันที่ตัวเดียวกับงาน
+        e.stopPropagation();
+        var dfIn = document.getElementById(el.dataset.for || '');
+        if (!dfIn) break;
+        if (popIsOpenFor(el)) { closePops(); break; }
+        var dfBtn = el;
+        openDatePicker(el, {
+          range: false,
+          read: function () { return { start: '', due: dfIn.value || '' }; },
+          apply: function (p) {
+            dfIn.value = p.due || '';
+            var sp = dfBtn.querySelector('span');
+            if (sp) sp.textContent = p.due ? dateFull(p.due) : L('เลือกวันที่');
+            dfBtn.focus();
+          }
+        });
+        break;
+      }
       case 'cell-set-assignee': {
         closePops();
         var csaId = el.dataset.id, csaU = el.dataset.user || null;
@@ -12350,13 +12406,29 @@
 
       /* --- multi-homing --- */
       case 'add-home': openModal(addHomeModal(id)); break;
+      case 'dpk-pick': {          // UX ธ.ค. ข้อ 22 — เลือกปลายทางในตัวเลือกแบบค้นหาได้
+        var dpkBox = el.closest('.dpk'), dpkIn = dpkBox && document.getElementById(dpkBox.dataset.for);
+        if (!dpkIn) break;
+        dpkIn.value = el.dataset.v || '';
+        Array.prototype.forEach.call(dpkBox.querySelectorAll('.dpk-opt'), function (o) {
+          var on = o === el;
+          o.classList.toggle('on', on);
+          o.setAttribute('aria-selected', String(on));
+          var ck = o.querySelector('.dpk-ck');
+          if (on && !ck) o.insertAdjacentHTML('beforeend', '<span class="dpk-ck">' + I('check', 13) + '</span>');
+          else if (!on && ck) ck.remove();
+        });
+        break;
+      }
       case 'do-add-home': {
+        var ahV = projectId ? projectId + '|' : ((document.getElementById('ahTarget') || {}).value || '');
+        if (!ahV) { toast(L('เลือกโปรเจกต์และเซกชันก่อน')); break; }
         closeModal();
-        var ahId = id, ahP = projectId;
+        var ahId = id, ahP = ahV.split('|')[0], ahSec = ahV.split('|')[1] || null;
         /* ผู้รับผิดชอบ/ผู้ติดตามที่ไม่ได้เป็นสมาชิกโปรเจกต์ปลายทาง (ปิด) — ถามก่อนเพิ่ม (confirmJoin) */
         confirmJoin(ahP, [ahId], function () {
           /* Sprint 1B — ด่านสร้างงานของโปรเจกต์ปลายทางอาจปฏิเสธ (ขึ้นเหตุผลเองแล้ว) อย่าบอกว่าสำเร็จ */
-          var ok = S.addTaskToProject(ahId, ahP, null);
+          var ok = S.addTaskToProject(ahId, ahP, ahSec);
           if (ok) toast(L('เพิ่มเข้าโปรเจกต์แล้ว'), L('ย้อนกลับ'), 'undo');
           return !!ok;
         });
@@ -15772,11 +15844,28 @@
       return;
     }
 
-    if (e.target.id === 'depSearch') {
+    if (e.target.id === 'depSearch' || e.target.id === 'depDone') {
       var box = document.getElementById('depResults');
-      var tid = $modal.querySelector('[data-act="do-add-dependency"]');
-      var owner = tid ? tid.dataset.id : state.openTaskId;
-      if (box && owner) box.innerHTML = depResults(owner, e.target.value);
+      var dm = $modal.querySelector('.dep-modal');
+      var owner = dm ? dm.dataset.id : state.openTaskId;
+      if (box && owner) box.innerHTML = depResults(owner, (document.getElementById('depSearch') || {}).value || '', !!(document.getElementById('depDone') || {}).checked);
+      return;
+    }
+    if (e.target.classList && e.target.classList.contains('dpk-q')) {      // UX ธ.ค. ข้อ 22 — กรองตัวเลือกปลายทาง
+      var dq = e.target.value.trim().toLowerCase(), dbox = e.target.closest('.dpk'), dAny = false;
+      if (!dbox) return;
+      Array.prototype.forEach.call(dbox.querySelectorAll('.dpk-grp'), function (g) {
+        var vis = 0;
+        Array.prototype.forEach.call(g.querySelectorAll('.dpk-opt'), function (o) {
+          var hit = !dq || (o.dataset.s || '').indexOf(dq) >= 0;
+          o.hidden = !hit;
+          if (hit) vis++;
+        });
+        g.hidden = !vis;
+        if (vis) dAny = true;
+      });
+      var dNone = dbox.querySelector('.dpk-none[hidden], .dpk-none');
+      if (dNone) dNone.hidden = dAny;
       return;
     }
     if (e.target.id === 'pickSearch') {
@@ -17263,6 +17352,8 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     loadSavedSearch(boot.ss);
     state.openTaskId = boot.taskId && S.task(boot.taskId) && S.canSeeTask(boot.taskId) ? boot.taskId : null;
     focusStory(boot.storyId);
+    /* UX ธ.ค. ข้อ 24 — เปิดลิงก์แท็บที่ไม่มี: แก้ที่อยู่แบบแทนที่ (ไม่เพิ่มประวัติ) ก่อนแถบแท็บรับหน้าเข้าแท็บ */
+    if (boot.fixHash) { try { global.history.replaceState(global.history.state, '', global.location.pathname + global.location.search + buildHash()); } catch (e) { /* ใช้ syncHash ตามปกติ */ } }
   } else if (useLanding && land !== 'home') {
     /* Sprint 2C — หน้าแรกเป็นพอร์ตโฟลิโอหรือรายงานที่เลือกไว้ได้ ('portfolio:<id>' / 'report:<id>')
      * ของที่ถูกลบหรือหมดสิทธิ์เห็นแล้ว ตกกลับไปหน้าแรกเงียบ ๆ ไม่ใช่เปิดมาเจอหน้าว่าง */

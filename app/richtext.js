@@ -634,12 +634,16 @@
       fire(ed);
       return;
     }
+    /* UX ธ.ค. ข้อ 20 — บรรทัดแรกที่ยังว่าง: เบราว์เซอร์สร้างรายการแล้วเคอร์เซอร์ไม่ได้อยู่ใน <ul> ที่หาเจอ (selNode เป็นตัวแก้ไขเอง)
+     * เดิมจึงได้หัวข้อย่อยธรรมดาแทนรายการติ๊ก — จำ <ul> ที่มีอยู่ก่อน แล้วตั้งรายการติ๊กให้ <ul> ที่เพิ่งเกิด */
+    var before = Array.prototype.slice.call(ed.querySelectorAll('ul'));
     exec('insertUnorderedList');
     var nu = closestIn(ed, selNode(), 'ul');
-    if (nu) {
-      nu.setAttribute('data-check', '1'); nu.classList.add('rt-cl');
-      Array.prototype.forEach.call(nu.children, function (li) { li.setAttribute('data-on', '0'); });
-    }
+    var made = nu ? [nu] : Array.prototype.filter.call(ed.querySelectorAll('ul'), function (x) { return before.indexOf(x) < 0; });
+    made.forEach(function (u) {
+      u.setAttribute('data-check', '1'); u.classList.add('rt-cl');
+      Array.prototype.forEach.call(u.children, function (li) { li.setAttribute('data-on', '0'); });
+    });
     fire(ed);
   }
 

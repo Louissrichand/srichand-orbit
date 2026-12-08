@@ -7184,3 +7184,21 @@ body.dw-open #timerPill { bottom: calc(var(--dwfoot, 64px) + 12px); }
 .tb-tabs[role="tablist"]::-webkit-scrollbar { display: none; }
 ul.audit li > div { min-width: 0; overflow-wrap: anywhere; }
 
+/* ข้อ 21 — ช่องวันที่ในหน้าต่างใช้ตัวเลือกวันที่ของ Orbit (พ.ศ.) */
+.dp-field { display: inline-flex; align-items: center; gap: 8px; width: auto; min-width: 180px; height: 34px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; text-align: left; }
+.dp-field:hover { border-color: var(--line-strong, var(--line)); background: var(--bg-sunk); }
+.dp-field svg { color: var(--fg-soft); flex: none; }
+
+/* ข้อ 22 — ตัวเลือกปลายทางแบบค้นหาได้ (โปรเจกต์ › เซกชัน) */
+.dpk { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.dpk .dpk-q { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 8px 10px; }
+.dpk-list { max-height: 260px; overflow-y: auto; padding: 4px; }
+.dpk-grp[hidden], .dpk-opt[hidden], .dpk-none[hidden] { display: none; }
+.dpk-h { display: flex; align-items: center; gap: 6px; padding: 6px 8px 2px; font-size: 12px; font-weight: 600; color: var(--fg-soft); }
+.dpk-h .swatch { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.dpk-opt { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13.5px; color: var(--fg); cursor: pointer; }
+.dpk-opt.sub { padding-left: 23px; }
+.dpk-opt:hover, .dpk-opt:focus-visible { background: var(--bg-sunk); }
+.dpk-opt.on { background: var(--accent-bg, var(--bg-sunk)); font-weight: 600; }
+.dpk-ck { margin-left: auto; color: var(--accent); display: inline-flex; }
+.dpk-none { padding: 10px; font-size: 13px; color: var(--fg-faint); }

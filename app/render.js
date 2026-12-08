@@ -532,7 +532,7 @@
   function projectTabs() {
     return [
       ['list', L('รายการ')], ['board', L('บอร์ด')], ['timeline', L('ไทม์ไลน์')],
-      ['gantt', 'Gantt'], ['calendar', L('ปฏิทิน')], ['dashboard', L('สรุปผล')]
+      ['gantt', L('แกนต์')], ['calendar', L('ปฏิทิน')], ['dashboard', L('สรุปผล')]
     ];
   }
 
@@ -5308,6 +5308,8 @@
         h += '<input class="inp dw-fsearch" id="dwFQ" type="search" data-act="dw-fq" placeholder="' + esc(L('ค้นหาฟิลด์…')) +
           '" value="' + esc((opts && opts.fq) || '') + '">';
       }
+      /* UX ธ.ค. ข้อ 23 — ความสำคัญเป็นค่าของตัวงาน (ทุกโปรเจกต์ค่าเดียวกัน) แสดงครั้งเดียวในโปรเจกต์แรกที่ใช้ความสำคัญ เดิมซ้ำทุกโปรเจกต์ */
+      var prioDone = false;
       homes.forEach(function (x) {
         var pj = x.project, pid = pj.id;
         var sec = S.section(pid, x.membership.sectionId);
@@ -5329,7 +5331,8 @@
            * อยู่ในรายการที่ต้องกรอกก่อนเสร็จ / เป็นความสำคัญที่โปรเจกต์ใช้ ไม่เข้าเลยก็โชว์ 3 ช่องแรก
            * จำสถานะกาง/พับแยกตามโปรเจกต์ ต่อผู้ใช้ (ค่ากำหนดในเครื่อง) */
           var rows = [];
-          if (S.projectUsesPriority(pj)) {
+          if (S.projectUsesPriority(pj) && !prioDone) {
+            prioDone = true;
             var prx = prio(t.priority);
             rows.push({ core: true, name: L('ความสำคัญ'), icon: 'flag', html: '<div class="picker"><button class="picker-btn" data-act="pick-priority"' +
               (canW ? '' : ' disabled') + '><span class="swatch" style="width:9px;height:9px;border-radius:50%;display:inline-block;background:' +
