@@ -7078,3 +7078,20 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
   body.dw-over .g-left .g-c-blockedBy, body.dw-over .g-left .g-c-blocking { display: none !important; }
 }
 
+/* ข้อ 6 — เมนู ⋯ ของงานเป็นเมนูลอยแบ่งหมวด */
+.pop.task-menu-pop { width: 280px; max-height: min(72vh, 560px); padding: 4px; }
+.task-menu-pop .tm-title { font-size: 12.5px; font-weight: 600; color: var(--fg-soft); padding: 6px 9px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task-menu-pop .tm-h, .task-menu .tm-h { font-size: 11.5px; font-weight: 600; color: var(--fg-faint); padding: 6px 9px 2px; letter-spacing: .02em; }
+.pop.task-menu-pop button.btn {
+  display: flex; align-items: center; gap: 9px; width: 100%; height: auto; min-height: 32px; padding: 6px 9px;
+  border: 0; border-radius: 6px; background: transparent; box-shadow: none; justify-content: flex-start;
+  font-size: 13.5px; font-weight: 400; color: var(--fg);
+}
+.pop.task-menu-pop button.btn:hover, .pop.task-menu-pop button.btn:focus-visible { background: var(--bg-sunk); }
+.pop.task-menu-pop button.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pop.task-menu-pop button.btn svg { color: var(--fg-soft); flex: none; }
+.pop.task-menu-pop button.danger, .pop.task-menu-pop button.danger svg { color: var(--danger); }
+.pop.task-menu-pop button.danger:hover { background: var(--danger-bg); }
+.pop.task-menu-pop kbd, .pop.task-menu-pop .menu-sub { margin-left: auto; font-size: 11px; color: var(--fg-faint); font-weight: 400; }
+.task-menu .pop-sep { margin: 2px 0; }
+

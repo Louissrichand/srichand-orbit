@@ -3594,46 +3594,113 @@
     return h;
   }
 
-  function taskMenuModal(taskId) {
+  /* UX ธ.ค. ข้อ 6 — เมนู ⋯ ของงานเป็นเมนูลอยที่ปุ่ม (เดิมหน้าต่างกลางจอ ปุ่มเรียงกัน ~20 ปุ่ม) แบ่งหมวดมีเส้นคั่น ใช้ลูกศรได้
+   * คำสั่งครบเหมือนเดิม และใช้ด่านสิทธิ์เดียวกัน (แก้งานนี้ได้ไหม) — คนที่แสดงความเห็นได้/ดูอย่างเดียวเห็นเฉพาะสิ่งที่ทำได้จริง
+   * (สร้างงานติดตามผลของตัวเอง คัดลอก คัดลอกลิงก์ รันอัตโนมัติ) เดิมเห็น "ลบงาน" และกดลบได้จริงด้วย
+   * คืนรายการหมวด [{ label, items: [html ของปุ่ม] }] ให้ทั้งเมนูลอย (จอกว้าง) และหน้าต่าง (จอมือถือ) ใช้ชุดเดียวกัน */
+  function taskMenuGroups(taskId) {
     var t = S.task(taskId);
     var q = R.esc(taskId);
-    function item(act, icon, label) {
-      return '<button class="btn" data-act="' + act + '" data-id="' + q + '">' + I(icon, 14) + ' ' + label + '</button>';
+    function item(act, icon, label, cls) {
+      return '<button class="btn' + (cls ? ' ' + cls : '') + '" role="menuitem" data-act="' + act + '" data-id="' + q + '">' + I(icon, 14) +
+        ' <span class="grow">' + label + '</span></button>';
     }
-    /* เมนูเดียวกับแผงงาน ใช้ด่านเดียวกัน (แก้งานนี้ได้ไหม) — คนที่แสดงความเห็นได้/ดูอย่างเดียวเห็นเฉพาะสิ่งที่ทำได้จริง
-     * (สร้างงานติดตามผลของตัวเอง คัดลอก คัดลอกลิงก์ รันอัตโนมัติ) เดิมเห็น "ลบงาน" และกดลบได้จริงด้วย */
-    var canW = S.can('write', taskId);
-    var h = '<h2>' + R.esc(t.name) + '</h2>';
-    h += '<div class="task-menu">' +
-      item('followup', 'plus', L('สร้างงานติดตามผล') + ' <kbd>Shift+Tab+F</kbd>') +
-      (canW ? item('task-tags', 'hash', L('แท็ก…')) : '') +
-      item('dup-task', 'copy', L('คัดลอกงาน…')) +
-      (canW ? item('merge-task', 'checkCircle', L('รวมเป็นงานซ้ำของ…')) : '') +
-      (!canW ? '' : t.parentId
-        ? item('promote-task', 'arrowUp', L('ย้ายออกเป็นงานหลัก'))
-        : item('make-subtask', 'subtask', L('แปลงเป็นงานย่อยของ…'))) +
-      /* Sprint 2A — ย้ายคอลัมน์ในโปรเจกต์/เซกชันในงานของฉันได้โดยไม่ต้องลาก (จอสัมผัส) — mobile.js */
-      (global.OrbitMobile && global.OrbitMobile.canMoveSec(taskId) ? item('m2a-move-sec', 'grid', L('ย้ายไปเซกชัน…')) : '') +
-      (t.recur && canW ? item('stop-recur', 'repeat', L('หยุดทำซ้ำ')) : '') +
-      (S.isActive() ? item('rm-open', 'bell', L('เตือนฉัน…')) : '') +
-      (canW ? item('save-template', 'star', L('บันทึกเป็นเทมเพลต')) : '') +
-      (!t.parentId && canW && S.canCreateProject() ? item('to-project', 'grid', L('แปลงเป็นโปรเจกต์…')) : '') +
-      item('copy-link', 'link', L('คัดลอกลิงก์ของงานนี้')) +
+    var canW = S.can('write', taskId), canC = S.can('comment', taskId);
+    var g1 = [
+      item('followup', 'plus', L('สร้างงานติดตามผล') + ' <kbd>Shift+Tab+F</kbd>'),
+      item('dup-task', 'copy', L('คัดลอกงาน…')),
+      item('copy-link', 'link', L('คัดลอกลิงก์ของงานนี้')),
+      (state.openTaskId === taskId ? item('task-share', 'userPlus', L('แชร์…')) : ''),
       /* ติดตาม/เลิกติดตาม — ย้ายจากปุ่มกระดิ่งบนหัวแผงมาไว้ในหน้าต่างผู้ร่วมงาน และยังอยู่ตรงนี้ด้วย */
-      (S.can('comment', taskId) ? item('toggle-follow', 'bell', t.followers.indexOf(S.db.currentUserId) >= 0
-        ? L('เลิกติดตาม') : L('ติดตามงานนี้')) : '') +
+      (canC ? item('toggle-follow', 'bell', t.followers.indexOf(S.db.currentUserId) >= 0 ? L('เลิกติดตาม') : L('ติดตามงานนี้')) : ''),
       /* จอมือถือหัวแผงเหลือแค่ ← ทำเสร็จ รูปผู้ร่วมงาน ⋯ — ถูกใจกับแชร์มาอยู่ในเมนูนี้ (จอใหญ่ก็ใช้ได้) */
-      (S.can('comment', taskId) ? item('toggle-like', 'thumbsUp', t.likes.indexOf(S.db.currentUserId) >= 0
-        ? L('เลิกถูกใจ') : L('ถูกใจ')) : '') +
-      (state.openTaskId === taskId ? item('task-share', 'userPlus', L('แชร์…')) : '') +
-      /* ลำดับก่อนหลังและเวลา — สองส่วนนี้ไม่อยู่ในเนื้อแผงแล้ว (เจ้าของสั่ง ธ.ค. 2026) ทางเข้าอยู่ที่เมนูนี้แทน */
-      item('dep-open', 'blocked', L('ลำดับก่อนหลัง…') + depCountTxt(t)) +
-      timeMenuItems(t) +
-      (S.manualAutomationsFor(taskId).length ? item('auto-run-pick', 'bolt', L('รันอัตโนมัติ…')) : '') +
-      (canW ? '<button class="btn btn-danger" data-act="delete-task" data-id="' + q + '">' + I('trash', 14) + ' ' + L('ลบงาน') + '</button>' : '') +
-      '</div>';
-    h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
+      (canC ? item('toggle-like', 'thumbsUp', t.likes.indexOf(S.db.currentUserId) >= 0 ? L('เลิกถูกใจ') : L('ถูกใจ')) : ''),
+      (S.isActive() ? item('rm-open', 'bell', L('เตือนฉัน…')) : '')
+    ];
+    var g2 = [
+      (canW ? item('task-tags', 'hash', L('แท็ก…')) : ''),
+      /* Sprint 2A — ย้ายคอลัมน์ในโปรเจกต์/เซกชันในงานของฉันได้โดยไม่ต้องลาก (จอสัมผัส) — mobile.js */
+      (global.OrbitMobile && global.OrbitMobile.canMoveSec(taskId) ? item('m2a-move-sec', 'grid', L('ย้ายไปเซกชัน…')) : ''),
+      (!canW ? '' : t.parentId ? item('promote-task', 'arrowUp', L('ย้ายออกเป็นงานหลัก')) : item('make-subtask', 'subtask', L('แปลงเป็นงานย่อยของ…'))),
+      (canW ? item('merge-task', 'checkCircle', L('รวมเป็นงานซ้ำของ…')) : ''),
+      (!t.parentId && canW && S.canCreateProject() ? item('to-project', 'grid', L('แปลงเป็นโปรเจกต์…')) : ''),
+      (canW ? item('save-template', 'star', L('บันทึกเป็นเทมเพลต')) : '')
+    ];
+    /* ลำดับก่อนหลังและเวลา — สองส่วนนี้ไม่อยู่ในเนื้อแผงแล้ว (เจ้าของสั่ง ธ.ค. 2026) ทางเข้าอยู่ที่เมนูนี้แทน */
+    var g3 = [item('dep-open', 'blocked', L('ลำดับก่อนหลัง…') + depCountTxt(t))]
+      .concat(timeMenuItems(t).split('</button>').filter(Boolean).map(function (x) {
+        return x.replace('<button class="btn"', '<button class="btn" role="menuitem"') + '</button>';
+      }))
+      .concat([(t.recur && canW ? item('stop-recur', 'repeat', L('หยุดทำซ้ำ')) : ''),
+               (S.manualAutomationsFor(taskId).length ? item('auto-run-pick', 'bolt', L('รันอัตโนมัติ…')) : '')]);
+    var g4 = [canW ? item('delete-task', 'trash', L('ลบงาน'), 'btn-danger danger') : ''];
+    return [{ label: L('งานนี้'), items: g1 }, { label: L('จัดระเบียบ'), items: g2 },
+            { label: L('ลำดับ เวลา และอัตโนมัติ'), items: g3 }, { label: '', items: g4 }]
+      .map(function (g) { return { label: g.label, items: g.items.filter(Boolean) }; })
+      .filter(function (g) { return g.items.length; });
+  }
+
+  function taskMenuModal(taskId) {
+    var t = S.task(taskId);
+    var h = '<h2>' + R.esc(t.name) + '</h2><div class="task-menu" role="menu" aria-label="' + R.esc(L('เมนูงาน')) + '">';
+    taskMenuGroups(taskId).forEach(function (g, i) {
+      if (i) h += '<div class="pop-sep" role="separator"></div>';
+      if (g.label) h += '<div class="tm-h">' + R.esc(g.label) + '</div>';
+      h += g.items.join('');
+    });
+    h += '</div><div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
     return h;
+  }
+
+  /** เปิดเมนู ⋯ ของงานเป็นเมนูลอยที่ปุ่มที่กด (จอมือถือ/ไม่มีปุ่มให้ยึด ใช้หน้าต่างเหมือนเดิม) */
+  function openTaskMenu(anchor, taskId) {
+    if (!S.task(taskId)) return;
+    var ar = anchor && document.body.contains(anchor) ? anchor.getBoundingClientRect() : null;
+    if (global.innerWidth <= 600 || !ar || !ar.width) { openModal(taskMenuModal(taskId)); return; }
+    var h = '<div class="tm-title">' + R.esc(S.task(taskId).name) + '</div>';
+    taskMenuGroups(taskId).forEach(function (g, i) {
+      if (i) h += '<div class="pop-sep" role="separator"></div>';
+      if (g.label) h += '<div class="tm-h" aria-hidden="true">' + R.esc(g.label) + '</div>';
+      h += '<div role="group"' + (g.label ? ' aria-label="' + R.esc(g.label) + '"' : '') + '>' + g.items.join('') + '</div>';
+    });
+    var pop = openPop(anchor, h);
+    if (!pop) return;                                   // กดปุ่มเดิมซ้ำ = ปิดเมนู
+    pop.classList.add('task-menu-pop');
+    pop.setAttribute('role', 'menu');
+    pop.setAttribute('aria-label', L('เมนูงาน'));
+    keepInView(pop, ar);
+    var items = function () { return Array.prototype.slice.call(pop.querySelectorAll('[role="menuitem"]')); };
+    /* กดคำสั่ง = ปิดเมนูก่อน แล้วตัวจัดการเดิมทำงานต่อ (หลายคำสั่งเปิดหน้าต่าง/เมนูลอยอีกอันที่ปุ่ม ⋯ เดิม) */
+    pop.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-act]') : null;
+      if (!b || !pop.contains(b)) return;
+      closePops();
+      setTimeout(function () {
+        var busy = document.querySelector('.pop') || ($mdBack && $mdBack.classList.contains('open'));
+        if (!busy && document.body.contains(anchor) && (!document.activeElement || document.activeElement === document.body)) anchor.focus();
+      }, 0);
+    }, true);
+    pop.addEventListener('keydown', function (ev) {
+      var list = items(), i = list.indexOf(document.activeElement);
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault(); ev.stopPropagation();
+        var n = ev.key === 'ArrowDown' ? (i + 1) % list.length : (i - 1 + list.length) % list.length;
+        if (list[n]) list[n].focus();
+      } else if (ev.key === 'Home' || ev.key === 'End') {
+        ev.preventDefault(); ev.stopPropagation();
+        var e2 = ev.key === 'Home' ? list[0] : list[list.length - 1];
+        if (e2) e2.focus();
+      } else if (ev.key === 'Escape') {
+        ev.preventDefault(); ev.stopPropagation();
+        closePops();
+        if (document.body.contains(anchor)) anchor.focus();
+      } else if (ev.key === 'Tab') {
+        closePops();
+        if (document.body.contains(anchor)) anchor.focus();
+      } else if (ev.key !== 'Enter' && ev.key !== ' ') ev.stopPropagation();   // ไม่ให้ตัวอักษรหลุดไปเป็นคีย์ลัดของรายการ
+    });
+    var first = items()[0];
+    if (first) first.focus();
   }
 
   /* ---- คัดลอกงานแบบเลือกได้ว่าจะเอาอะไรไปบ้าง ----
@@ -11961,7 +12028,7 @@
       case 'task-share': {
         if (popIsOpenFor(el)) { closePops(); break; }
         var shAt = el;
-        if (el.closest('#modal')) {                    // จากเมนู ⋯ (จอมือถือ) — ยึดกับรูปผู้ร่วมงานบนหัวแผงแทน
+        if (el.closest('#modal') || el.closest('.task-menu-pop')) {   // จากเมนู ⋯ — ยึดกับรูปผู้ร่วมงานบนหัวแผงแทน
           closeModal();
           shAt = $drawer.querySelector('.dw-collab') || $drawer.querySelector('.dw-head');
           if (!shAt) break;
