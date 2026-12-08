@@ -43,9 +43,11 @@
      * รูปที่อัปเองใน Orbit มาก่อน ไม่มีค่อยใช้รูปจาก Microsoft 365 (ตรงกับ Teams)
      * สีพื้นยังใส่ไว้ใต้รูป ระหว่างที่รูปยังไม่ขึ้นจะได้ไม่เป็นช่องโหว่ */
     var photo = u.photo || (global.OrbitPhotos ? global.OrbitPhotos.url(u) : null);
+    /* role=img + ชื่อเต็ม (โปรแกรมอ่านหน้าจออ่านชื่อ ไม่ใช่ตัวย่อ) · ตัวย่อขาวหรือเข้มตามพื้น (ความต่างสี ≥ 4.5:1)
+     * อวาตาร์ในปุ่มที่มีชื่ออยู่แล้วถูกซ่อนจากโปรแกรมอ่านหน้าจอใน A11y.patch ไม่ให้อ่านชื่อซ้ำ */
     return '<span class="' + cls + (away ? ' is-away' : '') +
-      (photo ? ' has-photo' : '') + '" data-uid="' + esc(u.id) + '" style="background:' + esc(u.color) +
-      '" title="' + tip + '">' +
+      (photo ? ' has-photo' : '') + '" data-uid="' + esc(u.id) + '" role="img" aria-label="' + tip + '" style="background:' + esc(u.color) +
+      (photo ? '' : ';color:' + global.A11y.onColor(u.color)) + '" title="' + tip + '">' +
       (photo ? '<img src="' + esc(photo) + '" alt="">' : esc(initials(u.name))) +
       '</span>';
   }
@@ -783,11 +785,12 @@
       h += '</div>';
     }
     if (route.type === 'admin') {          // จัดการองค์กร — แท็บอยู่ใน URL (#/admin/<แท็บ>)
-      h += '<div class="tb-tabs" role="tablist">';
+      /* WCAG 4.1.2 — แถบแท็บจริง: ชื่อแถบ, id ของแท็บ, aria-controls ไปที่เนื้อหา (adminView), roving tabindex (A11y.patch/tabKey) */
+      h += '<div class="tb-tabs" role="tablist" aria-label="' + esc(L('จัดการองค์กร')) + '">';
       ADMIN_TABS.forEach(function (v) {
         var on = (route.view || 'members') === v[0];
         var nAl = v[0] === 'security' ? permAlertCount() : 0;
-        h += '<button class="tb-tab' + (on ? ' active' : '') + '" role="tab" aria-selected="' + on + '" data-act="admin-tab" data-v="' + v[0] + '">' + (v[2] && global.I18N && global.I18N.getLang() === 'en' ? v[2] : L(v[1])) +
+        h += '<button class="tb-tab' + (on ? ' active' : '') + '" role="tab" id="adm-tab-' + v[0] + '" aria-selected="' + on + '" aria-controls="admPanel" tabindex="' + (on ? '0' : '-1') + '" data-act="admin-tab" data-v="' + v[0] + '">' + (v[2] && global.I18N && global.I18N.getLang() === 'en' ? v[2] : L(v[1])) +
           (nAl ? ' <span class="count alert adm-tab-n" title="' + esc(L('การแจ้งเตือนเรื่องสิทธิ์ ({n})', { n: nAl })) + '">' + nAl + '</span>' : '') + '</button>';
       });
       h += '</div>';
@@ -909,8 +912,10 @@
     var cls = 'check' + (t.completed ? ' on' : '') + (t.type === 'milestone' ? ' milestone' : '');
     /* Sprint 1B — งานขออนุมัติปิดด้วยปุ่มอนุมัติ/ปฏิเสธ ติ๊กเองไม่ได้ บอกไว้ที่ป้ายของช่องติ๊ก */
     var tip = t.type === 'approval' && !t.completed ? L('ปิดงานนี้ด้วยการอนุมัติหรือปฏิเสธของผู้อนุมัติ') : L('ทำเสร็จ');
+    /* ชื่อบอกว่าเป็นของงานไหน (เดิมโปรแกรมอ่านหน้าจออ่าน "ทำเสร็จ" ซ้ำทุกแถว) และสถานะเสร็จ/ยังไม่เสร็จ */
     return '<button class="' + cls + '" data-act="toggle" data-id="' + esc(t.id) +
-      '" title="' + esc(tip) + '">' + '<span>' + ICON.check + '</span></button>';
+      '" title="' + esc(tip) + '" aria-label="' + esc(L('ทำเสร็จ') + ': ' + t.name) + '" aria-pressed="' + !!t.completed + '">' +
+      '<span aria-hidden="true">' + ICON.check + '</span></button>';
   }
 
   /** Sprint 1B — ป้ายบอกสิทธิ์ของเราในโปรเจกต์ (เฉพาะคนที่แก้ไม่ได้)
@@ -1286,9 +1291,11 @@
       h += '<span class="prio-bar" style="background:' + pr.color + '" title="' + esc(L('ความสำคัญ: {p}', { p: L(pr.label) })) + '"></span>';
     }
     var lty = S.typeOf(t);
-    h += '<span class="nm">' + (lty ? '<span class="ty-ic" title="' + esc(lty.name) + '">' + esc(lty.icon) + '</span> ' : '') +
+    /* ชื่องานเป็นปุ่มจริง (คีย์บอร์ด/โปรแกรมอ่านหน้าจอเปิดงานได้) — คลิกยังไหลขึ้นไปที่แถว (data-act="open-task") เหมือนเดิม
+     * Tab ถึงชื่องานทุกแถว ส่วนช่องติ๊กและเซลล์ Tab ถึงเฉพาะแถวที่เคอร์เซอร์อยู่ (main.js syncRowTabStops) */
+    h += '<button type="button" class="nm nm-btn">' + (lty ? '<span class="ty-ic" title="' + esc(lty.name) + '">' + esc(lty.icon) + '</span> ' : '') +
       /* UX#9 — วงกลมเป็นข้าวหลามตัดอยู่แล้ว ไม่ต้องใส่ ◇ ซ้ำหน้าชื่อ */
-      esc(t.name) + '</span>' + approvalIcon(t);
+      esc(t.name) + '</button>' + approvalIcon(t);
     if (subs.length) {
       h += '<span class="cell-mini">' + I('subtask', 11) + ' ' +
         subs.filter(function (s) { return s.completed; }).length + '/' + subs.length + '</span>';
@@ -1389,7 +1396,7 @@
         '<div class="sec-in">' +
         '<button class="sec-caret" data-act="sec-collapse" data-key="' + esc(g.key || '_') + '" title="' +
         (collapsed ? L('ขยาย') : L('ย่อ')) + '">' + I('chevronDown', 14) + '</button>' +
-        groupMark(g) + '<span class="sec-nm">' + esc(groupLabel(g)) + '</span>' +
+        groupMark(g) + '<span class="sec-nm" role="heading" aria-level="2">' + esc(groupLabel(g)) + '</span>' +
         '<span class="sec-n">' + g.items.length + '</span>' +
         (g.isSection ? secBolt(projectId, g.key, canStruct) : '');
       h += '<span class="sec-acts">';
@@ -4911,7 +4918,8 @@
     uploading = uploading || [];
     return '<div class="rte-wrap rte-mini' + (withFiles ? ' cf-wrap' + (files.length || uploading.length ? ' cf-has' : '') : '') + '">' +
       global.RichText.toolbar(true) +
-      '<div class="rte rte-compose" contenteditable="true" spellcheck="true"' +
+      '<div class="rte rte-compose" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="' +
+      esc(placeholder) + '"' +
       (domId ? ' id="' + esc(domId) + '"' : '') + ' data-key="' + esc(key) +
       '" data-id="' + esc(taskId) + '" data-placeholder="' + esc(placeholder) + '">' +
       global.RichText.toHtml(md || '', { editable: true }) + '</div>' +
@@ -5126,7 +5134,7 @@
     }
 
     h += '<textarea class="dw-title' + (t.completed ? ' done' : '') +
-      '" data-act="edit-title" rows="1">' + esc(t.name) + '</textarea>';
+      '" data-act="edit-title" rows="1" aria-label="' + esc(L('ชื่องาน')) + '">' + esc(t.name) + '</textarea>';
     /* Sprint 3 — "ทำเสร็จโดย X · วันที่" (งานเก่าที่ไม่มีคนทำ ไม่โชว์ ไม่เดา) */
     if (t.completed && t.completedBy) {
       var cbU = S.user(t.completedBy);
@@ -5443,7 +5451,8 @@
      * บันทึกตอนออกจากช่อง (main.js) ส่วนคนที่แก้งานนี้ไม่ได้เห็นเป็นข้อความอ่านอย่างเดียว */
     if (S.can('write', t.id)) {
       h += '<div class="rte-wrap rte-notes-wrap">' + global.RichText.toolbar(false) +
-        '<div class="rte rte-notes" contenteditable="true" spellcheck="true" data-save="notes" data-key="n:' +
+        '<div class="rte rte-notes" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="' +
+        esc(L('รายละเอียด')) + '" data-save="notes" data-key="n:' +
         esc(t.id) + '" data-id="' + esc(t.id) + '" data-placeholder="' +
         esc(L('เพิ่มรายละเอียด ลิงก์ หรือไฟล์…')) + '">' +
         global.RichText.toHtml(t.notes, { editable: true }) + '</div></div>';
@@ -5624,13 +5633,13 @@
       shown = sortNewest ? shown.slice(0, ACT_MAX) : shown.slice(hiddenN);
     }
 
-    h += '<div class="dw-acttabs">' +
-      '<button class="dw-acttab' + (tab === 'comments' ? ' on' : '') +
-      '" data-act="dw-act-tab" data-tab="comments">' + L('ความเห็น') +
+    h += '<div class="dw-acttabs" role="group" aria-label="' + esc(L('ความเห็นและความเคลื่อนไหว')) + '">' +
+      '<button class="dw-acttab' + (tab === 'comments' ? ' on' : '') + '"' + (tab === 'comments' ? ' aria-current="true"' : '') +
+      ' data-act="dw-act-tab" data-tab="comments">' + L('ความเห็น') +
       (liveCount ? ' <span class="n">' + liveCount + '</span>' : '') +
       '</button>' +
-      '<button class="dw-acttab' + (tab === 'all' ? ' on' : '') +
-      '" data-act="dw-act-tab" data-tab="all">' + L('ความเคลื่อนไหวทั้งหมด') + '</button>' +
+      '<button class="dw-acttab' + (tab === 'all' ? ' on' : '') + '"' + (tab === 'all' ? ' aria-current="true"' : '') +
+      ' data-act="dw-act-tab" data-tab="all">' + L('ความเคลื่อนไหวทั้งหมด') + '</button>' +
       '<span class="grow"></span>' +
       '<button class="dw-actsort" data-act="dw-act-sort" title="' +
       L('สลับลำดับเวลา') + '">' + I(sortNewest ? 'arrowDown' : 'arrowUp', 13) +
@@ -6300,7 +6309,7 @@
   /** @param filter ตัวกรองบันทึกการทำงาน · tab แท็บ · ui สถานะแท็บสมาชิก { q, role, status, sel, rolesClosed, removedOpen } */
   function adminView(filter, tab, ui) {
     if (!ADMIN_TABS.some(function (x) { return x[0] === tab; })) tab = 'members';
-    var h = '<div class="admin adm-tab-' + esc(tab) + '">';
+    var h = '<div class="admin adm-tab-' + esc(tab) + '" id="admPanel" role="tabpanel" aria-labelledby="adm-tab-' + esc(tab) + '" tabindex="-1">';
     if (tab === 'members') h += adminMembers(ui || {});
     else if (tab === 'teams') h += adminTeams();
     else if (tab === 'security') h += adminSecurity();

@@ -221,25 +221,38 @@
     if (!el || el === document.body || el === document.documentElement || !el.getAttribute) return null;
     var d = { el: el, id: el.id || '', attrs: {} };
     ATTRS.forEach(function (k) { var v = el.getAttribute(k); if (v !== null) d.attrs[k] = v; });
+    /* ปุ่มที่ไม่มี data-act ของตัวเอง (เช่นชื่องานในแถว) — จำแถวที่อยู่ (data-id) กับคลาสแรกไว้หาแทน */
+    if (!d.attrs['data-act'] && el.classList && el.classList.length) {
+      var host = el.parentNode && el.parentNode.closest ? el.parentNode.closest('[data-id]') : null;
+      if (host) { d.ctx = host.getAttribute('data-id'); d.cls = el.classList[el.classList.length - 1]; }
+    }
     return d;
   }
 
   function locate(d) {
     if (!d) return null;
     if (d.el && d.el.isConnected && visible(d.el)) return d.el;
-    if (d.id) { var x = document.getElementById(d.id); if (x && visible(x)) return x; }
+    if (d.id && !/^(a11y|modal-h|sw-lbl)-\d+$/.test(d.id)) { var x = document.getElementById(d.id); if (x && visible(x)) return x; }
+    var all, i;
+    if (d.ctx && d.cls) {
+      all = document.querySelectorAll('[data-id="' + cssEsc(d.ctx) + '"] .' + cssEsc(d.cls));
+      for (i = 0; i < all.length; i++) if (visible(all[i])) return all[i];
+    }
     var keys = Object.keys(d.attrs || {});
     if (!keys.length || !d.attrs['data-act']) return null;
     var sel = keys.map(function (k) { return '[' + k + '="' + cssEsc(d.attrs[k]) + '"]'; }).join('');
-    var all = document.querySelectorAll(sel);
-    for (var i = 0; i < all.length; i++) if (visible(all[i])) return all[i];
+    all = document.querySelectorAll(sel);
+    for (i = 0; i < all.length; i++) if (visible(all[i])) return all[i];
     return null;
   }
 
-  /** คืนโฟกัสให้ตัวที่จำไว้ (หรือตัวเทียบเท่าหลังวาดใหม่) — คืน true ถ้าสำเร็จ */
-  function restore(d) {
+  /** คืนโฟกัสให้ตัวที่จำไว้ (หรือตัวเทียบเท่าหลังวาดใหม่) — คืน true ถ้าสำเร็จ · noScroll: ไม่เลื่อนจอ (ตัวเดิมที่ถูกวาดใหม่ที่เดิม) */
+  function restore(d, noScroll) {
     var el = locate(d);
-    return el ? focusEl(el) : false;
+    if (!el) return false;
+    if (!noScroll) return focusEl(el);
+    try { el.focus({ preventScroll: true }); } catch (er) { el.focus(); }
+    return document.activeElement === el;
   }
 
   /* ---------- ช่องทางที่ผู้ใช้กำลังใช้ (คีย์บอร์ด/เมาส์) ----------
@@ -267,6 +280,19 @@
       if (out.trim()) return out.trim();
     }
     return out.trim();
+  }
+
+  /** ข้อความที่ตาเห็นของ el ไม่นับส่วนที่ตรง skipSel (เช่นตัวย่อในอวาตาร์) — ช่องว่างยุบเป็นตัวเดียว */
+  function textOf(el, skipSel) {
+    if (!el) return '';
+    if (!skipSel || !document.createTreeWalker) return (el.textContent || '').replace(/\s+/g, ' ').trim();
+    var w = document.createTreeWalker(el, 4 /* SHOW_TEXT */, null, false), t, out = '';
+    while ((t = w.nextNode())) {
+      var p = t.parentNode;
+      if (p && p.closest && p.closest(skipSel) && el.contains(p.closest(skipSel))) continue;
+      out += t.nodeValue + ' ';
+    }
+    return out.replace(/\s+/g, ' ').trim();
   }
 
   var uid = 0;
@@ -424,7 +450,7 @@
     FOCUSABLE: FOCUSABLE, focusables: focusables, trap: trap, focusInto: focusInto, lost: lost,
     describe: describe, locate: locate, restore: restore,
     /* ARIA */
-    patch: patch, nameOf: nameOf, idOf: idOf, announce: announce,
+    patch: patch, nameOf: nameOf, idOf: idOf, textOf: textOf, announce: announce,
     reducedMotion: reducedMotion, scrollBehavior: scrollBehavior
   };
 })(window);

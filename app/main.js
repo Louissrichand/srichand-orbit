@@ -466,10 +466,30 @@
    * ใส่ role="button" + tabindex + ชื่อให้โปรแกรมอ่านหน้าจอ และให้ Enter/Space ทำงานเหมือนคลิก
    * หัวคอลัมน์ Tab ถึงเสมอ ส่วนเซลล์ในตารางหลายพันแถว Tab ถึงเฉพาะแถวที่เคอร์เซอร์คีย์บอร์ดอยู่ (j/k) ไม่งั้นต้องกด Tab หลายพันครั้ง */
   var A11Y_SEL = '.th-sortable[data-act], .td-edit[data-act], .td-foot[data-act]';
+  /* WCAG 1.3.1/4.1.2 — เซลล์บอกชื่อคอลัมน์ด้วย ("กำหนดส่ง: 8 ธ.ค." / "กำหนดส่ง: ว่าง — เพิ่มวันที่") ไม่ใช่ "แก้ไข" หรือ "—" */
+  function colNames(tbl) {
+    var head = tbl && tbl.querySelector('.tbl-head');
+    if (!head) return null;
+    return Array.prototype.map.call(head.children, function (th) {
+      var n = th.querySelector('.th-nm');
+      return ((n || th).textContent || '').replace(/\s+/g, ' ').trim();
+    });
+  }
+  function cellLabel(el, names) {
+    var row = el.parentNode;
+    if (!names || !row || !row.classList || !row.classList.contains('tr')) return '';
+    var col = names[Array.prototype.indexOf.call(row.children, el)];
+    if (!col) return '';
+    var v = global.A11y.textOf(el, '.avatar');
+    if (!v || v === '—') v = el.querySelector('.cell-date-empty') ? L('ว่าง — เพิ่มวันที่') : L('ว่าง — เพิ่มค่า');
+    return col + ': ' + v;
+  }
   function enhanceA11y(root) {
     if (!root || !root.querySelectorAll) return;
     var list = root.querySelectorAll(A11Y_SEL);
     if (root.matches && root.matches(A11Y_SEL)) list = [root];
+    var tbl = root.closest ? root.closest('.tbl') : null;
+    var names = colNames(tbl || $view.querySelector('.tbl'));
     Array.prototype.forEach.call(list, function (el) {
       if (el.getAttribute('role')) return;
       el.setAttribute('role', 'button');
@@ -477,10 +497,24 @@
       var inCur = !!(el.closest && el.closest('.tr.cursor'));
       el.setAttribute('tabindex', head || inCur ? '0' : '-1');
       if (!el.getAttribute('aria-label')) {
-        var nm = (el.getAttribute('title') || el.textContent || '').replace(/\s+/g, ' ').trim();
+        var nm = head ? '' : cellLabel(el, names);
+        if (!nm) nm = (el.getAttribute('title') || el.textContent || '').replace(/\s+/g, ' ').trim();
         if (!nm) nm = L('แก้ไข');
-        el.setAttribute('aria-label', nm.slice(0, 80));
+        el.setAttribute('aria-label', nm.slice(0, 120));
       }
+    });
+    syncRowTabStops(root);
+    global.A11y.patch(root);
+  }
+  /** แถวในรายการ: ชื่องาน Tab ถึงทุกแถว · ช่องติ๊กและเซลล์ Tab ถึงเฉพาะแถวที่เคอร์เซอร์อยู่ (ตาราง 2,000 แถวไม่ต้องกด Tab หลายพันครั้ง) */
+  function syncRowTabStops(root) {
+    root = root || $view;
+    var rows = root.matches && root.matches('.tr[data-id]') ? [root] : root.querySelectorAll('.tr[data-id]');
+    Array.prototype.forEach.call(rows, function (row) {
+      var on = row.classList.contains('cursor');
+      Array.prototype.forEach.call(row.querySelectorAll('.td-edit[role="button"], .td-foot[role="button"], .check'), function (c) {
+        c.setAttribute('tabindex', on ? '0' : '-1');
+      });
     });
   }
   document.addEventListener('keydown', function (e) {
@@ -1321,6 +1355,10 @@
       clearSel();
     }
     applyLang();
+    /* WCAG 2.4.3 — ปุ่มที่โฟกัสอยู่ถูกวาดใหม่ (กดแท็บ ติ๊กงาน สลับมุมมอง …) = โฟกัสกลับไปที่ตัวเทียบเท่าในหน้าใหม่ ไม่หลุดไป body */
+    var rfa = document.activeElement;
+    var keepFocus = rfa && rfa !== document.body && ($sidebar.contains(rfa) || $topbar.contains(rfa) || $view.contains(rfa))
+      ? global.A11y.describe(rfa) : null;
     /* จัดการองค์กร (ข้อ 9) — เปลี่ยนหน้าแล้วเมนูลอย (เช่นเมนูบัญชี) ต้องปิดตาม เดิมค้างอยู่บนหน้าใหม่ */
     var rkNow = state.route.type + '/' + (state.route.id || '') + '/' + (state.route.view || '');
     if (state.lastRouteKey && state.lastRouteKey !== rkNow) closePops();
@@ -1356,7 +1394,32 @@
     renderViewBody();
     renderDrawer();
     global.OrbitGuard.guard('pill', renderPill);
+    a11yAfterRender();
+    if (keepFocus && global.A11y.lost() && !$mdBack.classList.contains('open')) global.A11y.restore(keepFocus, true);
     if (!skipHash) syncHash();
+  }
+  /* WCAG 1.3.1/4.1.2 — หลังวาดทั้งหน้า: สถานะแท็บ/แถบข้าง (aria-current) หัวข้อระดับ 1 ของหน้า
+   * และผูก #view เป็น tabpanel ของแท็บแอปที่เปิดอยู่ (แถบแท็บ tabs.js วาดตามหลังได้ จึงซ้ำอีกรอบหลังเฟรมนี้) */
+  function a11yAfterRender() {
+    global.A11y.patch($sidebar);
+    global.A11y.patch($topbar);
+    var tt = $topbar.querySelector('.tb-title');
+    if (tt) {
+      var hd = tt.querySelector('.nm') || tt;
+      if (!hd.getAttribute('role')) { hd.setAttribute('role', 'heading'); hd.setAttribute('aria-level', '1'); }
+    }
+    syncViewPanel();
+    setTimeout(syncViewPanel, 0);
+  }
+  function syncViewPanel() {
+    var at = document.querySelector('.at-tab[aria-selected="true"]');
+    if (at && at.id && at.getClientRects().length) {
+      $view.setAttribute('role', 'tabpanel');
+      $view.setAttribute('aria-labelledby', at.id);
+    } else {
+      $view.removeAttribute('role');
+      $view.removeAttribute('aria-labelledby');
+    }
   }
 
   /* ---------- ร่างความเห็น ----------
@@ -1831,6 +1894,8 @@
       $drawer.classList.add('open');
       $dwBack.classList.add('open');
       $drawer.setAttribute('aria-hidden', 'false');
+      $drawer.setAttribute('aria-label', L('รายละเอียดงาน'));
+      global.A11y.patch($drawer);
       autoGrow($drawer.querySelector('.dw-title'));
       var nb = $drawer.querySelector('.dw-body');
       if (nb) nb.scrollTop = scroll;
@@ -2007,6 +2072,9 @@
     inp.type = type;
     inp.value = value;
     inp.className = 'cell-input';
+    /* ช่องที่วางทับเซลล์ได้ชื่อจากเซลล์ (เช่น "กำหนดส่ง: …") ไม่ใช่ช่องไร้ชื่อ */
+    var cnm = cell.getAttribute('aria-label') || cell.getAttribute('title');
+    if (cnm) inp.setAttribute('aria-label', cnm);
     cell.appendChild(inp);
     inp.focus();
     if (type === 'text') inp.select();
@@ -2530,8 +2598,15 @@
     renderAll();
   }
 
+  /* WCAG 2.4.3 — เปิดแผงงานด้วยคีย์บอร์ด = โฟกัสเข้าแผง (ช่องชื่องาน) · ปิดแผง = โฟกัสกลับไปที่แถว/ปุ่มที่เปิด */
+  var drawerOpener = null;
   function openTask(id) {
     if (!S.task(id) || !S.canSeeTask(id)) return;
+    var wasOpen = !!state.openTaskId && $drawer.classList.contains('open');
+    if (!wasOpen) {
+      var oae = document.activeElement;
+      drawerOpener = oae && oae !== document.body && !$drawer.contains(oae) ? global.A11y.describe(oae) : null;
+    }
     outsideClose = null;        // Sprint 1A — คลิกนอกแผงที่เปิดงานอื่น = สลับงาน ไม่ต้องปิดแผง
     flushEditor();
     if (state.openTaskId !== id) resetDrawerState();
@@ -2539,6 +2614,13 @@
     /* เปิดดูแล้ว จุดสีฟ้าในงานของฉันหาย — mtMarkSeen commit แล้ววาดใหม่ทั้งหน้าให้เอง */
     if (!S.mtMarkSeen(id)) renderDrawer();
     syncHash();
+    if (!wasOpen && global.A11y.viaKeyboard()) {
+      setTimeout(function () {
+        if ($mdBack.classList.contains('open') || document.querySelector('.pop') || $drawer.contains(document.activeElement)) return;
+        var ti = $drawer.querySelector('.dw-title') || $drawer.querySelector('.dw-head button');
+        if (ti) ti.focus();
+      }, 0);
+    }
   }
 
   /** ออกจากตัวแก้ไขที่โฟกัสอยู่ในแผงงาน ให้รายละเอียดที่พิมพ์ค้างถูกบันทึกก่อนแผงเปลี่ยน */
@@ -2548,10 +2630,22 @@
   }
 
   function closeDrawer() {
+    var had = $drawer.contains(document.activeElement);
+    var tid = state.openTaskId, back = drawerOpener;
+    drawerOpener = null;
     flushEditor();
     state.openTaskId = null;
     renderDrawer();
     syncHash();
+    /* แผงที่ปิดแล้วยังมีเนื้อหาเดิมค้าง (ซ่อนนอกจอ) — โฟกัสห้ามค้างอยู่ในนั้น */
+    if (had && $drawer.contains(document.activeElement) && document.activeElement.blur) document.activeElement.blur();
+    if (!had && !global.A11y.lost()) return;
+    setTimeout(function () {
+      if ($mdBack.classList.contains('open') || !global.A11y.lost()) return;
+      if (back && global.A11y.restore(back)) return;
+      var row = tid && $view.querySelector('.tr[data-id="' + tid + '"] .nm-btn, .row[data-id="' + tid + '"], .card[data-id="' + tid + '"]');
+      if (row && row.focus) row.focus();
+    }, 0);
   }
 
   /* ---------- inline add ---------- */
@@ -2650,6 +2744,7 @@
     input.dataset.project = projectId;
     input.dataset.section = sectionId;
     input.placeholder = L('ชื่องาน แล้วกด Enter (วางหลายบรรทัด = หลายงาน)');
+    input.setAttribute('aria-label', L('ชื่องานใหม่'));
     input.style.cssText = 'border:1px solid var(--accent);background:var(--bg);margin:4px 0';
     btn.style.display = 'none';
     btn.parentNode.insertBefore(input, btn);
@@ -3889,6 +3984,7 @@
     input.className = 'inp inline-add-input';
     input.dataset.mtsec = secId;
     input.placeholder = L('ชื่องาน แล้วกด Enter (วางหลายบรรทัด = หลายงาน)');
+    input.setAttribute('aria-label', L('ชื่องานใหม่'));
     input.style.cssText = 'border:1px solid var(--accent);background:var(--bg);margin:4px 0';
     btn.style.display = 'none';
     btn.parentNode.insertBefore(input, btn);
@@ -3991,7 +4087,13 @@
     /* 2c — แถวในงานของฉัน ค้นหา แท็ก และการ์ดบอร์ดก็ถูกชี้ได้ (ลูกศรขึ้นลง Tab+คีย์) */
     var row = $view.querySelector('.tr[data-id="' + id + '"], .row[data-id="' + id + '"], .card[data-id="' + id + '"]');
     if (row) row.classList.add('cursor');
+    syncRowTabStops();
   }
+  /* โฟกัสคีย์บอร์ดเข้าแถวไหน (Tab ถึงชื่องาน) แถวนั้นเป็นแถวที่ถูกชี้ — ช่องติ๊ก/เซลล์ของแถวนั้น Tab ถึงได้ และคีย์ลัดใช้กับแถวนั้น */
+  $view.addEventListener('focusin', function (e) {
+    var row = e.target && e.target.closest ? e.target.closest('.tr[data-id]') : null;
+    if (row && state.cursor !== row.dataset.id) setCursor(row.dataset.id);
+  });
 
   /** Tab+O — จอกว้างซ่อนแถบซ้ายถาวร (จำไว้ในเบราว์เซอร์นี้) จอแคบเปิดปิดแบบเลื่อนทับ */
   function toggleSidebarCollapse(force) {
@@ -4208,7 +4310,7 @@
     var box = document.createElement('div');
     box.className = (isCard ? 'card' : 'tr') + ' tr-new';
     box.innerHTML = (isCard ? '' : '<div class="td td-name"><span class="sub-caret-sp"></span>') +
-      '<input class="cell-input tr-new-input inline-add-input" placeholder="' +
+      '<input class="cell-input tr-new-input inline-add-input" aria-label="' + esc(L('ชื่องานใหม่')) + '" placeholder="' +
       esc(L('ชื่องาน แล้วกด Enter (วางหลายบรรทัด = หลายงาน)')) + '">' + (isCard ? '' : '</div>');
     parent.insertBefore(box, before);
     var inp = box.querySelector('input');
@@ -6495,6 +6597,12 @@
     if (state.openTaskId) openTask(id);
     var node = $view.querySelector('[data-id="' + id + '"].tr, [data-id="' + id + '"].row, [data-id="' + id + '"].card');
     if (node && node.scrollIntoView) node.scrollIntoView({ block: 'nearest' });
+    /* โฟกัสคีย์บอร์ดอยู่ในแถวของรายการ — ย้ายโฟกัสตามเคอร์เซอร์ไปที่ชื่องานของแถวใหม่ */
+    var fa = document.activeElement;
+    if (node && fa && $view.contains(fa) && fa.closest && fa.closest('.tr[data-id]')) {
+      var nb = node.querySelector('.nm-btn');
+      if (nb) { try { nb.focus({ preventScroll: true }); } catch (er) { nb.focus(); } }
+    }
     return true;
   }
 
@@ -7791,8 +7899,11 @@
     pop.addEventListener('click', dpRefresh);
     pop.addEventListener('keydown', dpKey);
     pop.addEventListener('mouseover', dpOver);
+    pop.setAttribute('aria-label', cfg.range ? L('เลือกวันเริ่มและกำหนดส่ง') : L('เลือกวันที่'));
     dpRender(true);
-    pop.focus();
+    /* โฟกัสที่ปุ่มวันจริง (roving tabindex) ไม่ใช่กล่อง — โปรแกรมอ่านหน้าจออ่านวันที่ที่โฟกัสอยู่ได้ */
+    var fd = pop.querySelector('.dp-d[tabindex="0"]');
+    if (fd) fd.focus(); else pop.focus();
   }
 
   function dpRender(place) {
@@ -7806,15 +7917,24 @@
     };
     var h = '<div class="dp-in">' + (range ? inp('start', s, L('วันเริ่ม')) : '') + inp('due', e, range ? L('กำหนดส่ง') : L('วันที่')) + '</div>';
     h += '<div class="dp-nav"><button type="button" class="dp-nb prev" data-dpn="-1" aria-label="' + esc(L('เดือนก่อน')) + '">' + I('chevronRight', 14) + '</button>' +
-      '<span class="dp-title">' + esc(mf[dp.m] + ' ' + global.I18N.year(dp.y)) + '</span>' +
+      '<span class="dp-title" id="dpTitle" aria-live="polite">' + esc(mf[dp.m] + ' ' + global.I18N.year(dp.y)) + '</span>' +
       '<button type="button" class="dp-nb" data-dpn="1" aria-label="' + esc(L('เดือนถัดไป')) + '">' + I('chevronRight', 14) + '</button></div>';
-    h += '<div class="dp-dow">' + R.DOWR().map(function (d) { return '<span>' + esc(d) + '</span>'; }).join('') + '</div><div class="dp-grid">';
+    /* หัววันในสัปดาห์เป็นแค่ภาพ — ปุ่มวันแต่ละปุ่มมีชื่อเต็ม ("วันจันทร์ 8 ธันวาคม 2569") แทนหัวคอลัมน์ */
+    h += '<div class="dp-dow" aria-hidden="true">' + R.DOWR().map(function (d) { return '<span>' + esc(d) + '</span>'; }).join('') + '</div>' +
+      '<div class="dp-grid" role="group" aria-labelledby="dpTitle">';
     var first = new Date(dp.y, dp.m, 1), lead = (first.getDay() - ws + 7) % 7;
     var dim = new Date(dp.y, dp.m + 1, 0).getDate(), cells = Math.ceil((lead + dim) / 7) * 7;
+    var dowF = global.I18N.dowFull(), en = global.I18N.getLang() === 'en';
+    var fp = dp.focus ? dpParts(dp.focus) : null;
+    var inMonth = !!fp && fp.m === dp.m && fp.y === dp.y;
     for (var i = 0; i < cells; i++) {
       var dt = new Date(dp.y, dp.m, 1 - lead + i), key = dpIso(dt.getFullYear(), dt.getMonth(), dt.getDate());
+      var full = en ? dowF[dt.getDay()] + ', ' + mf[dt.getMonth()] + ' ' + dt.getDate() + ', ' + dt.getFullYear()
+        : L('วัน') + dowF[dt.getDay()] + ' ' + dt.getDate() + ' ' + mf[dt.getMonth()] + ' ' + global.I18N.year(dt.getFullYear());
+      var rov = inMonth ? key === dp.focus : (dt.getMonth() === dp.m && dt.getDate() === 1);
       h += '<button type="button" class="dp-d' + (dt.getMonth() !== dp.m ? ' out' : '') + (key === today ? ' today' : '') +
-        '" data-dpd="' + key + '" tabindex="-1">' + dt.getDate() + '</button>';
+        '" data-dpd="' + key + '" tabindex="' + (rov ? '0' : '-1') + '" aria-label="' + esc(full) + '"' +
+        (key === today ? ' aria-current="date"' : '') + ' aria-pressed="false">' + dt.getDate() + '</button>';
     }
     h += '</div>';
     if (cfg.tid && dp.open && S.task(cfg.tid)) h += '<div class="dp-extra">' + R.dpExtraHtml(S.task(cfg.tid), dp.open) + '</div>';
@@ -7825,9 +7945,20 @@
     }
     h += '<span class="grow"></span><button type="button" class="dp-tx" data-dpt="1">' + esc(L('วันนี้')) + '</button>' +
       '<button type="button" class="dp-tx" data-dpc="1">' + esc(L('ล้าง')) + '</button></div>';
+    /* วาดใหม่ทั้งกล่อง = ปุ่มที่โฟกัสอยู่ถูกแทน — คืนโฟกัสให้ปุ่มเทียบเท่า (ปุ่มวัน / เดือนก่อน-ถัดไป / วันนี้ …) ไม่ให้หลุดไป body */
+    var fae = document.activeElement, fsel = null;
+    if (fae && fae !== dp.pop && dp.pop.contains(fae) && fae.tagName !== 'INPUT') {
+      fsel = fae.classList.contains('dp-d') ? 'day' : null;
+      ['data-dpn', 'data-dpo', 'data-dpt', 'data-dpc'].forEach(function (k) {
+        if (!fsel && fae.hasAttribute(k)) fsel = '[' + k + '="' + fae.getAttribute(k) + '"]';
+      });
+      if (!fsel) fsel = 'day';
+    }
     dp.pop.innerHTML = h;
     dpPaint();
     if (place) keepInView(dp.pop, dp.anchor.getBoundingClientRect());
+    if (fsel === 'day') dpFocusDay();
+    else if (fsel) { var fb = dp.pop.querySelector(fsel); if (fb) fb.focus(); }
   }
 
   /** ระบายแถบช่วง/ปลายช่วง/วันโฟกัสลงปุ่มวันโดยไม่วาดใหม่ (ใช้ตอนเมาส์ผ่านด้วย) */
@@ -7843,8 +7974,15 @@
       x.classList.toggle('e', !!(b && k === b));
       x.classList.toggle('pv', !!inR && pv);
       x.classList.toggle('foc', k === dp.focus);
-      if (k === dp.focus) x.setAttribute('aria-current', 'date'); else x.removeAttribute('aria-current');
+      /* วันที่ที่เลือกอยู่ (วันเริ่ม/กำหนดส่ง) = aria-pressed · วันนี้ = aria-current (ตั้งตอนวาด) · ปุ่มที่โฟกัส = tabindex 0 */
+      x.setAttribute('aria-pressed', (k === e || (dp.cfg.range && k === s)) ? 'true' : 'false');
+      x.setAttribute('tabindex', k === dp.focus ? '0' : '-1');
     });
+    /* วันที่โฟกัสไม่อยู่ในเดือนที่แสดง (กดเดือนก่อน/ถัดไป) — วันที่ 1 ของเดือนเป็นจุดเข้าแทน */
+    if (!dp.pop.querySelector('.dp-d[tabindex="0"]')) {
+      var d1 = dp.pop.querySelector('.dp-d:not(.out)');
+      if (d1) d1.setAttribute('tabindex', '0');
+    }
   }
 
   function dpApply(patch) {
@@ -7932,10 +8070,17 @@
     if (!dp) return;
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closePops(); return; }
     var inInput = ev.target && ev.target.tagName === 'INPUT';
+    /* Enter เลือกวันเฉพาะตอนโฟกัสอยู่ที่ปุ่มวัน/กล่องปฏิทิน — ปุ่มอื่น (เดือนก่อน/ถัดไป วันนี้ ล้าง) กดตัวเองตามปกติ
+     * หยุดไม่ให้ไหลไปตัวจัดการหลัก (เดิม Enter หลังเลือกวันไปเปิดช่อง "เพิ่มงานใต้แถว" แล้วโฟกัสกระโดดไป .tr-new-input) */
     if (ev.key === 'Enter') {
+      if (!inInput && ev.target.tagName === 'BUTTON' && !ev.target.classList.contains('dp-d')) { ev.stopPropagation(); return; }
       ev.preventDefault();
-      if (inInput) dpChange({ target: ev.target }); else dpPick(dp.focus);
+      ev.stopPropagation();
+      if (inInput) dpChange({ target: ev.target }); else dpPick(ev.target.dataset && ev.target.dataset.dpd ? ev.target.dataset.dpd : dp.focus);
       return;
+    }
+    if (ev.key === ' ' && ev.target.classList && ev.target.classList.contains('dp-d')) {
+      ev.preventDefault(); ev.stopPropagation(); dpPick(ev.target.dataset.dpd); return;
     }
     if (inInput) { ev.stopPropagation(); return; }
     var step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[ev.key];
@@ -7944,7 +8089,31 @@
       var f = dpParts(dp.focus), n = new Date(f.y, f.m, f.d + step);
       dp.focus = dpIso(n.getFullYear(), n.getMonth(), n.getDate());
       if (n.getMonth() !== dp.m || n.getFullYear() !== dp.y) { dp.y = n.getFullYear(); dp.m = n.getMonth(); dpRender(); } else dpPaint();
-    } else if (ev.key === 'PageUp' || ev.key === 'PageDown') { ev.preventDefault(); dpGo(ev.key === 'PageUp' ? -1 : 1); }
+      dpFocusDay();
+    } else if (ev.key === 'PageUp' || ev.key === 'PageDown') {
+      ev.preventDefault();
+      var pf = dpParts(dp.focus), pn = new Date(pf.y, pf.m + (ev.key === 'PageUp' ? -1 : 1), 1);
+      var pd = Math.min(pf.d, new Date(pn.getFullYear(), pn.getMonth() + 1, 0).getDate());
+      dp.focus = dpIso(pn.getFullYear(), pn.getMonth(), pd);
+      dpGo(ev.key === 'PageUp' ? -1 : 1);
+      dpFocusDay();
+    } else if (ev.key === 'Home' || ev.key === 'End') {
+      ev.preventDefault();
+      var hf = dpParts(dp.focus), hd = new Date(hf.y, hf.m, hf.d), wsH = R.weekStart();
+      var off = (hd.getDay() - wsH + 7) % 7;
+      hd.setDate(hd.getDate() + (ev.key === 'Home' ? -off : 6 - off));
+      dp.focus = dpIso(hd.getFullYear(), hd.getMonth(), hd.getDate());
+      if (hd.getMonth() !== dp.m || hd.getFullYear() !== dp.y) { dp.y = hd.getFullYear(); dp.m = hd.getMonth(); dpRender(); } else dpPaint();
+      dpFocusDay();
+    }
+  }
+  /** ย้ายโฟกัสจริงไปที่ปุ่มของวันที่โฟกัสอยู่ (ตอนโฟกัสอยู่ในปฏิทิน ไม่แย่งจากช่องพิมพ์วันที่) */
+  function dpFocusDay() {
+    if (!dp || !dp.pop) return;
+    var ae = document.activeElement;
+    if (ae && ae.tagName === 'INPUT') return;
+    var b = dp.pop.querySelector('.dp-d[data-dpd="' + dp.focus + '"]') || dp.pop.querySelector('.dp-d[tabindex="0"]');
+    if (b) b.focus();
   }
 
   /** ตัวเลือกวันที่ของงาน — active = ช่องที่เซลล์นั้นแก้ ('start' | 'due') */
