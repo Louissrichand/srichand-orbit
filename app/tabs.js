@@ -49,6 +49,7 @@
 
   function fresh(hash) {
     var t = { id: newId(), hash: norm(hash || HOME) };
+    touch(t);
     return { v: 1, on: true, tabs: [t], active: t.id };
   }
 
@@ -61,7 +62,7 @@
       if (!t || typeof t.id !== 'string' || !/^[\w-]{1,40}$/.test(t.id) || seen[t.id] || !okHash(t.hash)) return false;
       seen[t.id] = true;
       return true;
-    }).slice(0, MAX).map(function (t) { return { id: t.id, hash: norm(t.hash) }; });
+    }).slice(0, MAX).map(function (t) { var o = { id: t.id, hash: norm(t.hash) }; if (typeof t.u === 'number' && isFinite(t.u)) o.u = t.u; return o; });
     if (tabs.length) {
       m.tabs = tabs;
       m.active = seen[raw.active] && tabs.some(function (t) { return t.id === raw.active; }) ? raw.active : tabs[0].id;
@@ -92,6 +93,7 @@
       m._chain = { from: m.active, last: t.id };
     }
     m.tabs.splice(at, 0, t);
+    touch(t);
     if (!opts.background) { m.active = t.id; m._chain = null; }
     return t;
   }
@@ -157,6 +159,7 @@
     if (!get(m, id)) return false;
     if (m.active !== id) m._chain = null;
     m.active = id;
+    touch(get(m, id));
     return true;
   }
 
@@ -166,6 +169,7 @@
     var a = active(m);
     if (!a || a.hash === hash) return false;
     a.hash = hash;
+    touch(a);
     return true;
   }
 
@@ -207,6 +211,57 @@
     return m.tabs.filter(function (t) { return pageKey(t.hash) === k; })[0] || null;
   }
 
+  /* ---------- UX ธ.ค. ข้อ 10 — ลิงก์ที่เปิดเข้ามาใช้แท็บเดิม และแท็บเต็มปิดแท็บที่ไม่ได้ใช้นานที่สุด ----------
+   * เดิมลิงก์งาน/โปรเจกต์ที่เปิดจากอีเมลหรือแชตเปิดแท็บใหม่ทุกครั้งที่มุมมองต่างจากแท็บที่มีอยู่ แท็บจึงงอกจนเต็ม 15 */
+  var ENTITY = { project: 1, portfolio: 1, team: 1, goal: 1, profile: 1, saved: 1, tag: 1, form: 1 };
+  /** "สิ่งเดียวกัน" ของหน้า เช่น #/project/p_x/board/t_1 → #/project/p_x (หน้าที่ไม่ผูกกับสิ่งใด = null) */
+  function entityKey(h) {
+    var seg = pageKey(h).replace(/^#\//, '').split('/');
+    return ENTITY[seg[0]] && seg[1] ? '#/' + seg[0] + '/' + seg[1] : null;
+  }
+  /** แท็บที่อยู่หน้าเดียวกัน ไม่มีก็แท็บที่เปิดสิ่งเดียวกัน (โปรเจกต์เดียวกันคนละมุมมอง) — ให้แท็บที่เปิดอยู่ก่อน */
+  function findSame(m, hash) {
+    var hit = find(m, hash);
+    if (hit) return hit;
+    var ek = entityKey(hash), a = active(m);
+    if (!ek) return null;
+    if (a && entityKey(a.hash) === ek) return a;
+    return m.tabs.filter(function (t) { return entityKey(t.hash) === ek; })[0] || null;
+  }
+  var lastUse = 0;
+  /** ประทับเวลาใช้ล่าสุดของแท็บ (เพิ่มขึ้นเสมอ แม้เรียกติดกันในมิลลิวินาทีเดียว) */
+  function touch(t) {
+    if (!t) return;
+    lastUse = Math.max(Date.now(), lastUse + 1);
+    t.u = lastUse;
+  }
+  /** แท็บที่ไม่ได้ใช้นานที่สุด (ไม่นับแท็บที่เปิดอยู่) */
+  function lru(m) {
+    var c = m.tabs.filter(function (t) { return t.id !== m.active; });
+    c.sort(function (a, b) { return (a.u || 0) - (b.u || 0); });
+    return c[0] || null;
+  }
+  /** เปิดหน้าจากลิงก์: มีแท็บหน้าเดียวกัน/สิ่งเดียวกันอยู่แล้ว = สลับไปแท็บนั้นแล้วไปหน้าที่ลิงก์ชี้
+   *  ไม่มี = เปิดแท็บใหม่ เต็มเพดานแล้วปิดแท็บที่ไม่ได้ใช้นานที่สุดก่อน
+   *  คืน { tab, reused, closed } (closed = รหัสแท็บที่ถูกปิดเพื่อให้มีที่) */
+  function openOrReuse(m, hash, opts) {
+    var h = norm(hash), hit = findSame(m, h);
+    if (hit) {
+      if (m.active !== hit.id) m._chain = null;
+      m.active = hit.id;
+      hit.hash = h;
+      touch(hit);
+      return { tab: hit, reused: true, closed: null };
+    }
+    var closed = null;
+    if (m.tabs.length >= MAX) {
+      var old = lru(m);
+      if (old) { closed = old.id; close(m, old.id); }
+    }
+    var t = open(m, h, opts);
+    return { tab: t, reused: false, closed: closed };
+  }
+
   function storageKey(userId) { return KEY + (userId || 'anon'); }
 
   function load(storage, userId) {
@@ -222,7 +277,7 @@
     try {
       storage.setItem(storageKey(userId), JSON.stringify({
         v: 1, on: m.on !== false, active: m.active,
-        tabs: m.tabs.map(function (t) { return { id: t.id, hash: t.hash }; })
+        tabs: m.tabs.map(function (t) { return t.u ? { id: t.id, hash: t.hash, u: t.u } : { id: t.id, hash: t.hash }; })
       }));
       return true;
     } catch (e) { return false; }      // โหมดส่วนตัว/ที่เก็บเต็ม — ใช้ได้ต่อแค่ไม่จำ
@@ -365,6 +420,7 @@
   var model = {
     MAX: MAX, HOME: HOME, fresh: fresh, sanitize: sanitize, open: open, close: close, closeOthers: closeOthers,
     closeRight: closeRight, duplicate: duplicate, move: move, activate: activate, record: record, find: find,
+    findSame: findSame, entityKey: entityKey, openOrReuse: openOrReuse, lru: lru,
     active: active, get: get, index: idx, pageKey: pageKey, okHash: okHash, load: load, save: save,
     storageKey: storageKey, describe: describe, hist: hist, histPush: histPush, histBack: histBack, histFwd: histFwd,
     forget: forget, isForgotten: isForgotten, authHash: authHash, bareBoot: bareBoot,
@@ -875,10 +931,9 @@
     function adopt() {
       var h = location.hash;
       if (!okHash(h)) return;
-      var hit = find(m, h);
       if (m._new) { delete m._new; record(m, h); }
-      else if (hit) { activate(m, hit.id); hit.hash = h; }
-      else if (!open(m, h, { at: 'next' })) record(m, h);       // เต็มเพดาน: ใช้แท็บที่เปิดอยู่แทน
+      /* UX ธ.ค. ข้อ 10 — ลิงก์เดิม/โปรเจกต์เดิมใช้แท็บเดิม · เต็มเพดานปิดแท็บที่ไม่ได้ใช้นานที่สุด */
+      else if (!openOrReuse(m, h, { at: 'next' }).tab) record(m, h);
       persist();
     }
 
