@@ -98,7 +98,8 @@
       if (!u) return;
       b += '<button class="xo-row" data-act="go-profile" data-id="' + esc(u.id) + '">' + avatar(u, 'sm') +
         '<span class="grow"><b>' + esc(u.name) + '</b><em' + (r.over || r.overNext ? ' class="stale"' : '') + '>' +
-        esc(L(r.over ? 'สัปดาห์นี้ {v}/{c} งาน (เกินความจุ)' : 'สัปดาห์นี้ {v}/{c} งาน', { v: Math.round(r.v * 10) / 10, c: Math.round(r.cap * 10) / 10 }) +
+        /* UX ธ.ค. ข้อ 12 — เขียนให้อ่านออกว่าเลขไหนคืออะไร (เดิม "สัปดาห์นี้ 8/9 งาน") */
+        esc(L(r.over ? 'สัปดาห์นี้มีงาน {v} จากความจุ {c} งาน (เกินความจุ)' : 'สัปดาห์นี้มีงาน {v} จากความจุ {c} งาน', { v: Math.round(r.v * 10) / 10, c: Math.round(r.cap * 10) / 10 }) +
           (!r.over && r.overNext ? ' · ' + L('สัปดาห์หน้าเกินความจุ') : '')) + '</em></span>' +
         (r.late ? '<span class="chip due-over">' + esc(L('ค้าง {n}', { n: r.late })) + '</span>' : '') +
         (r.over ? '<span class="chip xo-over">' + esc(L('งานล้น')) + '</span>' : '') + '</button>';

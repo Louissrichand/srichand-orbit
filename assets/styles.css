@@ -7131,6 +7131,13 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
 .modal-backdrop:not(.open) { visibility: hidden; transition: none; }
 .modal-backdrop:not(.open) .modal { box-shadow: none; transition: none; }
 
+/* ข้อ 13 — ขอรายงานสถานะ: เห็นรายชื่อก่อนส่ง */
+.ask-plan { list-style: none; margin: 4px 0 8px; padding: 0; max-height: 320px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.ask-plan li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--line-soft, var(--line)); }
+.ask-plan li:last-child { border-bottom: 0; }
+.ask-plan .grow { min-width: 0; display: flex; flex-direction: column; }
+.ask-plan em { font-style: normal; font-size: 12px; color: var(--fg-soft); overflow-wrap: anywhere; }
+
 /* ข้อ 14 — แม่แบบตอนสร้างหน้า */
 .pg-tpls { display: grid; gap: 8px; margin-bottom: 8px; }
 .pg-tpl { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }

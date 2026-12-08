@@ -133,16 +133,22 @@
     var td = S.today();
     h += '<div class="wl-scroll"><div class="wl-grid" style="grid-template-columns:' + tmpl + ';min-width:calc(var(--wl-name) + ' + minW + 'px)" ' +
       'data-from="' + d.from + '" data-to="' + d.to + '">';
-    h += '<div class="wl-h wl-hname">' + L('คน') + '<em>' + esc(L('หน่วย: {u}', { u: L(unit) })) + '</em></div>';
+    /* UX ธ.ค. ข้อ 12 — บอกหน่วยของช่องให้ตรงกับช่วงที่ดู (ช่องรายสัปดาห์ = ผลรวมทั้งสัปดาห์ ไม่ใช่ต่อวัน) */
+    var perCol = { day: 'วัน', week: 'สัปดาห์', month: 'เดือน' }[cfg.zoom] || 'วัน';
+    h += '<div class="wl-h wl-hname">' + L('คน') + '<em>' + esc(L('ตัวเลข = {u} ต่อ{p}', { u: L(unit), p: L(perCol) })) + '</em></div>';
     d.cols.forEach(function (c) {
       var wk = new Date(c.from + 'T00:00:00').getDay();
       h += '<div class="wl-h' + (td >= c.from && td <= c.to ? ' now' : '') + (cfg.zoom === 'day' && (wk === 0 || wk === 6) ? ' wkend' : '') + '">' + colLabel(c, cfg.zoom) + '</div>';
     });
     d.rows.forEach(function (row) {
       var u = S.user(row.uid), open = !!(ui.open && ui.open[row.uid]);
+      /* ความจุต่อช่อง (สัปดาห์/เดือน) = ช่องที่เต็มที่สุด (ไม่มีวันลา) — โชว์คู่กับความจุต่อวันที่ตั้งไว้ */
+      var colCap = cfg.zoom === 'day' ? null : Math.round(Math.max.apply(null, row.cells.map(function (c) { return c.cap || 0; }).concat([0])) * 10) / 10;
+      var capTxt = colCap ? L('ความจุ {c} {u}/{p} ({n} ต่อวัน)', { c: colCap, u: L(unit), p: L(perCol), n: row.cap })
+        : L('ความจุ {n} {u}', { n: row.cap, u: L(CAP_LABEL[key]) });
       h += '<button class="wl-name' + (open ? ' open' : '') + (row.over ? ' over' : '') + '" data-act="wl-open" data-uid="' + esc(row.uid) + '">' +
         I(open ? 'chevronDown' : 'chevronRight', 12) + avatar(u, 'sm') + '<span class="grow"><b>' + esc(u.name) + '</b><em>' +
-        esc(L('ความจุ {n} {u}', { n: row.cap, u: L(CAP_LABEL[key]) })) + '</em></span>' +
+        esc(capTxt) + '</em></span>' +
         (row.warn.length ? '<span class="wl-warn" title="' + esc(L('มี {n} งานตรงกับช่วงที่ไม่อยู่', { n: row.warn.length })) + '">' + I('alert', 13) + '</span>' : '') +
         /* Sprint 1C — งานค้างเลยกำหนดเห็นได้ทันทีที่ชื่อคน (นับรวมไว้ในช่องของวันนี้แล้ว) */
         (row.late ? '<span class="wl-late" title="' + esc(L('งานเลยกำหนดที่ยังไม่เสร็จ {n} งาน — นับรวมไว้ในวันนี้', { n: row.late })) + '">' +

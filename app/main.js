@@ -2981,7 +2981,10 @@
     }
 
     /* ---- 2) สมาชิกของโปรเจกต์ (โชว์เสมอ) ---- */
-    h += '<div class="pa-head">' + esc(L('สมาชิกของโปรเจกต์')) + '<span>' + esc(L('{n} คน', { n: members.length })) + '</span></div>';
+    /* UX ธ.ค. ข้อ 12 — นับเจ้าของที่แสดงอยู่ด้วย (เดิมขึ้น "0 คน" ทั้งที่มีแถวเจ้าของให้เห็น) */
+    var ownerU = p.owner && S.user(p.owner);
+    var paN = members.length + (ownerU && !members.some(function (m) { return m.userId === ownerU.id; }) ? 1 : 0);
+    h += '<div class="pa-head">' + esc(L('สมาชิกของโปรเจกต์')) + '<span>' + esc(L('{n} คน', { n: paN })) + '</span></div>';
     h += '<div class="pa-list">';
     if (!priv) {
       h += '<div class="pa-row sh-org"><span class="sh-ico">' + I('building', 15) + '</span><div class="grow"><b>' +
@@ -9473,6 +9476,23 @@
         }
         return true;
       case 'pf-ask-status': {
+        /* UX ธ.ค. ข้อ 13 — ให้เห็นก่อนว่าจะส่งถึงใคร เรื่องโปรเจกต์ไหน แล้วค่อยกดส่ง (เดิมกดแล้วส่งทันที) */
+        var askPf = el.dataset.pf || rid, askPlan = S.pfStatusRequestPlan(askPf);
+        if (!askPlan.length) { toast(L('ไม่มีใครต้องขอ — ทุกโปรเจกต์รายงานแล้วใน 7 วัน หรือคุณเป็นเจ้าของเอง')); return true; }
+        var askH = '<h2>' + esc(L('ขอรายงานสถานะ')) + '</h2><p class="modal-sub">' +
+          esc(L('จะส่งแจ้งเตือนถึงเจ้าของโปรเจกต์ที่ยังไม่รายงานสถานะใน 7 วัน {n} คน', { n: askPlan.length })) + '</p><ul class="ask-plan">';
+        askPlan.forEach(function (x) {
+          askH += '<li>' + R.avatar(x.owner, 'sm') + '<span class="grow"><b>' + esc(x.owner.name) + '</b><em>' +
+            esc(x.projects.map(function (p) { return p.name; }).join(', ')) + '</em></span></li>';
+        });
+        askH += '</ul><div class="modal-acts"><button class="btn" data-act="close-modal">' + esc(L('ยกเลิก')) + '</button>' +
+          '<button class="btn btn-primary" data-act="pf-ask-status-go" data-pf="' + esc(askPf) + '">' + I('send', 13) + ' ' +
+          esc(L('ส่งคำขอถึง {n} คน', { n: askPlan.length })) + '</button></div>';
+        openModal(askH);
+        return true;
+      }
+      case 'pf-ask-status-go': {
+        closeModal();
         var askN = S.pfRequestStatus(el.dataset.pf || rid);
         toast(askN ? L('ส่งคำขอรายงานสถานะถึง {n} คนแล้ว', { n: askN }) : L('ไม่มีใครต้องขอ — ทุกโปรเจกต์รายงานแล้วใน 7 วัน หรือคุณเป็นเจ้าของเอง'));
         return true;

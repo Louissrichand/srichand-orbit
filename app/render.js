@@ -5923,7 +5923,10 @@
     }
     homes.forEach(function (x) {
       var p = x.project, priv = p.visibility === 'private';
-      var nm = S.projectMembers(p.id).filter(function (m) { return !!S.user(m.userId); }).length;
+      /* UX ธ.ค. ข้อ 12 — นับคนที่เห็นได้จริง: สมาชิก + เจ้าของ (เจ้าของไม่อยู่ในรายชื่อสมาชิกก็ยังเห็น) */
+      var mem = S.projectMembers(p.id).filter(function (m) { return !!S.user(m.userId); }).map(function (m) { return m.userId; });
+      if (p.owner && S.user(p.owner) && mem.indexOf(p.owner) < 0 && S.projectAccess(p.id, p.owner)) mem.push(p.owner);
+      var nm = mem.length;
       h += '<div class="share-row"><span class="share-sw" style="background:' + esc(p.color) + '"></span><span class="asg-tx"><b>' +
         esc(p.name) + '</b><em>' + (priv ? L('โปรเจกต์ส่วนตัว — เห็นเฉพาะสมาชิก {n} คน', { n: nm })
           : L('ทุกคนในองค์กรเห็นได้')) + '</em></span>' +
