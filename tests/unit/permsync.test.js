@@ -22,7 +22,8 @@ test('H3: มีบันทึกใหม่จากผู้ดูแลท�
   var base = psBase();
   var r1 = psClone(base);
   psU(r1, 'u_nan').role = 'admin';
-  psAudit(r1, { actorId: 'u_me', action: 'user.role', target: 'x', ref: 'u_nan' });
+  /* H2 รอบสอง — บันทึก user.role ต้องบอกบทบาทใหม่ (detailParams.v) ตรงกับที่เปลี่ยนจริง เหมือนบันทึกที่ setRole เขียน */
+  psAudit(r1, { actorId: 'u_me', action: 'user.role', target: 'x', ref: 'u_nan', detailParams: { v: 'admin' } });
   eq(S.detectPermChanges(base, r1).length, 0, 'ผู้ดูแลเปลี่ยนเอง');
   var r2 = psClone(base);
   psU(r2, 'u_nan').role = 'admin';
@@ -239,4 +240,63 @@ test('H3: ผู้ดูแลโปรเจกต์ผ่านทีม (�
   var k2 = S.detectPermChanges(base2, r2).map(function (a) { return a.kind; });
   eq(k2.length, 1);
   ok(/^pm./.test(k2[0]), k2[0]);
+});
+
+/* ---------- H2 รอบสอง — ฉากของผู้ตรวจความปลอดภัย ----------
+ * ไม่มีทางแก้ให้หายขาดฝั่งเครื่อง (actorId เขียนเองได้) แต่ต้องไม่ยอมของปลอมแบบง่าย ๆ */
+test('H2: system.import ปลอม (แถวเดียว actorId = ผู้ดูแล) ไม่ทำให้การยกสิทธิ์ผ่านเงียบ ๆ', function () {
+  var base = psBase(), r = psClone(base);
+  psU(r, 'u_nan').role = 'admin';
+  r.projectMembers.push({ projectId: 'p_ops', userId: 'u_nan', access: 'admin' });
+  psAudit(r, { actorId: 'u_me', action: 'system.import', target: null, detail: 'กู้คืนข้อมูลจากสำรอง' });
+  eq(psKinds(S.detectPermChanges(base, r)), ['pm.add', 'user.role']);
+});
+
+test('H2: system.import จริง (เนื้อหาส่วนใหญ่เปลี่ยน) ยังยอมทั้งก้อน · import ที่เปลี่ยนน้อยยอมเฉพาะการลดสิทธิ์', function () {
+  var base = psBase();
+  /* กู้คืนจากสำรองเก่า: งานเกือบทั้งหมดต่างจากรุ่นตั้งต้น */
+  var r = psClone(base);
+  r.tasks.forEach(function (t) { t.name = t.name + ' (สำรอง)'; });
+  r.users.forEach(function (u) { u.title = 'เดิม'; });
+  r.projects.forEach(function (p) { p.description = 'เดิม'; });
+  psU(r, 'u_nan').role = 'admin';
+  psAudit(r, { actorId: 'u_me', action: 'system.import' });
+  eq(S.detectPermChanges(base, r).length, 0, 'กู้คืนทั้งก้อน');
+  /* ปั๊ม _m ทุกรายการไม่นับว่าเปลี่ยน */
+  var r2 = psClone(base);
+  r2.tasks.forEach(function (t) { t._m = Date.now() + 1; });
+  psU(r2, 'u_nan').role = 'admin';
+  psU(r2, 'u_tor').role = 'viewer';
+  psAudit(r2, { actorId: 'u_me', action: 'system.import' });
+  eq(psKinds(S.detectPermChanges(base, r2)), ['user.role'], 'ลดสิทธิ์ (u_tor) ผ่านด้วยบันทึกกู้คืน การยก (u_nan) ไม่ผ่าน');
+});
+
+test('H2: บันทึก user.role ปลอมด้วยรหัสผู้ดูแล — บทบาทในบันทึกไม่ตรง / คนบันทึกไฟล์คือคนที่ได้สิทธิ์เอง = แจ้งเตือน', function () {
+  var base = psBase();
+  var r = psClone(base);
+  psU(r, 'u_nan').role = 'admin';
+  psAudit(r, { actorId: 'u_me', action: 'user.role', target: 'สมชาย', ref: 'u_nan', detailParams: { v: 'viewer' } });
+  eq(psKinds(S.detectPermChanges(base, r)), ['user.role'], 'บันทึกบอกคนละบทบาท');
+  var r2 = psClone(base);
+  psU(r2, 'u_nan').role = 'admin';
+  psAudit(r2, { actorId: 'u_me', action: 'user.role', target: 'สมชาย', ref: 'u_nan', detailParams: { v: 'admin' } });
+  var nan = psU(base, 'u_nan');
+  eq(psKinds(S.detectPermChanges(base, r2, { by: nan.email || nan.name })), ['user.role'], 'SharePoint บอกว่าสมชายบันทึกไฟล์เอง');
+  eq(S.detectPermChanges(base, r2, { by: psU(base, 'u_me').email || psU(base, 'u_me').name }).length, 0, 'ผู้ดูแลบันทึกเอง = ผ่าน');
+  /* ผู้ดูแลที่ถูกปิดบัญชีในรุ่นตั้งต้นรองรับไม่ได้ */
+  var b3 = psClone(base); psU(b3, 'u_tor').role = 'admin'; psU(b3, 'u_tor').active = false;
+  var r3 = psClone(b3); psU(r3, 'u_nan').role = 'admin';
+  psAudit(r3, { actorId: 'u_tor', action: 'user.role', ref: 'u_nan', detailParams: { v: 'admin' } });
+  eq(psKinds(S.detectPermChanges(b3, r3)), ['user.role'], 'ผู้ดูแลที่ปิดบัญชี');
+});
+
+test('H2: ล็อก/เปิดเผยโปรเจกต์ และสมาชิกโปรเจกต์ — บันทึกต้องเป็นทิศ/ระดับเดียวกับที่เปลี่ยน', function () {
+  var base = psBase(), r = psClone(base);
+  var p = r.projects.filter(function (x) { return x.id === 'p_ops'; })[0];
+  p.locked = false;                                                                // รุ่นตั้งต้นล็อก ไฟล์ที่รับมาปลดล็อก
+  base.projects.filter(function (x) { return x.id === 'p_ops'; })[0].locked = true;
+  psAudit(r, { actorId: 'u_me', action: 'project.lock', ref: 'p_ops' });            // บันทึก "ล็อก" แต่จริง ๆ ปลดล็อก
+  r.projectMembers.push({ projectId: 'p_ops', userId: 'u_nan', access: 'admin' });
+  psAudit(r, { actorId: 'u_me', action: 'project.member', ref: 'pm:p_ops|u_nan', detail: 'สมชาย → view' });
+  eq(psKinds(S.detectPermChanges(base, r)), ['pm.add', 'project.locked']);
 });

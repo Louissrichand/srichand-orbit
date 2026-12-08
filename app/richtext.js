@@ -29,6 +29,7 @@
   var URL_RE = /https?:\/\/[^\s<>\u0001\u0002]+/g;
 
   function safeUrl(u) { return /^(https?:\/\/|mailto:)/i.test(u || '') ? u : ''; }
+  function hostOf(u) { var m = /^https?:\/\/([^/?#:@]+)/i.exec(u || ''); return m ? m[1] : String(u || ''); }
 
   function anchor(url, text) {
     var u = safeUrl(url);
@@ -135,7 +136,10 @@
       var u = typeof imgs === 'function' ? imgs(id) : (imgs && imgs[id]);
       return /^data:image\/(png|jpe?g|gif|webp);/i.test(u || '') ? u : '';
     }
-    return /^https:\/\//i.test(ref) ? ref : '';
+    /* ตรวจความปลอดภัย L3 — รูปจากเว็บภายนอกเป็นพิกเซลติดตามได้ แสดงเป็นรูปเฉพาะไฟล์บน SharePoint/OneDrive ของบริษัท
+     * ที่เหลือแสดงเป็นลิงก์ (ดู toHtml) — Store.safeImgUrl ตัวเดียวกับไฟล์แนบ */
+    var St = global.Store;
+    return /^https:\/\//i.test(ref) && St && St.safeImgUrl && St.safeImgUrl(ref) ? ref : '';
   }
 
   function toHtml(md, opts) {
@@ -195,7 +199,9 @@
           var src = imgUrl(im[2], imgs);
           var iid = /^img:/.test(im[2]) ? im[2].slice(4) : '';
           h += '<figure class="rt-img"' + ce + ' data-img="' + esc(iid || im[2]) + '" data-alt="' + esc(im[1]) + '">' +
-            (src ? '<img src="' + esc(src) + '" alt="' + esc(im[1]) + '">' : '<span class="rt-img-gone">' + esc(L('รูปภาพ')) + '</span>') +
+            (src ? '<img src="' + esc(src) + '" alt="' + esc(im[1]) + '">'
+              : /^https:\/\//i.test(im[2]) ? '<span class="rt-img-gone">' + anchor(im[2], '🖼 ' + (im[1] || hostOf(im[2]))) + '</span>'   // L3 — รูปภายนอก = ลิงก์
+              : '<span class="rt-img-gone">' + esc(L('รูปภาพ')) + '</span>') +
             (im[1] ? '<figcaption>' + esc(im[1]) + '</figcaption>' : '') + '</figure>';
           continue;
         }

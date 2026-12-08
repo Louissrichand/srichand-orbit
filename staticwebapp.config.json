@@ -45,9 +45,12 @@
   },
 
   "globalHeaders": {
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@azure/msal-browser@5.19.0/lib/msal-browser.min.js https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js; connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com https://srichand.sharepoint.com https://srichand-my.sharepoint.com; img-src 'self' data: blob: https://srichand.sharepoint.com https://srichand-my.sharepoint.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src 'self' https://login.microsoftonline.com https://docs.google.com https://drive.google.com https://www.figma.com https://figma.com https://miro.com https://www.loom.com https://loom.com https://www.youtube-nocookie.com https://*.sharepoint.com https://onedrive.live.com https://1drv.ms https://*.officeapps.live.com https://forms.office.com https://www.canva.com https://canva.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
-    "Referrer-Policy": "strict-origin-when-cross-origin"
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()"
   },
 
   "mimeTypes": { ".webmanifest": "application/manifest+json" },

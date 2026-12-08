@@ -473,6 +473,10 @@
     });
     if (canEd) h += '<button class="btn btn-sm" data-act="emb-add" data-id="' + esc(pid) + '"' + (list.length >= S.EMBED_MAX ? ' disabled' : '') + '>' + I('plus', 13) + ' ' + L('ฝังลิงก์') + '</button>';
     h += '<span class="grow"></span>';
+    /* L4 — บอกโดเมนของเนื้อหาในกรอบให้เห็นชัด (หน้าในกรอบหน้าตาเหมือนอะไรก็ได้ เช่นหน้าเข้าสู่ระบบปลอม) */
+    var fr = cur && S.embedFrame ? S.embedFrame(cur.src || '') : null;
+    var dom = fr ? fr.domain : (cur ? (S.embedSrc(cur.url || cur.src || '').domain || '') : '');
+    if (cur && dom) h += '<span class="chip emb-host" title="' + esc(L('เนื้อหาในกรอบนี้มาจาก {d}', { d: dom })) + '">' + I('link', 12) + ' <b>' + esc(dom) + '</b></span>';
     if (cur) {
       h += '<a class="btn btn-sm btn-ghost" href="' + R.href(cur.url) + '" target="_blank" rel="noopener noreferrer">' + I('arrowRight', 13) + ' ' + L('เปิดในแท็บใหม่') + '</a>';
       if (canEd) h += '<button class="btn btn-sm btn-ghost" data-act="emb-rename" data-id="' + esc(pid) + '" data-e="' + esc(cur.id) + '" title="' + L('เปลี่ยนชื่อ') + '">' + I('pencil', 13) + '</button>' +
@@ -486,8 +490,13 @@
     /* sandbox: ให้สคริปต์ของบริการนั้นทำงานในกรอบของมันเอง แต่เปิดหน้าต่างใหม่หรือพาแท็บนี้ไปที่อื่นไม่ได้ */
     /* ตรวจรอบ 2 S7 — ตรวจลิงก์ซ้ำตอนแสดง (ไม่เชื่อ src ที่บันทึกไว้) และ sandbox ตามโฮสต์ (S.embedFrame)
      * ไม่ผ่าน (ไม่ใช่ https, ชี้กลับโดเมนของแอป) = ไม่โหลดอะไรเลย */
-    var fr = S.embedFrame ? S.embedFrame(cur.src || '') : null;
-    var embSrc = fr ? fr.src : 'about:blank';
+    if (!fr) {
+      /* L4 — เว็บนอกรายการที่ฝังได้ (หรือลิงก์ที่ไม่ผ่านการตรวจ) ไม่โหลดในกรอบ ให้กดเปิดเองในแท็บใหม่ */
+      return h + '<div class="empty"><div class="big">🔗</div>' +
+        esc(L('{d} ไม่อยู่ในรายการบริการที่ฝังในหน้าได้ — กด “เปิดในแท็บใหม่” เพื่อดู', { d: dom || L('ลิงก์นี้') })) +
+        '<p class="muted">' + esc(S.EMBED_HOSTS.map(function (x) { return x.label; }).join(' · ')) + '</p></div></div>';
+    }
+    var embSrc = fr.src;
     var embRef = /^https:\/\/www\.youtube-nocookie\.com\//.test(embSrc) ? 'strict-origin-when-cross-origin' : 'no-referrer';   // YouTube ต้องมี origin ไม่งั้นขึ้น error 153
     h += '<div class="emb-frame"><iframe src="' + esc(embSrc) + '" title="' + esc(cur.name) + '" loading="lazy" referrerpolicy="' + embRef + '" ' +
       'sandbox="' + esc(fr ? fr.sandbox : '') + '" ' +
