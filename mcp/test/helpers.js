@@ -44,6 +44,10 @@ function env(who, o) {
         return { ok: !r.isError, data: r.structuredContent, raw: r };
       });
     },
+    /** เรียก tools/call พร้อมบริบทของคำขอ (capabilities, request ของยุคเดิม, inputResponses ของยุคใหม่) คืนผลดิบ */
+    callWith: function (ctx, name, args, extraParams) {
+      return Promise.resolve(h['tools/call'](Object.assign({ name: name, arguments: args || {} }, extraParams || {}), ctx));
+    },
     doc: function () { return g.doc(); },
     task: function (id) { return g.doc().tasks.filter(function (x) { return x.id === id; })[0]; }
   };

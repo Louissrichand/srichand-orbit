@@ -7,12 +7,24 @@
  *   manifest.json · icon.png · README.md
  *   server/server.js · server/lib/*.js          (โค้ด MCP)
  *   app/i18n.js · app/config.js · app/store.js  (ชั้นข้อมูลตัวเดียวกับแอป — กติกาสิทธิ์ชุดเดียวกัน)
- * ไม่รวมเทสต์ ไม่รวมข้อมูลใด ๆ (imports/ ฯลฯ) */
+ * ไม่รวมเทสต์ ไม่รวมข้อมูลใด ๆ (imports/ ฯลฯ)
+ *
+ * สร้างซ้ำได้ไบต์เดิมทุกครั้ง (reproducible) — ตรวจไฟล์ที่ดาวน์โหลดด้วย SHA-256 หรือสร้างเองจาก tag เดียวกันแล้วเทียบได้:
+ *   - เวลาของทุกไฟล์ใน zip คงที่ (1980-01-01 00:00) ไม่ใช่เวลาที่สร้าง · ลำดับไฟล์คงที่
+ *   - เก็บแบบไม่บีบอัด (stored) — ตัวบีบอัดของ Node (zlib) ให้ไบต์ต่างกันได้ตามรุ่น/CPU
+ *   - ไฟล์ข้อความ (.js .json .md) แปลงท้ายบรรทัด CRLF เป็น LF (เช็กเอาต์บน Windows กับ Linux ได้ไฟล์เดียวกัน)
+ *   - เขียน <ไฟล์>.sha256 รูปแบบเดียวกับ sha256sum ไว้ข้าง ๆ */
 'use strict';
 
 var fs = require('fs');
 var path = require('path');
 var zlib = require('zlib');
+var crypto = require('crypto');
+
+/* เวลาคงที่ของทุกไฟล์ใน zip: 1980-01-01 00:00:00 (ค่าต่ำสุดของรูปแบบ DOS) — ไม่ขึ้นกับเวลาที่สร้าง */
+var FIXED_TIME = 0;
+var FIXED_DATE = (0 << 9) | (1 << 5) | 1;
+var TEXT_RE = /\.(js|json|md)$/i;
 
 var MCP = __dirname;
 var ROOT = path.resolve(MCP, '..');
@@ -32,28 +44,21 @@ function crc32(buf) {
   return (c ^ -1) >>> 0;
 }
 
-function dosTime(d) {
-  return {
-    time: (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2),
-    date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()
-  };
-}
-
-/** เขียน zip จากรายการ [{ name, data: Buffer }] */
+/** เขียน zip จากรายการ [{ name, data: Buffer }] — แบบ stored (ไม่บีบอัด) เวลาคงที่: เนื้อเดิม = ไบต์เดิมเสมอ */
 function zip(entries) {
   var locals = [], centrals = [], offset = 0;
-  var when = dosTime(new Date());
+  var when = { time: FIXED_TIME, date: FIXED_DATE };
   entries.forEach(function (e) {
     var name = Buffer.from(e.name, 'utf8');
-    var comp = zlib.deflateRawSync(e.data, { level: 9 });
+    var comp = e.data;                                   // stored: เนื้อเดิม ไม่บีบอัด
     var crc = crc32(e.data);
     var lh = Buffer.alloc(30);
-    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0x0800, 6); lh.writeUInt16LE(8, 8);
+    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(10, 4); lh.writeUInt16LE(0x0800, 6); lh.writeUInt16LE(0, 8);
     lh.writeUInt16LE(when.time, 10); lh.writeUInt16LE(when.date, 12); lh.writeUInt32LE(crc, 14);
     lh.writeUInt32LE(comp.length, 18); lh.writeUInt32LE(e.data.length, 22); lh.writeUInt16LE(name.length, 26); lh.writeUInt16LE(0, 28);
     locals.push(lh, name, comp);
     var ch = Buffer.alloc(46);
-    ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(0x0314, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(0x0800, 8); ch.writeUInt16LE(8, 10);
+    ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(0x0314, 4); ch.writeUInt16LE(10, 6); ch.writeUInt16LE(0x0800, 8); ch.writeUInt16LE(0, 10);
     ch.writeUInt16LE(when.time, 12); ch.writeUInt16LE(when.date, 14); ch.writeUInt32LE(crc, 16);
     ch.writeUInt32LE(comp.length, 20); ch.writeUInt32LE(e.data.length, 24); ch.writeUInt16LE(name.length, 28);
     ch.writeUInt16LE(0, 30); ch.writeUInt16LE(0, 32); ch.writeUInt16LE(0, 34); ch.writeUInt16LE(0, 36);
@@ -105,17 +110,24 @@ function build(outDir) {
   var manifest = JSON.parse(fs.readFileSync(path.join(MCP, 'manifest.json'), 'utf8'));
   var ver = require('./server').VERSION;
   if (manifest.version !== ver) throw new Error('version ใน manifest.json (' + manifest.version + ') ไม่ตรงกับ server.js (' + ver + ')');
-  var entries = files().map(function (x) { return { name: x[0], data: fs.readFileSync(x[1]) }; });
+  var entries = files().map(function (x) {
+    var data = fs.readFileSync(x[1]);
+    if (TEXT_RE.test(x[0])) data = Buffer.from(data.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
+    return { name: x[0], data: data };
+  });
   var out = path.join(outDir || path.join(MCP, 'dist'), 'orbit-' + ver + '.mcpb');
   fs.mkdirSync(path.dirname(out), { recursive: true });
   var buf = zip(entries);
   fs.writeFileSync(out, buf);
-  return { file: out, bytes: buf.length, entries: entries.map(function (e) { return e.name; }) };
+  var sha = crypto.createHash('sha256').update(buf).digest('hex');
+  fs.writeFileSync(out + '.sha256', sha + '  ' + path.basename(out) + '\n');
+  return { file: out, sha256File: out + '.sha256', sha256: sha, bytes: buf.length, entries: entries.map(function (e) { return e.name; }) };
 }
 
 if (require.main === module) {
   var r = build(process.argv[2] ? path.resolve(process.argv[2]) : null);
   process.stdout.write('สร้าง ' + r.file + ' (' + Math.round(r.bytes / 1024) + ' KB, ' + r.entries.length + ' ไฟล์)\n');
+  process.stdout.write('SHA-256 ' + r.sha256 + '  → ' + path.basename(r.sha256File) + '\n');
 }
 
-module.exports = { build: build, zip: zip, unzip: unzip, crc32: crc32, files: files };
+module.exports = { build: build, zip: zip, unzip: unzip, crc32: crc32, files: files, FIXED_TIME: FIXED_TIME, FIXED_DATE: FIXED_DATE };

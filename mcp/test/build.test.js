@@ -56,3 +56,35 @@ t('build: .mcpb มี manifest/server/app ครบ ไม่มีเทสต
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* ปล่อยไว้ใน temp */ }
   });
 });
+
+t('build (M6): สร้างสองครั้งได้ไบต์เดียวกัน · เวลาในไฟล์คงที่ · stored · ไฟล์ข้อความเป็น LF · มีไฟล์ .sha256 ที่ตรงกับไฟล์จริง', function () {
+  var crypto = require('crypto');
+  var d1 = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-repro1-'));
+  var d2 = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-repro2-'));
+  var r1 = B.build(d1);
+  return new Promise(function (res) { setTimeout(res, 2100); }).then(function () {    // ข้ามขอบ 2 วินาทีของเวลาแบบ DOS
+    var r2 = B.build(d2);
+    var a = fs.readFileSync(r1.file), b = fs.readFileSync(r2.file);
+    assert.ok(a.equals(b), 'สองรอบต้องได้ไบต์เดียวกัน');
+    var hex = crypto.createHash('sha256').update(a).digest('hex');
+    assert.strictEqual(r1.sha256, hex);
+    assert.strictEqual(fs.readFileSync(r1.file + '.sha256', 'utf8'), hex + '  ' + path.basename(r1.file) + '\n', 'รูปแบบเดียวกับ sha256sum');
+    assert.strictEqual(fs.readFileSync(r2.sha256File, 'utf8'), fs.readFileSync(r1.sha256File, 'utf8'));
+    /* ทุกรายการใน zip: stored (0) เวลา/วันที่คงที่ ทั้ง local header และ central directory */
+    var eocd = a.length - 22, n = a.readUInt16LE(eocd + 10), p = a.readUInt32LE(eocd + 16);
+    for (var i = 0; i < n; i++) {
+      assert.strictEqual(a.readUInt16LE(p + 10), 0, 'stored');
+      assert.strictEqual(a.readUInt16LE(p + 12), B.FIXED_TIME);
+      assert.strictEqual(a.readUInt16LE(p + 14), B.FIXED_DATE);
+      var loff = a.readUInt32LE(p + 42);
+      assert.strictEqual(a.readUInt16LE(loff + 10), B.FIXED_TIME);
+      assert.strictEqual(a.readUInt16LE(loff + 12), B.FIXED_DATE);
+      p += 46 + a.readUInt16LE(p + 28) + a.readUInt16LE(p + 30) + a.readUInt16LE(p + 32);
+    }
+    var u = B.unzip(a);
+    Object.keys(u).filter(function (k) { return /\.(js|json|md)$/.test(k); }).forEach(function (k) {
+      assert.ok(u[k].toString('utf8').indexOf('\r\n') < 0, 'ท้ายบรรทัดเป็น LF: ' + k);
+    });
+    [d1, d2].forEach(function (d) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* ปล่อยไว้ */ } });
+  });
+});

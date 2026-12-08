@@ -263,8 +263,41 @@ function create(opts) {
     }
   }
 
+  /**
+   * ซ้อมการเขียน (ไม่ส่งอะไรขึ้น): ตรวจสวิตช์/รุ่น/ตัวตน แล้วทำ fn บน Store ที่โหลดไฟล์ล่าสุด รวมการตรวจก่อนส่ง (validateUpload / สิทธิ์)
+   * คืนผลของ fn เพื่อสรุปให้ผู้ใช้ยืนยันก่อนเขียนจริง — Store ถูกคืนเป็นไฟล์เดิมเสมอ (โหลดใหม่จากไฟล์ที่จำไว้ในครั้งถัดไป)
+   * ผิดตรงไหน (ToolError) = ผู้ใช้ไม่ต้องถูกถามเรื่องที่ทำไม่ได้อยู่แล้ว · คิวเดียวกับอ่าน/เขียน แต่ไม่ถือคิวระหว่างรอผู้ใช้กดยืนยัน
+   */
+  function dryRun(fn) {
+    return serial(function () {
+      return loadFlags().then(function (f) {
+        if (writesOff(f)) throw ToolError('ผู้ดูแลปิดการแก้ไขผ่าน Claude ไว้ชั่วคราว (flags.json: mcpWrites) — ยังอ่านข้อมูลได้ตามปกติ');
+        return ensure(false);
+      }).then(function () {
+        var nv = tooNew();
+        if (nv) throw ToolError('ไฟล์กลางมาจาก Orbit รุ่นใหม่กว่า (รุ่น ' + nv + ' > ' + S.SCHEMA + ') จึงไม่เขียนทับ — อัปเดตส่วนขยาย Orbit ก่อน');
+        var u = me();
+        if (S.db.users.every(function (x) { return x.sample; })) throw ToolError('ข้อมูลที่โหลดมาเป็นข้อมูลตัวอย่าง ไม่เขียนทับข้อมูลกลาง');
+        denies.length = 0;
+        storeTag = null;                       // Store จะถูกแก้ระหว่างซ้อม — ครั้งหน้าโหลดจากไฟล์ที่จำไว้ใหม่เสมอ
+        try {
+          var out = fn(u, { denies: denies, dryRun: true });
+          var json = S.snapshotJSON();
+          if (json !== baseJson) {
+            var v = S.validateUpload(json, baseJson);
+            if (!v.ok) throw ToolError('ข้อมูลหลังแก้ไม่ผ่านการตรวจความถูกต้อง จึงไม่บันทึก (' + v.errors.slice(0, 3).join(', ') + ')');
+            if (S.detectPermChanges(JSON.parse(baseJson), JSON.parse(json), {}).length) throw ToolError('การแก้นี้จะเปลี่ยนสิทธิ์/สมาชิก ซึ่งทำผ่าน Claude ไม่ได้ — ทำในแอป Orbit แทน');
+          }
+          return out;
+        } finally {
+          storeTag = null;
+        }
+      });
+    });
+  }
+
   return {
-    read: read, write: write, me: me, ensure: ensure,
+    read: read, write: write, dryRun: dryRun, me: me, ensure: ensure,
     reset: function () { cache = { text: null, eTag: null, itemId: null }; storeTag = null; baseJson = null; },
     _cache: function () { return cache; }
   };
