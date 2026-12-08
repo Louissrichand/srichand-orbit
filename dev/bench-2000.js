@@ -7,6 +7,11 @@
  *   __bench()      // คืน JSON: เวลาเป็น ms นับรวมการจัดเลย์เอาต์ (บังคับอ่านขนาดหลังแก้)
  * ล้างข้อมูลตัวอย่างก่อนเริ่มรอบใหม่: localStorage.clear() แล้วรีโหลด */
 (function () {
+  /* ตรวจความปลอดภัย L1 — สร้างงาน 2,000 ชิ้นลงข้อมูล รันเฉพาะ localhost ในโหมดตัวอย่าง (ไฟล์ถูกเผยแพร่บน GitHub Pages ด้วย) */
+  if (!/^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9-]+\.localhost)$/i.test(location.hostname) || !/[?&]demo=1\b/.test(location.search)) {
+    console.warn('dev/bench-2000.js รันได้เฉพาะ http://localhost:<port>/?demo=1 — ไม่รันบนเว็บจริง');
+    return;
+  }
   var S = window.Store, O = window.Orbit;
   function t(fn) {
     var a = performance.now();
