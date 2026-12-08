@@ -89,7 +89,9 @@ Authentication → Advanced settings → **Allow public client flows** = **Yes**
 
 ## 3. ติดตั้งใน Claude Desktop
 
-1. ดาวน์โหลดไฟล์ `orbit-<รุ่น>.mcpb` (เจ้าของระบบส่งให้ หรือจากหน้า GitHub Actions → รอบล่าสุดของ CI → Artifacts → `orbit-mcpb`)
+1. ดาวน์โหลดไฟล์ `orbit-<รุ่น>.mcpb` และ `orbit-<รุ่น>.mcpb.sha256` **จากหน้า GitHub Release เท่านั้น**
+   (`https://github.com/Louissrichand/srichand-orbit/releases` → รุ่นล่าสุด → Assets) แล้ว **ตรวจไฟล์ก่อนติดตั้ง** (ดูหัวข้อถัดไป)
+   อย่าติดตั้งไฟล์ `.mcpb` ที่ได้จากแชต อีเมล ไดรฟ์ หรือ artifact ของ GitHub Actions — ไฟล์ส่วนขยายรันโค้ดในเครื่องด้วยสิทธิ์ของคุณ
 2. เปิด Claude Desktop → **Settings** → **Extensions** → **Install extension…** (หรือลากไฟล์ `.mcpb` ไปวาง) → **Install**
 3. ตั้งค่า (ปล่อยว่างได้ทั้งหมด):
    - **วิธีเข้าสู่ระบบ**: `browser` (แนะนำ) หรือ `device` — รหัสอุปกรณ์ใช้ได้เฉพาะเมื่อตั้งตรงนี้เอง Claude ขอเปลี่ยนเป็น `device` ผ่าน `orbit_sign_in` ไม่ได้
@@ -102,6 +104,27 @@ Authentication → Advanced settings → **Allow public client flows** = **Yes**
 4. เปิดส่วนขยายให้เป็น Enabled
 
 ไม่ต้องติดตั้ง Node.js — Claude Desktop รันส่วนขยายด้วย Node ที่มากับตัวโปรแกรม
+
+### ตรวจไฟล์ `.mcpb` ก่อนติดตั้ง
+
+ไฟล์ใน Release สร้างโดย GitHub Actions (`.github/workflows/release-mcp.yml`) จาก tag `v*` เท่านั้น พร้อมไฟล์ `.sha256` และ build provenance attestation
+(ลายเซ็น Sigstore ที่ผูกไฟล์กับ repo + workflow + commit ที่สร้าง)
+
+1. **เทียบ SHA-256** (PowerShell ในโฟลเดอร์ที่ดาวน์โหลด):
+   ```powershell
+   (Get-FileHash .\orbit-0.1.0.mcpb -Algorithm SHA256).Hash.ToLower()
+   Get-Content .\orbit-0.1.0.mcpb.sha256
+   ```
+   ค่าแรกต้องตรงกับตัวเลขชุดแรกในไฟล์ `.sha256` และตรงกับ SHA-256 ที่เขียนในหน้า Release (macOS/Linux: `shasum -a 256 -c orbit-0.1.0.mcpb.sha256`)
+   ไม่ตรง = อย่าติดตั้ง แจ้งเจ้าของระบบ
+2. **ตรวจ attestation** (แนะนำสำหรับ IT/ผู้ดูแล ต้องมี GitHub CLI):
+   `gh attestation verify .\orbit-0.1.0.mcpb --repo Louissrichand/srichand-orbit`
+   ผ่าน = ไฟล์นี้สร้างจาก workflow ของ repo นี้จริง (ไม่ได้ถูกแก้หลังสร้าง)
+3. **สร้างเองแล้วเทียบ** (ไม่บังคับ): ไฟล์ `.mcpb` สร้างซ้ำได้ไบต์เดิม — `git checkout <tag>` แล้ว `node mcp/build.js` ได้ SHA-256 เดียวกับใน Release
+
+**การลงนามไฟล์ด้วย `mcpb sign` (งานของ IT/เจ้าของระบบ — ยังไม่ได้ทำ):** ไฟล์ `.mcpb` ลงนามด้วยใบรับรอง code signing ได้ (`mcpb verify` ตรวจได้ และ Claude Desktop แสดงได้ว่าไฟล์ลงนามแล้วหรือไม่)
+ต้องมีใบรับรอง (เช่นของบริษัท) และกุญแจที่เก็บอย่างปลอดภัย จึงไม่ทำใน CI ของ repo สาธารณะนี้ — ถ้าจะทำ: ดาวน์โหลด `.mcpb` จาก Release → ตรวจตามข้อ 1–2
+→ `mcpb sign orbit-<รุ่น>.mcpb --cert <ใบรับรอง> --key <กุญแจ>` บนเครื่องที่ IT ควบคุม → แจกไฟล์ที่ลงนามแล้ว (SHA-256 จะเปลี่ยน ให้ประกาศค่าใหม่คู่กัน)
 
 ### ใช้กับ Claude Code
 
@@ -233,8 +256,11 @@ claude mcp add orbit -- node <ที่อยู่ที่ clone>/mcp/server.j
 
 - โค้ดอยู่ที่ `mcp/` (ไม่มี npm dependency) — ดู `mcp/README.md`
 - เทสต์: `node mcp/test/run.js` (Microsoft Graph และการเข้าสู่ระบบปลอม ไม่ต่อ Microsoft) — CI รันทุก push
-- สร้างไฟล์ `.mcpb`: `powershell -ExecutionPolicy Bypass -File mcp\build.ps1` หรือ `node mcp/build.js` → `mcp/dist/orbit-<รุ่น>.mcpb`
-  CI สร้างให้ทุกรอบเป็น workflow artifact ชื่อ `orbit-mcpb` (ไม่ได้ทำ release)
+- สร้างไฟล์ `.mcpb`: `powershell -ExecutionPolicy Bypass -File mcp\build.ps1` หรือ `node mcp/build.js` → `mcp/dist/orbit-<รุ่น>.mcpb` + `.mcpb.sha256`
+  สร้างซ้ำได้ไบต์เดิม (เวลาในไฟล์คงที่ ลำดับคงที่ ไม่บีบอัด ไฟล์ข้อความเป็น LF) — มีเทสต์สร้างสองรอบแล้วเทียบไบต์
+- CI (`ci.yml`): เทสต์ MCP ทุก branch แต่ **สร้าง `.mcpb` เฉพาะ push เข้า `main` (และ tag)** เก็บเป็น workflow artifact `orbit-mcpb-<commit SHA>` (ไว้ตรวจ ไม่ใช่ให้ผู้ใช้ติดตั้ง)
+- ออกรุ่นให้ผู้ใช้: push tag `v*` (เช่น `v0.1.0`) → `release-mcp.yml` เทสต์ สร้างสองรอบเทียบไบต์ ออก attestation แล้วแนบ `.mcpb` + `.sha256` กับ GitHub Release
+  (สิทธิ์ `contents: write`, `id-token: write`, `attestations: write` ให้เฉพาะงานนั้น action ปักด้วย commit SHA) · tag `v*` ทุกอันได้ไฟล์แนบ รวม tag ของรุ่นแอป
 - ขึ้นรุ่นส่วนขยาย: แก้ `VERSION` ใน `mcp/server.js` และ `version` ใน `mcp/manifest.json` ให้ตรงกัน (มีเทสต์ตรวจ)
 - ส่วนขยายฝังสำเนา `app/store.js`, `app/i18n.js`, `app/config.js` ตอนสร้างไฟล์ — เปลี่ยน SCHEMA ของแอปเมื่อไหร่ต้องออก `.mcpb` รุ่นใหม่
   (รุ่นเก่ายังอ่านได้แต่ไม่ยอมเขียน — กติกา D5 เดียวกับแอป)
