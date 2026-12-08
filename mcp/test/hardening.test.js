@@ -134,3 +134,41 @@ t('L7: Claude เลือกวิธีรหัสอุปกรณ์เอ
     });
   });
 });
+
+t('L7: บังคับ maxLength/maxItems/ชนิด/ช่องที่ไม่รู้จักตาม inputSchema ที่เซิร์ฟเวอร์ — ผิด = ไม่ทำอะไร ไม่โหลดไฟล์กลาง', function () {
+  var e = H.env('member');
+  var long = function (n) { return new Array(n + 1).join('ก'); };
+  var cases = [
+    ['orbit_create_task', { name: long(501), project: 'p_org' }, /ยาวเกิน 500/],
+    ['orbit_create_task', { name: 'x', description: long(20001) }, /ยาวเกิน 20000/],
+    ['orbit_add_comment', { task: e.ids.banner, text: long(10001) }, /ยาวเกิน 10000/],
+    ['orbit_add_comment', { task: e.ids.banner, text: 'x', mention: new Array(22).join('a,').split(',') }, /ไม่เกิน 20 รายการ/],
+    ['orbit_add_comment', { task: e.ids.banner, text: 'x', mention: [long(201)] }, /mention\[0\] ยาวเกิน 200/],
+    ['orbit_search_tasks', { limit: 1000 }, /ไม่เกิน 100/],
+    ['orbit_search_tasks', { limit: '20' }, /ต้องเป็น integer/],
+    ['orbit_search_tasks', { text: long(501) }, /ยาวเกิน 500/],
+    ['orbit_get_task', { task: e.ids.banner, comments_limit: 51 }, /ไม่เกิน 50/],
+    ['orbit_get_task', {}, /ต้องระบุ task/],
+    ['orbit_get_task', { task: e.ids.banner, evil: 1 }, /ไม่รู้จักอาร์กิวเมนต์ "evil"/],
+    ['orbit_sign_in', { method: 'password' }, /หนึ่งใน browser, device/],
+    ['orbit_update_task', { task: e.ids.banner, fields: { 'งบ (บาท)': long(5001) } }, /ยาวเกิน 5000/],
+    ['orbit_update_task', { task: e.ids.banner, fields: { 'ช่องทาง': { nested: true } } }, /ต้องเป็น/],
+    ['orbit_update_task', { task: e.ids.banner, fields: (function () { var o = {}; for (var i = 0; i < 31; i++) o['f' + i] = 1; return o; })() }, /ไม่เกิน 30 ช่อง/],
+    ['orbit_update_task', { task: e.ids.banner, assignee: 5 }, /ต้องเป็น string หรือ null/]
+  ];
+  var chain = Promise.resolve();
+  cases.forEach(function (c) {
+    chain = chain.then(function () {
+      return e.call(c[0], c[1]).then(function (r) {
+        assert.ok(!r.ok, c[0] + ' ควรถูกปฏิเสธ: ' + JSON.stringify(c[1]).slice(0, 80));
+        assert.ok(c[2].test(r.data.error), c[0] + ': ' + r.data.error);
+      });
+    });
+  });
+  return chain.then(function () {
+    assert.strictEqual(e.g.log.length, 0, 'อาร์กิวเมนต์ผิด = ไม่เรียก Graph เลย');
+    return e.call('orbit_create_task', { name: long(500), project: 'p_org', description: long(20000) });
+  }).then(function (r) {
+    assert.ok(r.ok, 'ยาวพอดีขีดจำกัดยังได้ ' + JSON.stringify(r.data).slice(0, 200));
+  });
+});
