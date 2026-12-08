@@ -7147,3 +7147,17 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
 .pg-tpl .grow { display: flex; flex-direction: column; min-width: 0; }
 .pg-tpl em { font-style: normal; font-size: 12.5px; color: var(--fg-soft); }
 
+/* ข้อ 15 — ป้ายนาฬิกาจับเวลาอยู่เหนือช่องความเห็นเมื่อเปิดแผงงาน */
+body.dw-open #timerPill { bottom: calc(var(--dwfoot, 64px) + 12px); }
+
+/* ข้อ 16 — ป้ายสถานะ (รองานอื่นอยู่ สถานะชนิดงาน ผลอนุมัติ) ไม่หด ไม่ถูกตัด: จัดไว้ฝั่งขวาที่ไม่โดนตัด ป้ายอื่น (แท็ก โปรเจกต์) ถูกตัดก่อน */
+.row .meta > .cst-pill, .row .meta > .chip.blocked, .row .meta > .approval-pill { flex: none; white-space: nowrap; }
+@media (min-width: 701px) {
+  .row .meta > .cst-pill, .row .meta > .chip.blocked, .row .meta > .approval-pill { order: 1; }
+  .row .meta > .chip-due, .row .meta > .chip-slip { order: 2; }
+  .row .meta > .asg-cell { order: 3; }
+}
+@media (max-width: 700px) {
+  .row .meta > .cst-pill, .row .meta > .chip.blocked, .row .meta > .approval-pill { order: -1; }
+}
+

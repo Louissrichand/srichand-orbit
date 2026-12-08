@@ -1835,6 +1835,66 @@
 
   /* UX ธ.ค. ข้อ 8 — ติ๊กเสร็จไม่ได้เพราะฟิลด์ที่ต้องกรอกยังว่าง: เปิดแผงงาน ไฮไลต์ช่องที่ขาด บอกเหตุผลที่ช่อง และโฟกัสช่องแรก
    * (เดิมขึ้นแค่ข้อความลอยแวบเดียว ต้องไปหาเองว่าช่องไหน) ไฮไลต์หายเองเมื่อกรอกครบ */
+  /* UX ธ.ค. ข้อ 15 — ป้ายนาฬิกาจับเวลาลอยมุมขวาล่างเคยทับปุ่ม 📎/ส่ง ของช่องความเห็น: เปิดแผงงานอยู่ = ยกป้ายขึ้นเหนือช่องความเห็น
+   * วัดความสูงช่องความเห็นจริง (โตตามข้อความที่พิมพ์) ใส่ตัวแปร --dwfoot */
+  var dwFootObs = null;
+  function watchDwFoot() {
+    document.body.classList.add('dw-open');
+    var foot = $drawer.querySelector('.dw-foot');
+    var set = function () { document.body.style.setProperty('--dwfoot', (foot && foot.isConnected ? foot.offsetHeight : 0) + 'px'); };
+    set();
+    if (dwFootObs) dwFootObs.disconnect();
+    if (foot && global.ResizeObserver) { dwFootObs = new global.ResizeObserver(set); dwFootObs.observe(foot); }
+  }
+  function reqMissIds(tid) {
+    var t = S.task(tid);
+    if (!t || t.parentId) return [];
+    var out = [];
+    S.projectsOfTask(S.rootOf(t).id).forEach(function (x) {
+      var p = x.project;
+      (p.requiredFields || []).forEach(function (fid) {
+        var v = S.fieldValue(tid, fid);
+        if ((v == null || v === '' || (Array.isArray(v) && !v.length)) && out.indexOf(fid) < 0) out.push(fid);
+      });
+    });
+    return out;
+  }
+  function markReqMiss(focusFirst) {
+    var rm = state.reqMiss;
+    if (!rm || rm.tid !== state.openTaskId) return;
+    var ids = reqMissIds(rm.tid);
+    if (!ids.length) { state.reqMiss = null; return; }
+    var first = null;
+    ids.forEach(function (fid) {
+      Array.prototype.forEach.call($drawer.querySelectorAll('.dw-pv [data-field="' + fid + '"]'), function (inp) {
+        var row = inp.closest('.dw-prow');
+        if (!row) return;
+        if (!first) first = inp;
+        if (row.classList.contains('dw-req-miss')) return;
+        row.classList.remove('dw-hide');
+        row.classList.add('dw-req-miss');
+        inp.setAttribute('aria-invalid', 'true');
+        var msg = document.createElement('div');
+        msg.className = 'dw-req-msg';
+        msg.id = 'reqmsg-' + fid;
+        msg.textContent = L('ต้องกรอกช่องนี้ก่อนทำงานให้เสร็จ');
+        row.querySelector('.dw-pv').appendChild(msg);
+        inp.setAttribute('aria-describedby', msg.id);
+      });
+    });
+    if (focusFirst && first) {
+      try { first.scrollIntoView({ block: 'center' }); } catch (e) { first.scrollIntoView(); }
+      try { first.focus({ preventScroll: true }); } catch (e) { first.focus(); }
+    }
+  }
+  function showReqMiss(tid) {
+    if (!S.task(tid) || !reqMissIds(tid).length) return false;
+    state.reqMiss = { tid: tid };
+    if (state.openTaskId !== tid) openTask(tid); else renderDrawer();
+    setTimeout(function () { markReqMiss(true); }, 60);
+    return true;
+  }
+
   function autoGrow(el) {
     if (!el) return;
     el.style.height = 'auto';

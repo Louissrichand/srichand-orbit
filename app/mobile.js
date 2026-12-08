@@ -480,9 +480,10 @@
       if (isCompact()) return;
       var list = $view.querySelectorAll('.row > .meta');
       /* อ่านตำแหน่งให้ครบก่อนค่อยใส่คลาส — สลับอ่าน/เขียนทีละแถวทำให้เบราว์เซอร์คำนวณหน้าใหม่ทุกแถว */
+      /* UX ธ.ค. ข้อ 16 — ป้ายสถานะถูกจัดลำดับ (CSS order) ไปไว้ทางขวา ป้ายแรกใน DOM จึงไม่ใช่ป้ายซ้ายสุดเสมอ ดูทุกป้าย */
       var cut = Array.prototype.map.call(list, function (m) {
-        var f = m.firstElementChild;
-        return !!f && f.getBoundingClientRect().left < m.getBoundingClientRect().left - 1;
+        var ml = m.getBoundingClientRect().left - 1;
+        return Array.prototype.some.call(m.children, function (c) { return c.getBoundingClientRect().left < ml; });
       });
       Array.prototype.forEach.call(list, function (m, i) { m.classList.toggle('m2a-cut', cut[i]); });
     }
