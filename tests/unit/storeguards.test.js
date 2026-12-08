@@ -151,3 +151,29 @@ test('M2 รอบสอง: เลื่อนวันแล้วไม่ด
   S.autoSchedule(c.t.id, 5, { mode: 'maintain' });
   ok(other.dueOn !== before, 'ผู้ดูแลระบบดันงานตามได้');
 });
+
+/* ---------- QA สิทธิ์ (รอบเดียวกัน) ---------- */
+test('QA สิทธิ์: setManager กันสายหัวหน้าวน (A→B แล้ว B→A, A→B→C แล้ว C→A)', function () {
+  fresh();
+  eq(S.setManager('u_nan', 'u_ploy'), true);
+  eq(S.setManager('u_ploy', 'u_nan'), false, 'สองคนเป็นหัวหน้ากันและกันไม่ได้');
+  eq(S.setManager('u_ploy', 'u_tor'), true);
+  eq(S.setManager('u_tor', 'u_nan'), false, 'วนสามคนไม่ได้');
+  eq(S.setManager('u_tor', 'u_me'), true, 'ตั้งนอกสายได้ตามปกติ');
+});
+
+test('QA สิทธิ์: บุคคลภายนอกเห็นรายชื่อเฉพาะคนที่อยู่โปรเจกต์/ทีมเดียวกัน', function () {
+  fresh();
+  S.db.users.filter(function (u) { return u.id === 'u_nan'; })[0].role = 'guest';
+  S.db.projectMembers = (S.db.projectMembers || []).filter(function (m) { return m.userId !== 'u_nan'; });
+  S.db.projectMembers.push({ projectId: 'p_ops', userId: 'u_nan', access: 'edit' });
+  S.db.projectMembers.push({ projectId: 'p_ops', userId: 'u_ploy', access: 'edit' });
+  S.db.currentUserId = 'u_nan';
+  S.reindex();
+  var ids = S.orgPeople().map(function (u) { return u.id; }).sort();
+  /* u_tor = เจ้าของ p_ops, u_ploy = สมาชิกร่วม, u_nan = ตัวเอง — u_me (ไม่ได้อยู่ในรายชื่อสมาชิก p_ops) ไม่โผล่ */
+  eq(ids, ['u_nan', 'u_ploy', 'u_tor']);
+  S.db.currentUserId = 'u_me';
+  S.reindex();
+  eq(S.orgPeople().length >= 4, true, 'ผู้ดูแลระบบยังเห็นทุกคน');
+});

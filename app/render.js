@@ -984,6 +984,7 @@
     if (opts && opts.showProject) {
       S.taskCodes(t).forEach(function (c) { h += '<span class="chip chip-code">' + esc(c) + '</span>'; });
       S.projectsOfTask(t.id).forEach(function (x) {
+        if (!S.projectAccess(x.project.id)) return;     // QA สิทธิ์ — ไม่โชว์ชื่อโปรเจกต์ปิดที่เข้าไม่ได้
         h += '<span class="chip"><span class="swatch" style="background:' +
           esc(x.project.color) + '"></span>' + esc(x.project.name) + '</span>';
       });
@@ -5286,8 +5287,12 @@
       var collapsedMap = S.pref('dwCollapsed') || {};
       var pMore = (opts && opts.pMore) || {};
       var fsOn = !!(opts && opts.fsOn);
+      /* QA สิทธิ์ — งานที่อยู่หลายโปรเจกต์: คู่กรณีที่เข้าโปรเจกต์บางอันไม่ได้ (เช่นบุคคลภายนอก) เดิมเห็นชื่อ ฟิลด์ และค่าในฟิลด์
+       * ของโปรเจกต์ปิดนั้นครบ ตอนนี้แสดงเฉพาะโปรเจกต์ที่เข้าได้ ที่เหลือบอกแค่จำนวน */
+      var visHomes = homes.filter(function (x) { return !!S.projectAccess(x.project.id); });
+      var hiddenHomes = homes.length - visHomes.length;
       h += '<div class="dw-projs"><div class="dw-projs-h"><b>' + L('โปรเจกต์') + '</b>' +
-        '<span class="dw-cnt">' + homes.length + '</span>' +
+        '<span class="dw-cnt">' + visHomes.length + '</span>' +
         (canW ? '<button class="dw-ibtn" data-act="add-home" data-id="' + esc(t.id) + '" title="' +
           esc(L('เพิ่มเข้าโปรเจกต์')) + '" aria-label="' + esc(L('เพิ่มเข้าโปรเจกต์')) + '">' + I('plus', 14) + '</button>' : '') +
         '<span class="grow"></span>' +
@@ -5297,7 +5302,11 @@
         h += '<input class="inp dw-fsearch" id="dwFQ" type="search" data-act="dw-fq" placeholder="' + esc(L('ค้นหาฟิลด์…')) +
           '" value="' + esc((opts && opts.fq) || '') + '">';
       }
-      homes.forEach(function (x) {
+      if (hiddenHomes) {
+        h += '<div class="dw-pnone dw-phidden">' + I('lock', 12) + ' ' +
+          esc(L('อยู่ในโปรเจกต์อื่นอีก {n} โปรเจกต์ที่คุณไม่มีสิทธิ์เห็น', { n: hiddenHomes })) + '</div>';
+      }
+      visHomes.forEach(function (x) {
         var pj = x.project, pid = pj.id;
         var sec = S.section(pid, x.membership.sectionId);
         var closed = !!collapsedMap[pid];
@@ -5907,8 +5916,10 @@
         (t.parentId ? L('ส่วนตัวตามงานหลัก') : L('งานส่วนตัว')) + '</b><em>' +
         L('เห็นเฉพาะคนสร้าง ผู้รับผิดชอบ และผู้ติดตาม') + '</em></span></div>';
     }
+    var hidN = 0;
     homes.forEach(function (x) {
       var p = x.project, priv = p.visibility === 'private';
+      if (!S.projectAccess(p.id)) { hidN++; return; }      // QA สิทธิ์ — โปรเจกต์ที่เข้าไม่ได้บอกแค่จำนวน
       var nm = S.projectMembers(p.id).filter(function (m) { return !!S.user(m.userId); }).length;
       h += '<div class="share-row"><span class="share-sw" style="background:' + esc(p.color) + '"></span><span class="asg-tx"><b>' +
         esc(p.name) + '</b><em>' + (priv ? L('โปรเจกต์ส่วนตัว — เห็นเฉพาะสมาชิก {n} คน', { n: nm })
@@ -5916,6 +5927,8 @@
         (S.canAddMembers(p.id) ? '<button class="as-link" data-act="project-access" data-id="' + esc(p.id) + '">' +
           L('แชร์โปรเจกต์…') + '</button>' : '') + '</div>';
     });
+    if (hidN) h += '<div class="share-row">' + I('lock', 14) + '<span class="asg-tx"><em>' +
+      esc(L('อยู่ในโปรเจกต์อื่นอีก {n} โปรเจกต์ที่คุณไม่มีสิทธิ์เห็น', { n: hidN })) + '</em></span></div>';
     h += '<div class="share-row">' + I('users', 14) + '<span class="asg-tx"><b>' + L('ผู้ร่วมงาน {n} คน', { n: nf }) + '</b><em>' +
       L('ผู้ร่วมงานเห็นงานนี้และได้รับแจ้งเตือน') + '</em></span>' +
       '<button class="as-link" data-act="collab-open" data-id="' + esc(t.id) + '">' + L('ดูรายชื่อ') + '</button></div>';

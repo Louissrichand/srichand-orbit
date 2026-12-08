@@ -7339,7 +7339,10 @@
     return p;
   }
 
-  /** H2 — เปลี่ยนเจ้าของโปรเจกต์: เจ้าของได้สิทธิ์แก้โครงสร้างและตอบคำขอสิทธิ์ จึงต้องแก้โครงสร้างโปรเจกต์ได้ (หรือเป็นผู้ดูแลระบบ) และลงบันทึก */
+  /** H2 — เปลี่ยนเจ้าของโปรเจกต์: เจ้าของได้สิทธิ์แก้โครงสร้างและตอบคำขอสิทธิ์ จึงต้องแก้โครงสร้างโปรเจกต์ได้ (หรือเป็นผู้ดูแลระบบ) และลงบันทึก
+   *  ตั้งใจ (QA สิทธิ์ ธ.ค. 2026): โปรเจกต์ที่ "ล็อกรายชื่อ" ผู้ดูแลโปรเจกต์ยังเปลี่ยนเจ้าของได้ — การล็อกกันการเพิ่มคน/ยกสิทธิ์
+   *  ไม่ได้กันการโอนความเป็นเจ้าของ · บนโปรเจกต์ที่ล็อก เจ้าของคนใหม่ก็ยังเพิ่มคนหรือตอบคำขอสิทธิ์ไม่ได้
+   *  (canAddMembers/canAnswerAccess = ผู้ดูแลระบบเท่านั้น) และทุกครั้งลงบันทึกผู้ดูแล project.owner */
   function setProjectOwner(id, ownerId, quiet) {
     var p = project(id);
     ownerId = ownerId || null;
@@ -9038,8 +9041,33 @@
   }
   /** รายชื่อที่ใช้ในตัวเลือกคนทุกจุด (ผู้รับผิดชอบ ผู้อนุมัติ ผู้ติดตาม @ ฯลฯ) */
   function orgPeople() {
-    if (isTeamMode()) return db.users.filter(isRealMember);
-    return db.users.filter(function (u) { return u.active !== false && !u.disabled; });
+    var list = isTeamMode() ? db.users.filter(isRealMember)
+      : db.users.filter(function (u) { return u.active !== false && !u.disabled; });
+    /* QA สิทธิ์ — บุคคลภายนอกเห็นสมุดรายชื่อทั้งองค์กรพร้อมอีเมล (หน้าต่างผู้ร่วมงาน ผู้รับผิดชอบ @ชื่อ)
+     * ตอนนี้เห็นเฉพาะคนที่อยู่โปรเจกต์/ทีมเดียวกัน (ซ่อนบนจอเท่านั้น ข้อมูลยังอยู่ในไฟล์กลาง ดู SETUP-M365.md) */
+    if (role() === 'guest') {
+      var ok = guestCircle(db.currentUserId);
+      list = list.filter(function (u) { return ok[u.id]; });
+    }
+    return list;
+  }
+  /** คนที่บุคคลภายนอกคนนี้ "อยู่ด้วยกัน": สมาชิก/เจ้าของของโปรเจกต์ที่เขาเข้าได้ สมาชิกทีมที่ได้รับแชร์โปรเจกต์นั้น
+   *  และสมาชิกทีมที่เขาอยู่ (โปรเจกต์เปิดทั้งองค์กรไม่นับทุกคนในองค์กร — นับเฉพาะคนที่อยู่ในรายชื่อสมาชิกจริง) */
+  function guestCircle(uid0) {
+    var ok = {}, ix = index();
+    ok[uid0] = true;
+    var addTeam = function (tid) {
+      var t = team(tid);
+      (t && t.members || []).forEach(function (m) { if (m && m.u) ok[m.u] = true; });
+    };
+    db.projects.forEach(function (p) {
+      if (!projectAccess(p.id, uid0)) return;
+      if (p.owner) ok[p.owner] = true;
+      Object.keys(ix.pmByProject[p.id] || {}).forEach(function (u) { ok[u] = true; });
+      (p.teams || []).forEach(function (s) { if (s && s.id) addTeam(s.id); });
+    });
+    (db.teams || []).forEach(function (t) { if (isTeamMember(t.id, uid0)) addTeam(t.id); });
+    return ok;
   }
   /** id นี้เลือกเป็นคนได้ไหม (ใช้กับตัวเลือกที่ไม่ได้ไล่ทั้งลิสต์) */
   function isPickable(id) { return orgPeople().some(function (u) { return u.id === id; }); }
