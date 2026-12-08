@@ -107,3 +107,30 @@ t('L7: แนบ Bearer เฉพาะ https://graph.microsoft.com/ — URL อ
     assert.ok(!graphLib.isGraphUrl('https://GRAPH.microsoft.com.evil.test/'));
   });
 });
+
+t('L7: Claude เลือกวิธีรหัสอุปกรณ์เองไม่ได้ — ใช้ได้เฉพาะเมื่อผู้ใช้ตั้ง sign_in_method = device', function () {
+  var authLib = require('../lib/auth');
+  var calls = [];
+  var mk = function (method) {
+    return authLib.create({ settings: Object.assign({}, H.settings, { signInMethod: method }), openBrowser: function () { return true; },
+      fetch: function (u) {
+        calls.push(u);
+        return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ device_code: 'DC', user_code: 'ABCD', verification_uri: 'https://microsoft.com/devicelogin', expires_in: 900, interval: 60 }); } });
+      } });
+  };
+  var a = mk('browser');
+  return a.signIn({ method: 'device' }).then(function () { throw new Error('ควรถูกปฏิเสธ'); }, function (e) {
+    assert.ok(/รหัสอุปกรณ์ปิดอยู่/.test(e.message), e.message);
+    assert.strictEqual(calls.length, 0, 'ไม่ขอรหัสอุปกรณ์จาก Microsoft เลย');
+    assert.strictEqual(a._pending(), null);
+    var b = mk('device');
+    return b.signIn({ method: 'device' }).then(function (r) {
+      assert.strictEqual(r.method, 'device', 'ผู้ใช้เปิดเองแล้ว = ใช้ได้');
+      b._pending().close();
+      return b.signIn({ method: 'browser', force: true });
+    }).then(function (r) {
+      assert.strictEqual(r.method, 'browser', 'ขอเบราว์เซอร์ได้เสมอ');
+      b._pending().close();
+    });
+  });
+});

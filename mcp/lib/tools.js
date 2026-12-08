@@ -194,7 +194,7 @@ var DEFS = [
     name: 'orbit_sign_in', title: 'เข้าสู่ระบบ Orbit',
     description: 'เข้าสู่ระบบ Orbit ด้วยบัญชี Microsoft ของบริษัท (เปิดเบราว์เซอร์ให้ผู้ใช้ล็อกอินเอง หรือให้รหัสอุปกรณ์) เรียกเมื่อเครื่องมืออื่นตอบว่ายังไม่ได้เข้าสู่ระบบ แล้วบอกผู้ใช้ให้ทำตาม message จากนั้นเรียก orbit_whoami เพื่อตรวจ',
     inputSchema: { type: 'object', properties: {
-      method: { type: 'string', enum: ['browser', 'device'], description: 'browser = เปิดหน้าเข้าสู่ระบบในเบราว์เซอร์ (ค่าเริ่มต้น) · device = รหัสอุปกรณ์' },
+      method: { type: 'string', enum: ['browser', 'device'], description: 'ไม่ต้องระบุ (ใช้วิธีที่ผู้ใช้ตั้งไว้) · browser = เปิดหน้าเข้าสู่ระบบในเบราว์เซอร์ · device = รหัสอุปกรณ์ ใช้ได้เฉพาะเมื่อผู้ใช้ตั้ง sign_in_method = device ในการตั้งค่าส่วนขยายเอง' },
       force: { type: 'boolean', description: 'เริ่มใหม่แม้มีการเข้าสู่ระบบค้างอยู่' }
     }, additionalProperties: false },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }

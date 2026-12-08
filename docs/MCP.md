@@ -92,7 +92,8 @@ Authentication → Advanced settings → **Allow public client flows** = **Yes**
 1. ดาวน์โหลดไฟล์ `orbit-<รุ่น>.mcpb` (เจ้าของระบบส่งให้ หรือจากหน้า GitHub Actions → รอบล่าสุดของ CI → Artifacts → `orbit-mcpb`)
 2. เปิด Claude Desktop → **Settings** → **Extensions** → **Install extension…** (หรือลากไฟล์ `.mcpb` ไปวาง) → **Install**
 3. ตั้งค่า (ปล่อยว่างได้ทั้งหมด):
-   - **วิธีเข้าสู่ระบบ**: `browser` (แนะนำ) หรือ `device`
+   - **วิธีเข้าสู่ระบบ**: `browser` (แนะนำ) หรือ `device` — รหัสอุปกรณ์ใช้ได้เฉพาะเมื่อตั้งตรงนี้เอง Claude ขอเปลี่ยนเป็น `device` ผ่าน `orbit_sign_in` ไม่ได้
+     (กันข้อความแฝงคำสั่งพาไปฟิชชิงด้วยรหัสอุปกรณ์) ส่วน `browser` ขอได้เสมอ
    - **จำการเข้าสู่ระบบ (Windows เท่านั้น)**: ปิดไว้ = ต้องเข้าสู่ระบบใหม่ทุกครั้งที่เปิด Claude Desktop (ปลอดภัยสุด)
      เปิด = เก็บการเข้าสู่ระบบแบบเข้ารหัสด้วย Windows DPAPI ที่ `%LOCALAPPDATA%\OrbitMCP\signin-<รหัสที่ติดตั้ง>.dpapi` (ถอดได้เฉพาะบัญชี Windows นี้บนเครื่องนี้)
      ไฟล์แยกตามที่ติดตั้ง: ใช้ทั้งส่วนขยายใน Claude Desktop (เปิดจำไว้) และ Claude Code (`claude mcp add … node mcp/server.js` ปิดการจำ) บนเครื่องเดียวกันได้
