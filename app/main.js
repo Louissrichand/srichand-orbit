@@ -463,12 +463,19 @@
    * ทำที่เดียวหลังวาดหน้า (ใช้ S.can ตัวเดียวกับด่าน allowed) ไม่ต้องไล่แก้ทุกจุดที่ออกปุ่มพวกนี้ ช่องติ๊กเป็น disabled ช่องแก้ไม่มี data-act */
   function dropDeniedAffordances(root) {
     if (!root) return;
+    var can = Object.create(null);          // งานเดียวมีหลายเซลล์ — ถามสิทธิ์ครั้งเดียวต่องาน
     Array.prototype.forEach.call(root.querySelectorAll('[data-act="edit-cell"],[data-act="toggle"]'), function (el) {
       var tid = el.dataset.id;
-      if (!tid || S.can('write', tid)) return;
+      if (!tid) return;
+      if (!(tid in can)) can[tid] = S.can('write', tid);
+      if (can[tid]) return;
       el.classList.add('ro');
       if (el.dataset.act === 'toggle') el.disabled = true;
-      else el.removeAttribute('data-act');
+      else {
+        el.removeAttribute('data-act');
+        /* เซลล์ที่ render.js ใส่ role/tabindex/ชื่อไว้แล้ว (a11yCell) — แก้ไม่ได้ก็ไม่ใช่ปุ่ม */
+        el.removeAttribute('role'); el.removeAttribute('tabindex'); el.removeAttribute('aria-label');
+      }
     });
   }
 
@@ -476,7 +483,8 @@
    * หัวคอลัมน์เรียง (th-sortable) เซลล์แก้ไข (td-edit) และยอดรวมท้ายคอลัมน์ (td-foot) เป็น div ที่รับแค่เมาส์
    * ใส่ role="button" + tabindex + ชื่อให้โปรแกรมอ่านหน้าจอ และให้ Enter/Space ทำงานเหมือนคลิก
    * หัวคอลัมน์ Tab ถึงเสมอ ส่วนเซลล์ในตารางหลายพันแถว Tab ถึงเฉพาะแถวที่เคอร์เซอร์คีย์บอร์ดอยู่ (j/k) ไม่งั้นต้องกด Tab หลายพันครั้ง */
-  var A11Y_SEL = '.th-sortable[data-act], .td-edit[data-act], .td-foot[data-act]';
+  /* เซลล์ในแถวรายการ render.js ใส่ role/tabindex/ชื่อมาแล้ว (a11yCell) — ตรงนี้เหลือหัวคอลัมน์ ยอดรวมท้ายคอลัมน์ และเซลล์ที่ยังไม่มี role */
+  var A11Y_SEL = '.th-sortable[data-act]:not([role]), .td-edit[data-act]:not([role]), .td-foot[data-act]:not([role])';
   /* WCAG 1.3.1/4.1.2 — เซลล์บอกชื่อคอลัมน์ด้วย ("กำหนดส่ง: 8 ธ.ค." / "กำหนดส่ง: ว่าง — เพิ่มวันที่") ไม่ใช่ "แก้ไข" หรือ "—" */
   function colNames(tbl) {
     var head = tbl && tbl.querySelector('.tbl-head');
@@ -499,8 +507,11 @@
     if (!root || !root.querySelectorAll) return;
     var list = root.querySelectorAll(A11Y_SEL);
     if (root.matches && root.matches(A11Y_SEL)) list = [root];
-    var tbl = root.closest ? root.closest('.tbl') : null;
-    var names = colNames(tbl || $view.querySelector('.tbl'));
+    var names = null;
+    if (list.length) {
+      var tbl = root.closest ? root.closest('.tbl') : null;
+      names = colNames(tbl || $view.querySelector('.tbl'));
+    }
     Array.prototype.forEach.call(list, function (el) {
       if (el.getAttribute('role')) return;
       el.setAttribute('role', 'button');
@@ -514,19 +525,16 @@
         el.setAttribute('aria-label', nm.slice(0, 120));
       }
     });
-    syncRowTabStops(root);
+    /* tabindex ของช่องติ๊ก/เซลล์ตามแถวที่เคอร์เซอร์อยู่มากับ HTML แล้ว (render.js listRow) ไม่ต้องไล่ทุกแถวหลังวาด */
     global.A11y.patch(root);
   }
-  /** แถวในรายการ: ชื่องาน Tab ถึงทุกแถว · ช่องติ๊กและเซลล์ Tab ถึงเฉพาะแถวที่เคอร์เซอร์อยู่ (ตาราง 2,000 แถวไม่ต้องกด Tab หลายพันครั้ง) */
-  function syncRowTabStops(root) {
-    root = root || $view;
-    var rows = root.matches && root.matches('.tr[data-id]') ? [root] : root.querySelectorAll('.tr[data-id]');
-    Array.prototype.forEach.call(rows, function (row) {
-      var on = row.classList.contains('cursor');
-      Array.prototype.forEach.call(row.querySelectorAll('.td-edit[role="button"], .td-foot[role="button"], .check'), function (c) {
-        c.setAttribute('tabindex', on ? '0' : '-1');
-      });
-    });
+  /** แถวในรายการ: ชื่องาน Tab ถึงทุกแถว · ช่องติ๊กและเซลล์ Tab ถึงเฉพาะแถวที่เคอร์เซอร์อยู่ (ตาราง 2,000 แถวไม่ต้องกด Tab หลายพันครั้ง)
+   *  ทีละแถว — setCursor เรียกเฉพาะแถวเก่ากับแถวใหม่ (เดิมไล่ทุกแถวทุกครั้งที่ขยับเคอร์เซอร์ ~24 ms ที่ 2,000 งาน) */
+  function rowTabStops(row) {
+    if (!row || !row.matches || !row.matches('.tr[data-id]')) return;
+    var v = row.classList.contains('cursor') ? '0' : '-1';
+    var cs = row.querySelectorAll('.td-edit[role="button"], .td-foot[role="button"], .check');
+    for (var i = 0; i < cs.length; i++) if (cs[i].getAttribute('tabindex') !== v) cs[i].setAttribute('tabindex', v);
   }
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -4296,11 +4304,13 @@
   /** แถวที่ถูกชี้ในรายการ — แต่งคลาสตรง ๆ ไม่วาดใหม่ทั้งหน้า */
   function setCursor(id) {
     state.cursor = id;
-    Array.prototype.forEach.call($view.querySelectorAll('.tr.cursor, .row.cursor, .card.cursor'), function (n) { n.classList.remove('cursor'); });
+    Array.prototype.forEach.call($view.querySelectorAll('.tr.cursor, .row.cursor, .card.cursor'), function (n) {
+      n.classList.remove('cursor');
+      rowTabStops(n);                     // แถวเก่า: ช่องติ๊ก/เซลล์กลับเป็น tabindex -1
+    });
     /* 2c — แถวในงานของฉัน ค้นหา แท็ก และการ์ดบอร์ดก็ถูกชี้ได้ (ลูกศรขึ้นลง Tab+คีย์) */
     var row = $view.querySelector('.tr[data-id="' + id + '"], .row[data-id="' + id + '"], .card[data-id="' + id + '"]');
-    if (row) row.classList.add('cursor');
-    syncRowTabStops();
+    if (row) { row.classList.add('cursor'); rowTabStops(row); }
   }
   /* โฟกัสคีย์บอร์ดเข้าแถวไหน (Tab ถึงชื่องาน) แถวนั้นเป็นแถวที่ถูกชี้ — ช่องติ๊ก/เซลล์ของแถวนั้น Tab ถึงได้ และคีย์ลัดใช้กับแถวนั้น */
   $view.addEventListener('focusin', function (e) {

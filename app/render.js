@@ -918,12 +918,13 @@
 
   /* ---------- shared task pieces ---------- */
 
-  function checkbox(t) {
+  /** tab (ไม่บังคับ) — tabindex ของช่องติ๊กในแถวตาราง: '0' แถวที่เคอร์เซอร์อยู่ '-1' แถวอื่น (main.js setCursor สลับให้) */
+  function checkbox(t, tab) {
     var cls = 'check' + (t.completed ? ' on' : '') + (t.type === 'milestone' ? ' milestone' : '');
     /* Sprint 1B — งานขออนุมัติปิดด้วยปุ่มอนุมัติ/ปฏิเสธ ติ๊กเองไม่ได้ บอกไว้ที่ป้ายของช่องติ๊ก */
     var tip = t.type === 'approval' && !t.completed ? L('ปิดงานนี้ด้วยการอนุมัติหรือปฏิเสธของผู้อนุมัติ') : L('ทำเสร็จ');
     /* ชื่อบอกว่าเป็นของงานไหน (เดิมโปรแกรมอ่านหน้าจออ่าน "ทำเสร็จ" ซ้ำทุกแถว) และสถานะเสร็จ/ยังไม่เสร็จ */
-    return '<button class="' + cls + '" data-act="toggle" data-id="' + esc(t.id) +
+    return '<button class="' + cls + '"' + (tab ? ' tabindex="' + tab + '"' : '') + ' data-act="toggle" data-id="' + esc(t.id) +
       '" title="' + esc(tip) + '" aria-label="' + esc(L('ทำเสร็จ') + ': ' + t.name) + '" aria-pressed="' + !!t.completed + '">' +
       '<span aria-hidden="true">' + ICON.check + '</span></button>';
   }
@@ -1279,12 +1280,39 @@
     return '<div class="td td-ro">' + (inner || '<span class="cell-empty">—</span>') + '</div>';
   }
 
+  /* การเข้าถึง (ตรวจรอบ 2 P6 + WCAG 1.3.1/4.1.2) — เซลล์ที่แก้ได้ในตารางเป็นปุ่ม: role/tabindex/ชื่อ "คอลัมน์: ค่า"
+   * ใส่ตั้งแต่สร้าง HTML — เดิม main.js (enhanceA11y) เดินอ่านข้อความทีละเซลล์หลังวาด ~8,000 เซลล์ที่ 2,000 งาน (~35 ms ทุกครั้งที่วาดทั้งตาราง)
+   * อวาตาร์ในเซลล์ซ่อนจากโปรแกรมอ่านหน้าจอเลย (ชื่อคนอยู่ในชื่อเซลล์แล้ว ไม่ต้องให้ A11y.patch ไล่ทีหลัง)
+   * tabindex 0 เฉพาะแถวที่เคอร์เซอร์อยู่ แถวอื่น -1 (main.js setCursor สลับให้เฉพาะแถวเก่ากับแถวใหม่) */
+  var AV_RE = /<span class="avatar[^"]*"[^>]*>(?:<img[^>]*>|[^<]*)<\/span>/g;
+  function unesc(s) {
+    return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  }
+  /** ข้อความที่ตาเห็นของ HTML ในเซลล์ (ไม่นับตัวย่อในอวาตาร์) ช่องว่างยุบเป็นตัวเดียว — เทียบเท่า A11y.textOf(el, '.avatar') */
+  function cellText(inner) {
+    return unesc(inner.replace(AV_RE, ' ').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+  }
+  /** เซลล์ td-edit (สตริง HTML ทั้งก้อน) → เติม role/tabindex/aria-label และซ่อนอวาตาร์ข้างใน */
+  function a11yCell(cell, col, tab) {
+    var gt = cell.indexOf('>');
+    var end = cell.lastIndexOf('</div>');
+    if (gt < 0 || end < gt) return cell;
+    var inner = cell.slice(gt + 1, end);
+    var v = cellText(inner);
+    if (!v || v === '—') v = inner.indexOf('cell-date-empty') >= 0 ? L('ว่าง — เพิ่มวันที่') : L('ว่าง — เพิ่มค่า');
+    col = String(col || '').replace(/\s+/g, ' ').trim();
+    var nm = (col ? col + ': ' + v : v).slice(0, 120);
+    return cell.slice(0, gt) + ' role="button" tabindex="' + tab + '" aria-label="' + esc(nm) + '">' +
+      inner.replace(/<span class="avatar/g, '<span aria-hidden="true" class="avatar') + '</div>';
+  }
+
   /** หนึ่งแถวในตาราง (งานหลักหรืองานย่อยที่กางออก) */
   function listRow(t, cols, g, sel, ui, depth) {
     var pr = prio(t.priority);
     var subs = S.subtasks(t.id);
     var open = !!(ui.subOpen && ui.subOpen[t.id]);
     var blocked = !t.completed && S.isBlocked(t.id);
+    var tab = ui.cursor === t.id ? '0' : '-1';
     var h = '<div class="tr' + (t.completed ? ' done' : '') + (sel[t.id] ? ' sel' : '') +
       (depth ? ' sub' : '') + (ui.cursor === t.id ? ' cursor' : '') +
       '" draggable="' + (depth ? 'false' : 'true') + '" data-act="open-task" data-id="' + esc(t.id) + '"' +
@@ -1296,13 +1324,13 @@
       ? '<button class="sub-caret' + (open ? ' open' : '') + '" data-act="sub-toggle" data-id="' + esc(t.id) +
         '" title="' + (open ? L('ซ่อนงานย่อย') : L('แสดงงานย่อย')) + '">' + I('chevronRight', 12) + '</button>'
       : '<span class="sub-caret-sp"></span>';
-    h += checkbox(t);
+    h += checkbox(t, tab);
     if (S.taskShowsPriority(t)) {
       h += '<span class="prio-bar" style="background:' + pr.color + '" title="' + esc(L('ความสำคัญ: {p}', { p: L(pr.label) })) + '"></span>';
     }
     var lty = S.typeOf(t);
     /* ชื่องานเป็นปุ่มจริง (คีย์บอร์ด/โปรแกรมอ่านหน้าจอเปิดงานได้) — คลิกยังไหลขึ้นไปที่แถว (data-act="open-task") เหมือนเดิม
-     * Tab ถึงชื่องานทุกแถว ส่วนช่องติ๊กและเซลล์ Tab ถึงเฉพาะแถวที่เคอร์เซอร์อยู่ (main.js syncRowTabStops) */
+     * Tab ถึงชื่องานทุกแถว ส่วนช่องติ๊กและเซลล์ Tab ถึงเฉพาะแถวที่เคอร์เซอร์อยู่ (tab ด้านบน · main.js setCursor) */
     h += '<button type="button" class="nm nm-btn">' + (lty ? '<span class="ty-ic" title="' + esc(lty.name) + '">' + esc(lty.icon) + '</span> ' : '') +
       /* UX#9 — วงกลมเป็นข้าวหลามตัดอยู่แล้ว ไม่ต้องใส่ ◇ ซ้ำหน้าชื่อ */
       esc(t.name) + '</button>' + approvalIcon(t);
@@ -1320,10 +1348,14 @@
     cols.forEach(function (c) {
       if (c.field && (c.field.type === 'id' || c.field.type === 'formula')) {
         h += '<div class="td td-ro">' + fieldCell(t, c.field) + '</div>';   // รหัสงานออกเลขเอง แก้ไม่ได้
-      } else if (c.field) {
-        h += '<div class="td td-edit" data-act="edit-cell" data-cell="field" data-id="' + esc(t.id) +
-          '" data-field="' + esc(c.field.id) + '">' + fieldCell(t, c.field) + '</div>';
-      } else h += builtinCell(t, c);
+        return;
+      }
+      var cell = c.field
+        ? '<div class="td td-edit" data-act="edit-cell" data-cell="field" data-id="' + esc(t.id) +
+          '" data-field="' + esc(c.field.id) + '">' + fieldCell(t, c.field) + '</div>'
+        : builtinCell(t, c);
+      /* ชื่อคอลัมน์ = ข้อความเดียวกับหัวคอลัมน์ (listHead: ชื่อฟิลด์ / L(c.label)) */
+      h += cell.indexOf('<div class="td td-edit') === 0 ? a11yCell(cell, c.field ? c.field.name : L(c.label), tab) : cell;
     });
     h += '<div class="td td-add"></div></div>';
 
