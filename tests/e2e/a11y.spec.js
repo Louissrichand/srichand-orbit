@@ -149,6 +149,23 @@ test.describe('a11y', () => {
     })).toBe('inline-add:' + sec);
   });
 
+  test('ตั้งค่า: เปิดแล้วโฟกัสที่แท็บที่เปิดอยู่ ไม่ใช่ช่องวันหยุดที่ถูกเลือกข้อความทั้งหมด', async ({ page }) => {
+    await page.locator('#sidebar [data-act="open-settings"]').first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#modalBackdrop.open')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      const a = document.activeElement;
+      return !!(a && a.matches('#modal .prj-tabs > button.on'));
+    })).toBe(true);
+    const sel = await page.evaluate(() => {
+      const t = document.getElementById('setHolidays');
+      return t ? { focused: document.activeElement === t, len: t.selectionEnd - t.selectionStart } : null;
+    });
+    if (sel) expect(sel).toEqual({ focused: false, len: 0 });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modalBackdrop.open')).toHaveCount(0);
+  });
+
   test('ตัวเลือกวันที่: เปิดด้วย Enter โฟกัสที่ปุ่มวัน ลูกศร+Enter เลือกวัน Esc คืนโฟกัสให้เซลล์ ไม่เปิดช่องเพิ่มงาน', async ({ page }) => {
     const row = page.locator('#view .tr[data-id]').nth(1);
     const id = await row.getAttribute('data-id');

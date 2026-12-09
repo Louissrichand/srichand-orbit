@@ -2358,12 +2358,17 @@
      * และไม่ให้ปุ่มเดิมยังโฟกัสอยู่ระหว่างรอโฟกัสช่องแรก (Enter จะกลายเป็นกดปุ่มนั้นซ้ำ) */
     if (!$modal.contains(document.activeElement)) focusModal();
     setBgInert(true);
-    var first = $modal.querySelector('input, select, textarea');
+    /* หน้าต่างแบบมีแท็บ (ตั้งค่า ตั้งค่าโปรเจกต์) เริ่มที่แท็บที่เปิดอยู่ — เดิมโฟกัสช่องแรกพร้อมเลือกข้อความทั้งหมด
+     * (ตั้งค่าของผู้ดูแล = ช่องวันหยุดราชการ พิมพ์อะไรลงไปรายการวันหยุดหายทั้งก้อน) · สลับแท็บแล้วโฟกัสยังอยู่ที่แท็บ */
+    var first = $modal.querySelector('.prj-tabs > button.on') ||
+      $modal.querySelector('input:not([type="hidden"]), select, textarea');
     /* Sprint 1A — select() ใช้กับช่องวันที่/ตัวเลขไม่ได้ (โยน error) ครอบไว้
      * หน้าต่างที่ไม่มีช่องกรอก (askConfirm/askChoice) โฟกัสอยู่ที่ตัวหน้าต่าง (ด้านบน) */
     if (first) setTimeout(function () {
+      if (!first.isConnected) return;                      // หน้าต่างถูกวาดใหม่ระหว่างรอ — ตัวใหม่จัดการโฟกัสเอง
       try { first.focus({ preventScroll: true }); } catch (er) { first.focus(); }
-      try { if (first.select) first.select(); } catch (er) { /* ช่องชนิดนี้เลือกข้อความไม่ได้ */ }
+      /* เลือกข้อความทั้งหมดเฉพาะช่องบรรทัดเดียว (ชื่อ ฯลฯ พิมพ์ทับได้ทันที) — ไม่ทำกับ textarea ที่มีข้อความยาว */
+      try { if (first.tagName === 'INPUT' && first.select) first.select(); } catch (er) { /* ช่องชนิดนี้เลือกข้อความไม่ได้ */ }
       $modal.scrollTop = 0;
     }, 40);
   }
