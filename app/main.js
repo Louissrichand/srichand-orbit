@@ -2289,17 +2289,29 @@
 
   /* ---------- modal ---------- */
 
-  /* WCAG 2.4.3 / 2.1.2 — หน้าต่าง (modal) จำปุ่มที่เปิด กักโฟกัสไว้ข้างใน (Tab วน + inert ด้านหลัง) Esc ปิด
+  /* WCAG 2.4.3 / 2.1.2 — หน้าต่าง (modal) จำปุ่มที่เปิด กักโฟกัสไว้ข้างใน (Tab วน + ซ่อนด้านหลัง) Esc ปิด
    * ปิดแล้วคืนโฟกัสให้ปุ่มเดิม (หรือปุ่มเทียบเท่าตาม data-act/data-id ถ้าหน้าถูกวาดใหม่) — ทุกหน้าต่างผ่านจุดนี้จุดเดียว */
   var modalOpener = null;
   var recentPopOpener = null;      // เมนูลอยที่เพิ่งปิดเพื่อเปิดหน้าต่างนี้ — หน้าต่างปิดแล้วโฟกัสกลับไปที่ปุ่มของเมนู
-  var BG_INERT = ['.app', '#drawer', '#optPanel', '#gate'];
+  /* ด้านหลังหน้าต่าง: .app ซ่อนจากโปรแกรมอ่านหน้าจอด้วย aria-hidden เท่านั้น — ไม่ใส่ inert ที่ .app
+   * inert บนกล่องใหญ่ (#view 2,000 แถว) ทำให้เบราว์เซอร์คำนวณสไตล์ใหม่ทั้งหน้า ~0.5–1 วินาทีทั้งตอนเปิดและปิดทุกหน้าต่าง
+   * คลิกด้านหลังโดนฉากหลังของหน้าต่างกันไว้ Tab วนอยู่ในหน้าต่าง (A11y.trap) และ #modal เป็น aria-modal อยู่แล้ว
+   * inert ใช้เฉพาะกล่องเล็กที่ถูก (แถบข้าง แผงงาน แผงตัวเลือก หน้าเข้าสู่ระบบ — วัดได้ไม่กี่ ms) ห้ามใส่ที่ #view/#topbar */
+  var BG_HIDE = '.app';
+  var BG_INERT = ['#sidebar', '#drawer', '#optPanel', '#gate'];
   function setBgInert(on) {
+    var app = document.querySelector(BG_HIDE);
+    if (app) { if (on) app.setAttribute('aria-hidden', 'true'); else app.removeAttribute('aria-hidden'); }
     BG_INERT.forEach(function (sel) {
       var el = document.querySelector(sel);
       if (!el) return;
       if (on) el.setAttribute('inert', ''); else el.removeAttribute('inert');
     });
+  }
+  /** โฟกัสที่ตัวหน้าต่างเอง (ไม่มีกรอบ — .modal:focus) ใช้ตอนยังไม่มีตัวอื่นให้โฟกัส ไม่ให้โฟกัสค้างที่ body */
+  function focusModal() {
+    $modal.setAttribute('tabindex', '-1');
+    try { $modal.focus({ preventScroll: true }); } catch (er) { $modal.focus(); }
   }
   function labelModal() {
     var hd = $modal.querySelector('h1, h2, h3');
@@ -2332,20 +2344,18 @@
     $modal.scrollTop = 0;
     labelModal();
     global.A11y.patch($modal);
+    /* ย้ายโฟกัสเข้าหน้าต่างก่อนซ่อนด้านหลัง — ปุ่มที่เปิดอยู่ใน .app ที่กำลังจะ aria-hidden (ห้ามซ่อนตัวที่โฟกัสอยู่)
+     * และไม่ให้ปุ่มเดิมยังโฟกัสอยู่ระหว่างรอโฟกัสช่องแรก (Enter จะกลายเป็นกดปุ่มนั้นซ้ำ) */
+    if (!$modal.contains(document.activeElement)) focusModal();
     setBgInert(true);
     var first = $modal.querySelector('input, select, textarea');
     /* Sprint 1A — select() ใช้กับช่องวันที่/ตัวเลขไม่ได้ (โยน error) ครอบไว้
-     * หน้าต่างที่ไม่มีช่องกรอก (askConfirm/askChoice) ย้ายโฟกัสมาที่หน้าต่าง
-     * ไม่งั้นปุ่มเดิมที่เปิดหน้าต่างยังโฟกัสอยู่ กด Enter แล้วกลายเป็นกดปุ่มนั้นซ้ำแทนการตอบตกลง */
+     * หน้าต่างที่ไม่มีช่องกรอก (askConfirm/askChoice) โฟกัสอยู่ที่ตัวหน้าต่าง (ด้านบน) */
     if (first) setTimeout(function () {
       try { first.focus({ preventScroll: true }); } catch (er) { first.focus(); }
       try { if (first.select) first.select(); } catch (er) { /* ช่องชนิดนี้เลือกข้อความไม่ได้ */ }
       $modal.scrollTop = 0;
     }, 40);
-    else {
-      $modal.setAttribute('tabindex', '-1');
-      try { $modal.focus({ preventScroll: true }); } catch (er) { $modal.focus(); }
-    }
   }
   /* Tab/Shift+Tab ในหน้าต่างวนอยู่ข้างใน — เมนูลอยที่เปิดจากในหน้าต่าง (อยู่นอก #modal) ปล่อยให้เมนูจัดการเอง */
   document.addEventListener('keydown', function (e) {

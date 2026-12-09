@@ -57,13 +57,20 @@ test.describe('a11y', () => {
     const modal = page.locator('#modal');
     await expect(page.locator('#modalBackdrop.open')).toBeVisible();
     await expect(modal).toHaveAttribute('aria-labelledby', /.+/);
-    expect(await page.evaluate(() => document.querySelector('.app').hasAttribute('inert'))).toBe(true);
+    /* ด้านหลังซ่อนจากโปรแกรมอ่านหน้าจอด้วย aria-hidden — ไม่ใช่ inert ที่ .app (คำนวณสไตล์ใหม่ทั้งหน้า ~0.5 วินาทีที่ 2,000 งาน) */
+    expect(await page.evaluate(() => document.querySelector('.app').getAttribute('aria-hidden'))).toBe('true');
+    expect(await page.evaluate(() => document.querySelector('.app').hasAttribute('inert') || document.getElementById('view').hasAttribute('inert'))).toBe(false);
     for (let i = 0; i < 4; i++) {
       await page.keyboard.press('Tab');
       expect(await page.evaluate(() => document.getElementById('modal').contains(document.activeElement))).toBe(true);
     }
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('Shift+Tab');
+      expect(await page.evaluate(() => document.getElementById('modal').contains(document.activeElement))).toBe(true);
+    }
     await page.keyboard.press('Escape');
     await expect(page.locator('#modalBackdrop.open')).toHaveCount(0);
+    expect(await page.evaluate(() => document.querySelector('.app').hasAttribute('aria-hidden'))).toBe(false);
     await expect.poll(() => active(page)).toBe(before);
   });
 
