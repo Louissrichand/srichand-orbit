@@ -103,6 +103,32 @@ test.describe('a11y', () => {
     await expect(page.locator('#modalBackdrop.open')).toHaveCount(0);
   });
 
+  test('เมนู ⋯ ของงาน → ลำดับก่อนหลัง… → Esc: โฟกัสกลับปุ่ม ⋯ ของแผงงาน (ทั้งคีย์บอร์ดและเมาส์)', async ({ page }) => {
+    await page.locator('#view .tr[data-id] .nm-btn').first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#drawer.open')).toBeVisible();
+    const menuBtn = page.locator('#drawer [data-act="task-menu"]');
+    const act = () => page.evaluate(() => document.activeElement.getAttribute('data-act') || document.activeElement.tagName);
+    /* คีย์บอร์ด */
+    await menuBtn.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.task-menu-pop')).toBeVisible();
+    await page.locator('.task-menu-pop [data-act="dep-open"]').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#modalBackdrop.open')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modalBackdrop.open')).toHaveCount(0);
+    await expect.poll(act).toBe('task-menu');
+    /* เมาส์ */
+    await menuBtn.click();
+    await page.locator('.task-menu-pop [data-act="dep-open"]').click();
+    await expect(page.locator('#modalBackdrop.open')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modalBackdrop.open')).toHaveCount(0);
+    await expect.poll(act).toBe('task-menu');
+    await page.keyboard.press('Escape');                                 // ปิดแผงงาน
+  });
+
   test('ตัวเลือกวันที่: เปิดด้วย Enter โฟกัสที่ปุ่มวัน ลูกศร+Enter เลือกวัน Esc คืนโฟกัสให้เซลล์ ไม่เปิดช่องเพิ่มงาน', async ({ page }) => {
     const row = page.locator('#view .tr[data-id]').nth(1);
     const id = await row.getAttribute('data-id');

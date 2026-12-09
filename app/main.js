@@ -2336,9 +2336,11 @@
     var wasOpen = $mdBack.classList.contains('open');
     if (!wasOpen) {
       var ae = document.activeElement;
+      /* เปิดจากรายการในเมนูลอย (เมนู ⋯ ของงาน → ลำดับก่อนหลัง…) — รายการนั้นหายไปพร้อมเมนู จำปุ่มที่เปิดเมนูแทน */
+      var inPop = ae && ae.closest && ae.closest('.pop');
       modalOpener = global.A11y.lost() || (ae && $modal.contains(ae))
         ? (recentPopOpener && Date.now() - recentPopOpener.t < 1500 ? recentPopOpener.d : null)
-        : global.A11y.describe(ae);
+        : inPop ? (popOpener || global.A11y.describe(ae)) : global.A11y.describe(ae);
     }
     closeSidebar();
     /* เมนูลอยที่เปิดหน้าต่างนี้ (เมนูโปรเจกต์ เมนูอวาตาร์ เมนูงาน …) ต้องปิดไปด้วย
@@ -2421,7 +2423,13 @@
     if ($mdBack.classList.contains('open')) { modalOpener = op; return; }      // หน้าต่างเดิมกลับมา — ยังจำปุ่มที่เปิดไว้
     /* คืนโฟกัสหลังตัวจัดการปุ่มทำงานเสร็จ (บางปุ่มวาดหน้าใหม่ต่อจากปิดหน้าต่าง) — เฉพาะตอนโฟกัสหลุดไปที่ body */
     if (op) setTimeout(function () {
-      if (!$mdBack.classList.contains('open') && global.A11y.lost()) global.A11y.restore(op);
+      if ($mdBack.classList.contains('open') || !global.A11y.lost()) return;
+      if (global.A11y.restore(op)) return;
+      /* ปุ่มที่เปิดหายไปแล้ว (รายการในเมนูลอย ปุ่มในแผงที่วาดใหม่ไม่เหมือนเดิม) — แผงงานเปิดอยู่: กลับไปที่ปุ่ม ⋯ หรือชื่องานของแผง ไม่ค้างที่ body */
+      if (state.openTaskId && $drawer.classList.contains('open')) {
+        var dwBack = $drawer.querySelector('[data-act="task-menu"]') || $drawer.querySelector('.dw-title');
+        if (dwBack) global.A11y.restore({ el: dwBack }, true);
+      }
     }, 0);
   }
 
