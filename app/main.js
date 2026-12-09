@@ -10736,7 +10736,7 @@
       'add-attachment', 'remove-attachment',
       'add-tag', 'remove-tag', 'task-tags', 'sub-edit', 'pick-tag',   // M2 รอบสอง — เลือกแท็กแก้งาน (เดิมอยู่ระดับแสดงความเห็น)
       'edit-cell', 'dp-open', 'cell-set-assignee', 'cell-set-option', 'cell-toggle-option',
-      'dw-field-multi', 'dw-clear-dates'
+      'dw-field-multi', 'dw-clear-dates', 'card-rename'
     ]);
     put('comment', [
       'send-comment', 'toggle-follow',
@@ -12313,6 +12313,13 @@
 
       /* --- task basics --- */
       case 'toggle': toggleDone(id); break;
+      case 'card-rename': {        // บอร์ดแบบ Asana — ปุ่มดินสอมุมขวาบนของการ์ด = เปลี่ยนชื่อตรงนั้น (เหมือนดับเบิลคลิกชื่อ)
+        e.stopPropagation();
+        var crCard = el.closest('.card');
+        var crNm = crCard && crCard.querySelector('[data-dbl="rename"]');
+        if (crNm) cardRename(crNm);
+        break;
+      }
       case 'open-task': {
         /* Shift+คลิก = เลือกช่วงจากแถวที่เลือกล่าสุด  Ctrl/⌘+คลิก = เลือกทีละแถว (ไม่เปิดแผงงาน) */
         var rowEl = el.closest('.tr, .card, .row');
@@ -17423,11 +17430,16 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
   document.addEventListener('dblclick', function (e) {
     var nm = e.target.closest ? e.target.closest('[data-dbl="rename"]') : null;
     if (!nm) return;
+    e.preventDefault();
+    cardRename(nm);
+  });
+  /** เปลี่ยนชื่องานบนการ์ดบอร์ด — ดับเบิลคลิกชื่อ หรือปุ่มดินสอบนการ์ด */
+  function cardRename(nm) {
+    if (nm.querySelector('input')) return;
     var tid = nm.dataset.id;
     var t = S.task(tid);
     if (!t) return;
     if (!S.can('write', tid)) { denyToast(); return; }
-    e.preventDefault();
     var card = nm.closest('.card');
     if (card) card.setAttribute('draggable', 'false');
     inlineInput(nm, 'text', t.name, function (v) {
@@ -17435,7 +17447,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       if (card) card.setAttribute('draggable', 'true');
       if (v && v !== t.name) S.updateTask(tid, { name: v });
     });
-  });
+  }
 
   /* ---------- ลากสลับวิดเจ็ตบนหน้าแรก (โหมดปรับแต่ง) ---------- */
   var homeDrag = null;

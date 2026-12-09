@@ -57,6 +57,28 @@ test.describe('smoke', () => {
     }
   });
 
+  test('บอร์ดแบบ Asana: คอลัมน์สูงเต็ม การ์ดมีแถวล่าง ชี้แล้วมีดินสอ กดแล้วเปลี่ยนชื่อได้โดยไม่เปิดแผงงาน', async ({ page }) => {
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/board'; });
+    const card = page.locator('.board .card').nth(1);
+    await expect(card).toBeVisible();
+    await expect(page.locator('.board .card .card-meta').first()).toBeVisible();
+    /* คอลัมน์ยืดเต็มความสูงของบอร์ด (เลื่อนการ์ดในคอลัมน์ของตัวเอง) */
+    const h = await page.evaluate(() => [document.querySelector('.board').clientHeight, document.querySelector('.board .col').getBoundingClientRect().height]);
+    expect(h[1]).toBeGreaterThan(h[0] - 40);
+    const id = await card.getAttribute('data-id');
+    const pen = card.locator('.card-pen');
+    await expect(pen).toHaveCSS('opacity', '0');
+    await card.hover();
+    await expect(pen).toHaveCSS('opacity', '1');
+    await pen.click();
+    const input = card.locator('.nm input');
+    await expect(input).toBeFocused();
+    await input.fill('เปลี่ยนชื่อจากดินสอ');
+    await input.press('Enter');
+    await expect.poll(() => page.evaluate((x) => window.Store.task(x).name, id)).toBe('เปลี่ยนชื่อจากดินสอ');
+    await expect(page.locator('#drawer.open')).toHaveCount(0);
+  });
+
   test('ที่อยู่ของแท็บที่โปรเจกต์ไม่มี -> ไปมุมมองเริ่มต้น แก้ที่อยู่ให้ตรง และแท็บนั้นถูกเลือกอยู่', async ({ page }) => {
     await page.evaluate(() => { window.location.hash = '#/project/p_ops/gantt'; });
     await page.waitForFunction(() => window.location.hash.indexOf('#/project/p_ops/') === 0 && window.location.hash.indexOf('/gantt') < 0);

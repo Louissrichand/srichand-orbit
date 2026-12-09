@@ -2760,6 +2760,13 @@
       .sort(function (a, b) { return a.createdAt < b.createdAt ? -1 : 1; });
   }
 
+  /** จำนวนความเห็น (รวมคำตอบ ไม่นับที่ลบแล้ว) — ตัวนับบนการ์ดบอร์ด ไม่ต้องคัดลอก/เรียงทั้งรายการ */
+  function commentCount(taskId) {
+    var list = index().storyByTask[taskId] || [], n = 0;
+    for (var i = 0; i < list.length; i++) if (list[i].type === 'comment' && !list[i].deleted) n++;
+    return n;
+  }
+
   function fieldValue(taskId, fieldId) {
     var fi3 = formulaDefs();          // 3c — ฟิลด์สูตรคำนวณตอนอ่าน
     if (fi3.formulas[fieldId]) { var ft3 = task(taskId); return ft3 ? evalFormula(fi3.formulas[fieldId], ft3, 0) : null; }
@@ -4887,6 +4894,7 @@
     { id: 'due',      label: 'กำหนดส่ง',     on: true },
     { id: 'priority', label: 'ความสำคัญ',    on: true },
     { id: 'subtasks', label: 'จำนวนงานย่อย', on: true },
+    { id: 'counts',   label: 'ความเห็น ไฟล์แนบ และถูกใจ', on: true },   // บอร์ดแบบ Asana — ตัวนับท้ายการ์ด
     { id: 'tags',     label: 'แท็ก',         on: false }
   ];
 
@@ -15983,7 +15991,7 @@
     activeProjects: activeProjects,
     tasksInProject: tasksInProject, tasksInSection: tasksInSection,
     subtasks: subtasks, projectsOfTask: projectsOfTask,
-    storiesOfTask: storiesOfTask, fieldValue: fieldValue,
+    storiesOfTask: storiesOfTask, commentCount: commentCount, fieldValue: fieldValue,
     blockers: blockers, isBlocked: isBlocked, blocking: blocking,
     myTasks: myTasks, search: search, allTags: allTags,
     canSeeTask: canSeeTask, visibleTasks: visibleTasks, isTaskParticipant: isTaskParticipant,
