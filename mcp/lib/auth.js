@@ -8,7 +8,7 @@
  *
  * โทเคนอยู่ในหน่วยความจำเท่านั้น (ปิด Claude Desktop แล้วต้องเข้าสู่ระบบใหม่)
  * ยกเว้นผู้ใช้เปิด "จำการเข้าสู่ระบบ" เอง → เก็บ refresh token เข้ารหัสด้วย Windows DPAPI (dpapi.js)
- * ขอบเขตเท่ากับแอป: User.Read, User.ReadBasic.All, Files.ReadWrite.All (+ openid/profile/offline_access มาตรฐานของการเข้าสู่ระบบ) */
+ * ขอบเขตน้อยกว่าแอป: User.Read, Files.ReadWrite.All (+ openid/profile/offline_access มาตรฐานของการเข้าสู่ระบบ) ไม่ขอ User.ReadBasic.All */
 'use strict';
 
 var crypto = require('crypto');
@@ -298,6 +298,13 @@ function create(opts) {
   function signIn(o) {
     o = o || {};
     if (!s.clientId || !s.tenantId) return Promise.reject(new Error('ยังไม่ได้ตั้งค่า tenant/client id ของ Orbit'));
+    /* รหัสอุปกรณ์ถูกใช้ทำฟิชชิงได้ — ใช้ได้เฉพาะเมื่อผู้ใช้เลือกเองในการตั้งค่าส่วนขยาย (user_config sign_in_method = device)
+     * Claude (หรือข้อความแฝงคำสั่งที่ Claude อ่าน) ขอเปลี่ยนเป็นรหัสอุปกรณ์ผ่านอาร์กิวเมนต์ไม่ได้ · ขอ browser ได้เสมอ */
+    if (o.method === 'device' && s.signInMethod !== 'device') {
+      var off = new Error('วิธีรหัสอุปกรณ์ปิดอยู่ — ใช้ได้เฉพาะเมื่อผู้ใช้ตั้ง "วิธีเข้าสู่ระบบ" = device ในการตั้งค่าส่วนขยายเอง ให้ใช้วิธีเบราว์เซอร์ (เรียก orbit_sign_in โดยไม่ระบุ method)');
+      off.toolError = true;
+      return Promise.reject(off);
+    }
     return restore().then(function () {
       if (prof && tok && !o.force) return { status: 'signed_in', user: { name: prof.name, email: prof.email } };
       if (pending && !pending.done && now() < pending.expiresAt && !o.force) return describePending(pending);

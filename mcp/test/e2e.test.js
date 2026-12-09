@@ -110,6 +110,9 @@ t('tools/list: ชื่อ orbit_* คำอธิบายไทย schema เ
   });
   reads.forEach(function (n) { assert.ok(seen[n], n); assert.strictEqual(defs.filter(function (d) { return d.name === n; })[0].annotations.readOnlyHint, true, n); });
   writes.forEach(function (n) { assert.ok(seen[n], n); assert.strictEqual(defs.filter(function (d) { return d.name === n; })[0].annotations.readOnlyHint, false, n); });
+  /* เครื่องมือที่เขียนข้อความให้คนอื่นอ่าน = openWorldHint true (M4) · อ่านอย่างเดียว = false */
+  ['orbit_create_task', 'orbit_update_task', 'orbit_add_comment'].forEach(function (n) { assert.strictEqual(defs.filter(function (d) { return d.name === n; })[0].annotations.openWorldHint, true, n); });
+  reads.forEach(function (n) { assert.strictEqual(defs.filter(function (d) { return d.name === n; })[0].annotations.openWorldHint, false, n); });
   assert.deepStrictEqual(manifest.tools.map(function (x) { return x.name; }).sort(), defs.map(function (d) { return d.name; }).sort());
   assert.strictEqual(manifest.version, server.VERSION);
   assert.strictEqual(manifest.server.type, 'node');

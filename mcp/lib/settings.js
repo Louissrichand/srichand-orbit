@@ -25,8 +25,9 @@ function build(appConfig) {
     flagsUrl: env('ORBIT_FLAGS_URL') || '',
     signInMethod: /^device$/i.test(env('ORBIT_SIGNIN_METHOD')) ? 'device' : 'browser',
     persist: bool('ORBIT_MCP_PERSIST'),
-    /* ขอบเขตเดียวกับแอป (app/auth.js SCOPES) — openid/profile/offline_access เป็นขอบเขตมาตรฐานของการเข้าสู่ระบบที่ MSAL ขอให้เองอยู่แล้ว ไม่ใช่สิทธิ์ Graph เพิ่ม */
-    scopes: ['User.Read', 'User.ReadBasic.All', 'Files.ReadWrite.All'],
+    /* ขอเท่าที่ส่วนขยายใช้จริง (น้อยกว่าแอป): User.Read = /me ตรวจตัวตนหลังเข้าสู่ระบบ · Files.ReadWrite.All = อ่าน/เขียนไฟล์ข้อมูลกลาง
+     * ไม่ขอ User.ReadBasic.All (แอปใช้ดึงชื่อ/รูปคนอื่น ส่วนขยายไม่ได้ใช้) — openid/profile/offline_access เป็นขอบเขตมาตรฐานของการเข้าสู่ระบบ */
+    scopes: ['User.Read', 'Files.ReadWrite.All'],
     authority: 'https://login.microsoftonline.com/',
     graph: 'https://graph.microsoft.com/v1.0'
   };

@@ -9,6 +9,11 @@
   'use strict';
 
   var EN = {
+    // การเข้าถึง (WCAG 2.2 AA) — ชื่อสำหรับโปรแกรมอ่านหน้าจอ
+    'หน้าต่าง': 'Dialog', 'ความเห็นและความเคลื่อนไหว': 'Comments and activity',
+    'ว่าง — เพิ่มวันที่': 'empty — add a date', 'ว่าง — เพิ่มค่า': 'empty — add a value',
+    'เลือกวันเริ่มและกำหนดส่ง': 'Choose start and due dates', 'เลือกวันที่': 'Choose a date',
+    'จัดรูปแบบข้อความ': 'Text formatting',
     // แผงงาน — ลากขอบเพื่อปรับความกว้าง
     'ดับเบิลคลิกเพื่อกลับเป็นขนาดเดิม': 'Double-click to reset',
     'แผงงานกลับเป็นความกว้างเดิมแล้ว': 'Task panel width reset',
@@ -90,7 +95,8 @@
     'แต่ละบทบาททำอะไรได้บ้าง': 'What each role can do',
     'สิทธิ์มี 2 ชั้น: บทบาทในองค์กรคือเพดาน สิทธิ์ในโปรเจกต์กำหนดว่าทำอะไรได้ในโปรเจกต์นั้น แต่จะไม่เกินเพดาน': 'Access has 2 layers: the organization role is the ceiling; project access decides what someone can do in that project, but never above the ceiling',
     'ทำอะไรได้': 'Can', 'ดูงาน': 'View tasks', 'แก้งาน': 'Edit tasks',
-    '* บุคคลภายนอกเห็นเฉพาะโปรเจกต์ที่ถูกเชิญ · ✓ ทำได้เมื่อสิทธิ์ในโปรเจกต์นั้นอนุญาตด้วย (ผู้ดูแลโปรเจกต์ / แก้ไขได้ / แสดงความเห็นได้ / ดูได้อย่างเดียว)': '* Guests see only projects they are invited to · ✓ applies when the project access allows it too (Project admin / Can edit / Can comment / Can view)',
+    '* บุคคลภายนอกเห็นเฉพาะโปรเจกต์ที่ถูกเชิญ "ในแอป" เท่านั้น — ข้อมูลทุกโปรเจกต์อยู่ในไฟล์กลางไฟล์เดียว บุคคลภายนอกที่เปิดไฟล์นั้นบน SharePoint ได้ อ่านข้อมูลได้ทั้งหมด · ✓ ทำได้เมื่อสิทธิ์ในโปรเจกต์นั้นอนุญาตด้วย (ผู้ดูแลโปรเจกต์ / แก้ไขได้ / แสดงความเห็นได้ / ดูได้อย่างเดียว)':
+      '* Guests see only the projects they are invited to *in the app* — every project lives in one shared data file, so a guest who can open that file on SharePoint can read all of it · ✓ applies when the project access allows it too (Project admin / Can edit / Can comment / Can view)',
     'ค่าเริ่มต้นขององค์กร': 'Organization defaults', 'ใช้กับคนที่ยังไม่เคยเลือกภาษาเอง': 'Used for people who have not picked a language',
     'คนสร้างเปลี่ยนได้ตอนสร้างโปรเจกต์': 'The creator can change it when creating a project',
     'ให้เฉพาะผู้ดูแลระบบปรับแต่ง/แชร์พอร์ตโฟลิโอ': 'Only admins can customize/share portfolios',
@@ -124,10 +130,10 @@
     '{name} มีงานที่ยังไม่เสร็จ {n} งาน บทบาทผู้ชมติ๊กเสร็จหรือแก้งานเหล่านี้ไม่ได้อีก': '{name} has {n} open tasks. Viewers can no longer complete or edit them',
     'รูปแบบ: อีเมล, ชื่อ, ทีม, บทบาท, อีเมลหัวหน้า — บทบาทและหัวหน้าไม่บังคับ บทบาทพิมพ์ไทยหรืออังกฤษได้ (เช่น สมาชิก / member)': 'Format: email, name, team, role, manager email — role and manager are optional; role can be Thai or English (e.g. สมาชิก / member)',
     'หรืออัปโหลดไฟล์ CSV (คอลัมน์เดียวกัน)': 'Or upload a CSV file (same columns)', 'บทบาทเริ่มต้น (ใช้กับบรรทัดที่ไม่ได้ระบุบทบาท)': 'Default role (for lines without a role)',
-    'ตรวจก่อนเพิ่ม': 'Review', 'ตรวจก่อนเพิ่มสมาชิก': 'Review before adding', 'จะเพิ่ม {n} คน': 'Will add {n} people', 'จะสร้างทีมใหม่: {t}': 'Will create new teams: {t}',
+    'ตรวจก่อนเพิ่ม': 'Review', 'ตรวจก่อนเพิ่มสมาชิก': 'Review before adding', 'จะเพิ่ม {n} คน': 'Will add [n|1 person|{n} people]', 'จะสร้างทีมใหม่: {t}': 'Will create new teams: {t}',
     'อ่านบทบาทไม่ออก {n} บรรทัด ใช้บทบาทเริ่มต้นแทน': 'Could not read the role on {n} lines — using the default role', 'บรรทัด {l} “{t}”': 'line {l} “{t}”',
     'ข้าม (มีอยู่แล้วหรืออีเมลไม่ถูกต้อง) {n} รายการ': 'Skipped (already exists or invalid email): {n}',
-    'ข้าม (มีอยู่แล้ว ซ้ำในรายการ หรืออีเมลไม่ถูกต้อง) {n} รายการ': 'Skipped (already exists, duplicate in the list, or invalid email): {n}', 'เพิ่มสมาชิก {n} คน': 'Add {n} members',
+    'ข้าม (มีอยู่แล้ว ซ้ำในรายการ หรืออีเมลไม่ถูกต้อง) {n} รายการ': 'Skipped (already exists, duplicate in the list, or invalid email): {n}', 'เพิ่มสมาชิก {n} คน': 'Add [n|1 member|{n} members]',
     'ตั้งหัวหน้า {n} คน': 'Manager set for {n}', 'ไม่พบอีเมลหัวหน้า {n} รายการ': 'Manager email not found: {n}',
     'ไม่ได้ตั้งหัวหน้า {n} รายการ — ผู้ชม บุคคลภายนอก หรือบัญชีที่ปิดเป็นหัวหน้าไม่ได้': 'Manager not set for {n} — viewers, guests and deactivated accounts can’t be managers',
     // Customize
@@ -2554,7 +2560,7 @@
     'ถ้ากรอบว่าง แปลว่าไฟล์ยังไม่ได้แชร์ให้คนที่เปิดดู หรือบริการนั้นไม่ยอมให้ฝัง — กด “เปิดในแท็บใหม่”': 'If the frame is empty, the file isn’t shared with the viewer or the service refuses embedding — use “Open in new tab”',
     'ทดสอบการแจ้งเตือน': 'Send a test notification', 'ฝัง': 'Embed', 'ฝังลิงก์': 'Embed a link',
     'ฝังเอกสารหรือไฟล์งานออกแบบไว้ในโปรเจกต์ ทีมเปิดดูได้โดยไม่ต้องสลับแอป': 'Embed docs or design files in the project so the team can view them without switching apps',
-    'ฝังแล้ว': 'Embedded', 'ฝังได้เฉพาะ Google Docs/Sheets/Slides, Figma, Miro, Loom, YouTube และ Microsoft 365/SharePoint': 'Only Google Docs/Sheets/Slides, Figma, Miro, Loom, YouTube and Microsoft 365/SharePoint can be embedded',
+    'ฝังแล้ว': 'Embedded', 'ฝังได้เฉพาะ Google Docs/Sheets/Slides, Figma, Miro, Loom, YouTube, Canva และ Microsoft 365/SharePoint': 'Only Google Docs/Sheets/Slides, Figma, Miro, Loom, YouTube, Canva and Microsoft 365/SharePoint can be embedded',
     'ฝังไม่ได้': 'Can’t embed this', 'ยังไม่ได้เข้าสู่ระบบบัญชีบริษัท': 'Not signed in with a company account',
     'ยังไม่ได้เข้าสู่ระบบบัญชีบริษัท — ไฟล์จะเก็บในไฟล์ข้อมูล ไม่เกิน 2 MB': 'Not signed in with a company account — files are stored in the data file (max 2 MB)',
     'ยังไม่ได้เข้าสู่ระบบบัญชีบริษัท — ไฟล์ยังเก็บในไฟล์ข้อมูล ไม่เกิน 2 MB': 'Not signed in with a company account — files are still stored in the data file (max 2 MB)',
@@ -2885,6 +2891,14 @@
     'มีสมาชิก {n} คนที่ชื่อที่แสดงเป็นอีเมล': '[n|1 member has|{n} members have] an email address as the display name', 'แก้ชื่อ': 'Fix name',
     'ชื่อที่แสดงของ {e}': 'Display name for {e}', 'ใส่ชื่อ ไม่ใช่อีเมล': 'Enter a name, not an email address', 'แก้ชื่อแล้ว': 'Name updated', 'เช่น สมชาย ใจดี': 'e.g. Somchai Jaidee',
     'หัวหน้า': 'Manager', 'หัวหน้า: {m}': 'Manager: {m}', 'ตั้งหัวหน้า': 'Set manager', 'ตั้งหัวหน้าแล้ว': 'Manager set', 'ไม่มีหัวหน้า': 'No manager',
+    'ตั้งหัวหน้าไม่ได้ — สายหัวหน้าจะวนกลับมาที่คนเดิม': 'Can’t set this manager — the reporting line would loop back to the same person',
+    'อยู่ในโปรเจกต์อื่นอีก {n} โปรเจกต์ที่คุณไม่มีสิทธิ์เห็น': 'Also in [n|1 other project|{n} other projects] you don’t have access to',
+    // ตรวจความปลอดภัย L4 — สื่อฝังเฉพาะบริการในรายการ
+    'เนื้อหาในกรอบนี้มาจาก {d}': 'The content in this frame comes from {d}', 'ลิงก์นี้': 'This link',
+    '{d} ไม่อยู่ในรายการบริการที่ฝังในหน้าได้ — กด “เปิดในแท็บใหม่” เพื่อดู': '{d} isn’t one of the services that can be embedded — use “Open in new tab” to view it',
+    'อนุญาตแท็บลิงก์ไปเว็บอื่น': 'Allow link tabs to other websites', 'ตั้งค่าแล้ว': 'Setting saved',
+    'ปิดอยู่ = แท็บสื่อฝังรับเฉพาะ Google, Figma, Miro, Loom, YouTube, Canva และ Microsoft 365 · เปิด = ใส่ลิงก์เว็บอื่นได้ แต่จะเปิดในแท็บใหม่ ไม่ฝังในหน้า':
+      'Off = embed tabs accept only Google, Figma, Miro, Loom, YouTube, Canva and Microsoft 365 · On = other websites can be added, but they open in a new tab instead of being embedded',
     'หัวหน้าของ {n}': 'Manager of {n}', 'ใช้เลือกผู้รับโอนงานให้อัตโนมัติตอนปิดบัญชี': 'Used to pre-select who takes over their tasks when the account is closed',
     'เงียบมา {n} วันแล้ว — ขอให้ผู้รับผิดชอบอัปเดตสถานะ': 'Quiet for {n} days — asking the assignee for a status update',
     'เงียบนานกว่า {n} วัน — เพิ่มเจ้าของโปรเจกต์เป็นผู้ติดตาม': 'Quiet for over {n} days — added the project owner as a follower',
@@ -3145,8 +3159,8 @@
     'ทำสำเนาแท็บไม่ได้': 'Can’t duplicate this tab', 'ต้องเหลืออย่างน้อยหนึ่งแท็บ': 'At least one tab must remain',
     'เพิ่มแท็บไม่ได้ เพราะครบจำนวนสูงสุดแล้ว': 'Can’t add a tab — the maximum has been reached',
     'เฉพาะคนที่แก้โครงสร้างโปรเจกต์ได้จึงเพิ่มแท็บได้': 'Only people who can change the project structure can add tabs',
-    'วางลิงก์ https ของ YouTube, Google Docs/Sheets/Slides, Figma, Miro, Microsoft 365 หรือเว็บอื่น ๆ — ลิงก์แชร์ปกติจะถูกแปลงเป็นลิงก์ฝังให้เอง':
-      'Paste an https link from YouTube, Google Docs/Sheets/Slides, Figma, Miro, Microsoft 365 or any other site — ordinary share links are converted to embed links',
+    'วางลิงก์ https ของ YouTube, Google Docs/Sheets/Slides, Figma, Miro, Loom, Canva หรือ Microsoft 365 — ลิงก์แชร์ปกติจะถูกแปลงเป็นลิงก์ฝังให้เอง':
+      'Paste an https link from YouTube, Google Docs/Sheets/Slides, Figma, Miro, Loom, Canva or Microsoft 365 — ordinary share links are converted to embed links',
     'ไม่ใส่ = ใช้ชื่อเว็บไซต์': 'Leave blank to use the site name',
     'ไทม์ชีตของฉัน': 'My timesheet', 'สัปดาห์นี้': 'This week', 'รวมทั้งหมด': 'Total', 'รายคน': 'By person', 'งานที่ใช้เวลามากสุด': 'Tasks with the most time',
     'ยังไม่มีใครบันทึกเวลากับงานในโปรเจกต์นี้ — เปิดงานแล้วกด ⋯ เลือก "เริ่มจับเวลา" หรือ "บันทึกเวลา…"': 'Nobody has logged time on this project yet — open a task, press ⋯ and choose "Start timer" or "Log time…"',
@@ -3314,6 +3328,64 @@
     'ใช้แท็บของ Orbit ด้านบนแทนการเปิดหลายแท็บในเบราว์เซอร์': 'Use Orbit’s own tabs at the top instead of several browser tabs'
   };
   Object.keys(EN_TABS).forEach(function (k) { if (!(k in EN)) EN[k] = EN_TABS[k]; });
+
+  /* UX ธ.ค. — ข้อความใหม่จากรอบแก้ QA + เดินตามผู้ใช้จริง */
+  var EN_UXDEC = {
+    'ตัวกรองที่ใช้อยู่': 'Active filters', 'มีตัวกรอง {n} ข้อ': '[n|1 filter|{n} filters]', 'แก้ไขตัวกรอง': 'Edit filters',
+    'มีตัวกรองค้างอยู่ {n} ข้อ': '[n|1 filter is still applied|{n} filters are still applied]',
+    'ภายใน {n} วันข้างหน้า': 'within the next [n|day|{n} days]', 'ย้อนหลัง {n} วัน': 'in the last [n|day|{n} days]',
+    'พิมพ์ได้ เช่น พรุ่งนี้ ศุกร์ 15/12 หรือ 15 ธ.ค.': 'You can type e.g. tomorrow, Fri, 15/12 or 15 Dec',
+    'อ่านวันที่ไม่ออก พิมพ์เช่น พรุ่งนี้ ศุกร์ 15/12 15/12/2569 หรือ 15 ธ.ค.': 'Couldn’t read that date. Try tomorrow, Fri, 15/12, 15/12/2026 or 15 Dec',
+    '— เลือกค่า —': '— Choose a value —', '— เลือกเซกชัน —': '— Choose a section —',
+    'เลือกค่าที่ทำให้กฎนี้ทำงาน (ฟิลด์นี้ไม่มีค่าที่แปลว่าอนุมัติ/ผ่าน)': 'Choose the value that triggers this rule (this field has no “approved/passed” value)',
+    'เลือกค่าของฟิลด์ที่ทำให้กฎทำงานก่อนบันทึก': 'Choose the field value that triggers the rule before saving',
+    'เลือกเซกชันปลายทางของ “ย้ายไปเซกชัน” ก่อนบันทึก': 'Choose the target section for “Move to section” before saving',
+    'เมื่อฟิลด์สถานะ อย. เปลี่ยนเป็นค่าที่แปลว่าผ่าน (อนุมัติ/ได้รับ/ผ่าน) ย้ายงานไปเซกชันที่อยู่ถัดจากเซกชัน อย. แจ้งผู้รับผิดชอบกับเจ้าของโปรเจกต์ ไม่เจอค่าหรือเซกชันที่ตรง ให้เลือกเองก่อนบันทึก':
+      'When the FDA status field becomes an “approved/received/passed” value, move the task to the section right after the FDA section and notify the assignee and owner. If no matching value or section is found, you choose it before saving',
+    'ค่าฟิลด์เปลี่ยน → ไปต่อ': 'Field changes → move on', 'อนุมัติแล้ว (ได้รับเลขจดแจ้ง)': 'Approved (notification number received)',
+    'งานนี้': 'This task', 'จัดระเบียบ': 'Organize', 'ลำดับ เวลา และอัตโนมัติ': 'Dependencies, time & automation', 'เมนูงาน': 'Task menu',
+    'ต้องเสร็จก่อนจึงเริ่ม': 'Must finish before this starts', 'เริ่มได้เมื่ออีกงานเริ่ม': 'Starts when the other starts',
+    'เสร็จได้เมื่ออีกงานเสร็จ': 'Finishes when the other finishes', 'เสร็จได้เมื่ออีกงานเริ่ม': 'Finishes when the other starts',
+    'ซ่อนงานที่เสร็จแล้ว {n} งาน': '[n|1 completed task hidden|{n} completed tasks hidden]', 'โปรเจกต์เดียวกัน': 'Same project', 'ครบ {d}': 'Due {d}',
+    'แสดงงานที่เสร็จแล้ว': 'Show completed tasks',
+    'ต้องกรอกช่องนี้ก่อนทำงานให้เสร็จ': 'Fill this in before completing the task',
+    'ฟิลด์ ชนิดงาน และการแสดงผล': 'Fields, task types & display', 'คัดลอกและเทมเพลต': 'Copy & templates',
+    'นำเข้า / ส่งออก': 'Import / export', 'ส่งออก / พิมพ์': 'Export / print', 'ประชุม': 'Meetings',
+    '{n} คน': '[n|1 person|{n} people]',
+    'ตัวเลข = {u} ต่อ{p}': 'Numbers = {u} per {p}', 'ความจุ {c} {u}/{p} ({n} ต่อวัน)': 'Capacity {c} {u}/{p} ({n} per day)',
+    'สัปดาห์นี้มีงาน {v} จากความจุ {c} งาน': 'This week: {v} tasks of {c} capacity',
+    'สัปดาห์นี้มีงาน {v} จากความจุ {c} งาน (เกินความจุ)': 'This week: {v} tasks of {c} capacity (over capacity)',
+    'จะส่งแจ้งเตือนถึงเจ้าของโปรเจกต์ที่ยังไม่รายงานสถานะใน 7 วัน {n} คน': 'A notification will go to [n|1 project owner|{n} project owners] who haven’t posted a status in 7 days',
+    'ส่งคำขอถึง {n} คน': 'Send to [n|1 person|{n} people]',
+    'แม่แบบ': 'Template', 'หน้าว่าง': 'Blank page', 'เริ่มจากหน้าเปล่า': 'Start from an empty page', 'บันทึกประชุม': 'Meeting notes',
+    'หัวข้อ วาระ · มติ · งานที่ต้องตามต่อ — พิมพ์ @ชื่อ กับวันที่ในบรรทัดงาน แล้วแปลงเป็นงานได้': 'Agenda · Decisions · Follow-ups — add @name and a date on a follow-up line, then turn it into a task',
+    'หน้าใหม่': 'New page', 'ไม่ใส่ก็ได้': 'Optional',
+    'ลดสิทธิ์ตัวเองไม่ได้': 'You can’t remove your own admin role', 'เปลี่ยนบทบาทไม่ได้': 'Can’t change this role',
+    '{name} เป็นผู้ดูแลระบบคนสุดท้ายที่ยังใช้งานอยู่ องค์กรต้องมีผู้ดูแลระบบอย่างน้อยหนึ่งคน ตั้งคนอื่นเป็นผู้ดูแลระบบก่อน แล้วค่อยเปลี่ยนบทบาทของ {name}':
+      '{name} is the last active admin. The organization needs at least one admin — make someone else an admin first, then change {name}’s role',
+    'เข้าใจแล้ว': 'Got it',
+    'ไม่มีใครให้เลือก — หัวหน้าต้องเป็นคนที่ไม่ได้อยู่ใน {n} คนที่เลือก และเป็นสมาชิกหรือผู้ดูแลที่ยังใช้งานอยู่ ลองเลือกน้อยลง':
+      'No one to choose — the manager must be outside the {n} selected people and be an active member or admin. Try selecting fewer people',
+    'ไม่มีใครให้เลือก — หัวหน้าต้องเป็นสมาชิกหรือผู้ดูแลที่ยังใช้งานอยู่': 'No one to choose — the manager must be an active member or admin',
+    'somchai@example.com, สมชาย ใจดี, ฝ่ายขาย, สมาชิก, boss@example.com': 'somchai@example.com, Somchai Jaidee, Sales, member, boss@example.com',
+    'somying@example.com, สมหญิง, ฝ่ายออกแบบ': 'somying@example.com, Somying, Design',
+    'เลือกไฟล์': 'Choose file', 'ยังไม่ได้เลือกไฟล์': 'No file chosen', 'ข้าม': 'Skipped', 'ซ้ำในรายการ': 'duplicate in the list',
+    'อีเมลไม่ถูกต้อง': 'invalid email', 'มีอยู่แล้ว': 'already exists',
+    'เป็นหัวหน้าตัวเองไม่ได้': 'can’t be their own manager', 'เป็นหัวหน้าไม่ได้': 'can’t be a manager', 'ไม่พบอีเมลนี้': 'email not found',
+    'อีเมลหัวหน้าใช้ไม่ได้ {n} บรรทัด จะเพิ่มคนแต่ไม่ตั้งหัวหน้าให้': '[n|1 line has|{n} lines have] an unusable manager email — the person is added without a manager',
+    'บันทึกการทำงาน {n} รายการที่ถูกลบ': '[n|1 deleted audit entry|{n} deleted audit entries]', '{k} ({n} รายการ)': '{k} ({n})',
+    'ไม่มีรายการ{k}ในข้อมูลนี้ (ไฟล์นี้อาจไม่ใช่ไฟล์สำรองของ Orbit)': 'This data has no {k} list (it may not be an Orbit backup file)',
+    'สำรองอัตโนมัติในเครื่องนี้': 'Automatic backups on this device',
+    'เก็บข้อมูลที่ส่งขึ้นส่วนกลางสำเร็จ 5 รุ่นล่าสุด (ห่างกันอย่างน้อย 1 นาที) ไว้ในเบราว์เซอร์นี้เท่านั้น กู้คืนแล้วเป็นการแก้ครั้งหนึ่ง กดย้อนกลับได้ และจะส่งขึ้นส่วนกลางตามปกติ':
+      'Keeps the last 5 versions that were uploaded successfully (at least 1 minute apart) in this browser only. Restoring counts as one edit, can be undone, and is uploaded as usual',
+    'ยังไม่มีสำรอง จะเริ่มเก็บหลังส่งข้อมูลขึ้นส่วนกลางครั้งแรก': 'No backups yet — they start after the first upload',
+    'เลือกวันที่': 'Pick a date', 'แกนต์': 'Gantt',
+    'ค้นหาโปรเจกต์หรือเซกชัน': 'Search projects or sections', 'ปลายทาง': 'Destination', 'ไม่มีโปรเจกต์ให้เลือก': 'No projects to choose from',
+    'ไม่พบโปรเจกต์หรือเซกชันที่ตรง': 'No matching project or section', 'เลือกโปรเจกต์และเซกชัน': 'Choose a project and section',
+    'เลือกโปรเจกต์และเซกชันก่อน': 'Choose a project and section first'
+  };
+  Object.keys(EN_UXDEC).forEach(function (k) { if (!(k in EN)) EN[k] = EN_UXDEC[k]; });
+
 
   var lang = 'th';
 

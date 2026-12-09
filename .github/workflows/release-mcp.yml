@@ -1,0 +1,65 @@
+name: Release — ส่วนขยาย Claude (.mcpb)
+
+# push tag mcp-v* (เช่น mcp-v0.1.0 = version ใน mcp/manifest.json) → เทสต์ MCP → สร้าง .mcpb แบบ reproducible (สองรอบต้องได้ไบต์เดียวกัน) → ออก build provenance attestation (Sigstore)
+# → แนบ .mcpb + .sha256 กับ GitHub Release ของ tag นั้น
+# ผู้ใช้ดาวน์โหลดจากหน้า Release เท่านั้น แล้วตรวจ SHA-256 / gh attestation verify ตาม docs/MCP.md ข้อ 3
+# action ทุกตัวปักด้วย commit SHA (ไม่ใช่ tag ที่เลื่อนได้)
+# ใช้ tag ขึ้นต้น mcp- แยกจาก tag รุ่นของแอป (v9 ฯลฯ) — tag ของแอปไม่ไปสร้าง Release ที่แนบ .mcpb
+on:
+  push:
+    tags: ['mcp-v*']
+
+# ค่าเริ่มต้นไม่มีสิทธิ์อะไร — ให้เฉพาะงาน release ข้างล่าง
+permissions: {}
+
+concurrency:
+  group: release-mcp-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: สร้าง .mcpb + attestation + แนบกับ Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write        # สร้าง Release และแนบไฟล์
+      id-token: write        # ขอ OIDC token ไปลงนาม attestation กับ Sigstore
+      attestations: write    # บันทึก attestation ไว้ใน repo (gh attestation verify)
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+      - name: tag ต้องตรงกับรุ่นใน mcp/manifest.json (mcp-v<version>)
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VER="$(node -p "require('./mcp/manifest.json').version")"
+          if [ "$TAG" != "mcp-v$VER" ]; then echo "tag $TAG ไม่ตรงกับ mcp-v$VER (mcp/manifest.json)"; exit 1; fi
+      - name: เทสต์ MCP (Graph ปลอม ไม่ต่อ Microsoft)
+        run: node mcp/test/run.js
+      - name: สร้าง .mcpb สองรอบ ต้องได้ไบต์เดียวกัน และ .sha256 ต้องตรง
+        run: |
+          node mcp/build.js mcp/dist
+          node mcp/build.js "$RUNNER_TEMP/mcpb-check"
+          cmp mcp/dist/*.mcpb "$RUNNER_TEMP"/mcpb-check/*.mcpb
+          (cd mcp/dist && sha256sum -c ./*.sha256)
+      - name: build provenance attestation (ลงนามด้วย Sigstore ผูกกับ workflow/commit นี้)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'mcp/dist/*.mcpb'
+      - name: แนบ .mcpb + .sha256 กับ GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          SHA_LINE="$(cat mcp/dist/*.mcpb.sha256)"
+          NOTES="ส่วนขยาย Claude ของ Orbit (.mcpb) สร้างจาก tag ${TAG} โดย GitHub Actions
+          SHA-256: ${SHA_LINE}
+          ตรวจก่อนติดตั้ง: เทียบ SHA-256 กับไฟล์ .sha256 ในหน้านี้ และ gh attestation verify <ไฟล์> --repo ${GITHUB_REPOSITORY} (ดู docs/MCP.md ข้อ 3)"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "ส่วนขยาย Claude ของ Orbit ${TAG}" --notes "$NOTES"
+          fi
+          gh release upload "$TAG" mcp/dist/*.mcpb mcp/dist/*.mcpb.sha256 --repo "$GITHUB_REPOSITORY" --clobber

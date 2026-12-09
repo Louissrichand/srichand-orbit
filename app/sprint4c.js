@@ -14,7 +14,7 @@
   var DEC = { approved: ['อนุมัติ', '#37c5ab'], changes: ['ขอให้แก้ไข', '#fd612c'], rejected: ['ปฏิเสธ', '#e8384f'], pending: ['รอ', '#f5a623'] };
   function pill(k) {
     var d = DEC[k] || DEC.pending;
-    return '<span class="approval-pill" style="background:' + d[1] + '22;color:' + d[1] + '">' + esc(L(d[0])) + '</span>';
+    return '<span class="approval-pill" data-tint style="' + global.A11y.tintStyle(d[1]) + '">' + esc(L(d[0])) + '</span>';
   }
 
   /* ====================== ผู้อนุมัติหลายคน + ประวัติ ====================== */
@@ -125,9 +125,15 @@
       var d = biDraft || { text: '', role: 'member' };
       var h = '<h2>' + esc(L('เพิ่มสมาชิกหลายคน')) + '</h2>' +
         '<div class="field"><label for="biText">' + esc(L('อีเมล (หนึ่งบรรทัดต่อหนึ่งคน)')) + '</label>' +
-        '<textarea id="biText" class="inp" rows="6" placeholder="somchai@example.com, สมชาย ใจดี, ฝ่ายขาย, สมาชิก, boss@example.com&#10;somying@example.com, Somying, Design">' + esc(d.text) + '</textarea>' +
+        /* UX ธ.ค. ข้อ 18 — ตัวอย่างในช่องแปลตามภาษาด้วย (เดิมภาษาอังกฤษยังเห็นตัวอย่างไทย) */
+        '<textarea id="biText" class="inp" rows="6" placeholder="' + esc(L('somchai@example.com, สมชาย ใจดี, ฝ่ายขาย, สมาชิก, boss@example.com')) + '&#10;' +
+          esc(L('somying@example.com, สมหญิง, ฝ่ายออกแบบ')) + '">' + esc(d.text) + '</textarea>' +
         '<div class="fld-hint">' + esc(L('รูปแบบ: อีเมล, ชื่อ, ทีม, บทบาท, อีเมลหัวหน้า — บทบาทและหัวหน้าไม่บังคับ บทบาทพิมพ์ไทยหรืออังกฤษได้ (เช่น สมาชิก / member)')) + '</div></div>' +
-        '<div class="field"><label for="biFile">' + esc(L('หรืออัปโหลดไฟล์ CSV (คอลัมน์เดียวกัน)')) + '</label><input id="biFile" type="file" accept=".csv,text/csv"></div>' +
+        /* UX ธ.ค. ข้อ 17 — ปุ่มเลือกไฟล์เป็นภาษาของแอป (เดิมปุ่มของเบราว์เซอร์ "Choose File") */
+        '<div class="field"><span class="fld-lbl" id="biFileLbl">' + esc(L('หรืออัปโหลดไฟล์ CSV (คอลัมน์เดียวกัน)')) + '</span>' +
+        '<div class="bi-file"><label class="btn btn-sm" for="biFile">' + I('upload', 13) + ' ' + esc(L('เลือกไฟล์')) + '</label>' +
+        '<input id="biFile" class="sr-only" type="file" accept=".csv,text/csv" aria-labelledby="biFileLbl">' +
+        '<span id="biFileName" class="bi-file-nm">' + esc(L('ยังไม่ได้เลือกไฟล์')) + '</span></div></div>' +
         '<div class="field"><label id="biRoleLbl">' + esc(L('บทบาทเริ่มต้น (ใช้กับบรรทัดที่ไม่ได้ระบุบทบาท)')) + '</label><div class="bi-roles" role="radiogroup" aria-labelledby="biRoleLbl">';
       S.ROLES.forEach(function (r) {
         h += '<label class="bi-role"><input type="radio" name="biRole" value="' + r.id + '"' + (r.id === d.role ? ' checked' : '') + '>' +
@@ -153,22 +159,44 @@
       });
       return out;
     }
+    /** เหตุผลที่ข้ามแถวนี้ (ตรงกับ skipRows) */
+    function skipWhy(rows, r) {
+      var p = S.emailProblem(r.email);
+      if (p) return p.key && p.key.indexOf('มีอยู่แล้ว') >= 0 ? L('มีอยู่แล้ว') : L('อีเมลไม่ถูกต้อง');
+      return L('ซ้ำในรายการ');
+    }
+    /** UX ธ.ค. ข้อ 17 — อีเมลหัวหน้าที่หาไม่เจอ หรือเป็นหัวหน้าไม่ได้ (ผู้ชม บุคคลภายนอก บัญชีที่ปิด) บอกตั้งแต่หน้าตรวจ */
+    function mgrProblem(rows, skip, r) {
+      var em = String(r.managerEmail || '').trim().toLowerCase();
+      if (!em) return '';
+      if (em === String(r.email || '').trim().toLowerCase()) return L('เป็นหัวหน้าตัวเองไม่ได้');
+      var u = S.db.users.filter(function (y) { return String(y.email || '').trim().toLowerCase() === em; })[0];
+      if (u) return S.canBeManager(u) ? '' : L('เป็นหัวหน้าไม่ได้');
+      var inFile = rows.filter(function (x) { return skip.indexOf(x) < 0 && String(x.email || '').trim().toLowerCase() === em; })[0];
+      if (inFile) return inFile.role === 'viewer' || inFile.role === 'guest' ? L('เป็นหัวหน้าไม่ได้') : '';
+      return L('ไม่พบอีเมลนี้');
+    }
     function previewModal(d) {
       var skip = skipRows(d.rows);
       var addN = d.rows.length - skip.length;
+      var mgrBad = d.rows.filter(function (r) { return skip.indexOf(r) < 0 && mgrProblem(d.rows, skip, r); });
       var h = '<h2>' + esc(L('ตรวจก่อนเพิ่มสมาชิก')) + '</h2><ul class="bi-sum">' +
         '<li><b>' + esc(L('จะเพิ่ม {n} คน', { n: addN })) + '</b></li>' +
         (d.newTeams.length ? '<li>' + esc(L('จะสร้างทีมใหม่: {t}', { t: d.newTeams.join(', ') })) + '</li>' : '') +
         (d.badRole.length ? '<li class="warn">' + esc(L('อ่านบทบาทไม่ออก {n} บรรทัด ใช้บทบาทเริ่มต้นแทน', { n: d.badRole.length })) + ': <em>' +
           esc(d.badRole.slice(0, 5).map(function (x) { return L('บรรทัด {l} “{t}”', { l: x.line, t: x.text }); }).join(', ')) + '</em></li>' : '') +
         (skip.length ? '<li>' + esc(L('ข้าม (มีอยู่แล้ว ซ้ำในรายการ หรืออีเมลไม่ถูกต้อง) {n} รายการ', { n: skip.length })) + ': <em>' + esc(skip.slice(0, 6).map(function (r) { return r.email; }).join(', ')) + '</em></li>' : '') +
+        (mgrBad.length ? '<li class="warn">' + esc(L('อีเมลหัวหน้าใช้ไม่ได้ {n} บรรทัด จะเพิ่มคนแต่ไม่ตั้งหัวหน้าให้', { n: mgrBad.length })) + '</li>' : '') +
         '</ul>';
       if (d.rows.length) {
         h += '<div class="bi-prev"><table><thead><tr><th>' + esc(L('อีเมล')) + '</th><th>' + esc(L('ชื่อ')) + '</th><th>' + esc(L('บทบาท')) + '</th><th>' +
           esc(L('ทีม')) + '</th><th>' + esc(L('หัวหน้า')) + '</th></tr></thead><tbody>';
         d.rows.slice(0, 20).forEach(function (r) {
-          h += '<tr' + (skip.indexOf(r) >= 0 ? ' class="is-skip"' : '') + '><td>' + esc(r.email) + '</td><td>' + esc(r.name || r.email.split('@')[0]) + '</td><td>' +
-            esc(R.roleLabel(r.role)) + '</td><td>' + esc(r.team || '—') + '</td><td>' + esc(r.managerEmail || '—') + '</td></tr>';
+          var sk = skip.indexOf(r) >= 0, mp = sk ? '' : mgrProblem(d.rows, skip, r);
+          h += '<tr' + (sk ? ' class="is-skip"' : '') + '><td><span class="bi-em">' + esc(r.email) + '</span>' +
+            (sk ? ' <span class="bi-skip">' + esc(L('ข้าม')) + ' · ' + esc(skipWhy(d.rows, r)) + '</span>' : '') + '</td><td>' + esc(r.name || r.email.split('@')[0]) + '</td><td>' +
+            esc(R.roleLabel(r.role)) + '</td><td>' + esc(r.team || '—') + '</td><td' + (mp ? ' class="bi-mgr-bad"' : '') + '>' + esc(r.managerEmail || '—') +
+            (mp ? ' <span class="bi-warn">' + I('alert', 11) + ' ' + esc(mp) + '</span>' : '') + '</td></tr>';
         });
         h += '</tbody></table>' + (d.rows.length > 20 ? '<div class="ho-more">+' + (d.rows.length - 20) + ' ' + esc(L('อื่น ๆ')) + '</div>' : '') + '</div>';
       }
@@ -187,7 +215,7 @@
       }
       biDraft = { text: text, role: role, rows: p.rows, badRole: p.badRole, newTeams: p.newTeams };
       if (!p.rows.length) { toast(L('ยังไม่มีอีเมลให้เพิ่ม')); return; }
-      api.openModal(previewModal(biDraft));
+      api.openModal(previewModal(biDraft), true);        // UX ธ.ค. ข้อ 17 — หน้าต่างกว้าง เห็นคอลัมน์หัวหน้าโดยไม่ต้องเลื่อนแนวนอน
     }
     function inviteRun(rows, role) {
       if (!rows.length) { toast(L('ยังไม่มีอีเมลให้เพิ่ม')); return; }
@@ -205,6 +233,13 @@
         '<div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + esc(L('ปิด')) + '</button></div>';
       api.openModal(h);
     }
+
+    /* ชื่อไฟล์ที่เลือก (ช่องเลือกไฟล์จริงซ่อนไว้ ปุ่มเป็นภาษาของแอป) */
+    document.addEventListener('change', function (e) {
+      if (!e.target || e.target.id !== 'biFile') return;
+      var nm = document.getElementById('biFileName'), f = e.target.files && e.target.files[0];
+      if (nm) nm.textContent = f ? f.name : L('ยังไม่ได้เลือกไฟล์');
+    });
 
     api.act(function (act, el) {
       var id = el.dataset.id;

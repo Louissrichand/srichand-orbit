@@ -45,6 +45,8 @@ test.describe('smoke', () => {
   });
 
   test('เปิดทุกมุมมอง/หน้าหลักได้โดยไม่มีส่วนไหนพัง', async ({ page }) => {
+    /* โปรเจกต์ตัวอย่างไม่มีแท็บแกนต์ — เพิ่มก่อน (ที่อยู่ของแท็บที่ไม่มีจะถูกพาไปมุมมองเริ่มต้น ดูเทสต์ถัดไป) */
+    await page.evaluate(() => window.Store.addTab('p_launch', 'gantt'));
     for (const [name, hash] of ROUTES) {
       await page.evaluate((h) => { window.location.hash = h; }, hash);
       await page.waitForFunction((h) => window.location.hash.indexOf(h) === 0, hash);
@@ -53,6 +55,13 @@ test.describe('smoke', () => {
       await expect(page.locator('#view .err-card'), name).toHaveCount(0);
       await expect(page.locator('#sidebar .err-card'), name + ' (แถบข้าง)').toHaveCount(0);
     }
+  });
+
+  test('ที่อยู่ของแท็บที่โปรเจกต์ไม่มี -> ไปมุมมองเริ่มต้น แก้ที่อยู่ให้ตรง และแท็บนั้นถูกเลือกอยู่', async ({ page }) => {
+    await page.evaluate(() => { window.location.hash = '#/project/p_ops/gantt'; });
+    await page.waitForFunction(() => window.location.hash.indexOf('#/project/p_ops/') === 0 && window.location.hash.indexOf('/gantt') < 0);
+    await expect(page.locator('.tb-tabs .tb-tab.active')).toHaveCount(1);
+    await expect(page.locator('#view .err-card')).toHaveCount(0);
   });
 
   test('เพิ่มงานในแถวเพิ่ม -> เปิดแผงงาน -> ติ๊กเสร็จ -> ย้อนกลับ', async ({ page }) => {

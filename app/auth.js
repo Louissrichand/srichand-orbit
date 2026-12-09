@@ -62,7 +62,10 @@
         navigateToLoginRequestUrl: false
       },
       /* ตรวจรอบ 2 S5 — เก็บโทเคนใน sessionStorage (อยู่แค่แท็บนี้ ปิดแท็บ/เบราว์เซอร์แล้วหาย)
-       * เดิมอยู่ใน localStorage ถ้ามี XSS หรือเว็บอื่นบน origin เดียวกัน (github.io — S8) จะอ่านโทเคนที่มีสิทธิ์ทุกไฟล์ได้นานถึง 24 ชั่วโมง
+       * เดิมอยู่ใน localStorage ค้างในเครื่องนานถึง 24 ชั่วโมงแม้ปิดเบราว์เซอร์แล้ว
+       * ข้อจำกัด (ตรวจความปลอดภัย ธ.ค. 2026): sessionStorage ไม่ได้กัน XSS หรือเว็บอื่นบน origin เดียวกัน (github.io — S8)
+       * สคริปต์บน origin เดียวกันเปิดแท็บ/กรอบของ Orbit แล้วอ่าน sessionStorage ของแท็บนั้น หรือสั่งงานแอปแทนคนที่ล็อกอินได้
+       * ทางแก้จริงคือย้ายไป origin ของตัวเอง + Sites.Selected (ดู SETUP-M365.md "ความปลอดภัย")
        * ผลข้างเคียง: แท็บใหม่/เปิดเบราว์เซอร์ใหม่ต้องได้โทเคนใหม่ — ลองเงียบ ๆ ด้วย ssoSilent + loginHint ก่อน (silentSso)
        * ไม่ได้ (เบราว์เซอร์บล็อกคุกกี้ของ Microsoft ใน iframe) จึงขึ้นหน้าเข้าสู่ระบบ กดครั้งเดียวด้วยบัญชีเดิม ไม่ต้องเลือกบัญชี */
       cache: { cacheLocation: 'sessionStorage' },
@@ -152,7 +155,10 @@
    *  ไม่แตะค่ากำหนดหน้าจอ (ภาษา ความกว้างแถบข้าง) และไม่แตะแคชของ service worker เพราะเก็บเฉพาะไฟล์ของแอป ไม่เก็บข้อมูลองค์กรหรือคำตอบจาก Graph/SharePoint */
   function purgeLocal(alsoMsal) {
     try {
-      if (!alsoMsal) ['orbit.drafts', 'orbit.sync.pending', 'orbit.msphoto.v1', 'orbit.auth.hint'].forEach(function (k) { global.localStorage.removeItem(k); });
+      /* ตรวจความปลอดภัย L5 — บันทึกข้อผิดพลาด (orbit.errlog) และบันทึกปัญหาการซิงก์ (orbit.sync.log) มีชื่องาน/รายละเอียดข้อผิดพลาด
+       * ของบัญชีที่เพิ่งออก เดิมค้างอยู่ในเครื่องหลังออกจากระบบ (เครื่องใช้ร่วมกันคนถัดไปเปิดดูได้) */
+      if (!alsoMsal) ['orbit.drafts', 'orbit.sync.pending', 'orbit.msphoto.v1', 'orbit.auth.hint', 'orbit.errlog', 'orbit.sync.log']
+        .forEach(function (k) { global.localStorage.removeItem(k); });
       if (!alsoMsal) global.sessionStorage.removeItem('orbit.viewAs');
       if (alsoMsal) { clearMsal(global.localStorage); clearMsal(global.sessionStorage); }
     } catch (e) { /* ไม่มีที่เก็บ */ }

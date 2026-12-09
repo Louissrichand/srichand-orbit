@@ -23,11 +23,11 @@
   --accent-dk:   #3A62B5;
   --accent-bg:   #E8EEFB;
 
-  --danger:      #E03E52;   /* แดงแบบ Asana (เลยกำหนด ลบ ด่วน) */
+  --danger:      #C43648;   /* แดงแบบ Asana (เลยกำหนด ลบ ด่วน) — เข้มขึ้นจาก #E03E52 ให้ตัวอักษรบนพื้นขาว/ชมพูอ่อนได้ ≥ 4.5:1 */
   --danger-bg:   #FDECEE;
   --warn:        #f5a623;
   --warn-bg:     #fff4e0;
-  --warn-fg:     #b8730a;
+  --warn-fg:     #9c6209;   /* เดิม #b8730a = 3.8:1 บนขาว (กำหนดส่งวันนี้) */
   --ok:          #37c5ab;
   --ok-bg:       #e4f7f3;
   --info:        #14aaf5;
@@ -42,7 +42,7 @@
   --sidebar:     #1e1f21;
   --sidebar-fg:  #c5c7cb;
   --sidebar-hl:  #2e2f33;
-  --sidebar-dim: #7e8085;
+  --sidebar-dim: #98999d;   /* เดิม #7e8085 = 4.17:1 บนแถบข้าง */
   --sidebar-on:  #ffffff;
   --sidebar-line:#2e2f33;
   --sidebar-pill:rgba(255,255,255,.08);
@@ -6800,52 +6800,52 @@ body.has-apptabs .drawer { top: var(--apptabs-h); }
 body.has-apptabs .tab-warn { top: calc(var(--apptabs-h) + 8px + env(safe-area-inset-top, 0px)); }
 body.has-apptabs .upd-bar { top: calc(64px + var(--apptabs-h)); }
 
-.at-list { display: flex; align-items: flex-end; min-width: 0; flex: 0 1 auto; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
-.at-list::-webkit-scrollbar { display: none; }
-.at-item {
+.apptabs .at-list { display: flex; align-items: flex-end; min-width: 0; flex: 0 1 auto; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.apptabs .at-list::-webkit-scrollbar { display: none; }
+.apptabs .at-item {
   position: relative; display: flex; align-items: center; flex: 0 0 auto; width: clamp(150px, 16vw, 240px); min-width: 150px; max-width: 240px;
   height: 26px; border-radius: 6px 6px 0 0; color: var(--sidebar-fg); font-size: 12px; line-height: 1;
 }
 /* เส้นคั่นบาง ๆ ระหว่างแท็บที่ไม่ได้เปิด (หายเมื่ออยู่ติดแท็บที่เปิดหรือชี้อยู่) */
-.at-item + .at-item::before {
+.apptabs .at-item + .at-item::before {
   content: ''; position: absolute; left: -1px; top: 7px; bottom: 7px; width: 1px; background: var(--sidebar-line);
 }
-.at-item.on::before, .at-item.on + .at-item::before, .at-item:hover::before, .at-item:hover + .at-item::before { display: none; }
-.at-item:hover { background: var(--sidebar-hl); color: var(--sidebar-on); }
-.at-item.on { background: var(--bg); color: var(--fg); }
-.at-tab {
+.apptabs .at-item.on::before, .apptabs .at-item.on + .at-item::before, .apptabs .at-item:hover::before, .apptabs .at-item:hover + .at-item::before { display: none; }
+.apptabs .at-item:hover { background: var(--sidebar-hl); color: var(--sidebar-on); }
+.apptabs .at-item.on { background: var(--bg); color: var(--fg); }
+.apptabs .at-tab {
   display: flex; align-items: center; gap: 7px; flex: 1 1 auto; min-width: 0; height: 100%;
   padding: 0 4px 0 10px; cursor: default; outline: none; border-radius: 6px 6px 0 0;
 }
-.at-tab:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
-.at-tt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.at-item.on .at-tt { font-weight: 600; }
-.at-dot { width: 9px; height: 9px; border-radius: 3px; flex: none; }
-.at-ic { display: inline-flex; flex: none; color: var(--sidebar-dim); }
-.at-item.on .at-ic { color: var(--fg-soft); }
-.at-item.at-gone .at-tt { font-style: italic; opacity: .8; }
-.at-x {
+.apptabs .at-tab:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.apptabs .at-tt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apptabs .at-item.on .at-tt { font-weight: 600; }
+.apptabs .at-dot { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+.apptabs .at-ic { display: inline-flex; flex: none; color: var(--sidebar-dim); }
+.apptabs .at-item.on .at-ic { color: var(--fg-soft); }
+.apptabs .at-item.at-gone .at-tt { font-style: italic; opacity: .8; }
+.apptabs .at-x {
   flex: none; width: 18px; height: 18px; margin-right: 5px; border-radius: 4px; border: 0; padding: 0;
   display: inline-flex; align-items: center; justify-content: center; background: transparent; color: inherit;
   opacity: 0; cursor: pointer;
 }
-.at-item:hover .at-x, .at-item.on .at-x { opacity: .75; }
-.at-x:hover { opacity: 1 !important; background: var(--sidebar-pill); }
-.at-item.on .at-x:hover { background: var(--bg-inset); }
-.at-new {
+.apptabs .at-item:hover .at-x, .apptabs .at-item.on .at-x { opacity: .75; }
+.apptabs .at-x:hover { opacity: 1 !important; background: var(--sidebar-pill); }
+.apptabs .at-item.on .at-x:hover { background: var(--bg-inset); }
+.apptabs .at-new {
   flex: none; width: 26px; height: 24px; margin: 0 0 1px 2px; border: 0; border-radius: 6px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
   background: transparent; color: var(--sidebar-fg); cursor: pointer; align-self: center;
 }
-.at-new:hover { background: var(--sidebar-hl); color: var(--sidebar-on); }
-.at-new:focus-visible, .at-x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.apptabs .at-new:hover { background: var(--sidebar-hl); color: var(--sidebar-on); }
+.apptabs .at-new:focus-visible, .apptabs .at-x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* ลากสลับลำดับ */
 .apptabs.at-dragging { cursor: grabbing; }
-.at-item.at-drag { opacity: .85; box-shadow: 0 0 0 1px var(--accent) inset; }
+.apptabs .at-item.at-drag { opacity: .85; box-shadow: 0 0 0 1px var(--accent) inset; }
 /* เปิดแท็บเบื้องหลังด้วย Ctrl/ปุ่มกลาง — กะพริบให้รู้ว่าแท็บมาอยู่ตรงไหน */
-.at-item.at-flash { animation: at-flash .7s ease-out; }
+.apptabs .at-item.at-flash { animation: at-flash .7s ease-out; }
 @keyframes at-flash { from { background: var(--accent); color: #fff; } to { background: transparent; } }
-@media (prefers-reduced-motion: reduce) { .at-item.at-flash { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .apptabs .at-item.at-flash { animation: none; } }
 /* เมนูคลิกขวา (ใช้หน้าตา .pop เดิม) */
 .pop.at-menu { min-width: 180px; }
 .pop.at-menu .at-mi { display: flex; width: 100%; text-align: left; padding: 7px 10px; border-radius: 5px; font-size: 13px; }
@@ -7041,3 +7041,244 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
 .tbl-sec { position: relative; left: auto; width: auto; min-width: var(--tblw, max-content); display: block; }
 .tbl-sec .sec-in { display: flex; align-items: center; gap: 8px; position: sticky; left: 34px; width: max-content; }
 @media (max-width: 600px) { .tbl-sec { min-width: 0; } .tbl-sec .sec-in { position: static; width: auto; } }
+
+/* ====================== UX ธ.ค. — แก้จาก QA + เดินตามผู้ใช้จริง (main 87155f7) ====================== */
+
+/* ข้อ 1/9 — ตัวกรองค้นหาที่หุบไว้เป็นชิปบรรทัดเดียว ผลค้นหาขึ้นบนจอทันที · บอกเมื่อมีตัวกรองค้าง */
+.adv-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0 2px; }
+.adv-chips-l { font-size: 12.5px; color: var(--fg-soft); font-weight: 600; margin-right: 2px; }
+.adv-chip {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 320px; height: 28px; padding: 0 4px 0 10px;
+  border-radius: 14px; background: var(--accent-bg, var(--bg-sunk)); color: var(--fg); font-size: 12.5px;
+  border: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.adv-chip-x {
+  flex: none; width: 22px; height: 22px; border-radius: 50%; border: 0; background: transparent; color: var(--fg-soft);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.adv-chip-x:hover { background: var(--bg-inset); color: var(--fg); }
+.adv-stale { margin-top: 10px; font-size: 13px; color: var(--fg-soft); }
+.bucket-head .grow { flex: 1; }
+.bucket-head .adv-selall { font-weight: 500; font-size: 12.5px; }
+
+/* ข้อ 2 — ตัวแก้กฎ: ช่องที่ต้องเลือกเองก่อนบันทึก */
+.modal [aria-invalid="true"] { border-color: var(--danger) !important; box-shadow: 0 0 0 2px var(--danger-bg); }
+.au-need { flex-basis: 100%; font-size: 12px; color: var(--danger); margin-top: 4px; }
+
+/* ข้อ 4 — กันชื่อคลาสชนกัน: แถบแท็บของแอปจำกัดอยู่ใน .apptabs แล้ว เมนู + ของแท็บโปรเจกต์กลับมาสูงตามเนื้อหา */
+.pop-addtab .at-item { height: auto; width: auto; min-width: 0; max-width: none; line-height: 1.35; color: var(--fg); }
+.pop-addtab .at-ic { color: var(--fg-soft); }
+
+/* ข้อ 5 — แผงงานลอยทับเนื้อหาบนเดสก์ท็อป: Gantt เหลือคอลัมน์ชื่อ (แผนภูมิยังมีที่ให้เห็น) และเลื่อนเนื้อหาออกมาจากใต้แผงได้ */
+@media (min-width: 1024px) {
+  body.dw-over .gantt-scroll, body.dw-over .tl-scroll { padding-right: var(--drawer-user-w, var(--drawer-w)); box-sizing: border-box; }
+  body.dw-over .g-left { width: calc(var(--gnw, 272px) + 22px) !important; }
+  body.dw-over .g-lhead, body.dw-over .g-lrow { grid-template-columns: 22px 1fr !important; }
+  body.dw-over .g-left .g-c-due, body.dw-over .g-left .g-c-duration,
+  body.dw-over .g-left .g-c-blockedBy, body.dw-over .g-left .g-c-blocking { display: none !important; }
+}
+
+/* ข้อ 6 — เมนู ⋯ ของงานเป็นเมนูลอยแบ่งหมวด */
+.pop.task-menu-pop { width: 280px; max-height: min(72vh, 560px); padding: 4px; }
+.task-menu-pop .tm-title { font-size: 12.5px; font-weight: 600; color: var(--fg-soft); padding: 6px 9px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task-menu-pop .tm-h, .task-menu .tm-h { font-size: 11.5px; font-weight: 600; color: var(--fg-faint); padding: 6px 9px 2px; letter-spacing: .02em; }
+.pop.task-menu-pop button.btn {
+  display: flex; align-items: center; gap: 9px; width: 100%; height: auto; min-height: 32px; padding: 6px 9px;
+  border: 0; border-radius: 6px; background: transparent; box-shadow: none; justify-content: flex-start;
+  font-size: 13.5px; font-weight: 400; color: var(--fg);
+}
+.pop.task-menu-pop button.btn:hover, .pop.task-menu-pop button.btn:focus-visible { background: var(--bg-sunk); }
+.pop.task-menu-pop button.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pop.task-menu-pop button.btn svg { color: var(--fg-soft); flex: none; }
+.pop.task-menu-pop button.danger, .pop.task-menu-pop button.danger svg { color: var(--danger); }
+.pop.task-menu-pop button.danger:hover { background: var(--danger-bg); }
+.pop.task-menu-pop kbd, .pop.task-menu-pop .menu-sub { margin-left: auto; font-size: 11px; color: var(--fg-faint); font-weight: 400; }
+.task-menu .pop-sep { margin: 2px 0; }
+
+/* ข้อ 7 — หน้าต่างลำดับก่อนหลัง: รหัสชนิดเป็นป้ายเล็ก ชื่อโปรเจกต์ในผลค้นหา */
+.dep-modal .dep-type {
+  display: inline-flex; align-items: center; height: 18px; padding: 0 5px; border-radius: 4px;
+  border: 1px solid var(--line); color: var(--fg-soft); font-size: 10.5px; font-weight: 600; letter-spacing: .03em; flex: none;
+}
+.dep-modal .dep-sel { max-width: 220px; }
+.dep-modal .mini-row .sub { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.dep-modal .mini-row .sub .swatch { width: 8px; height: 8px; border-radius: 2px; display: inline-block; flex: none; }
+.dep-done-tg { font-size: 12.5px; color: var(--fg-soft); margin: -4px 0 6px; }
+.dep-hidden { font-size: 12px; color: var(--fg-faint); padding: 6px 0 2px; }
+
+/* ข้อ 8 — ฟิลด์ที่ต้องกรอกก่อนทำเสร็จยังว่าง: ไฮไลต์ในแผงงาน */
+.dw-prow.dw-req-miss { background: var(--danger-bg); box-shadow: inset 3px 0 0 var(--danger); }
+.dw-prow.dw-req-miss .dw-pv { flex-wrap: wrap; }
+.dw-req-msg { flex-basis: 100%; font-size: 12px; color: var(--danger); padding: 0 0 4px 2px; }
+
+/* ข้อ 11 — หัวโปรเจกต์: ช่องค้นหาทั้งองค์กรหุบเป็นแว่นขยาย คลิกหรือกด / แล้วกางออก · เมนู ⋯ มีเมนูย่อย */
+@media (min-width: 861px) {
+  .search.search-compact { width: 34px; height: 32px; padding: 0; justify-content: center; flex: none; cursor: pointer; }
+  .search.search-compact:not(:focus-within) input { position: absolute; inset: 0; opacity: 0; cursor: pointer; padding: 0; }
+  .search.search-compact:not(:focus-within) .search-adv { display: none; }
+  .search.search-compact:hover { background: var(--bg-inset); }
+  .search.search-compact:focus-within { width: 260px; padding: 6px 14px; justify-content: flex-start; cursor: text; }
+}
+.pop.pm-pop { max-height: min(78vh, 620px); }
+.pop .pm-sub .pm-caret { display: inline-flex; color: var(--fg-faint); transition: transform .12s; }
+.pop .pm-sub[aria-expanded="true"] { background: var(--bg-sunk); font-weight: 600; }
+.pop .pm-sub[aria-expanded="true"] .pm-caret { transform: rotate(90deg); }
+.pop .pm-sub-list { margin: 0 0 4px 12px; padding-left: 6px; border-left: 2px solid var(--line); }
+.pop .pm-sub-list[hidden] { display: none; }
+
+/* ข้อ 25 — หน้าต่างปิดแล้วต้องหายทันที ไม่เหลือกล่องขาวค้าง: เดิมพึ่งการจางหาย (opacity transition) ซึ่งหน้าที่อยู่เบื้องหลัง/บานหน้าต่างในแอป
+ * ไม่เดินแอนิเมชัน กล่องเลยค้างกลางทาง — ตอนปิดซ่อนทันที (ตอนเปิดยังจางเข้าเหมือนเดิม) */
+.modal-backdrop:not(.open) { visibility: hidden; transition: none; }
+.modal-backdrop:not(.open) .modal { box-shadow: none; transition: none; }
+
+/* ข้อ 13 — ขอรายงานสถานะ: เห็นรายชื่อก่อนส่ง */
+.ask-plan { list-style: none; margin: 4px 0 8px; padding: 0; max-height: 320px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.ask-plan li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--line-soft, var(--line)); }
+.ask-plan li:last-child { border-bottom: 0; }
+.ask-plan .grow { min-width: 0; display: flex; flex-direction: column; }
+.ask-plan em { font-style: normal; font-size: 12px; color: var(--fg-soft); overflow-wrap: anywhere; }
+
+/* ข้อ 14 — แม่แบบตอนสร้างหน้า */
+.pg-tpls { display: grid; gap: 8px; margin-bottom: 8px; }
+.pg-tpl { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.pg-tpl:has(input:checked) { border-color: var(--accent); background: var(--accent-bg, var(--bg-sunk)); }
+.pg-tpl input { margin-top: 3px; }
+.pg-tpl-ic { font-size: 20px; line-height: 1; }
+.pg-tpl .grow { display: flex; flex-direction: column; min-width: 0; }
+.pg-tpl em { font-style: normal; font-size: 12.5px; color: var(--fg-soft); }
+
+/* ข้อ 15 — ป้ายนาฬิกาจับเวลาอยู่เหนือช่องความเห็นเมื่อเปิดแผงงาน */
+body.dw-open #timerPill { bottom: calc(var(--dwfoot, 64px) + 12px); }
+
+/* ข้อ 16 — ป้ายสถานะ (รองานอื่นอยู่ สถานะชนิดงาน ผลอนุมัติ) ไม่หด ไม่ถูกตัด: จัดไว้ฝั่งขวาที่ไม่โดนตัด ป้ายอื่น (แท็ก โปรเจกต์) ถูกตัดก่อน */
+.row .meta > .cst-pill, .row .meta > .chip.blocked, .row .meta > .approval-pill { flex: none; white-space: nowrap; }
+@media (min-width: 701px) {
+  .row .meta > .cst-pill, .row .meta > .chip.blocked, .row .meta > .approval-pill { order: 1; }
+  .row .meta > .chip-due, .row .meta > .chip-slip { order: 2; }
+  .row .meta > .asg-cell { order: 3; }
+}
+@media (max-width: 700px) {
+  .row .meta > .cst-pill, .row .meta > .chip.blocked, .row .meta > .approval-pill { order: -1; }
+}
+
+/* ข้อ 17 — เพิ่มสมาชิกหลายคน: ปุ่มเลือกไฟล์ภาษาไทย ป้าย "ข้าม" อีเมลหัวหน้าที่ใช้ไม่ได้ ตารางไม่ต้องเลื่อนแนวนอน */
+.bi-file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bi-file label.btn { cursor: pointer; }
+.bi-file:focus-within label.btn { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bi-file-nm { font-size: 12.5px; color: var(--fg-soft); overflow-wrap: anywhere; }
+.fld-lbl { display: block; font-size: 12.5px; font-weight: 600; color: var(--fg-soft); margin-bottom: 6px; }
+.bi-prev { overflow-x: visible; }
+.bi-prev table { table-layout: fixed; }
+.bi-prev th, .bi-prev td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+.bi-prev th:nth-child(1) { width: 30%; } .bi-prev th:nth-child(2) { width: 16%; } .bi-prev th:nth-child(3) { width: 13%; }
+.bi-prev th:nth-child(4) { width: 15%; } .bi-prev th:nth-child(5) { width: 26%; }
+.bi-prev tr.is-skip td { text-decoration: none; }
+.bi-prev tr.is-skip .bi-em { text-decoration: line-through; }
+.bi-skip { display: inline-block; margin-top: 2px; padding: 0 6px; border-radius: 4px; background: var(--bg-sunk); color: var(--fg-soft); font-size: 11px; font-weight: 600; text-decoration: none; }
+.bi-warn { display: block; color: var(--danger); font-size: 11.5px; margin-top: 2px; }
+.asg-empty { white-space: normal; line-height: 1.45; }
+
+/* ข้อ 19 — แท็บจัดการองค์กรบนจอแคบ: แท็บกว้างตามข้อความ เลื่อนแนวนอนได้ ไม่ทับกัน · บันทึกการทำงานชื่อยาวขึ้นบรรทัดใหม่ */
+.tb-tabs > .tb-tab { flex: none; }
+.tb-tabs[role="tablist"] { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.tb-tabs[role="tablist"]::-webkit-scrollbar { display: none; }
+ul.audit li > div { min-width: 0; overflow-wrap: anywhere; }
+
+/* ข้อ 21 — ช่องวันที่ในหน้าต่างใช้ตัวเลือกวันที่ของ Orbit (พ.ศ.) */
+.dp-field { display: inline-flex; align-items: center; gap: 8px; width: auto; min-width: 180px; height: 34px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; text-align: left; }
+.dp-field:hover { border-color: var(--line-strong, var(--line)); background: var(--bg-sunk); }
+.dp-field svg { color: var(--fg-soft); flex: none; }
+
+/* ข้อ 22 — ตัวเลือกปลายทางแบบค้นหาได้ (โปรเจกต์ › เซกชัน) */
+.dpk { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.dpk .dpk-q { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 8px 10px; }
+.dpk-list { max-height: 260px; overflow-y: auto; padding: 4px; }
+.dpk-grp[hidden], .dpk-opt[hidden], .dpk-none[hidden] { display: none; }
+.dpk-h { display: flex; align-items: center; gap: 6px; padding: 6px 8px 2px; font-size: 12px; font-weight: 600; color: var(--fg-soft); }
+.dpk-h .swatch { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.dpk-opt { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13.5px; color: var(--fg); cursor: pointer; }
+.dpk-opt.sub { padding-left: 23px; }
+.dpk-opt:hover, .dpk-opt:focus-visible { background: var(--bg-sunk); }
+.dpk-opt.on { background: var(--accent-bg, var(--bg-sunk)); font-weight: 600; }
+.dpk-ck { margin-left: auto; color: var(--accent); display: inline-flex; }
+.dpk-none { padding: 10px; font-size: 13px; color: var(--fg-faint); }
+
+/* ==================== การเข้าถึง (WCAG 2.2 AA) — ชุดแก้ร่วม ====================
+ * ใช้คลาส/โทเคนร่วม (ไม่ผูกกับคอมโพเนนต์ใดคอมโพเนนต์หนึ่ง) เพื่อให้ได้ผลกับทุกหน้าที่ใช้คลาสเดียวกัน */
+
+/* ชื่องานในแถวรายการเป็นปุ่มจริง — หน้าตาเหมือนข้อความเดิม */
+.td .nm-btn { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: left; cursor: inherit; display: block; border-radius: 3px; }
+
+/* ปุ่มในข้อความแจ้งที่จางหายไปแล้ว Tab ไม่ถึง (ไม่ให้โฟกัสตกบนปุ่มที่มองไม่เห็น) — ข้อความยังอยู่ให้ live region อ่าน */
+.toast:not(.show) button { visibility: hidden; }
+
+/* ป้ายสี (data-tint) ธีมมืด: ตัวอักษรสว่างขึ้นจนได้ ≥ 4.5:1 (คำนวณใน A11y.tintStyle) */
+:root[data-theme="dark"] [data-tint] { color: var(--ink-d) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) [data-tint] { color: var(--ink-d) !important; } }
+
+/* ตัวเลขนับในแถบข้าง: สีอ่อนบนพื้นแคปซูล/แถวที่เลือก ได้แค่ 2.6–3.3:1 → ใช้สีตัวอักษรหลักของแถบข้าง (≥ 6:1)
+ * ตัวเลขแจ้งเตือนสีแดง: แดงเข้มคงที่ทั้งสองธีม (แถบข้างเป็นพื้นเข้มเสมอ) ตัวขาวได้ 5.5:1 */
+.sb-item .count { color: var(--sidebar-fg); }
+.sb-item .count.alert, .count.alert { background: #c8283e; color: #fff; }
+
+/* แถบไทม์ไลน์ของงานที่เสร็จแล้ว: เดิมจางทั้งแถบ (opacity .5) ชื่องานเหลือ 1.7:1 — จางเฉพาะพื้น ชื่องานใช้สีตัวอักษรหลัก + ขีดฆ่า */
+.tl-bar.done { opacity: 1; }
+.tl-bar.done::before { content: ''; position: absolute; inset: 0; background: var(--bg); opacity: .55; border-radius: inherit; pointer-events: none; }
+.tl-bar.done .tl-bar-txt { position: relative; color: var(--fg); text-decoration: line-through; }
+
+/* ตัวอักษรรองบนพื้นเทา/ฟ้าอ่อน (ชิป แถวแจ้งเตือนที่ยังไม่อ่าน) เดิม 4.3–4.49:1 · ลิงก์/ป้ายสีน้ำเงินบนพื้นฟ้าอ่อน 3.9–4.3:1
+ * เขียว "ทำซ้ำ" / ✓ ในตารางสมาชิก 2.7–3.1:1 — ปรับโทเคนเข้มขึ้นเล็กน้อย (ธีมสว่างเท่านั้น ธีมมืดผ่านอยู่แล้ว) */
+:root:not([data-theme="dark"]) { --fg-soft: #5f6062; --accent: #3b62b3; --accent-dk: #2f5296; --ok: #3f7a60; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg-soft: #a2a5ab; --accent: #6A9AF5; --accent-dk: #A3C1FA; --ok: #6fbf9c; } }
+.nsub-where, .nsub-when { color: var(--fg-soft); }
+/* ชิป "ทำซ้ำ" ตัวอักษรเขียวบนพื้นเขียวอ่อน · แถบปฏิทินของงานที่เสร็จ (เดิมจางทั้งแถบ 3.5:1) — จางแค่พื้น ตัวอักษรคงความต่างสี */
+:root:not([data-theme="dark"]) .chip.recur { color: #33664f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chip.recur { color: var(--ok); } }
+.calx-bar.done { opacity: 1; color: var(--fg-soft); background: var(--bg-inset) !important; }
+
+/* ธีมมืด: --accent เป็นฟ้าสว่าง (อ่านง่ายเมื่อเป็นตัวอักษรบนพื้นเข้ม) แต่ปุ่ม/ป้ายพื้นฟ้าตัวขาวได้แค่ 2.8:1
+ * ปุ่มและป้ายพื้นทึบในธีมมืดใช้ฟ้าเข้มขึ้น (--accent-fill) ตัวขาว ≥ 4.5:1 — ตัวอักษร/ลิงก์สีฟ้ายังใช้ --accent เดิม */
+:root { --accent-fill: var(--accent); --accent-fill-dk: var(--accent-dk); }
+:root[data-theme="dark"] { --accent-fill: #5074b8; --accent-fill-dk: #4868a5; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --accent-fill: #5074b8; --accent-fill-dk: #4868a5; } }
+:is(.btn-primary, .btn.btn-primary, .segmented button.on, .selbox.on, .cal-cell.is-today .d, .chip.on, .vtb-n,
+  .recur-day.on, .calx-day.is-today .calx-dbtn, .hstat-btn.on, .pgv-item .count, .upd-go, .m2a-bn-plus, .tab-n,
+  .tb-follow.on .tb-follow-n, .pop .dp-d.s, .pop .dp-d.e, .pop .tb-cnt) { background-color: var(--accent-fill); }
+:is(.btn-primary, .btn.btn-primary, .selbox.on, .chip.on, .recur-day.on, .hstat-btn.on) { border-color: var(--accent-fill); }
+:is(.btn-primary, .btn.btn-primary):hover { background-color: var(--accent-fill-dk); border-color: var(--accent-fill-dk); }
+/* ป้ายชนิดลำดับก่อนหลัง (.g-deptag .dep-type) ไม่อยู่ในรายการนี้: ตั้งแต่ปรับหน้าตา (บรรทัด .g-deptag, .dep-type { background: transparent })
+ * เป็นตัวอักษรบนพื้นโปร่ง ส่วน :is() ข้างบนมีน้ำหนักเท่าตัวเลือกที่หนักสุดในวงเล็บ (3 คลาส) จะทับพื้นโปร่งเป็นพื้นฟ้า + ตัวอักษรจาง */
+/* ป้าย "ตัวอย่าง" ในตารางสมาชิก: พื้นอ่อนคงที่ → ใช้โทเคนของธีม */
+.smp-pill { background: var(--accent-bg); color: var(--accent); }
+
+/* WCAG 2.5.8 — ปุ่มไอคอน/ปุ่มข้อความเล็ก (× ปิดแท็บ, ลูกศรพับ, + ในแถบข้าง, ปุ่มในแผงงาน, อีโมจิ, เรียง, ลิงก์ข้อความในภาพรวม/Gantt …)
+ * ขยายพื้นที่กดเป็นอย่างน้อย 24×24 px ด้วย ::after ที่มองไม่เห็น — ขนาดที่ตาเห็นและเลย์เอาต์ไม่เปลี่ยน · จอสัมผัส 44 px */
+:is(.at-x, .sb-sec-tog, .sb-label button, .sb-labelbtn, .search-adv, .tb-tab-caret, .sec-caret, .sub-caret, .dw-caret, .dw-psec,
+  .sub-open, .sub-date, .rx-add, .rx-chip, .dw-actsort, .as-link, .cf-x, .dp-x, .th-menu, .tb-star, .asg-x, .asg-clear, .addcol,
+  .dw-acttab, .x[data-act], .cmt-more, .nm-btn, .card-edit, .card-av, [data-act="ms-show"], .ms-nm, .calx-dbtn,
+  .asg-cell, .chip.tag[data-act], .btn-sm[data-act="move-section"]) { position: relative; }
+:is(.at-x, .sb-sec-tog, .sb-label button, .sb-labelbtn, .search-adv, .tb-tab-caret, .sec-caret, .sub-caret, .dw-caret, .dw-psec,
+  .sub-open, .sub-date, .rx-add, .rx-chip, .dw-actsort, .as-link, .cf-x, .dp-x, .th-menu, .tb-star, .asg-x, .asg-clear, .addcol,
+  .dw-acttab, .x[data-act], .cmt-more, .nm-btn, .card-edit, .card-av, [data-act="ms-show"], .ms-nm, .calx-dbtn,
+  .asg-cell, .chip.tag[data-act], .btn-sm[data-act="move-section"])::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 24px); height: max(100%, 24px); transform: translate(-50%, -50%);
+}
+@media (pointer: coarse) {
+  :is(.at-x, .sb-sec-tog, .sb-label button, .sb-labelbtn, .search-adv, .tb-tab-caret, .sec-caret, .sub-caret, .dw-caret, .dw-psec,
+    .sub-open, .sub-date, .rx-add, .rx-chip, .dw-actsort, .as-link, .cf-x, .dp-x, .th-menu, .tb-star, .asg-x, .asg-clear, .addcol,
+    .dw-acttab, .x[data-act], .cmt-more, .nm-btn, .card-edit, .card-av, [data-act="ms-show"], .ms-nm, .calx-dbtn,
+  .asg-cell, .chip.tag[data-act], .btn-sm[data-act="move-section"])::after { width: max(100%, 44px); height: max(100%, 44px); }
+}
+/* ช่องเลือกแถวในตารางสมาชิก (checkbox ของเบราว์เซอร์ใส่ ::after ไม่ได้) — ใหญ่ขึ้นเล็กน้อยและเว้นระยะรอบให้ครบ 24 px */
+.admin input[type="checkbox"], .pf-chk, input[data-act="goal-closed"] { width: 18px; height: 18px; min-width: 18px; flex: none; margin: 3px; }
+@media (pointer: coarse) { .admin input[type="checkbox"], .pf-chk, input[data-act="goal-closed"] { width: 22px; height: 22px; min-width: 22px; margin: 11px; } }
+
+/* WCAG 2.4.7/2.4.13 — ตัวเลือกในเมนูผู้รับผิดชอบ/แชร์: เดิมโฟกัสเห็นแค่พื้นเทาจาง ๆ (outline: none) → มีเส้นขอบโฟกัสชัด */
+.pop .asg-opt:focus-visible, .sh-opt:focus-visible, .pop button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -2px; background: var(--bg-sunk);
+}
+/* ที่จับปรับความกว้างแผงงาน: โฟกัสด้วยคีย์บอร์ดเห็นแถบ 4 px สีเข้ม + เส้นขอบ (เดิมแค่เส้น 2 px สีเดียวกับตอนชี้เมาส์) */
+.dw-resize:focus-visible::after { width: 4px; background: var(--accent); }
+.dw-resize:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* แถบเครื่องมือตัวแก้ไข (B I S </> @): Tab ถึงได้แล้ว — โฟกัสต้องเห็น */
+.rte-bar .rte-b:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

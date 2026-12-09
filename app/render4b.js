@@ -10,7 +10,7 @@
   var esc = R.esc, avatar = R.avatar, fmtDate = R.fmtDate;
 
   function pill(color, label) {
-    return '<span class="status-pill" style="background:' + color + '22;color:' + color + '"><i style="background:' + color + '"></i>' + esc(label) + '</span>';
+    return '<span class="status-pill" data-tint style="' + global.A11y.tintStyle(color) + '"><i style="background:' + color + '"></i>' + esc(label) + '</span>';
   }
   function seg(act, list, cur, extra) {
     return '<span class="segmented sm">' + list.map(function (x) {
@@ -133,16 +133,22 @@
     var td = S.today();
     h += '<div class="wl-scroll"><div class="wl-grid" style="grid-template-columns:' + tmpl + ';min-width:calc(var(--wl-name) + ' + minW + 'px)" ' +
       'data-from="' + d.from + '" data-to="' + d.to + '">';
-    h += '<div class="wl-h wl-hname">' + L('คน') + '<em>' + esc(L('หน่วย: {u}', { u: L(unit) })) + '</em></div>';
+    /* UX ธ.ค. ข้อ 12 — บอกหน่วยของช่องให้ตรงกับช่วงที่ดู (ช่องรายสัปดาห์ = ผลรวมทั้งสัปดาห์ ไม่ใช่ต่อวัน) */
+    var perCol = { day: 'วัน', week: 'สัปดาห์', month: 'เดือน' }[cfg.zoom] || 'วัน';
+    h += '<div class="wl-h wl-hname">' + L('คน') + '<em>' + esc(L('ตัวเลข = {u} ต่อ{p}', { u: L(unit), p: L(perCol) })) + '</em></div>';
     d.cols.forEach(function (c) {
       var wk = new Date(c.from + 'T00:00:00').getDay();
       h += '<div class="wl-h' + (td >= c.from && td <= c.to ? ' now' : '') + (cfg.zoom === 'day' && (wk === 0 || wk === 6) ? ' wkend' : '') + '">' + colLabel(c, cfg.zoom) + '</div>';
     });
     d.rows.forEach(function (row) {
       var u = S.user(row.uid), open = !!(ui.open && ui.open[row.uid]);
+      /* ความจุต่อช่อง (สัปดาห์/เดือน) = ช่องที่เต็มที่สุด (ไม่มีวันลา) — โชว์คู่กับความจุต่อวันที่ตั้งไว้ */
+      var colCap = cfg.zoom === 'day' ? null : Math.round(Math.max.apply(null, row.cells.map(function (c) { return c.cap || 0; }).concat([0])) * 10) / 10;
+      var capTxt = colCap ? L('ความจุ {c} {u}/{p} ({n} ต่อวัน)', { c: colCap, u: L(unit), p: L(perCol), n: row.cap })
+        : L('ความจุ {n} {u}', { n: row.cap, u: L(CAP_LABEL[key]) });
       h += '<button class="wl-name' + (open ? ' open' : '') + (row.over ? ' over' : '') + '" data-act="wl-open" data-uid="' + esc(row.uid) + '">' +
         I(open ? 'chevronDown' : 'chevronRight', 12) + avatar(u, 'sm') + '<span class="grow"><b>' + esc(u.name) + '</b><em>' +
-        esc(L('ความจุ {n} {u}', { n: row.cap, u: L(CAP_LABEL[key]) })) + '</em></span>' +
+        esc(capTxt) + '</em></span>' +
         (row.warn.length ? '<span class="wl-warn" title="' + esc(L('มี {n} งานตรงกับช่วงที่ไม่อยู่', { n: row.warn.length })) + '">' + I('alert', 13) + '</span>' : '') +
         /* Sprint 1C — งานค้างเลยกำหนดเห็นได้ทันทีที่ชื่อคน (นับรวมไว้ในช่องของวันนี้แล้ว) */
         (row.late ? '<span class="wl-late" title="' + esc(L('งานเลยกำหนดที่ยังไม่เสร็จ {n} งาน — นับรวมไว้ในวันนี้', { n: row.late })) + '">' +
@@ -473,6 +479,10 @@
     });
     if (canEd) h += '<button class="btn btn-sm" data-act="emb-add" data-id="' + esc(pid) + '"' + (list.length >= S.EMBED_MAX ? ' disabled' : '') + '>' + I('plus', 13) + ' ' + L('ฝังลิงก์') + '</button>';
     h += '<span class="grow"></span>';
+    /* L4 — บอกโดเมนของเนื้อหาในกรอบให้เห็นชัด (หน้าในกรอบหน้าตาเหมือนอะไรก็ได้ เช่นหน้าเข้าสู่ระบบปลอม) */
+    var fr = cur && S.embedFrame ? S.embedFrame(cur.src || '') : null;
+    var dom = fr ? fr.domain : (cur ? (S.embedSrc(cur.url || cur.src || '').domain || '') : '');
+    if (cur && dom) h += '<span class="chip emb-host" title="' + esc(L('เนื้อหาในกรอบนี้มาจาก {d}', { d: dom })) + '">' + I('link', 12) + ' <b>' + esc(dom) + '</b></span>';
     if (cur) {
       h += '<a class="btn btn-sm btn-ghost" href="' + R.href(cur.url) + '" target="_blank" rel="noopener noreferrer">' + I('arrowRight', 13) + ' ' + L('เปิดในแท็บใหม่') + '</a>';
       if (canEd) h += '<button class="btn btn-sm btn-ghost" data-act="emb-rename" data-id="' + esc(pid) + '" data-e="' + esc(cur.id) + '" title="' + L('เปลี่ยนชื่อ') + '">' + I('pencil', 13) + '</button>' +
@@ -486,8 +496,13 @@
     /* sandbox: ให้สคริปต์ของบริการนั้นทำงานในกรอบของมันเอง แต่เปิดหน้าต่างใหม่หรือพาแท็บนี้ไปที่อื่นไม่ได้ */
     /* ตรวจรอบ 2 S7 — ตรวจลิงก์ซ้ำตอนแสดง (ไม่เชื่อ src ที่บันทึกไว้) และ sandbox ตามโฮสต์ (S.embedFrame)
      * ไม่ผ่าน (ไม่ใช่ https, ชี้กลับโดเมนของแอป) = ไม่โหลดอะไรเลย */
-    var fr = S.embedFrame ? S.embedFrame(cur.src || '') : null;
-    var embSrc = fr ? fr.src : 'about:blank';
+    if (!fr) {
+      /* L4 — เว็บนอกรายการที่ฝังได้ (หรือลิงก์ที่ไม่ผ่านการตรวจ) ไม่โหลดในกรอบ ให้กดเปิดเองในแท็บใหม่ */
+      return h + '<div class="empty"><div class="big">🔗</div>' +
+        esc(L('{d} ไม่อยู่ในรายการบริการที่ฝังในหน้าได้ — กด “เปิดในแท็บใหม่” เพื่อดู', { d: dom || L('ลิงก์นี้') })) +
+        '<p class="muted">' + esc(S.EMBED_HOSTS.map(function (x) { return x.label; }).join(' · ')) + '</p></div></div>';
+    }
+    var embSrc = fr.src;
     var embRef = /^https:\/\/www\.youtube-nocookie\.com\//.test(embSrc) ? 'strict-origin-when-cross-origin' : 'no-referrer';   // YouTube ต้องมี origin ไม่งั้นขึ้น error 153
     h += '<div class="emb-frame"><iframe src="' + esc(embSrc) + '" title="' + esc(cur.name) + '" loading="lazy" referrerpolicy="' + embRef + '" ' +
       'sandbox="' + esc(fr ? fr.sandbox : '') + '" ' +

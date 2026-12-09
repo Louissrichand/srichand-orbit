@@ -4,7 +4,7 @@
 var t = global.__mcpTest, assert = global.__assert;
 var H = require('./helpers');
 
-function names(list) { return list.map(function (x) { return x.name; }).sort(); }
+function names(list) { return list.map(function (x) { return x.untrusted_text.name; }).sort(); }
 
 t('อ่าน: ยังไม่ล็อกอิน — whoami บอกให้ sign in, เครื่องมืออื่นตอบ error ที่บอกให้เรียก orbit_sign_in', function () {
   var e = H.env(null);
@@ -71,7 +71,7 @@ t('อ่าน: ค้นหางาน — งานในโปรเจก�
     var e2 = H.env('member2');
     return e2.call('orbit_search_tasks', { text: 'ราคา' }).then(function (r2) {
       assert.strictEqual(r2.data.total, 1);
-      assert.strictEqual(r2.data.tasks[0].projects[0].name, 'ลับ: ราคาปีหน้า');
+      assert.strictEqual(r2.data.tasks[0].projects[0].untrusted_text.name, 'ลับ: ราคาปีหน้า');
     });
   });
 });
@@ -111,12 +111,13 @@ t('อ่าน: get_task — ฟิลด์ งานย่อย ความ
   } });
   return e.call('orbit_get_task', { task: e.ids.launch }).then(function (r) {
     assert.ok(r.ok, JSON.stringify(r.data));
-    assert.strictEqual(r.data.name, 'เตรียมหน้าร้าน Shopee');
+    assert.strictEqual(r.data.untrusted_text.name, 'เตรียมหน้าร้าน Shopee');
+    assert.ok(!('name' in r.data), 'ชื่องานอยู่ใต้ untrusted_text เท่านั้น');
     assert.strictEqual(r.data.subtasks.length, 1);
     assert.strictEqual(r.data.untrusted_text.comments.length, 1);
     assert.strictEqual(r.data.untrusted_text.comments[0].text, 'เริ่มทำภาพปกแล้ว');
-    assert.strictEqual(r.data.attachments[0].link, 'https://contoso.sharepoint.com/x/brief.pdf');
-    assert.strictEqual(r.data.attachments[1].link, null, 'ไม่ส่งเนื้อไฟล์ที่ฝังในข้อมูล');
+    assert.strictEqual(r.data.attachments[0].untrusted_text.link, 'https://contoso.sharepoint.com/x/brief.pdf');
+    assert.strictEqual(r.data.attachments[1].untrusted_text.link, null, 'ไม่ส่งเนื้อไฟล์ที่ฝังในข้อมูล');
     assert.ok(r.raw.content[0].text.indexOf('base64') < 0);
     assert.ok(r.data.link.indexOf('#/project/p_org/list/' + e.ids.launch) > 0);
     return e.call('orbit_get_task', { task: e.ids.secret });
@@ -133,10 +134,10 @@ t('อ่าน: get_project — เซกชัน จำนวนงาน ฟ
   var e = H.env('member');
   return e.call('orbit_get_project', { project: 'p_org' }).then(function (r) {
     assert.ok(r.ok, JSON.stringify(r.data));
-    assert.deepStrictEqual(r.data.sections.map(function (s) { return s.name; }), ['รอเริ่ม', 'กำลังทำ', 'เสร็จแล้ว']);
+    assert.deepStrictEqual(r.data.sections.map(function (s) { return s.untrusted_text.name; }), ['รอเริ่ม', 'กำลังทำ', 'เสร็จแล้ว']);
     assert.strictEqual(r.data.sections[0].open_tasks, 3);
-    var ch = r.data.fields.filter(function (f) { return f.name === 'ช่องทาง'; })[0];
-    assert.deepStrictEqual(ch.options, ['Shopee', 'Lazada', 'TikTok']);
+    var ch = r.data.fields.filter(function (f) { return f.untrusted_text.name === 'ช่องทาง'; })[0];
+    assert.deepStrictEqual(ch.untrusted_text.options, ['Shopee', 'Lazada', 'TikTok']);
     assert.strictEqual(ch.required_to_complete, true);
     assert.strictEqual(r.data.uses_priority, true);
     return e.call('orbit_get_project', { project: 'ลับ' });

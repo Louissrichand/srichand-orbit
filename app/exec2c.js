@@ -23,7 +23,7 @@
   function statePill(id, cls) {
     if (!id) return '<span class="pf-none">' + esc(L('ยังไม่รายงาน')) + '</span>';
     var st = R.projectState(id);
-    return '<span class="status-pill' + (cls ? ' ' + cls : '') + '" style="background:' + st.color + '22;color:' + st.color + '"><i style="background:' +
+    return '<span class="status-pill' + (cls ? ' ' + cls : '') + '" data-tint style="' + global.A11y.tintStyle(st.color) + '"><i style="background:' +
       st.color + '"></i>' + esc(L(st.label)) + '</span>';
   }
   function plural(n, th) { return L(th, { n: n }); }
@@ -98,7 +98,8 @@
       if (!u) return;
       b += '<button class="xo-row" data-act="go-profile" data-id="' + esc(u.id) + '">' + avatar(u, 'sm') +
         '<span class="grow"><b>' + esc(u.name) + '</b><em' + (r.over || r.overNext ? ' class="stale"' : '') + '>' +
-        esc(L(r.over ? 'สัปดาห์นี้ {v}/{c} งาน (เกินความจุ)' : 'สัปดาห์นี้ {v}/{c} งาน', { v: Math.round(r.v * 10) / 10, c: Math.round(r.cap * 10) / 10 }) +
+        /* UX ธ.ค. ข้อ 12 — เขียนให้อ่านออกว่าเลขไหนคืออะไร (เดิม "สัปดาห์นี้ 8/9 งาน") */
+        esc(L(r.over ? 'สัปดาห์นี้มีงาน {v} จากความจุ {c} งาน (เกินความจุ)' : 'สัปดาห์นี้มีงาน {v} จากความจุ {c} งาน', { v: Math.round(r.v * 10) / 10, c: Math.round(r.cap * 10) / 10 }) +
           (!r.over && r.overNext ? ' · ' + L('สัปดาห์หน้าเกินความจุ') : '')) + '</em></span>' +
         (r.late ? '<span class="chip due-over">' + esc(L('ค้าง {n}', { n: r.late })) + '</span>' : '') +
         (r.over ? '<span class="chip xo-over">' + esc(L('งานล้น')) + '</span>' : '') + '</button>';
@@ -494,7 +495,9 @@
           state.route = { type: 'search', q: '' };
           state.adv.conds = S.execConds(el.dataset.v);
           state.adv.mode = 'list';
-          state.adv.open = true;
+          /* UX ธ.ค. ข้อ 9 — ผลขึ้นก่อน ตัวกรองหุบเป็นชิป (กดแก้ไขได้) และเป็นตัวกรองชั่วคราว ไม่ค้างไปถึงการค้นหาครั้งหน้า */
+          state.adv.open = false;
+          state.adv.temp = true;
           api.clearSel();
           api.renderAll();
           return true;

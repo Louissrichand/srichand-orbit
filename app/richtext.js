@@ -29,6 +29,7 @@
   var URL_RE = /https?:\/\/[^\s<>\u0001\u0002]+/g;
 
   function safeUrl(u) { return /^(https?:\/\/|mailto:)/i.test(u || '') ? u : ''; }
+  function hostOf(u) { var m = /^https?:\/\/([^/?#:@]+)/i.exec(u || ''); return m ? m[1] : String(u || ''); }
 
   function anchor(url, text) {
     var u = safeUrl(url);
@@ -135,7 +136,10 @@
       var u = typeof imgs === 'function' ? imgs(id) : (imgs && imgs[id]);
       return /^data:image\/(png|jpe?g|gif|webp);/i.test(u || '') ? u : '';
     }
-    return /^https:\/\//i.test(ref) ? ref : '';
+    /* ตรวจความปลอดภัย L3 — รูปจากเว็บภายนอกเป็นพิกเซลติดตามได้ แสดงเป็นรูปเฉพาะไฟล์บน SharePoint/OneDrive ของบริษัท
+     * ที่เหลือแสดงเป็นลิงก์ (ดู toHtml) — Store.safeImgUrl ตัวเดียวกับไฟล์แนบ */
+    var St = global.Store;
+    return /^https:\/\//i.test(ref) && St && St.safeImgUrl && St.safeImgUrl(ref) ? ref : '';
   }
 
   function toHtml(md, opts) {
@@ -195,7 +199,9 @@
           var src = imgUrl(im[2], imgs);
           var iid = /^img:/.test(im[2]) ? im[2].slice(4) : '';
           h += '<figure class="rt-img"' + ce + ' data-img="' + esc(iid || im[2]) + '" data-alt="' + esc(im[1]) + '">' +
-            (src ? '<img src="' + esc(src) + '" alt="' + esc(im[1]) + '">' : '<span class="rt-img-gone">' + esc(L('รูปภาพ')) + '</span>') +
+            (src ? '<img src="' + esc(src) + '" alt="' + esc(im[1]) + '">'
+              : /^https:\/\//i.test(im[2]) ? '<span class="rt-img-gone">' + anchor(im[2], '🖼 ' + (im[1] || hostOf(im[2]))) + '</span>'   // L3 — รูปภายนอก = ลิงก์
+              : '<span class="rt-img-gone">' + esc(L('รูปภาพ')) + '</span>') +
             (im[1] ? '<figcaption>' + esc(im[1]) + '</figcaption>' : '') + '</figure>';
           continue;
         }
@@ -481,11 +487,18 @@
         ['hr', '―', L('เส้นคั่น'), '---']);
       if (!opts || opts.image !== false) B.push(['image', icon('image', 13), L('แทรกรูป (ไม่เกิน 500 KB)'), '']);
     }
-    var h = '<div class="rte-bar' + (mini ? ' mini' : '') + (page ? ' page' : '') + '">';
+    /* WCAG 2.1.1/4.1.2 — แถบเครื่องมือแบบ role=toolbar: Tab เข้าได้หนึ่งจุด (roving tabindex) ลูกศรซ้าย/ขวาย้ายปุ่ม (A11y.toolbarKey)
+     * ทุกปุ่มมีชื่อ (aria-label) ปุ่มตัวหนา/เอียง/ขีดเส้นใต้/ขีดฆ่ามี aria-pressed (syncBar) — เมาส์ยังไม่แย่งโฟกัสจากช่องพิมพ์เหมือนเดิม */
+    var h = '<div class="rte-bar' + (mini ? ' mini' : '') + (page ? ' page' : '') + '" role="toolbar" aria-label="' + esc(L('จัดรูปแบบข้อความ')) + '">';
+    var first = true;
     B.forEach(function (b) {
       if (mini && (b[0] === 'underline' || b[0] === 'h')) return;
-      h += '<button type="button" tabindex="-1" class="rte-b" data-rte="' + b[0] + '" title="' +
-        esc(b[2] + (b[3] ? ' (' + b[3] + ')' : '')) + '">' + b[1] + '</button>';
+      var tog = ['bold', 'italic', 'underline', 'strike'].indexOf(b[0]) >= 0;
+      h += '<button type="button" tabindex="' + (first ? '0' : '-1') + '" class="rte-b" data-rte="' + b[0] + '" title="' +
+        esc(b[2] + (b[3] ? ' (' + b[3] + ')' : '')) + '" aria-label="' + esc(b[2]) + '"' +
+        (b[3] && /^Ctrl/.test(b[3]) ? ' aria-keyshortcuts="' + esc(b[3].replace(/Ctrl/g, 'Control')) + '"' : '') +
+        (tog ? ' aria-pressed="false"' : '') + '><span aria-hidden="true">' + b[1] + '</span></button>';
+      first = false;
     });
     return h + '</div>';
   }
@@ -634,12 +647,16 @@
       fire(ed);
       return;
     }
+    /* UX ธ.ค. ข้อ 20 — บรรทัดแรกที่ยังว่าง: เบราว์เซอร์สร้างรายการแล้วเคอร์เซอร์ไม่ได้อยู่ใน <ul> ที่หาเจอ (selNode เป็นตัวแก้ไขเอง)
+     * เดิมจึงได้หัวข้อย่อยธรรมดาแทนรายการติ๊ก — จำ <ul> ที่มีอยู่ก่อน แล้วตั้งรายการติ๊กให้ <ul> ที่เพิ่งเกิด */
+    var before = Array.prototype.slice.call(ed.querySelectorAll('ul'));
     exec('insertUnorderedList');
     var nu = closestIn(ed, selNode(), 'ul');
-    if (nu) {
-      nu.setAttribute('data-check', '1'); nu.classList.add('rt-cl');
-      Array.prototype.forEach.call(nu.children, function (li) { li.setAttribute('data-on', '0'); });
-    }
+    var made = nu ? [nu] : Array.prototype.filter.call(ed.querySelectorAll('ul'), function (x) { return before.indexOf(x) < 0; });
+    made.forEach(function (u) {
+      u.setAttribute('data-check', '1'); u.classList.add('rt-cl');
+      Array.prototype.forEach.call(u.children, function (li) { li.setAttribute('data-on', '0'); });
+    });
     fire(ed);
   }
 
@@ -724,7 +741,7 @@
       var b = wrap.querySelector('[data-rte="' + ['bold', 'italic', 'underline', 'strike'][i] + '"]');
       var on = false;
       try { on = document.queryCommandState(c); } catch (e) {}
-      if (b) b.classList.toggle('on', !!on);
+      if (b) { b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     });
   }
 

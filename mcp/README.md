@@ -19,6 +19,7 @@
 | `lib/store-loader.js` | โหลด `app/store.js` ตัวจริงใน Node (กติกาเดียวกับแอป) |
 | `lib/orbit.js` | ลำดับการอ่าน/เขียนอย่างปลอดภัย (ตรวจก่อนส่ง, 412, รุ่นใหม่กว่า, สวิตช์ปิด) |
 | `lib/tools.js` | เครื่องมือ `orbit_*` |
+| `lib/confirm.js` | หน้าต่างยืนยันทุกการเขียน (MCP elicitation: คำขอจากเซิร์ฟเวอร์ยุคเดิม / InputRequiredResult ยุค 2026-07-28) |
 | `build.js` / `build.ps1` | สร้างไฟล์ `.mcpb` (zip) ไม่พึ่ง npm |
 | `test/` | เทสต์: `node mcp/test/run.js` (Graph ปลอม ไม่ต่อ Microsoft) |
 
