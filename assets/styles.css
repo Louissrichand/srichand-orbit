@@ -7282,3 +7282,79 @@ ul.audit li > div { min-width: 0; overflow-wrap: anywhere; }
 .dw-resize:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* แถบเครื่องมือตัวแก้ไข (B I S </> @): Tab ถึงได้แล้ว — โฟกัสต้องเห็น */
 .rte-bar .rte-b:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ===== บอร์ดแบบ Asana (ธ.ค. 2026) =====
+ * คอลัมน์เทากว้าง 304px สูงเต็มจอ เลื่อนการ์ดในคอลัมน์ของตัวเอง · หัวคอลัมน์ ชื่อตัวหนา + จำนวนตัวอักษรเทา + สายฟ้าชิดขวา
+ * การ์ดขาวขอบบาง มุม 8px ช่องติ๊กมีเครื่องหมายถูกจาง ๆ · ป้ายสีแถวกลาง · แถวล่างรูปคน วันที่ตัวอักษรสี ตัวนับชิดขวา
+ * ชี้การ์ด = ขอบเข้มขึ้น + ปุ่มดินสอมุมขวาบน · "+ เพิ่มเซกชัน" เป็นปุ่มตัวอักษรข้างคอลัมน์สุดท้าย */
+.board { gap: 16px; padding: 16px 20px 0; }
+.board:not(.swim) { align-items: stretch; height: 100%; min-height: 0; box-sizing: border-box; }
+.board .col { flex: 0 0 304px; width: 304px; padding: 0; border: 0; border-radius: 8px; background: var(--bg-sunk); }
+.board:not(.swim) .col { max-height: 100%; min-height: 0; }
+.board .col.folded { flex: 0 0 44px; width: 44px; padding: 8px 4px; }
+.board .col-head { flex: none; height: 48px; margin: 0; padding: 0 8px 0 13px; gap: 10px; }
+.board .col-head.has-cc { margin: 0; padding: 0 8px 0 13px; border-top: 3px solid var(--cc); border-radius: 8px 8px 0 0; }
+.board .col-head h3 { font-size: 15px; font-weight: 600; color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board .col-head .n { flex: none; font-size: 14px; font-weight: 400; color: var(--fg-soft); background: none; padding: 0; border-radius: 0; }
+.board .col-head .acts { margin-left: auto; gap: 2px; flex: none; }
+.board .col-head .sec-bolt { flex: none; color: var(--fg-soft); }
+.board .col-head .sec-bolt.on { color: var(--fg); }
+.board .col-body { flex: 1 1 auto; min-height: 0; padding: 0 6px 12px 12px; gap: 8px; scrollbar-width: thin; scrollbar-gutter: stable; }
+.board .col-add { flex: none; width: auto; margin: 0 12px 12px; padding: 7px 10px; border-radius: 6px; font-size: 14px; color: var(--fg-soft); text-align: left; }
+.board .col-add:hover { background: var(--bg-inset, rgba(0,0,0,.05)); color: var(--fg); }
+.board .col-new {
+  flex: 0 0 auto; align-self: flex-start; height: 48px; padding: 0 12px; border: 0; border-radius: 6px;
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; color: var(--fg-soft); text-align: left;
+}
+.board .col-new:hover { background: var(--bg-sunk); color: var(--fg); }
+
+.board .card {
+  flex: none; padding: 16px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg-raise); box-shadow: none;
+}
+.board .card:hover { border-color: var(--line-strong); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.board .card.sel { border-color: var(--accent); background: var(--accent-bg); }
+.board .card .top { gap: 8px; align-items: flex-start; }
+.board .card .check { width: 16px; height: 16px; flex: 0 0 16px; margin-top: 3px; font-size: 10px; }
+.board .card .check:not(.on) { color: var(--fg-soft); }
+.board .card .check:not(.on):hover { color: var(--ok); }
+.board .card .nm { font-size: 14px; line-height: 22px; color: var(--fg); overflow-wrap: anywhere; }
+.board .card.done .nm { text-decoration: none; color: var(--fg-soft); }
+.board .card-cover { height: 150px; margin: -16px -16px 14px; border-radius: 7px 7px 0 0; }
+
+.card-pen {
+  position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; display: grid; place-items: center;
+  border: 1px solid var(--line-strong); border-radius: 6px; background: var(--bg-raise); color: var(--fg-soft);
+  opacity: 0; transition: opacity .1s;
+}
+.board .card:hover .card-pen, .card-pen:focus-visible { opacity: 1; }
+.card-pen:hover { color: var(--fg); background: var(--bg-sunk); }
+@media (pointer: coarse) { .card-pen { display: none; } }
+
+.card-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 16px; min-width: 0; }
+.card-pills .opt-pill, .card-pills .cst-pill, .card-pills .chip, .card-pills .card-fv-txt {
+  display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 4px;
+  font-size: 12px; font-weight: 400; line-height: 20px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.card-pills .card-fv { display: inline-flex; gap: 6px; flex-wrap: wrap; max-width: 100%; }
+.card-pills .card-fv-txt { background: var(--bg-inset, var(--bg-sunk)); color: var(--fg); }
+.card-pills .card-fv-txt .avatar.sm { width: 16px; height: 16px; flex-basis: 16px; font-size: 8px; }
+.card-pills .cst-pill i { display: none; }
+
+.card-meta { display: flex; align-items: center; gap: 20px; min-height: 24px; margin-top: 20px; font-size: 13px; }
+.card-pills + .card-meta { margin-top: 18px; }
+.card-meta .card-av { margin-left: 0; display: inline-flex; border-radius: 50%; }
+.card-meta .avatar.sm { width: 24px; height: 24px; flex-basis: 24px; font-size: 10px; }
+.card-meta .card-av-empty { opacity: 0; transition: opacity .1s; }
+.board .card:hover .card-av-empty, .card-av-empty:focus-visible { opacity: 1; }
+.card-due { color: var(--fg); white-space: nowrap; padding: 2px 4px; margin: 0 -4px; border-radius: 4px; }
+.card-due.due-today { color: var(--ok); }
+.card-due.due-over { color: var(--danger); }
+.card.done .card-due { color: var(--fg-faint); }
+.card-meta .card-edit:hover { box-shadow: none; background: var(--bg-sunk); }
+.card-meta .card-av.card-edit:hover { background: none; box-shadow: 0 0 0 2px var(--line-strong); }
+.card-cnts { margin-left: auto; display: inline-flex; align-items: center; gap: 12px; color: var(--fg-soft); font-size: 13px; white-space: nowrap; }
+.card-cnts .cnt { display: inline-flex; align-items: center; gap: 3px; }
+.card-cnts svg { width: 13px; height: 13px; flex: none; }
+.board.sz-s .card-meta { margin-top: 8px; }
+.board.sz-s .card-pills { margin-top: 8px; }

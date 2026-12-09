@@ -1073,25 +1073,17 @@
     if (opts.selectable) h += selbox(t, opts.selected);
     h += checkbox(t) + '<span class="nm" data-dbl="rename" data-id="' + id + '" title="' +
       L('ดับเบิลคลิกเพื่อเปลี่ยนชื่อ') + '">' + esc(t.name) + '</span>' + approvalIcon(t) + '</div>';
+    /* บอร์ดแบบ Asana (ธ.ค. 2026) — ชี้การ์ดแล้วมีปุ่มดินสอมุมขวาบน เปลี่ยนชื่อตรงนั้น (คนที่แก้ไม่ได้ไม่เห็นปุ่ม) */
+    if (S.can('write', t.id)) {
+      h += '<button type="button" class="card-pen" data-act="card-rename" data-id="' + id + '" title="' +
+        esc(L('เปลี่ยนชื่อ')) + '" aria-label="' + esc(L('เปลี่ยนชื่อ') + ': ' + t.name) + '">' + I('pencil', 14) + '</button>';
+    }
 
-    var foot = statusPill(t) + blockedChip(t);
+    /* แถวป้าย — สถานะ ความสำคัญ ค่าฟิลด์ และแท็กเป็นป้ายสีแบบ Asana (ไม่มีชื่อฟิลด์นำหน้า · ชื่ออยู่ใน title) */
+    var pills = statusPill(t) + blockedChip(t);
     if (show('priority') && S.taskShowsPriority(t) && size !== 's') {
-      foot += '<span class="chip" data-tint style="' + tint(pr.color) +
-        '"><span class="swatch" style="background:' + pr.color + '"></span>' + L(pr.label) + '</span>';
-    }
-    if (show('due') && t.dueOn) {
-      foot += '<span class="chip card-edit' + dueClass(t.dueOn, t.completed) + '" data-act="edit-cell" data-cell="due" data-id="' +
-        id + '" title="' + L('เปลี่ยนกำหนดส่ง') + '">' + I('calendar', 11) + ' ' + fmtSpan(t) + '</span>';
-    }
-    if (show('subtasks') && size !== 's') {
-      var subs = S.subtasks(t.id);
-      if (subs.length) {
-        foot += '<span class="chip">' + I('subtask', 11) + ' ' +
-          subs.filter(function (s) { return s.completed; }).length + '/' + subs.length + '</span>';
-      }
-    }
-    if (show('tags') && size !== 's') {
-      (t.tags || []).forEach(function (tg) { foot += '<span class="chip tag">' + esc(tg) + '</span>'; });
+      pills += '<span class="opt-pill" data-tint style="' + tint(pr.color) + '" title="' +
+        esc(L('ความสำคัญ: {p}', { p: L(pr.label) })) + '">' + esc(L(pr.label)) + '</span>';
     }
     if (size !== 's') {
       var proj = S.project(opts.pid || '') || (S.projectsOfTask(t.id)[0] || {}).project;
@@ -1099,15 +1091,60 @@
         if (!show('field:' + f.id) && !f.important) return;   // 4b — ฟิลด์สำคัญแสดงเสมอ
         var fv = S.fieldValue(t.id, f.id);
         if (fv === null || fv === undefined || fv === '' || (Array.isArray(fv) && !fv.length)) return;
-        foot += '<span class="card-fv" title="' + esc(f.name) + '"><span class="card-fn">' + esc(f.name) + ': </span>' + fieldCell(t, f) + '</span>';
+        pills += f.type === 'select' || f.type === 'multi'
+          ? '<span class="card-fv" title="' + esc(f.name) + '">' + fieldCell(t, f) + '</span>'
+          : '<span class="card-fv card-fv-txt" title="' + esc(f.name) + '">' + fieldCell(t, f) + '</span>';
       });
     }
+    if (show('tags') && size !== 's') {
+      (t.tags || []).forEach(function (tg) { pills += '<span class="chip tag">' + esc(tg) + '</span>'; });
+    }
+    if (pills) h += '<div class="card-pills">' + pills + '</div>';
+
+    /* แถวล่าง — รูปผู้รับผิดชอบ · วันที่เป็นตัวอักษรสี (วันนี้เขียว เลยกำหนดแดง) · ตัวนับชิดขวา (ถูกใจ ความเห็น ไฟล์แนบ งานย่อย) */
+    var meta = '';
     if (show('assignee')) {
-      foot += '<span class="card-av card-edit" data-act="edit-cell" data-cell="assignee" data-id="' + id + '" title="' +
+      meta += '<span class="card-av card-edit' + (u ? '' : ' card-av-empty') + '" data-act="edit-cell" data-cell="assignee" data-id="' + id + '" title="' +
         esc(u ? u.name : L('ยังไม่มอบหมาย')) + '">' + avatar(u, 'sm') + '</span>';
     }
-    if (foot) h += '<div class="foot">' + foot + '</div>';
+    if (show('due') && (t.dueOn || t.startOn)) {
+      meta += '<span class="card-due card-edit' + dueClass(t.dueOn, t.completed) + '" data-act="edit-cell" data-cell="due" data-id="' +
+        id + '" title="' + esc(L('เปลี่ยนกำหนดส่ง')) + '">' + esc(cardWhen(t)) + '</span>';
+    }
+    var cnt = '';
+    if (size !== 's') {
+      if (show('counts')) {
+        var nl = (t.likes || []).length, nc = S.commentCount(t.id), na = (t.attachments || []).length;
+        if (nl) cnt += '<span class="cnt" title="' + esc(L('ถูกใจ {n} คน', { n: nl })) + '">' + (nl > 1 ? nl : '') + I('thumbsUp', 13) + '</span>';
+        if (nc) cnt += '<span class="cnt" title="' + esc(L('ความเห็น {n} รายการ', { n: nc })) + '">' + nc + I('comment', 13) + '</span>';
+        if (na) cnt += '<span class="cnt" title="' + esc(L('ไฟล์แนบ {n} ไฟล์', { n: na })) + '">' + na + I('paperclip', 13) + '</span>';
+      }
+      if (show('subtasks')) {
+        var subs = S.subtasks(t.id);
+        if (subs.length) {
+          var sd = subs.filter(function (s) { return s.completed; }).length;
+          cnt += '<span class="cnt" title="' + esc(L('งานย่อยเสร็จ {d} จาก {n}', { d: sd, n: subs.length })) + '">' + subs.length + I('subtask', 13) + '</span>';
+        }
+      }
+    }
+    if (cnt) meta += '<span class="card-cnts">' + cnt + '</span>';
+    if (meta) h += '<div class="card-meta">' + meta + '</div>';
     return h + '</div>';
+  }
+
+  /** วันที่บนการ์ดบอร์ดแบบ Asana — วันนี้/พรุ่งนี้ · 2–6 วันข้างหน้าเป็นชื่อวัน ("วันอังคาร") · ที่เหลือแบบ fmtSpan */
+  function cardWhen(t) {
+    var b = t.dueOn, a = t.startOn;
+    if (b && (!a || a === b)) {
+      var td = S.today();
+      for (var k = 2; k <= 6; k++) {
+        if (b === S.addDays(td, k)) {
+          var dn = global.I18N.dowFull()[new Date(b + 'T00:00:00').getDay()];
+          return global.I18N.getLang() === 'en' ? dn : 'วัน' + dn;
+        }
+      }
+    }
+    return fmtSpan(t);
   }
 
   function taskCard(t, sectionId, opts) {
@@ -1539,9 +1576,10 @@
         '" title="' + L('ขยายคอลัมน์') + '"><span class="n">' + g.items.length + '</span>' +
         '<span class="col-fold-nm">' + esc(groupLabel(g)) + '</span></button>';
     }
-    var h = '<div class="col-head' + cc + '">' + groupMark(g) + '<h3>' + esc(groupLabel(g)) + '</h3>' +
-      '<span class="n">' + g.items.length + '</span>' +
-      (g.isSection && pid ? secBolt(pid, g.key, canStruct) : '') + '<span class="acts">';
+    /* บอร์ดแบบ Asana — ชื่อ · จำนวน (ตัวอักษรเทา) · ปุ่มตอนชี้ · สายฟ้าอัตโนมัติชิดขวาสุด */
+    var bolt = g.isSection && pid ? secBolt(pid, g.key, canStruct) : '';
+    var h = '<div class="col-head' + cc + '">' + groupMark(g) + '<h3 title="' + esc(groupLabel(g)) + '">' + esc(groupLabel(g)) + '</h3>' +
+      '<span class="n">' + g.items.length.toLocaleString('en-US') + '</span><span class="acts">';
     if (g.isSection && canStruct) {
       h += '<button class="btn btn-sm btn-ghost" data-act="move-section" data-section="' +
         esc(g.key) + '" data-delta="-1" title="' + L('ย้ายซ้าย') + '">‹</button>' +
@@ -1552,7 +1590,7 @@
     }
     h += '<button class="btn btn-sm btn-ghost" data-act="sec-menu" data-key="' + esc(g.key || '_') + '"' +
       (g.isSection ? ' data-section="' + esc(g.key) + '"' : '') + ' data-board="1" title="' +
-      L('ตัวเลือกเพิ่มเติม') + '">' + I('more', 14) + '</button></span></div>';
+      L('ตัวเลือกเพิ่มเติม') + '">' + I('more', 14) + '</button></span>' + bolt + '</div>';
     return h;
   }
 
@@ -1592,7 +1630,7 @@
         h += '</div>';
       });
       if (by === 'section' && canStruct) {
-        h += '<button class="col-new" data-act="add-section">' + L('+ เพิ่มเซกชัน') + '</button>';
+        h += '<button class="col-new" data-act="add-section">' + I('plus', 14) + ' ' + L('เพิ่มเซกชัน') + '</button>';
       }
       return h + '</div>';
     }
