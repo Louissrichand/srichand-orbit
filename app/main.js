@@ -2424,6 +2424,7 @@
     /* คืนโฟกัสหลังตัวจัดการปุ่มทำงานเสร็จ (บางปุ่มวาดหน้าใหม่ต่อจากปิดหน้าต่าง) — เฉพาะตอนโฟกัสหลุดไปที่ body */
     if (op) setTimeout(function () {
       if ($mdBack.classList.contains('open') || !global.A11y.lost()) return;
+      if (typeof op.back === 'function' && op.back()) return;          // ผู้เปิดบอกเองว่าให้กลับไปที่ไหน (ดูการวางหลายบรรทัด)
       if (global.A11y.restore(op)) return;
       /* ปุ่มที่เปิดหายไปแล้ว (รายการในเมนูลอย ปุ่มในแผงที่วาดใหม่ไม่เหมือนเดิม) — แผงงานเปิดอยู่: กลับไปที่ปุ่ม ⋯ หรือชื่องานของแผง ไม่ค้างที่ body */
       if (state.openTaskId && $drawer.classList.contains('open')) {
@@ -16350,6 +16351,7 @@
     e.preventDefault();
     if (!S.can('write', ctx.parentId || null)) { denyToast(); return; }
     var preview = lines.slice(0, 5).join(' · ') + (lines.length > 5 ? ' · …' : '');
+    var back = el.id === 'askInput' ? null : pasteBack(el);
     askConfirm(L('สร้าง {n} งานจากข้อความที่วาง?', { n: lines.length }), preview, function () {
       /* วางในงานของฉัน = งานส่วนตัวมอบให้ตัวเองทั้งชุด ลงเซกชันที่พิมพ์อยู่ */
       var made = ctx.mtSection
@@ -16357,7 +16359,21 @@
         : S.createTasks(lines, ctx.projectId || null, ctx.sectionId || null, ctx.parentId || null);
       toast(L('สร้าง {n} งานแล้ว', { n: made.length }), L('ย้อนกลับ'), 'undo');
     }, { ok: L('สร้าง {n} งาน', { n: lines.length }), safe: true });
+    if (back && $mdBack.classList.contains('open')) modalOpener = { back: back };
   });
+  /** ช่องเพิ่มงาน/งานย่อยในแถวหายไปตอนหน้าต่างถามเปิด (ออกจากช่อง = ปิดช่อง) — ตกลงหรือ Esc แล้วโฟกัสกลับปุ่ม "เพิ่มงาน"
+   *  ของเซกชันนั้น (งานย่อย: ปุ่ม "+ เพิ่มงานย่อย" · ช่องเพิ่มใต้แถว: ชื่องานของแถวที่ชี้อยู่) ไม่ค้างที่ body */
+  function pasteBack(el) {
+    var sub = el.classList.contains('sub-new-inp') ? el.dataset.id : null;
+    var mt = el.dataset.mtsec, sec = el.dataset.section;
+    return function () {
+      var b = sub ? $drawer.querySelector('[data-act="sub-add-row"][data-id="' + cssEsc(sub) + '"]')
+        : mt ? $view.querySelector('[data-act="mt-add"][data-section="' + cssEsc(mt) + '"]')
+        : sec ? $view.querySelector('[data-act="inline-add"][data-section="' + cssEsc(sec) + '"]') : null;
+      if (!b && !sub && state.cursor) b = $view.querySelector('.tr[data-id="' + cssEsc(state.cursor) + '"] .nm-btn');
+      return !!b && global.A11y.restore({ el: b });
+    };
+  }
 
   /* Add tab — คลิกขวาที่แท็บ = เมนูแท็บ · ลากแท็บสลับลำดับ (เก็บที่ project.tabOrder) */
   (function () {

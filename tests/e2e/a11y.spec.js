@@ -129,6 +129,26 @@ test.describe('a11y', () => {
     await page.keyboard.press('Escape');                                 // ปิดแผงงาน
   });
 
+  test('วางหลายบรรทัดในช่องเพิ่มงาน → หน้าต่างถาม → Esc: โฟกัสกลับปุ่ม "เพิ่มงาน" ของเซกชัน ไม่ค้างที่ body', async ({ page }) => {
+    const add = page.locator('#view [data-act="inline-add"]').first();
+    const sec = await add.getAttribute('data-section');
+    await add.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#view .inline-add-input')).toBeFocused();
+    await page.evaluate(() => {
+      const dt = new DataTransfer();
+      dt.setData('text/plain', 'งานวาง 1\nงานวาง 2');
+      document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    });
+    await expect(page.locator('#modalBackdrop.open')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modalBackdrop.open')).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => {
+      const a = document.activeElement;
+      return (a.getAttribute('data-act') || a.tagName) + ':' + (a.getAttribute('data-section') || '');
+    })).toBe('inline-add:' + sec);
+  });
+
   test('ตัวเลือกวันที่: เปิดด้วย Enter โฟกัสที่ปุ่มวัน ลูกศร+Enter เลือกวัน Esc คืนโฟกัสให้เซลล์ ไม่เปิดช่องเพิ่มงาน', async ({ page }) => {
     const row = page.locator('#view .tr[data-id]').nth(1);
     const id = await row.getAttribute('data-id');
