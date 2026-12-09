@@ -1293,31 +1293,34 @@
     return unesc(inner.replace(AV_RE, ' ').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
   }
   /* ตารางวาดสตริง HTML ทั้งก้อนทุกครั้ง (แก้ชื่องานเดียวก็สร้างใหม่ทุกแถวแล้วค่อยเทียบ) — เซลล์ส่วนใหญ่เหมือนรอบก่อน
-   * จำผลไว้ (คีย์ = คอลัมน์ + tabindex + HTML ของเซลล์) ไม่ต้องอ่านข้อความ/escape ซ้ำ 8,000 เซลล์ทุกครั้ง */
+   * จำเฉพาะชื่อเซลล์ที่ escape แล้ว (คีย์ = คอลัมน์ + เนื้อในเซลล์ ไม่รวม data-id/tabindex) ไม่ต้องอ่านข้อความ/escape ซ้ำ 8,000 เซลล์ทุกครั้ง
+   * เซลล์เนื้อเดียวกันข้ามงาน (ว่าง ผู้รับผิดชอบคนเดียวกัน ฯลฯ) ใช้รายการเดียว และเลื่อนเคอร์เซอร์ไม่เพิ่มคีย์ — เพดาน 20,000 ก็ยังเล็ก */
   var cellMemo = new Map(), cellMemoLang = null;
   /** เซลล์ td-edit (สตริง HTML ทั้งก้อน) → เติม role/tabindex/aria-label และซ่อนอวาตาร์ข้างใน */
   function a11yCell(cell, col, tab) {
-    var lang = global.I18N && global.I18N.getLang ? global.I18N.getLang() : '';
-    if (lang !== cellMemoLang) { cellMemo.clear(); cellMemoLang = lang; }     // ข้อความ "ว่าง — …" เปลี่ยนตามภาษา
-    var key = col + '\u0001' + tab + '\u0001' + cell;
-    var hit = cellMemo.get(key);
-    if (hit !== undefined) return hit;
-    if (cellMemo.size > 30000) cellMemo.clear();
-    var out = a11yCellRaw(cell, col, tab);
-    cellMemo.set(key, out);
-    return out;
-  }
-  function a11yCellRaw(cell, col, tab) {
     var gt = cell.indexOf('>');
     var end = cell.lastIndexOf('</div>');
     if (gt < 0 || end < gt) return cell;
     var inner = cell.slice(gt + 1, end);
+    var lang = global.I18N && global.I18N.getLang ? global.I18N.getLang() : '';
+    if (lang !== cellMemoLang) { cellMemo.clear(); cellMemoLang = lang; }     // ข้อความ "ว่าง — …" เปลี่ยนตามภาษา
+    var key = col + '\u0001' + inner;
+    var nm = cellMemo.get(key);
+    if (nm === undefined) {
+      if (cellMemo.size >= 20000) cellMemo.clear();
+      nm = esc(cellName(inner, col));
+      cellMemo.set(key, nm);
+    }
+    return cell.slice(0, gt) + ' role="button" tabindex="' + tab + '" aria-label="' + nm + '">' +
+      (inner.indexOf('<span class="avatar') >= 0 ? inner.replace(/<span class="avatar/g, '<span aria-hidden="true" class="avatar') : inner) +
+      '</div>';
+  }
+  /** ชื่อเซลล์ "คอลัมน์: ค่า" (ยังไม่ escape) */
+  function cellName(inner, col) {
     var v = cellText(inner);
     if (!v || v === '—') v = inner.indexOf('cell-date-empty') >= 0 ? L('ว่าง — เพิ่มวันที่') : L('ว่าง — เพิ่มค่า');
     col = String(col || '').replace(/\s+/g, ' ').trim();
-    var nm = (col ? col + ': ' + v : v).slice(0, 120);
-    return cell.slice(0, gt) + ' role="button" tabindex="' + tab + '" aria-label="' + esc(nm) + '">' +
-      inner.replace(/<span class="avatar/g, '<span aria-hidden="true" class="avatar') + '</div>';
+    return (col ? col + ': ' + v : v).slice(0, 120);
   }
 
   /** หนึ่งแถวในตาราง (งานหลักหรืองานย่อยที่กางออก) */
