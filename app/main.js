@@ -1434,14 +1434,22 @@
     syncViewPanel();
     setTimeout(syncViewPanel, 0);
   }
+  /** แถบแท็บแอปแสดงอยู่ไหม — ดูจากคลาสและขนาดจอ (styles.css: body.has-apptabs, ซ่อนเมื่อ gated หรือจอ ≤600px)
+   *  เดิมใช้ getClientRects() ซึ่งบังคับจัดเลย์เอาต์ทั้งหน้ากลางการวาด (~300 ms ต่อครั้งที่ 2,000 งาน แก้ชื่องานเดียวก็โดน) */
+  function appTabsShown(at) {
+    var b = document.body;
+    if (!b.classList.contains('has-apptabs') || b.classList.contains('gated') || (at.closest && at.closest('[hidden]'))) return false;
+    return !(global.matchMedia && global.matchMedia('(max-width: 600px), print').matches);
+  }
   function syncViewPanel() {
     var at = document.querySelector('.at-tab[aria-selected="true"]');
-    if (at && at.id && at.getClientRects().length) {
-      $view.setAttribute('role', 'tabpanel');
-      $view.setAttribute('aria-labelledby', at.id);
+    /* แตะแอตทริบิวต์เฉพาะตอนค่าเปลี่ยน — #view มีแถวนับพัน การตั้งค่าเดิมซ้ำทุกการวาดก็ทำให้ตรวจสไตล์ใหม่ได้ */
+    if (at && at.id && appTabsShown(at)) {
+      if ($view.getAttribute('role') !== 'tabpanel') $view.setAttribute('role', 'tabpanel');
+      if ($view.getAttribute('aria-labelledby') !== at.id) $view.setAttribute('aria-labelledby', at.id);
     } else {
-      $view.removeAttribute('role');
-      $view.removeAttribute('aria-labelledby');
+      if ($view.hasAttribute('role')) $view.removeAttribute('role');
+      if ($view.hasAttribute('aria-labelledby')) $view.removeAttribute('aria-labelledby');
     }
   }
 

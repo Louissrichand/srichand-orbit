@@ -1292,8 +1292,22 @@
   function cellText(inner) {
     return unesc(inner.replace(AV_RE, ' ').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
   }
+  /* ตารางวาดสตริง HTML ทั้งก้อนทุกครั้ง (แก้ชื่องานเดียวก็สร้างใหม่ทุกแถวแล้วค่อยเทียบ) — เซลล์ส่วนใหญ่เหมือนรอบก่อน
+   * จำผลไว้ (คีย์ = คอลัมน์ + tabindex + HTML ของเซลล์) ไม่ต้องอ่านข้อความ/escape ซ้ำ 8,000 เซลล์ทุกครั้ง */
+  var cellMemo = new Map(), cellMemoLang = null;
   /** เซลล์ td-edit (สตริง HTML ทั้งก้อน) → เติม role/tabindex/aria-label และซ่อนอวาตาร์ข้างใน */
   function a11yCell(cell, col, tab) {
+    var lang = global.I18N && global.I18N.getLang ? global.I18N.getLang() : '';
+    if (lang !== cellMemoLang) { cellMemo.clear(); cellMemoLang = lang; }     // ข้อความ "ว่าง — …" เปลี่ยนตามภาษา
+    var key = col + '\u0001' + tab + '\u0001' + cell;
+    var hit = cellMemo.get(key);
+    if (hit !== undefined) return hit;
+    if (cellMemo.size > 30000) cellMemo.clear();
+    var out = a11yCellRaw(cell, col, tab);
+    cellMemo.set(key, out);
+    return out;
+  }
+  function a11yCellRaw(cell, col, tab) {
     var gt = cell.indexOf('>');
     var end = cell.lastIndexOf('</div>');
     if (gt < 0 || end < gt) return cell;
