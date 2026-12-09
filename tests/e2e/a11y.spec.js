@@ -82,6 +82,7 @@ test.describe('a11y', () => {
     await page.locator('#modal [data-act="pt-pick"]').first().click();
     const field = page.locator('#modal [data-act="dp-field"]');
     await expect(field).toBeVisible();
+    await expect(page.locator('#ptuName')).toBeFocused();               // โฟกัสแรกของหน้าต่างมาถึงก่อน
     await field.focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('.dp-pop')).toBeVisible();

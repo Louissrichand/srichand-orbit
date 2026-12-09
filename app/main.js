@@ -2379,6 +2379,8 @@
      * หน้าต่างที่ไม่มีช่องกรอก (askConfirm/askChoice) โฟกัสอยู่ที่ตัวหน้าต่าง (ด้านบน) */
     if (first) setTimeout(function () {
       if (!first.isConnected) return;                      // หน้าต่างถูกวาดใหม่ระหว่างรอ — ตัวใหม่จัดการโฟกัสเอง
+      /* ผู้ใช้ย้ายโฟกัสไปเองแล้วระหว่างรอ (เช่นเปิดตัวเลือกวันที่) — ไม่ดึงกลับมาที่ช่องแรก */
+      if (document.activeElement !== $modal && !global.A11y.lost()) return;
       try { first.focus({ preventScroll: true }); } catch (er) { first.focus(); }
       /* เลือกข้อความทั้งหมดเฉพาะช่องบรรทัดเดียว (ชื่อ ฯลฯ พิมพ์ทับได้ทันที) — ไม่ทำกับ textarea ที่มีข้อความยาว */
       try { if (first.tagName === 'INPUT' && first.select) first.select(); } catch (er) { /* ช่องชนิดนี้เลือกข้อความไม่ได้ */ }
