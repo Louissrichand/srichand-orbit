@@ -16500,6 +16500,8 @@
   var CHORD_KEYS = 'h o enter delete backspace d a t p s f j l k r y z i q n m c x'.split(' ');
 
   function focusSearch() {
+    /* หน้าต่างเปิดอยู่ = ด้านหลังเป็น aria-hidden (ไม่ใส่ inert ที่ .app แล้ว) ห้ามย้ายโฟกัสไปช่องค้นหาด้านหลัง */
+    if ($mdBack.classList.contains('open')) return;
     var si = document.getElementById('searchInput');
     if (si) si.focus();
   }
@@ -16842,7 +16844,8 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       if (handled) { e.preventDefault(); chord.take(); return; }
     }
 
-    if ((e.key === '/' || (kc === '/' && !e.shiftKey)) && !typing && !e.ctrlKey && !e.metaKey) {
+    if ((e.key === '/' || (kc === '/' && !e.shiftKey)) && !typing && !e.ctrlKey && !e.metaKey &&
+        !$mdBack.classList.contains('open')) {
       focusSearch(); e.preventDefault(); return;
     }
 

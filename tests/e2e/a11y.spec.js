@@ -68,6 +68,12 @@ test.describe('a11y', () => {
       await page.keyboard.press('Shift+Tab');
       expect(await page.evaluate(() => document.getElementById('modal').contains(document.activeElement))).toBe(true);
     }
+    /* คีย์ลัด / (ไปช่องค้นหา) ต้องไม่ดึงโฟกัสออกไปช่องค้นหาด้านหลังที่ aria-hidden อยู่ */
+    const hash = await page.evaluate(() => location.hash);
+    await page.keyboard.press('/');
+    expect(await page.evaluate(() => document.getElementById('modal').contains(document.activeElement)), '/ ตอนหน้าต่างเปิด โฟกัสต้องอยู่ในหน้าต่าง').toBe(true);
+    expect(await page.evaluate(() => document.activeElement.id)).not.toBe('searchInput');
+    expect(await page.evaluate(() => location.hash)).toBe(hash);
     await page.keyboard.press('Escape');
     await expect(page.locator('#modalBackdrop.open')).toHaveCount(0);
     expect(await page.evaluate(() => document.querySelector('.app').hasAttribute('aria-hidden'))).toBe(false);
