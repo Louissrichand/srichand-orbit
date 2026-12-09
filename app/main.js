@@ -2375,7 +2375,10 @@
     if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!$mdBack.classList.contains('open')) return;
     var t = e.target;
-    if (!t || (t !== $modal && t !== document.body && !$modal.contains(t))) return;
+    /* โฟกัสที่ body ไม่นับว่าอยู่ในหน้าต่าง — เดิมนับ เมนูลอยในหน้าต่างปิดด้วย Esc แล้วโฟกัสค้างที่ body
+     * Enter ถัดมากดปุ่มหลักให้เอง (หน้าต่างใช้เทมเพลต: เลือกวันที่ → Esc → Enter = สร้างโปรเจกต์ทันที)
+     * คลิกที่ว่างในหน้าต่างได้โฟกัสที่ตัวหน้าต่าง (tabindex=-1 ตั้งแต่เปิด) จึงยังกด Enter = ปุ่มหลักได้เหมือนเดิม */
+    if (!t || (t !== $modal && !$modal.contains(t))) return;
     var tag = t.tagName;
     if (tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'A' || tag === 'SELECT' || t.isContentEditable) return;
     if (tag === 'INPUT' && /^(file|button|submit|reset|color|range)$/i.test(t.type)) return;
@@ -2591,8 +2594,15 @@
     if (!back || !(had || global.A11y.lost())) return;
     recentPopOpener = { d: back, t: Date.now() };
     setTimeout(function () {
-      /* หน้าต่างที่เปิดต่อจากเมนูจัดการโฟกัสเอง · เมนูใหม่ที่เปิดแทนก็เช่นกัน */
-      if ($mdBack.classList.contains('open') || document.querySelector('.pop') || !global.A11y.lost()) return;
+      /* เมนูใหม่ที่เปิดแทนจัดการโฟกัสเอง · หน้าต่างที่เปิดต่อจากเมนูก็เช่นกัน (openModal โฟกัสตัวหน้าต่างทันที — lost() เป็นเท็จ) */
+      if (document.querySelector('.pop') || !global.A11y.lost()) return;
+      if ($mdBack.classList.contains('open')) {
+        /* เมนูที่เปิดจากในหน้าต่าง (ช่องวันที่ ตัวเลือกในตัวแก้อัตโนมัติ/ฟอร์ม …) ปิดด้วย Esc/เลือกแล้ว — โฟกัสกลับปุ่มในหน้าต่าง
+         * เดิมค้างที่ body แล้ว Enter ถัดมาไปกดปุ่มหลักของหน้าต่าง · ปุ่มเดิมหายไปแล้ว = โฟกัสที่ตัวหน้าต่าง (ไม่คืนไปที่ด้านหลัง) */
+        var inM = back.scope === 'modal' ? global.A11y.locate(back) : null;
+        if (!(inM && $modal.contains(inM) && global.A11y.restore({ el: inM }))) focusModal();
+        return;
+      }
       global.A11y.restore(back);
     }, 0);
   }
@@ -4937,9 +4947,21 @@
 
   function refresh3b(html, wide) {
     if (!$mdBack.classList.contains('open')) { openModal(html, wide); return; }
-    var top = $modal.scrollTop;
     $modal.className = 'modal' + (wide ? ' wide' : '');
+    repaintModal(html);
+  }
+  /** วาดเนื้อหาหน้าต่างที่เปิดอยู่ใหม่ (ตัวแก้ฟอร์ม/อัตโนมัติ) คงตำแหน่งเลื่อน และไม่ให้โฟกัสหลุดไป body
+   *  กดปุ่มในหน้าต่างด้วยคีย์บอร์ด (+ เงื่อนไข เลื่อนขึ้น …) แล้วหน้าต่างวาดใหม่ — โฟกัสกลับที่ปุ่มเทียบเท่า (data-act/data-id …)
+   *  หาไม่เจอ = โฟกัสที่ตัวหน้าต่าง (เดิมค้างที่ body แล้ว Enter ถัดมาไปกดปุ่มบันทึกของหน้าต่าง) */
+  function repaintModal(html) {
+    var ae = document.activeElement;
+    var d = ae && ae !== $modal && $modal.contains(ae) ? global.A11y.describe(ae) : null;
+    var top = $modal.scrollTop;
     $modal.innerHTML = html;
+    $modal.scrollTop = top;
+    if (!d) return;
+    var el = global.A11y.locate(d);
+    if (!(el && $modal.contains(el) && global.A11y.restore({ el: el }, true))) focusModal();
     $modal.scrollTop = top;
   }
 
@@ -5768,12 +5790,10 @@
     return out.filter(Boolean);
   }
 
-  /** วาดหน้าต่างอัตโนมัติใหม่โดยไม่เลื่อนกลับขึ้นบนและไม่ย้ายโฟกัส */
+  /** วาดหน้าต่างอัตโนมัติใหม่โดยไม่เลื่อนกลับขึ้นบน — โฟกัสอยู่ที่ปุ่มเดิม (ดู repaintModal) */
   function refreshAuto() {
     if (!state.auto || !$mdBack.classList.contains('open')) return;
-    var top = $modal.scrollTop;
-    $modal.innerHTML = autoModalHtml();
-    $modal.scrollTop = top;
+    repaintModal(autoModalHtml());
   }
 
   /* Sprint 1A — เขียนเป็นภาษาคนใช้ (เดิม "ไม่มีเซิร์ฟเวอร์คอยปลุก") */
@@ -16533,6 +16553,8 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     }
 
     if (e.key === 'Escape') {
+      /* เมนูลอยที่เปิดจากในหน้าต่างอยู่บนหน้าต่าง (openModal ปิดเมนูเก่าหมดแล้ว) — Esc ปิดเมนูก่อน ไม่ปิดทั้งหน้าต่างทิ้งเมนูค้าง */
+      if ($mdBack.classList.contains('open') && document.querySelector('.pop')) { closePops(); return; }
       if ($mdBack.classList.contains('open')) { if (!psGuardClose()) closeModal(); return; }     // Sprint 1C
       if (document.querySelector('.pop')) { closePops(); return; }
       if (optOpen()) { closeOpts(); return; }

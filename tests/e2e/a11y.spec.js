@@ -74,6 +74,35 @@ test.describe('a11y', () => {
     await expect.poll(() => active(page)).toBe(before);
   });
 
+  test('เมนูลอยในหน้าต่าง: Esc คืนโฟกัสให้ปุ่มในหน้าต่าง · Enter ตอนโฟกัสอยู่ที่ body ไม่กดปุ่มหลัก (ใช้เทมเพลตไม่สร้างโปรเจกต์เอง)', async ({ page }) => {
+    const count = () => page.evaluate(() => window.Store.db.projects.length);
+    const before = await count();
+    await page.evaluate(() => document.querySelector('[data-act="new-project"]').click());
+    await page.locator('#modal [data-act="np-tab"][data-v="tpl"]').click();
+    await page.locator('#modal [data-act="pt-pick"]').first().click();
+    const field = page.locator('#modal [data-act="dp-field"]');
+    await expect(field).toBeVisible();
+    await field.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.dp-pop')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.dp-pop')).toHaveCount(0);
+    await expect(page.locator('#modalBackdrop.open'), 'Esc ปิดแค่ตัวเลือกวันที่ ไม่ปิดหน้าต่าง').toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.activeElement.getAttribute('data-act'))).toBe('dp-field');
+    await page.keyboard.press('Enter');                                  // ปุ่มช่องวันที่ = เปิดตัวเลือกวันที่อีกครั้ง ไม่ใช่ "สร้างโปรเจกต์"
+    await expect(page.locator('.dp-pop')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.dp-pop')).toHaveCount(0);
+    /* โฟกัสหลุดไป body (เช่นปุ่มที่เปิดเมนูถูกวาดใหม่) — Enter ต้องไม่ไปกดปุ่มหลักของหน้าต่าง */
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+    await expect(page.locator('#modalBackdrop.open')).toBeVisible();
+    expect(await count()).toBe(before);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modalBackdrop.open')).toHaveCount(0);
+  });
+
   test('ตัวเลือกวันที่: เปิดด้วย Enter โฟกัสที่ปุ่มวัน ลูกศร+Enter เลือกวัน Esc คืนโฟกัสให้เซลล์ ไม่เปิดช่องเพิ่มงาน', async ({ page }) => {
     const row = page.locator('#view .tr[data-id]').nth(1);
     const id = await row.getAttribute('data-id');

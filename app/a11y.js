@@ -224,7 +224,9 @@
     return !a || a === document.body || a === document.documentElement || !a.isConnected;
   }
 
-  var ATTRS = ['data-act', 'data-id', 'data-cell', 'data-field', 'data-key', 'data-tab', 'data-v', 'data-view', 'data-section', 'data-uid'];
+  /* data-k/data-i/data-p/data-for — ช่องในตัวแก้ฟอร์ม/อัตโนมัติและช่องวันที่ในหน้าต่าง (data-act เดียวกันหลายช่อง แยกด้วยคีย์/ลำดับ) */
+  var ATTRS = ['data-act', 'data-id', 'data-cell', 'data-field', 'data-key', 'data-tab', 'data-v', 'data-view', 'data-section', 'data-uid',
+    'data-k', 'data-i', 'data-p', 'data-for'];
 
   /** จำตัวที่เปิดหน้าต่าง/เมนู — ถ้าหน้าถูกวาดใหม่ระหว่างนั้น ยังหาตัวเทียบเท่า (data-act + data-id …) เจอ */
   function describe(el) {
