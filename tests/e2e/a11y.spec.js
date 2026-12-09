@@ -166,6 +166,22 @@ test.describe('a11y', () => {
     await expect(page.locator('#modalBackdrop.open')).toHaveCount(0);
   });
 
+  test('หน้าค้นหา: พิมพ์ในช่องค้นหาด้านบนแล้วผลเปลี่ยนตามโดยไม่ต้องกด Enter · ช่องค้นหาไม่ถูกสร้างใหม่ระหว่างพิมพ์', async ({ page }) => {
+    await page.goto('/?demo=1#/search');
+    const box = page.locator('#searchInput');
+    await box.focus();
+    await page.evaluate(() => { window.__si = document.getElementById('searchInput'); });
+    await page.keyboard.type('ถ่าย', { delay: 60 });
+    await expect.poll(() => page.evaluate(() => window.Orbit.state.route.q)).toBe('ถ่าย');
+    await expect(page.locator('#view')).toContainText('ถ่าย');
+    await page.keyboard.type('ภ', { delay: 60 });
+    await expect.poll(() => page.evaluate(() => window.Orbit.state.route.q)).toBe('ถ่ายภ');
+    expect(await page.evaluate(() => document.getElementById('searchInput') === window.__si && document.activeElement === window.__si)).toBe(true);
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Enter');                                  // Enter = ค้นทันที
+    expect(await page.evaluate(() => window.Orbit.state.route.q)).toBe('ถ่าย');
+  });
+
   test('ตัวเลือกวันที่: เปิดด้วย Enter โฟกัสที่ปุ่มวัน ลูกศร+Enter เลือกวัน Esc คืนโฟกัสให้เซลล์ ไม่เปิดช่องเพิ่มงาน', async ({ page }) => {
     const row = page.locator('#view .tr[data-id]').nth(1);
     const id = await row.getAttribute('data-id');

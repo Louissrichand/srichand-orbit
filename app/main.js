@@ -288,7 +288,10 @@
     var want = buildHash();
     if (global.location.hash === want) return;
     state.suppressHash = true;
+    /* จำที่อยู่ที่แอปเขียนเอง — hashchange ของมันมาหลัง setTimeout ได้ (ลำดับระหว่างคิวไม่แน่นอนตอนเครื่องยุ่ง)
+     * เดิมตอนนั้นตัวรับวาดทั้งแอปใหม่ทับระหว่างพิมพ์ค้นหา (ช่องค้นหาด้านบนถูกสร้างใหม่) */
     global.location.hash = want;
+    state.syncedHash = global.location.hash;          // ค่าที่เบราว์เซอร์เก็บจริง (ตัวอักษรไทยถูกเข้ารหัส %E0…)
     setTimeout(function () { state.suppressHash = false; }, 0);
   }
 
@@ -423,7 +426,9 @@
   }
 
   global.addEventListener('hashchange', function () {
-    if (state.suppressHash) return;
+    var mine = !!state.syncedHash && global.location.hash === state.syncedHash;      // ที่อยู่ที่แอปเพิ่งเขียนเอง (syncHash)
+    if (!mine) state.syncedHash = null;              // ผู้ใช้ย้อนกลับ/ไปข้างหน้า/วางลิงก์ — ลืมค่าที่จำไว้
+    if (state.suppressHash || mine) return;
     var parsed = readHash();
     if (!parsed) return;
     state.route = parsed.route;
@@ -16316,23 +16321,30 @@
     if (e.target.id === 'searchInput') {
       var q = e.target.value;
       clearTimeout(searchTimer);
-      searchTimer = setTimeout(function () {
-        /* UX ธ.ค. ข้อ 1 — พิมพ์ค้นหาจากหน้าอื่น = เริ่มสะอาด ไม่เอาเงื่อนไขที่ค้างจากครั้งก่อน (เช่นการ์ด "งานเลยกำหนด") มากรองทิ้ง */
-        if (state.route.type !== 'search' && q.trim()) state.adv = S.searchAdvNext(state.adv, state.route.type, 'search');
-        /* อยู่ในหน้าค้นหาที่มีเงื่อนไขหรือเป็นการค้นหาที่บันทึกไว้ — ลบคำค้นหมดแล้วยังอยู่หน้าเดิม */
-        var keep = state.route.type === 'search' && (state.adv.conds.length || state.route.ss);
-        if (q.trim() || keep) {
-          state.route = { type: 'search', q: q.trim(), ss: state.route.type === 'search' ? state.route.ss : null };
-          refreshSearch();
-        } else if (state.route.type === 'search') {
-          state.route = { type: 'home' };
-          renderAll();
-          var si = document.getElementById('searchInput');
-          if (si) si.focus();
-        }
-      }, 200);
+      /* พิมพ์แล้วผลค้นหาเปลี่ยนตาม (หน่วง 200 ms) ทั้งจากหน้าอื่นและในหน้าค้นหาเอง · Enter = ค้นทันทีไม่ต้องรอ (ตัวจัดการคีย์) */
+      searchTimer = setTimeout(function () { runSearch(q); }, 200);
     }
   });
+
+  /** ค้นจากช่องค้นหาด้านบน — เรียกจากการพิมพ์ (หน่วงไว้) และ Enter (ทันที) */
+  function runSearch(q) {
+    clearTimeout(searchTimer);
+    searchTimer = null;
+    q = String(q || '');
+    /* UX ธ.ค. ข้อ 1 — พิมพ์ค้นหาจากหน้าอื่น = เริ่มสะอาด ไม่เอาเงื่อนไขที่ค้างจากครั้งก่อน (เช่นการ์ด "งานเลยกำหนด") มากรองทิ้ง */
+    if (state.route.type !== 'search' && q.trim()) state.adv = S.searchAdvNext(state.adv, state.route.type, 'search');
+    /* อยู่ในหน้าค้นหาที่มีเงื่อนไขหรือเป็นการค้นหาที่บันทึกไว้ — ลบคำค้นหมดแล้วยังอยู่หน้าเดิม */
+    var keep = state.route.type === 'search' && (state.adv.conds.length || state.route.ss);
+    if (q.trim() || keep) {
+      state.route = { type: 'search', q: q.trim(), ss: state.route.type === 'search' ? state.route.ss : null };
+      refreshSearch();
+    } else if (state.route.type === 'search') {
+      state.route = { type: 'home' };
+      renderAll();
+      var si = document.getElementById('searchInput');
+      if (si) si.focus();
+    }
+  }
 
   var searchTimer = null;
   var gSearchTimer = null;
@@ -16581,6 +16593,12 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       e.preventDefault();
       var okBtn = document.querySelector('[data-act="ask-ok"]');
       if (okBtn) okBtn.click();
+      return;
+    }
+    /* ช่องค้นหาด้านบน: Enter = ค้นทันที (ปกติผลเปลี่ยนตามที่พิมพ์อยู่แล้ว หลังหยุดพิมพ์ 200 ms) */
+    if (e.key === 'Enter' && e.target.id === 'searchInput' && !e.isComposing) {
+      e.preventDefault();
+      runSearch(e.target.value);
       return;
     }
 
