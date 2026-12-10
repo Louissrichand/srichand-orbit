@@ -8272,9 +8272,10 @@
     ['profile',  'โปรไฟล์'],
     ['notify',   'การแจ้งเตือน'],
     ['account',  'บัญชี'],
-    ['display',  'การแสดงผล'],
-    ['data',     'ข้อมูลและสำรอง']
+    ['display',  'การแสดงผล']
   ];
+  /* ข้อมูลและสำรอง (สำรอง/กู้คืน/บันทึกข้อผิดพลาด) อยู่ที่ จัดการองค์กร → ข้อมูลและสำรอง ที่เดียว
+   * เดิมมีแท็บซ้ำในหน้าตั้งค่าที่มีแค่ลิงก์ไปหน้านั้น (ลบออก ธ.ค. 2026) */
 
   /* สวิตช์มีชื่อจากหัวข้อตัวหนา และคำอธิบายจากบรรทัดใต้ (aria-labelledby/-describedby) — เดิมโปรแกรมอ่านหน้าจออ่านแค่ "สวิตช์ ปิด" */
   var setToggleSeq = 0;
@@ -8300,10 +8301,7 @@
     var me = S.me();
     tab = tab || 'general';
 
-    /* แท็บข้อมูลและสำรองเป็นของผู้ดูแลเท่านั้น
-     * ในนั้นดึงฐานข้อมูลทั้งก้อนออกไปเป็นไฟล์ได้ ซึ่งข้ามระบบสิทธิ์รายโปรเจกต์ทั้งหมด
-     * ถ้าคนทั่วไปเปิดแท็บนี้ตรง ๆ ให้ตกไปแท็บทั่วไป ไม่ใช่โชว์หน้าเปล่า */
-    var tabs = SET_TABS.filter(function (t) { return t[0] !== 'data' || S.can('manage'); });
+    var tabs = SET_TABS;
     if (!tabs.some(function (t) { return t[0] === tab; })) tab = 'general';
 
     var h = '<h2>' + L('ตั้งค่า') + '</h2>';
@@ -8485,10 +8483,6 @@
       h += '<div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + L('ปิด') + '</button></div>';
     }
 
-    /* จัดการองค์กร — สำรอง/กู้คืน/ล้าง/ที่เก็บ/บันทึกข้อผิดพลาด ย้ายไปหน้า จัดการองค์กร → ข้อมูลและสำรอง (ที่เดียว ตัวเลขตรงกัน) */
-    if (tab === 'data') {
-      h += '<p class="prj-note">' + I('archive', 14) + ' <button class="as-link" data-act="go-admin-data">' + L('ไปที่ จัดการองค์กร → ข้อมูลและสำรอง') + '</button></p>';
-    }
     h += '</div></div>';
     return h;
   }
@@ -16066,10 +16060,9 @@
           if (spSec) spSec.scrollIntoView({ block: 'start' });
         }
         break;
-      case 'go-admin-data':
       case 'go-admin-security':
         closeModal();
-        state.route = { type: 'admin', view: act === 'go-admin-data' ? 'data' : 'security' };
+        state.route = { type: 'admin', view: 'security' };
         renderAll();
         break;
       case 'admin-member': {          // จากหน้าโปรไฟล์ — เปิดแท็บสมาชิกที่ค้นชื่อคนนี้ไว้แล้ว

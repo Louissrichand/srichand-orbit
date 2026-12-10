@@ -483,7 +483,7 @@
           (S.canCreateTeam() ? '<button data-act="team-new" title="' + L('สร้างทีม') + '">+</button>' : ''), teamBody);
       }
     } else {
-      /* ชื่อเดียวกันทุกบทบาท เพราะปุ่มนี้เปิดหน้าตั้งค่าเหมือนกันหมด ต่างกันแค่ผู้ดูแลมีแท็บข้อมูลและสำรองเพิ่ม */
+      /* ชื่อเดียวกันทุกบทบาท เพราะปุ่มนี้เปิดหน้าตั้งค่าเหมือนกันหมด (ข้อมูลและสำรองอยู่ที่ จัดการองค์กร) */
       p += section('',
         item(false, 'data-act="open-settings" data-tab="general"', I('settings'), L('ตั้งค่า')) +
         (S.isAdmin() ? go('admin', route.type === 'admin', 'shield', 'จัดการองค์กร') : '') +
