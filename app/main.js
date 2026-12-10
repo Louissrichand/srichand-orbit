@@ -1195,13 +1195,15 @@
       h += optToggle('g-autosched', L('จัดวันให้งานใหม่อัตโนมัติ'), v.gAutoSched !== false,
         L('งานที่เพิ่มในแกนต์ได้วันถัดจากงานก่อนหน้า ยาว 1 วัน (ซูมครึ่งปี/ปี = 5 วัน) ข้ามวันหยุดของโปรเจกต์ พิมพ์วันที่ต่อท้ายชื่อเองได้เสมอ'));
     }
+    /* ธ.ค. 2026 — ตัวกรอง/เรียง/จัดกลุ่ม ซ้ำกับปุ่มบนแถบเครื่องมือ (แผงแบบ Asana ทำได้ครบกว่า) จอคอมใช้ปุ่มบนแถบทางเดียว
+     * แถวเหล่านี้ขึ้นเฉพาะจอ ≤700px ที่ซ่อนปุ่มบนแถบ (data-mobile, styles.css) — ย่อ/ขยายทุกกลุ่มอยู่ในเมนู ⋯ ของกลุ่มด้วย */
     h += optRow('g-opt-page', 'filter', L('ตัวกรอง'),
-      S.filterCount(v) ? L('ใช้อยู่ {n}', { n: S.filterCount(v) }) : L('ไม่มี'), true, ' data-page="filters"');
-    h += optRow('g-opt-page', 'arrowUp', L('เรียงลำดับ'), sortLab, true, ' data-page="sorts"');
+      S.filterCount(v) ? L('ใช้อยู่ {n}', { n: S.filterCount(v) }) : L('ไม่มี'), true, ' data-page="filters" data-mobile="1"');
+    h += optRow('g-opt-page', 'arrowUp', L('เรียงลำดับ'), sortLab, true, ' data-page="sorts" data-mobile="1"');
     if (vw !== 'calendar') {
       h += optRow('g-opt-page', 'hash', vw === 'board' ? L('คอลัมน์และแถว') : L('จัดกลุ่ม'),
         vw === 'board' ? groupLabelOf(p, v.bGroup) + (v.bSwim !== 'none' ? ' × ' + groupLabelOf(p, v.bSwim) : '')
-          : groupLab, true, ' data-page="groups"');
+          : groupLab, true, ' data-page="groups" data-mobile="1"');
     }
     if (isG) {
       h += '<div class="opt-row"><span class="ic-wrap">' + I('subtask', 15) + '</span>' +

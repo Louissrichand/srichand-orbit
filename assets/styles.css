@@ -6012,6 +6012,9 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
 .sb-rail-btn, .sb-rail-lbl { font-size: 12px; }
 /* UX#9 — การ์ดบอร์ดที่รองานอื่น ไม่มีขอบแดงซ้าย (ป้าย "รองานอื่นอยู่" บอกแล้ว) ลดสีแดงบนบอร์ด */
 .card.blocked { border-left: 1px solid var(--line); padding-left: 12px; }
+/* ธ.ค. 2026 — แถวตัวกรอง/เรียง/จัดกลุ่มในแผงตัวเลือกซ้ำกับปุ่มบนแถบเครื่องมือ: จอคอมใช้ปุ่มบนแถบ ขึ้นในแผงเฉพาะจอแคบที่ซ่อนปุ่มเหล่านั้น */
+#optPanel .opt-row[data-mobile] { display: none; }
+@media (max-width: 700px) { #optPanel .opt-row[data-mobile] { display: flex; } }
 /* UX#10 — มือถือ: แถบเครื่องมือเหลือปุ่มเดียว "⚙ มุมมอง" เปิดแผ่นล่างที่มีป้ายครบ (ตัวกรอง เรียง จัดกลุ่ม คอลัมน์) · อวาตาร์แถว 24px */
 .vtb .m2a-show { display: none; }
 @media (max-width: 700px) {
