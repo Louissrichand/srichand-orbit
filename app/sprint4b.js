@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  var S = global.Store, R = global.Render, L = global.I18N.t, I = global.Icons.icon;
+  var S = global.Store, R = global.Render, L = global.I18N.t;
   var esc = R.esc;
 
   /* วันหยุดราชการ — ตรวจเทคนิค B1: ย้ายตารางไปอยู่ใน store (Store.holidayName) ใช้ร่วมกับการเลื่อนงานและผู้ดูแลแก้ได้ */
@@ -44,14 +44,6 @@
       }
     }
     return h;
-  };
-
-  /** ปุ่มในแถบเครื่องมือ Gantt */
-  R.s4bGanttBtns = function (pid) {
-    return '<button class="btn btn-sm g-s4b-btn" data-act="g-set-baseline" title="' + esc(L('บันทึกวันที่ของทุกงานไว้เป็นแผนเดิม แล้วเทียบกับวันที่ปัจจุบัน')) + '">' +
-      esc(L('บันทึกแผนเดิม')) + '</button>' +
-      '<button class="btn btn-sm g-s4b-btn" data-act="s4b-print-gantt" data-id="' + esc(pid) + '" title="' + esc(L('พิมพ์ / บันทึก PDF')) + '">' +
-      I('printer', 13) + '<span class="hide-sm"> ' + esc(L('พิมพ์ / PDF')) + '</span></button>';
   };
 
   /* ---------- พิมพ์ Gantt (A4 แนวนอน สีอ่อน) ---------- */

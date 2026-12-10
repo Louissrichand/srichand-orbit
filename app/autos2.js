@@ -251,13 +251,7 @@
     var arr = p.sections || [];
     return arr.length ? (fallback === 'last' ? arr[arr.length - 1].id : arr[0].id) : '';
   }
-  function nextSec(p, from) {
-    var arr = p.sections || [], i = -1;
-    arr.forEach(function (s, j) { if (s.id === from) i = j; });
-    return arr[Math.min(arr.length - 1, i + 1)] ? arr[Math.min(arr.length - 1, i + 1)].id : '';
-  }
   function actDate(n, unit, from) { return { n: n, unit: unit || 'workdays', dir: 'after', from: from || 'trigger' }; }
-  var NOW = function () { return null; };
 
   var TEMPLATES = [
     { id: 'appr', t: 'ย้ายไป “รออนุมัติ” → สร้างงานขออนุมัติให้หัวหน้า',

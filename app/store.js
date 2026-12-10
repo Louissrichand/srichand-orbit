@@ -1767,11 +1767,6 @@
     return true;
   }
 
-  /** เตรียมไฟล์กลางที่รับมาให้อยู่ในรูปเดียวกับของในเครื่อง (ไม่แตะ db) */
-  function prepareRemote(raw) { return migrate(stripLocal(clone(raw))); }
-  /** สำเนาของในเครื่องในรูปที่ส่งขึ้น (ไม่มีตัวตนของเครื่อง) */
-  function localDoc() { return JSON.parse(snapshotJSON()); }
-
   /* ---------- ที่เก็บเล็ก ๆ ใน IndexedDB (รุ่นตั้งต้นของการรวม และสำเนาสำรอง) ----------
    * localStorage เต็มง่าย (ข้อมูลหลักก็อยู่ที่นั่นแล้ว) จึงใช้ IndexedDB ถ้ามี ไม่มีก็ใช้หน่วยความจำ */
   var BACKUP_LS = 'orbit.backups';     // สำรองในเครื่องเมื่อไม่มี IndexedDB (ข้อ 10)
@@ -2470,17 +2465,6 @@
     return rows.filter(function (r) { return r.some(function (v) { return v.trim() !== ''; }); });
   }
 
-  /** หา index ของคอลัมน์จากชื่อหัวตาราง รองรับหลายชื่อที่หมายถึงอย่างเดียวกัน */
-  function colIndex(head, names) {
-    for (var i = 0; i < head.length; i++) {
-      var h = head[i].trim().toLowerCase();
-      for (var j = 0; j < names.length; j++) {
-        if (h === names[j].toLowerCase()) return i;
-      }
-    }
-    return -1;
-  }
-
   /**
    * นำเข้างานจาก CSV เข้าโปรเจกต์ที่เปิดอยู่
    *
@@ -2831,13 +2815,6 @@
     return true;
   }
 
-  /** วันตามแผนเดิมของงานหนึ่ง คืน null ถ้างานนี้ยังไม่อยู่ในแผนเดิม */
-  function baselineOf(projectId, taskId) {
-    var p = project(projectId);
-    if (!p || !p.baseline) return null;
-    return p.baseline.tasks[taskId] || null;
-  }
-
   /* ---------- จัดตารางอัตโนมัติ ----------
    *
    * มีสามโหมด ตรงกับที่ Asana ให้เลือก เพราะสามแบบนี้ตอบคนละคำถาม
@@ -3132,11 +3109,6 @@
   function search(q) {
     /* 2c — ตัวค้นหาตัวเดียวกับค้นหาขั้นสูง (searchAdv) รองรับ "วลี" a | b -คำ คำ* ( ) และรหัสงาน */
     return searchAdv({ q: q, limit: 60 });
-  }
-
-  /** งานทั้งหมดที่เห็นได้ ใช้กับปฏิทินรวมที่ไม่ได้เจาะจงโปรเจกต์ */
-  function visibleTasks() {
-    return db.tasks.filter(function (t) { return canSeeTask(t.id); });
   }
 
   /* ---------- หน้าแรก ---------- */
@@ -5139,20 +5111,6 @@
     return true;
   }
 
-  function moveSavedView(projectId, id, delta) {
-    var p = project(projectId);
-    if (!p || !mayEditProject(projectId)) return false;
-    var i = -1;
-    p.savedViews.forEach(function (v, k) { if (v.id === id) i = k; });
-    var j = i + delta;
-    if (i < 0 || j < 0 || j >= p.savedViews.length) return false;
-    snapshot('ย้ายแท็บมุมมอง');
-    var x = p.savedViews.splice(i, 1)[0];
-    p.savedViews.splice(j, 0, x);
-    commit();
-    return true;
-  }
-
   /** เก็บตก 2 — แท็บเริ่มต้นที่ยังมีอยู่จริง: มุมมองที่บันทึก · หน้าที่ปักเป็นแท็บ · สื่อฝัง (ไม่มี = null) */
   function defaultTabTarget(projectId) {
     var p = project(projectId), k = p && p.defaultTab;
@@ -7087,20 +7045,6 @@
     if (!ids.length) return;
     snapshot('แก้ {n} งานพร้อมกัน', { n: ids.length });
     ids.forEach(function (id) { updateTask(id, clone(patch), { quiet: true }); });
-    commit();
-  }
-
-  /** ย้ายหลายงานไปคอลัมน์เดียวกัน — ผ่าน setSectionRaw เหมือนการลาก อัตโนมัติ "ย้ายเข้าคอลัมน์" จึงทำงาน */
-  function bulkMove(ids, projectId, sectionId) {
-    if (!section(projectId, sectionId)) return;
-    if (!canArrangeIn(projectId)) { denied('write'); return; }   // Sprint 1B
-    snapshot('ย้าย {n} งาน', { n: ids.length });
-    ids.forEach(function (id) {
-      var m = db.memberships.filter(function (x) {
-        return x.taskId === id && x.projectId === projectId;
-      })[0];
-      if (m) setSectionRaw(m, sectionId, nextPosition(projectId, sectionId));
-    });
     commit();
   }
 
@@ -9080,7 +9024,6 @@
     if (toUserId && !to) return 0;
 
     snapshot('โอนงานต่อ');
-    var actor = me();
     list.forEach(function (t) {
       mtForget(t.id, t.assigneeId);
       t.assigneeId = to ? to.id : null;
@@ -9123,10 +9066,6 @@
   function isActive(userId) {
     var u = user(userId || db.currentUserId);
     return !!u && u.active !== false;
-  }
-  /** คนที่เคยล็อกอินจริง แยกจากผู้ใช้ตัวอย่าง */
-  function signedInUsers() {
-    return db.users.filter(function (u) { return !!u.lastSeenAt; });
   }
 
   /* ---------- QA-D · ผู้ใช้จริงเท่านั้น ----------
@@ -9182,8 +9121,6 @@
     (db.teams || []).forEach(function (t) { if (isTeamMember(t.id, uid0)) addTeam(t.id); });
     return ok;
   }
-  /** id นี้เลือกเป็นคนได้ไหม (ใช้กับตัวเลือกที่ไม่ได้ไล่ทั้งลิสต์) */
-  function isPickable(id) { return orgPeople().some(function (u) { return u.id === id; }); }
 
   /** ข้อมูลตัวอย่างที่ยังค้างอยู่ และแยกว่าอันไหนล้างได้/ข้าม (มีงานจริงอยู่) */
   function realUserIds() {
@@ -9336,25 +9273,6 @@
              skipped: sum.skipped.length };
   }
 
-  /** กิจกรรมล่าสุด ใช้ทั้งหน้าแรกและหน้าผู้ดูแล
-   *
-   * กรองสิทธิ์ก่อนตัดจำนวน ไม่งั้นคนที่เห็นงานไม่กี่งานจะได้ลิสต์ว่างเปล่า
-   * ทั้งที่มีกิจกรรมของตัวเองอยู่ท้าย ๆ
-   */
-  function recentActivity(limit) {
-    var cache = {}, out = [], n = limit || 40;
-    var list = db.stories.slice()
-      .sort(function (a, b) { return a.createdAt < b.createdAt ? 1 : -1; });
-    for (var i = 0; i < list.length && out.length < n; i++) {
-      var s = list[i];
-      if (!(s.taskId in cache)) cache[s.taskId] = canSeeTask(s.taskId);
-      if (!cache[s.taskId]) continue;
-      var t = task(s.taskId);
-      out.push({ story: s, actor: user(s.actorId), taskName: t ? t.name : null });
-    }
-    return out;
-  }
-
   function setSetting(key, value) {
     /* M2 รอบสอง — ค่าตั้งขององค์กร (โดเมนบริษัท ใครสร้างโปรเจกต์ได้ ภาษา ปีงบ …) = ผู้ดูแลระบบเท่านั้น
      * เดิมไม่มีด่าน สมาชิกเรียก Store.setSetting('orgDomains', …) แล้วคนนอกเข้าระบบเป็นสมาชิกได้ */
@@ -9475,22 +9393,6 @@
   /** รวมขนาดรูปโปรไฟล์ทุกคน ใช้โชว์ในหน้าข้อมูลและสำรอง */
   function photoTotalBytes() {
     return db.users.reduce(function (n, u) { return n + photoBytes(u.photo); }, 0);
-  }
-
-  /** รวมขนาดไฟล์แนบทั้งหมด และนับจำนวนไฟล์
-   *
-   * ไฟล์แนบเป็นก้อนที่โตเร็วที่สุดในระบบ เพราะเก็บตัวไฟล์มาทั้งก้อน
-   * ต้องเห็นตัวเลขได้ก่อนที่พื้นที่จะเต็ม ไม่ใช่รู้ตอนบันทึกไม่ลงแล้ว
-   */
-  function attachTotals() {
-    var n = 0, bytes = 0;
-    db.tasks.forEach(function (t) {
-      (t.attachments || []).forEach(function (a) {
-        n++;
-        bytes += a.size || photoBytes(a.url);
-      });
-    });
-    return { count: n, bytes: bytes };
   }
 
   /**
@@ -11362,7 +11264,7 @@
     if (!p || !t || !input) return null;
     var a = normalizeAuto(clone(input));
     a.on = true;
-    var before = JSON.stringify(db), snapDb = db, res = { matched: false, path: null, acts: [], tasks: [], created: [], counts: {} };
+    var before = JSON.stringify(db), res = { matched: false, path: null, acts: [], tasks: [], created: [], counts: {} };
     var oldTasks = {};
     db.tasks.forEach(function (x) { oldTasks[x.id] = JSON.stringify(x); });
     var oldCounts = {};
@@ -13537,9 +13439,6 @@
       list.forEach(function (x) { if (x.id === id) x.full = !!full; });
     });
   }
-  function resetDash(pid) {
-    return dashEdit(pid, 'คืนแดชบอร์ดตั้งต้น', function (list, p) { p.dash = null; });
-  }
 
   /** ฟิลด์ที่ใช้เป็นแกน X / ชุดข้อมูล (ตัวเลือก คน หลายตัวเลือก) และแกน Y (ตัวเลข) ของโปรเจกต์ */
   function dashFieldChoices(pid, numeric) {
@@ -14182,20 +14081,6 @@
     commit();
     return true;
   }
-  /** ข้อความที่เลือกในหน้า → งานใหม่ที่ลิงก์กลับมาหน้านี้ (หน้าของโปรเจกต์ = งานในคอลัมน์แรก หน้าเดี่ยว = งานส่วนตัว) */
-  function taskFromPage(id, text) {
-    var l = pageLoc(id);
-    var name = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
-    if (!l || !name || !canSeePage(id)) return null;
-    var url = (global.location ? global.location.origin + global.location.pathname : '') + '#/page/' + id;
-    var notes = L('จากหน้า') + ' [' + (l.page.title || L('ไม่มีชื่อ')).replace(/[\[\]]/g, '') + '](' + url + ')';
-    if (l.project) {
-      if (!can('write') || !canInProject(l.project.id, 'edit')) return null;
-      return createTask({ name: name, notes: notes, assigneeId: db.currentUserId }, l.project.id, l.project.sections[0].id);
-    }
-    if (!can('write')) return null;
-    return createTask({ name: name, notes: notes, assigneeId: db.currentUserId }, null, null);
-  }
 
   /* Sprint 1C — เลือกหลายบรรทัดในหน้าเอกสารแล้วกด "สร้างงาน"
    * เดิมรวมทุกบรรทัดเป็นชื่องานเดียว (action item 3 ข้อกลายเป็นงานเดียวยาวเหยียด) แถมเป็นงานส่วนตัวในงานของฉัน
@@ -14642,7 +14527,7 @@
     return t ? (t.attachments || []).filter(function (a) { return a.id === attId; })[0] || null : null;
   }
   function addProofPin(taskId, attId, x, y, text) {
-    var t = task(taskId), a = attOf(taskId, attId);
+    var a = attOf(taskId, attId);
     text = String(text || '').trim();
     if (!a || !text || !isImageAtt(a)) return null;
     if (!canCreateTask(null, taskId)) return denied('create');   // Sprint 1B — หมุดบนรูปเป็นงานย่อย
@@ -15100,9 +14985,6 @@
     f.portfolioIds = f.portfolioIds.filter(function (x) { return x !== childId; });
     commit();
     return true;
-  }
-  function parentPortfolios(id) {
-    return portfolios().filter(function (f) { return (f.portfolioIds || []).indexOf(id) >= 0; });
   }
   /** โปรเจกต์ที่เห็นได้ทั้งหมดใต้พอร์ตโฟลิโอนี้ ทุกชั้น ไม่ซ้ำ (4b ใช้เป็นขอบเขตของ workload/รายงาน) */
   function allProjectsUnder(id) {
@@ -15866,26 +15748,6 @@
     commit();
     return true;
   }
-  function saveGoalField(def) {
-    if (!isAdmin() || !def || !String(def.name || '').trim()) return null;
-    snapshot('แก้ฟิลด์ของเป้าหมาย');
-    db.goalFields = db.goalFields || [];
-    var f = def.id ? db.goalFields.filter(function (x) { return x.id === def.id; })[0] : null;
-    if (!f) { f = { id: uid('gf') }; db.goalFields.push(f); }
-    f.name = String(def.name).trim().slice(0, 80);
-    f.type = ['text', 'number', 'select'].indexOf(def.type) >= 0 ? def.type : 'text';
-    f.options = f.type === 'select' ? normalizeOptions(def.options || []) : [];
-    commit();
-    return f;
-  }
-  function deleteGoalField(fid) {
-    if (!isAdmin()) return false;
-    snapshot('ลบฟิลด์ของเป้าหมาย');
-    db.goalFields = (db.goalFields || []).filter(function (f) { return f.id !== fid; });
-    goals().forEach(function (g) { delete g.fv[fid]; });
-    commit();
-    return true;
-  }
   function setGoalSettings(patch) {
     if (!isAdmin()) return false;
     snapshot('ตั้งค่าเป้าหมาย');
@@ -16001,7 +15863,7 @@
     storiesOfTask: storiesOfTask, commentCount: commentCount, fieldValue: fieldValue,
     blockers: blockers, isBlocked: isBlocked, blocking: blocking,
     myTasks: myTasks, search: search, allTags: allTags,
-    canSeeTask: canSeeTask, visibleTasks: visibleTasks, isTaskParticipant: isTaskParticipant,
+    canSeeTask: canSeeTask, isTaskParticipant: isTaskParticipant,
     assignedByMe: assignedByMe, myCompleted: myCompleted,
     dueSoonCount: dueSoonCount, homeStats: homeStats,
     overdueCount: overdueCount, needsWatch: needsWatch, statusAt: statusAt,          // Sprint 1C
@@ -16009,7 +15871,7 @@
     defaultView: defaultView, fillView: fillView,
     viewGroups: viewGroups, matchesFilter: matchesFilter,
     taskDuration: taskDuration, autoSchedule: autoSchedule,
-    setBaseline: setBaseline, clearBaseline: clearBaseline, baselineOf: baselineOf,
+    setBaseline: setBaseline, clearBaseline: clearBaseline,
     sortItems: sortItems, projectStats: projectStats,
 
     quickAdd: quickAdd, searchDocs: searchDocs, createTask: createTask, createTasks: createTasks, updateTask: updateTask, deleteTask: deleteTask,
@@ -16039,7 +15901,7 @@
     story: story, repliesOf: repliesOf, editComment: editComment,
     deleteComment: deleteComment, togglePinComment: togglePinComment,
     textRefs: textRefs, plainText: plainText,
-    bulkUpdate: bulkUpdate, bulkMove: bulkMove,
+    bulkUpdate: bulkUpdate,
 
     markRead: markRead, markAllRead: markAllRead,
     archiveNotification: archiveNotification, archiveAll: archiveAll,
@@ -16080,7 +15942,7 @@
     saveView: saveView, deleteSavedView: deleteSavedView,
     /* 2b — มุมมองของโปรเจกต์ */
     SV_MAX: SV_MAX, SV_KINDS: SV_KINDS, savedView: savedView, updateSavedView: updateSavedView,
-    renameSavedView: renameSavedView, moveSavedView: moveSavedView, setDefaultTab: setDefaultTab, defaultTabTarget: defaultTabTarget,
+    renameSavedView: renameSavedView, setDefaultTab: setDefaultTab, defaultTabTarget: defaultTabTarget,
     ME: ME, FILTER_OPS: FILTER_OPS, filterFields: filterFields, filterField: filterField,
     filterChoices: filterChoices, filterCount: filterCount, matchCond: matchCond, taskValue: taskValue,
     lastModified: lastModified, setSorts: setSorts, viewDiff: viewDiff, groupItems: groupItems,
@@ -16113,13 +15975,13 @@
     projectMessages: projectMessages, addProjectMessage: addProjectMessage,
     deleteProjectMessage: deleteProjectMessage,
     REACTIONS: REACTIONS, toggleReaction: toggleReaction,
-    photoBytes: photoBytes, photoTotalBytes: photoTotalBytes, attachTotals: attachTotals,
+    photoBytes: photoBytes, photoTotalBytes: photoTotalBytes,
     PHOTO_PX: PHOTO_PX, PHOTO_MAX_BYTES: PHOTO_MAX_BYTES,
     frequentCollaborators: frequentCollaborators,
     setActive: setActive, isActive: isActive,
     audit: audit, auditLog: auditLog, auditGroups: auditGroups, auditCsv: auditCsv,
-    signedInUsers: signedInUsers, recentActivity: recentActivity,
-    emptyOrgDb: emptyOrgDb, isTeamMode: isTeamMode, isRealMember: isRealMember, orgPeople: orgPeople, isPickable: isPickable,
+   
+    emptyOrgDb: emptyOrgDb, isTeamMode: isTeamMode, isRealMember: isRealMember, orgPeople: orgPeople,
     sampleSummary: sampleSummary, clearSampleData: clearSampleData,
     setSetting: setSetting,
 
@@ -16193,7 +16055,7 @@
     DASH_KINDS: DASH_KINDS, DASH_X: DASH_X, DASH_UNITS: DASH_UNITS, DASH_DATES: DASH_DATES,
     normalizeWidget: normalizeWidget, dashWidgets: dashWidgets, canEditDash: canEditDash,
     saveWidget: saveWidget, deleteWidget: deleteWidget, duplicateWidget: duplicateWidget,
-    moveWidget: moveWidget, setWidgetFull: setWidgetFull, resetDash: resetDash,
+    moveWidget: moveWidget, setWidgetFull: setWidgetFull,
     dashFieldChoices: dashFieldChoices, fieldKind: fieldKind, dashItems: dashItems,
     chartData: chartData, dashClickTasks: dashClickTasks, catDefs: catDefs,
     findMessage: findMessage, addMessageReply: addMessageReply, deleteMessageReply: deleteMessageReply,
@@ -16209,7 +16071,7 @@
     createPage: createPage, savePage: savePage, restorePageVersion: restorePageVersion, deletePage: deletePage,
     setPagePrivate: setPagePrivate, addPageImage: addPageImage, pageImgMap: pageImgMap,
     addPageComment: addPageComment, replyPageComment: replyPageComment, resolvePageComment: resolvePageComment,
-    deletePageComment: deletePageComment, taskFromPage: taskFromPage,
+    deletePageComment: deletePageComment,
     pageTaskLines: pageTaskLines, tasksFromPage: tasksFromPage,          // Sprint 1C
     parseDuration: parseDuration, fmtMinutes: fmtMinutes, timeRollup: timeRollup, setEstimate: setEstimate,
     addTimeEntry: addTimeEntry, deleteTimeEntry: deleteTimeEntry, runningTimer: runningTimer,
@@ -16232,7 +16094,7 @@
     msgHost: msgHost, hostCan: hostCan, routeLabel: routeLabel, matchValue: matchValue,
     PF_FIELD_TYPES: PF_FIELD_TYPES, ROLLUP_FNS: ROLLUP_FNS, PF_FIELD_MAX: PF_FIELD_MAX, PF_GROUPS: PF_GROUPS,
     pfDescendants: pfDescendants, canNestPortfolio: canNestPortfolio, addPortfolioToPortfolio: addPortfolioToPortfolio,
-    removePortfolioFromPortfolio: removePortfolioFromPortfolio, parentPortfolios: parentPortfolios,
+    removePortfolioFromPortfolio: removePortfolioFromPortfolio,
     allProjectsUnder: allProjectsUnder, portfolioItems: portfolioItems, pfItemInfo: pfItemInfo,
     pfField: pfField, savePfField: savePfField, deletePfField: deletePfField, setPfValue: setPfValue,
     pfRollupSources: pfRollupSources, pfFieldValue: pfFieldValue,
@@ -16319,7 +16181,7 @@
     goalValueText: goalValueText, createGoal: createGoal, updateGoal: updateGoal, setGoalValue: setGoalValue,
     deleteGoal: deleteGoal, postGoalUpdate: postGoalUpdate, closeGoal: closeGoal, reopenGoal: reopenGoal,
     addGoalComment: addGoalComment, deleteGoalComment: deleteGoalComment, toggleGoalRel: toggleGoalRel,
-    setGoalField: setGoalField, saveGoalField: saveGoalField, deleteGoalField: deleteGoalField,
+    setGoalField: setGoalField,
     setGoalSettings: setGoalSettings, goalsOfItem: goalsOfItem, myGoals: myGoals, goalsCsv: goalsCsv,
     checkGoalReminders: checkGoalReminders, taskDone: taskDone
   };
@@ -16759,21 +16621,6 @@
     commit();
     return true;
   }
-  /** แก้รายการเวลา (เจ้าของ หรือคนที่แก้งานได้) — billable / category / note / minutes / date */
-  function updateTimeEntry(taskId, entryId, patch) {
-    var t = task(taskId);
-    var e = t && (t.time || []).filter(function (x) { return x.id === entryId; })[0];
-    if (!e || !patch || (e.userId !== db.currentUserId && !can('write', taskId))) return false;
-    if (tsLocked(e.userId, e.date) || (patch.date && tsLocked(e.userId, patch.date))) return false;
-    snapshot('แก้รายการเวลา');
-    if ('billable' in patch) e.billable = patch.billable === null ? null : !!patch.billable;
-    if ('category' in patch) e.category = patch.category ? String(patch.category).slice(0, 60) : null;
-    if ('note' in patch) e.note = String(patch.note || '').slice(0, 500);
-    if ('minutes' in patch && +patch.minutes > 0) e.minutes = Math.min(24 * 60 * 7, Math.round(+patch.minutes));
-    if (patch.date && ISO_RE.test(patch.date)) e.date = patch.date;
-    commit();
-    return true;
-  }
   /** ตั้งเก็บเงินได้/หมวดให้รายการของตัวเองทั้งแถว (งานเดียวในสัปดาห์นั้น) */
   function setTimeRowMeta(taskId, week, patch) {
     var t = task(taskId), me0 = db.currentUserId;
@@ -16884,20 +16731,6 @@
       .sort(function (a, b) { return a.week < b.week ? 1 : -1; });
   }
   function timeCats() { return ((db.settings || {}).timeCats || TIME_CATS_DEFAULT).slice(); }
-  function setTsSettings(patch) {
-    if (!isAdmin() || !patch) return false;
-    snapshot('ตั้งค่าไทม์ชีต');
-    db.settings = db.settings || {};
-    if (Array.isArray(patch.cats)) {
-      var seen = {};
-      db.settings.timeCats = patch.cats.map(function (c) { return String(c || '').trim().slice(0, 60); })
-        .filter(function (c) { if (!c || seen[c]) return false; seen[c] = true; return true; }).slice(0, 30);
-    }
-    if (Array.isArray(patch.reviewers)) db.settings.tsReviewers = patch.reviewers.filter(function (u) { return !!user(u); });
-    audit('settings.timesheet', null, null);
-    commit();
-    return true;
-  }
   /** CSV ของรายการเวลา — userId/week ระบุ = ไทม์ชีตสัปดาห์เดียว; ไม่ระบุ = ทุกคนในช่วง from–to (ผู้ดูแล/ผู้ตรวจ) */
   function timesheetCsv(opts) {
     opts = opts || {};
@@ -17186,10 +17019,10 @@
     WL_ZOOMS: WL_ZOOMS, wlCfg: wlCfg, setWlCfg: setWlCfg, wlEffortFields: wlEffortFields, wlCols: wlCols, wlStep: wlStep,
     wlTasks: wlTasks, wlProjects: wlProjects, taskDays: taskDays, effortOf: effortOf, workload: workload, wlMove: wlMove,
     weekOf: weekOf, tsFind: tsFind, tsById: tsById, tsStatus: tsStatus, tsLocked: tsLocked, weekEntries: weekEntries,
-    timesheetGrid: timesheetGrid, setTimeCell: setTimeCell, updateTimeEntry: updateTimeEntry, setTimeRowMeta: setTimeRowMeta,
+    timesheetGrid: timesheetGrid, setTimeCell: setTimeCell, setTimeRowMeta: setTimeRowMeta,
     tsReviewersFor: tsReviewersFor, canReviewTimesheet: canReviewTimesheet, submitTimesheet: submitTimesheet,
     recallTimesheet: recallTimesheet, reviewTimesheet: reviewTimesheet, reopenTimesheet: reopenTimesheet,
-    tsReviewQueue: tsReviewQueue, myTimesheets: myTimesheets, timeCats: timeCats, setTsSettings: setTsSettings,
+    tsReviewQueue: tsReviewQueue, myTimesheets: myTimesheets, timeCats: timeCats,
     timesheetCsv: timesheetCsv, taskProjectName: taskProjectName,
     REPORT_SRCS: REPORT_SRCS, REPORT_SCOPES: REPORT_SCOPES, REPORT_W_MAX: REPORT_W_MAX,
     reports: reports, report: report, visibleReports: visibleReports, canSeeReport: canSeeReport, canEditReport: canEditReport,

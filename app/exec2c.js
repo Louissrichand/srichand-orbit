@@ -26,7 +26,6 @@
     return '<span class="status-pill' + (cls ? ' ' + cls : '') + '" data-tint style="' + global.A11y.tintStyle(st.color) + '"><i style="background:' +
       st.color + '"></i>' + esc(L(st.label)) + '</span>';
   }
-  function plural(n, th) { return L(th, { n: n }); }
   function signed(n) { return n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '±0'; }
   /** ข้อความของความเคลื่อนไหวหนึ่งรายการ (ชุดเดียวกับ storyText ใน render.js) */
   function storyLine(s) {

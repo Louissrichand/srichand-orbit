@@ -455,24 +455,6 @@
     return n.replace(/\s+/g, ' ').trim().slice(0, 80);
   }
 
-  /* กล่องประกาศสำหรับโปรแกรมอ่านหน้าจอ (ข้อผิดพลาด = assertive) — สร้างครั้งแรกที่ใช้ */
-  function announce(msg, assertive) {
-    if (!hasDom || !document.body) return;
-    var id = assertive ? 'srAlert' : 'srStatus';
-    var box = document.getElementById(id);
-    if (!box) {
-      box = document.createElement('div');
-      box.id = id;
-      box.className = 'sr-only';
-      box.setAttribute('role', assertive ? 'alert' : 'status');
-      box.setAttribute('aria-live', assertive ? 'assertive' : 'polite');
-      box.setAttribute('aria-atomic', 'true');
-      document.body.appendChild(box);
-    }
-    box.textContent = '';
-    setTimeout(function () { box.textContent = String(msg || ''); }, 30);
-  }
-
   /** ผู้ใช้ขอลดการเคลื่อนไหวไหม (scrollIntoView แบบ smooth ต้องเคารพ) */
   function reducedMotion() {
     return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -489,7 +471,7 @@
     FOCUSABLE: FOCUSABLE, focusables: focusables, trap: trap, focusInto: focusInto, lost: lost,
     describe: describe, locate: locate, restore: restore,
     /* ARIA */
-    patch: patch, nameOf: nameOf, idOf: idOf, textOf: textOf, announce: announce,
+    patch: patch, nameOf: nameOf, idOf: idOf, textOf: textOf,
     reducedMotion: reducedMotion, scrollBehavior: scrollBehavior
   };
 })(window);
