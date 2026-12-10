@@ -1594,21 +1594,78 @@
     return h;
   }
 
-  function boardCards(list, g, lane, view, sel) {
+  /* บอร์ดใหญ่ (ธ.ค. 2026) — คอลัมน์ "เสร็จแล้ว" ใน Asana ของทีมมี 1,400+ งาน
+   * วาดการ์ดทุกใบ = 30,000+ องค์ประกอบ หน้าค้าง ~1.7 วินาทีทุกครั้งที่แก้อะไรบนบอร์ด
+   * จึงวาดทีละชุดแบบ Asana: คอลัมน์ละ 50 ใบแรก เลื่อนลงใกล้ท้ายคอลัมน์แล้วโหลดชุดถัดไปเอง (main.js boardLoadMore)
+   * จำนวนในหัวคอลัมน์ยังเป็นจำนวนจริงทั้งหมด จำนวนที่โหลดแล้วจำไว้ต่อคอลัมน์ (more[key]) การแก้งานไม่ทำให้คอลัมน์หดกลับ */
+  var BOARD_PAGE = 50;
+  /** กุญแจของช่องการ์ด — คอลัมน์ หรือคอลัมน์ × แถว (swimlane) */
+  function boardColKey(g, lane) { return (g.key || '_') + (lane ? '\u0001' + (lane.key || '_') : ''); }
+  function boardLimit(more, key) { return Math.max(BOARD_PAGE, (more && more[key]) || 0); }
+  function boardCardsHtml(list, from, to, g, view, sel) {
+    var h = '';
+    for (var i = from; i < to && i < list.length; i++) {
+      var x = list[i];
+      h += taskCard(x.task, g.isSection ? g.key : '', { selectable: true, selected: !!sel[x.task.id], cfg: view });
+    }
+    return h;
+  }
+  /** ปุ่ม "แสดงอีก" ท้ายคอลัมน์ที่ยังวาดไม่ครบ · data-next = งานใบถัดไปที่ยังไม่ได้วาด (ลากการ์ดมาวางตรงปุ่ม = วางก่อนใบนั้น) */
+  function boardMoreBtn(list, shown, key) {
+    var left = list.length - shown;
+    if (left <= 0) return '';
+    return '<button type="button" class="col-more" data-act="bcol-more" data-key="' + esc(key) + '" data-next="' +
+      esc(list[shown].task.id) + '">' + esc(L('แสดงอีก {n} งาน', { n: Math.min(left, BOARD_PAGE).toLocaleString('en-US') })) +
+      '<span class="col-more-n">' + esc(L('เหลือ {n}', { n: left.toLocaleString('en-US') })) + '</span></button>';
+  }
+  function boardCards(list, g, lane, view, sel, more) {
+    var key = boardColKey(g, lane);
+    var shown = Math.min(list.length, boardLimit(more, key));
     var attrs = (g.set ? ' data-gby="' + esc(g.set.by) + '" data-gkey="' + esc(g.set.key) + '"' : '') +
       (lane && lane.set ? ' data-lby="' + esc(lane.set.by) + '" data-lkey="' + esc(lane.set.key) + '"' : '') +
       (g.isSection ? ' data-section="' + esc(g.key) + '"' : '');
-    var h = '<div class="col-body"' + attrs + '>';
-    list.forEach(function (x) {
-      h += taskCard(x.task, g.isSection ? g.key : '', { selectable: true, selected: !!sel[x.task.id], cfg: view });
-    });
-    return h + '</div>';
+    return '<div class="col-body" data-ckey="' + esc(key) + '"' + attrs + '>' +
+      boardCardsHtml(list, 0, shown, g, view, sel) + boardMoreBtn(list, shown, key) + '</div>';
   }
 
-  function boardView(projectId, view, sel) {
+  /** คอลัมน์และแถวของบอร์ด (ใช้ทั้งตอนวาดทั้งบอร์ดและตอนโหลดการ์ดชุดถัดไปของคอลัมน์เดียว) */
+  function boardLists(projectId, view) {
     var by = view.bGroup || 'section';
     var cols = S.viewGroups(projectId, view, { group: by });
     var swim = view.bSwim && view.bSwim !== 'none' ? view.bSwim : null;
+    var lanes = null;
+    if (swim) {
+      var flat = [];
+      cols.forEach(function (g) { g.items.forEach(function (x) { flat.push(x); }); });
+      lanes = S.groupItems(projectId, flat, swim, { showEmpty: false });
+      lanes.forEach(function (lane) {
+        var ids = {};
+        lane.items.forEach(function (x) { ids[x.task.id] = true; });
+        lane.has = ids;
+      });
+    }
+    return { by: by, cols: cols, swim: swim, lanes: lanes };
+  }
+  function laneItems(g, lane) {
+    return lane ? g.items.filter(function (x) { return lane.has[x.task.id]; }) : g.items;
+  }
+
+  /** การ์ดชุดถัดไปของคอลัมน์เดียว [from, to) + ปุ่ม "แสดงอีก" ถ้ายังเหลือ — ไม่ต้องวาดทั้งบอร์ดใหม่ */
+  function boardMore(projectId, view, sel, key, from, to) {
+    var b = boardLists(projectId, view), hit = null;
+    b.cols.forEach(function (g) {
+      if (hit) return;
+      if (!b.lanes) { if (boardColKey(g, null) === key) hit = { g: g, list: g.items }; return; }
+      b.lanes.forEach(function (lane) { if (!hit && boardColKey(g, lane) === key) hit = { g: g, list: laneItems(g, lane) }; });
+    });
+    if (!hit) return null;
+    var end = Math.min(hit.list.length, to);
+    return { html: boardCardsHtml(hit.list, from, end, hit.g, view, sel) + boardMoreBtn(hit.list, end, key), lastId: end ? hit.list[end - 1].task.id : null };
+  }
+
+  function boardView(projectId, view, sel, more) {
+    var b = boardLists(projectId, view);
+    var by = b.by, cols = b.cols, swim = b.swim;
     var canStruct = S.can('structure') && S.canInProject(projectId, 'edit');
     var canAdd = S.can('write') && S.canInProject(projectId, 'edit');
     var fold = view.bCollapsed || {};
@@ -1621,10 +1678,13 @@
           (g.isSection ? ' data-section="' + esc(g.key) + '"' : '') + '>';
         h += boardHead(g, view, canStruct, collapsed, projectId);
         if (!collapsed) {
-          h += boardCards(g.items, g, null, view, sel);
+          h += boardCards(g.items, g, null, view, sel, more);
           if (g.isSection && canAdd) {
-            h += '<button class="col-add" data-act="inline-add" data-section="' + esc(g.key) +
-              '">+ ' + L('เพิ่มงาน') + '</button>';
+            /* คอลัมน์ที่ยังวาดไม่ครบ — งานใหม่จากปุ่มล่างวางต่อจากการ์ดใบสุดท้ายที่เห็น ไม่ไปท้ายคอลัมน์ที่มองไม่เห็น */
+            var shown = Math.min(g.items.length, boardLimit(more, boardColKey(g, null)));
+            var after = shown < g.items.length ? ' data-after="' + esc(g.items[shown - 1].task.id) + '" data-ckey="' + esc(boardColKey(g, null)) + '"' : '';
+            h += '<button class="col-add" data-act="inline-add" data-section="' + esc(g.key) + '"' + after +
+              '>+ ' + L('เพิ่มงาน') + '</button>';
           }
         }
         h += '</div>';
@@ -1636,9 +1696,7 @@
     }
 
     /* --- แถว (swimlane) — หัวคอลัมน์แถวเดียวด้านบน แต่ละแถวมีช่องของทุกคอลัมน์ --- */
-    var flat = [];
-    cols.forEach(function (g) { g.items.forEach(function (x) { flat.push(x); }); });
-    var lanes = S.groupItems(projectId, flat, swim, { showEmpty: false });
+    var lanes = b.lanes;
     h += '<div class="bs-head">';
     cols.forEach(function (g) {
       var collapsed = !!fold[g.key || '_'];
@@ -1646,8 +1704,6 @@
     });
     h += '</div>';
     lanes.forEach(function (lane) {
-      var ids = {};
-      lane.items.forEach(function (x) { ids[x.task.id] = true; });
       h += '<div class="bs-lane"><div class="bs-lane-head">' + groupMark(lane) +
         '<b>' + esc(groupLabel(lane)) + '</b><span class="n">' + lane.items.length + '</span></div>' +
         '<div class="bs-row">';
@@ -1655,7 +1711,7 @@
         var collapsed = !!fold[g.key || '_'];
         h += '<div class="col bs-col' + (collapsed ? ' folded' : '') + '">';
         if (!collapsed) {
-          h += boardCards(g.items.filter(function (x) { return ids[x.task.id]; }), g, lane, view, sel);
+          h += boardCards(laneItems(g, lane), g, lane, view, sel, more);
         }
         h += '</div>';
       });
@@ -7323,7 +7379,7 @@
     checkbox: checkbox, dueClass: dueClass, badges: badges, depTypeHint: depTypeHint,
     sidebar: sidebar, routeKey: routeKey, topbar: topbar, viewToolbar: viewToolbar, filterCount: filterCount, bulkbar: bulkbar,
     VIEWS_WITH_TOOLBAR: VIEWS_WITH_TOOLBAR,
-    listView: listView, boardView: boardView, timelineView: timelineView,
+    listView: listView, boardView: boardView, boardMore: boardMore, BOARD_PAGE: BOARD_PAGE, timelineView: timelineView,
     homeView: homeView, dashboardView: dashBuilderView, profileView: profileView,
     remoteBtns: remoteBtns,
     pageEditor: pageEditor, pagesView: pagesView, timeSection: timeSection, timerPill: timerPill, refChips: refChips, proofHtml: proofHtml,

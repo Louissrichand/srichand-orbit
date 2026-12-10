@@ -79,6 +79,60 @@ test.describe('smoke', () => {
     await expect(page.locator('#drawer.open')).toHaveCount(0);
   });
 
+  test('บอร์ดใหญ่: คอลัมน์ละ 50 การ์ด เลื่อนลงแล้วโหลดเพิ่ม แก้งานแล้วตำแหน่งเลื่อนไม่เด้ง โฟกัสคีย์บอร์ดไม่หลุดจากคอลัมน์', async ({ page }) => {
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/board'; });
+    const body = page.locator('.col-body[data-ckey="s_l4"]');
+    await expect(body).toBeVisible();
+    const cards = body.locator(':scope > .card[data-id]');
+    const base = await cards.count();
+    await page.evaluate(() => {
+      const names = [];
+      for (let i = 0; i < 300; i++) names.push('งานบอร์ดใหญ่ ' + i);
+      window.Store.createTasks(names, 'p_launch', 's_l4');
+    });
+    /* วาด 50 ใบแรก + ปุ่ม "แสดงอีก" · หัวคอลัมน์ยังบอกจำนวนจริงทั้งหมด */
+    await expect(cards).toHaveCount(50);
+    await expect(body.locator(':scope > .col-more')).toHaveCount(1);
+    await expect(page.locator('.board .col[data-section="s_l4"] .col-head .n')).toHaveText(String(base + 300));
+
+    /* เลื่อนลงใกล้ท้ายคอลัมน์ = โหลดชุดถัดไปเอง */
+    await body.evaluate((b) => { b.scrollTop = b.scrollHeight; });
+    await expect(cards).toHaveCount(100);
+
+    /* แก้งาน (วาดบอร์ดใหม่ทั้งก้อน) — คอลัมน์ไม่เด้งกลับบนสุด และไม่หดกลับเหลือ 50 */
+    const y = await body.evaluate((b) => { b.scrollTop = 1500; return b.scrollTop; });
+    await page.evaluate(() => {
+      const c = document.querySelector('.col-body[data-ckey="s_l4"] > .card[data-id]');
+      window.Store.updateTask(c.dataset.id, { name: 'แก้แล้วตำแหน่งไม่เด้ง' });
+    });
+    await expect(body.locator(':scope > .card[data-id]', { hasText: 'แก้แล้วตำแหน่งไม่เด้ง' })).toHaveCount(1);
+    expect(await body.evaluate((b) => b.scrollTop)).toBe(y);
+    await expect(cards).toHaveCount(100);
+
+    /* Tab มาถึงปุ่ม = เลื่อนมาเห็นแล้วโหลดเอง — ปุ่มหายไป โฟกัสต้องย้ายไปการ์ดใบแรกที่เพิ่งโหลด ไม่หลุดไป body */
+    const inColumn = () => page.evaluate(() => {
+      const b = document.querySelector('.col-body[data-ckey="s_l4"]');
+      return !!b && b.contains(document.activeElement);
+    });
+    await body.locator(':scope > .col-more').focus();
+    await expect(cards).toHaveCount(150);
+    await expect.poll(inColumn).toBe(true);
+
+    /* ไม่มี IntersectionObserver (หรือกดเอง) — Enter ที่ปุ่มโหลดชุดถัดไป โฟกัสอยู่ที่ช่องติ๊กของการ์ดใบแรกที่เพิ่งโหลด และไม่ได้ติ๊กงานไหนเสร็จ */
+    await page.evaluate(() => { window.IntersectionObserver = undefined; window.Orbit.render(); });
+    await body.locator(':scope > .col-more').focus();
+    await page.keyboard.press('Enter');
+    await expect(cards).toHaveCount(200);
+    await expect.poll(inColumn).toBe(true);
+    const focused = await page.evaluate(() => {
+      const a = document.activeElement, c = a.closest('.card');
+      return { cls: a.className, pressed: a.getAttribute('aria-pressed'), idx: Array.prototype.indexOf.call(document.querySelectorAll('.col-body[data-ckey="s_l4"] > .card[data-id]'), c) };
+    });
+    expect(focused.cls).toContain('check');
+    expect(focused.pressed).toBe('false');
+    expect(focused.idx).toBe(150);
+  });
+
   test('ที่อยู่ของแท็บที่โปรเจกต์ไม่มี -> ไปมุมมองเริ่มต้น แก้ที่อยู่ให้ตรง และแท็บนั้นถูกเลือกอยู่', async ({ page }) => {
     await page.evaluate(() => { window.location.hash = '#/project/p_ops/gantt'; });
     await page.waitForFunction(() => window.location.hash.indexOf('#/project/p_ops/') === 0 && window.location.hash.indexOf('/gantt') < 0);

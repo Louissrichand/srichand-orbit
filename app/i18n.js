@@ -1858,6 +1858,7 @@
     /* บอร์ดแบบ Asana (ธ.ค. 2026) — ตัวนับท้ายการ์ด */
     'ความเห็น ไฟล์แนบ และถูกใจ': 'Comments, attachments and likes', 'ความเห็น {n} รายการ': '{n} comments',
     'ถูกใจ {n} คน': '{n} likes', 'งานย่อยเสร็จ {d} จาก {n}': '{d} of {n} subtasks done',
+    'แสดงอีก {n} งาน': 'Show {n} more tasks', 'เหลือ {n}': '{n} left',
     'ตั้ง {f} เป็น {v}': 'set {f} to {v}', 'ล้างค่า {f}': 'cleared {f}',
     'บันทึกมุมมอง “{n}”': 'Save view “{n}”', 'เปลี่ยนชื่อมุมมอง': 'Rename view', 'ย้ายแท็บมุมมอง': 'Move view tab',
     'ตั้งมุมมองเริ่มต้น': 'Set default view', 'ทำสำเนาเซกชัน “{s}”': 'Duplicate section “{s}”',

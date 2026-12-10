@@ -29,6 +29,7 @@
     reopenAddIn: null,
     sel: {},                 // งานที่ถูกเลือกไว้ (id -> true)
     views: {},               // ตัวกรองต่อโปรเจกต์
+    bMore: {},               // บอร์ดใหญ่ — จำนวนการ์ดที่โหลดแล้วต่อคอลัมน์ (projectId -> { ckey: n }) ไม่หดกลับเมื่อแก้งาน
     tlZoom: 'day',           // ระดับซูมของไทม์ไลน์
     ganttCollapsed: {},
     ganttScroll: null,
@@ -632,6 +633,92 @@
     });
   }
 
+  /* ---------- บอร์ดใหญ่ (ธ.ค. 2026) — การ์ดทีละชุด + จำตำแหน่งเลื่อนของแต่ละคอลัมน์ ----------
+   * render.js วาดคอลัมน์ละ 50 ใบแรก (R.BOARD_PAGE) ปุ่ม "แสดงอีก" ท้ายคอลัมน์โหลดชุดถัดไปต่อท้ายโดยไม่วาดทั้งบอร์ดใหม่
+   * เลื่อนลงใกล้ท้ายคอลัมน์ = โหลดเอง (IntersectionObserver) แบบ Asana ปุ่มยังอยู่ให้กดด้วยคีย์บอร์ด หรือเมื่อเบราว์เซอร์ไม่มี IO
+   * ทุกการแก้งานวาดบอร์ดใหม่ทั้งก้อน — เดิมคอลัมน์เด้งกลับบนสุดทุกครั้ง ตอนนี้จำ scrollTop ของแต่ละคอลัมน์แล้วคืนให้ */
+  function boardRouteKey() {
+    var r = state.route;
+    return r.type === 'project' && r.view === 'board' ? r.id + '/' + (r.sv || '') : null;
+  }
+  function boardScrollSnap() {
+    var at = boardRouteKey();
+    if (!at || !$view.querySelector('.board')) return null;
+    var cols = {};
+    Array.prototype.forEach.call($view.querySelectorAll('.board .col-body[data-ckey]'), function (b) {
+      if (b.scrollTop) cols[b.dataset.ckey] = b.scrollTop;
+    });
+    return { at: at, cols: cols };
+  }
+  function restoreBoardScroll(snap) {
+    if (!snap || snap.at !== boardRouteKey()) return;
+    Array.prototype.forEach.call($view.querySelectorAll('.board .col-body[data-ckey]'), function (b) {
+      var y = snap.cols[b.dataset.ckey];
+      if (y) b.scrollTop = y;
+    });
+  }
+  var moreObs = [];
+  function watchBoardMore() {
+    moreObs.forEach(function (o) { o.disconnect(); });
+    moreObs = [];
+    Array.prototype.forEach.call($view.querySelectorAll('.board .col-more'), observeMore);
+  }
+  function observeMore(btn) {
+    if (!global.IntersectionObserver) return;
+    var body = btn.closest('.col-body');
+    if (!body) return;
+    /* คอลัมน์ที่เลื่อนในตัวเอง (บอร์ดปกติ) ดูจากคอลัมน์ · แถว swimlane ไม่เลื่อนในตัว ดูจากหน้าจอหลัก */
+    var root = body.scrollHeight > body.clientHeight + 1 ? body : $view;
+    var o = new IntersectionObserver(function (ents) {
+      for (var i = 0; i < ents.length; i++) {
+        if (ents[i].isIntersecting && ents[i].target.isConnected) { o.disconnect(); boardLoadMore(ents[i].target); return; }
+      }
+    }, { root: root, rootMargin: '0px 0px 600px 0px' });
+    o.observe(btn);
+    moreObs.push(o);
+  }
+  /** ให้คอลัมน์นี้วาดอย่างน้อย n ใบ (ตอนโหลดเพิ่ม และตอนวาง/เพิ่มงานตรงรอยต่อที่ยังไม่โหลด) */
+  function boardKeep(pid, ckey, n) {
+    if (!pid || !ckey) return;
+    var m = state.bMore[pid] || (state.bMore[pid] = {});
+    if (!(m[ckey] >= n)) m[ckey] = n;
+  }
+  function boardLoadMore(btn) {
+    var r = state.route;
+    if (r.type !== 'project' || r.view !== 'board' || !btn || !btn.isConnected) return;
+    var body = btn.closest('.col-body');
+    if (!body) return;
+    var key = btn.dataset.key;
+    var from = body.querySelectorAll(':scope > .card[data-id]').length;
+    var out = R.boardMore(r.id, viewFor(r.id), state.sel, key, from, from + R.BOARD_PAGE);
+    if (!out) return;
+    boardKeep(r.id, key, from + R.BOARD_PAGE);
+    var hadFocus = document.activeElement === btn;
+    var tpl = document.createElement('template');
+    tpl.innerHTML = out.html;
+    var nodes = Array.prototype.slice.call(tpl.content.children);
+    btn.parentNode.replaceChild(tpl.content, btn);
+    nodes.forEach(function (n) { dropDeniedAffordances(n); enhanceA11y(n); });
+    var last = nodes[nodes.length - 1];
+    var next = last && last.classList.contains('col-more') ? last : null;
+    /* ปุ่ม "+ เพิ่มงาน" ล่างคอลัมน์ — งานใหม่ต่อจากการ์ดใบสุดท้ายที่เห็นตอนนี้ (โหลดครบแล้ว = ท้ายคอลัมน์ตามปกติ) */
+    var add = body.parentNode && body.parentNode.querySelector(':scope > .col-add');
+    if (add) {
+      if (next && out.lastId) add.setAttribute('data-after', out.lastId);
+      else { add.removeAttribute('data-after'); add.removeAttribute('data-ckey'); }
+    }
+    /* โฟกัสอยู่ที่ปุ่ม (กด Tab มาถึง หรือกด Enter) — ปุ่มหายไปแล้ว ส่งโฟกัสต่อให้การ์ดใบแรกที่เพิ่งโหลด ไม่หลุดไป body */
+    /* ช่องเลือกการ์ด (selbox) ซ่อนจนกว่าจะชี้ = รับโฟกัสไม่ได้ ไล่ตัวถัดไปจนเจอตัวที่รับโฟกัสจริง (ปกติคือช่องติ๊ก "ทำเสร็จ") */
+    if (hadFocus) {
+      var cands = nodes[0] && nodes[0].classList.contains('card')
+        ? nodes[0].querySelectorAll('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])') : [];
+      var moved = false;
+      for (var ci = 0; ci < cands.length && !moved; ci++) { cands[ci].focus(); moved = document.activeElement === cands[ci]; }
+      if (!moved && next) next.focus();
+    }
+    if (next) observeMore(next);
+  }
+
   function renderViewBodyRaw() {
     var r = state.route;
     var body = '', listKey = null;
@@ -656,7 +743,7 @@
         return renderAll();
       }
       var v = viewFor(r.id);
-      if (r.view === 'board') body = R.boardView(r.id, v, state.sel);
+      if (r.view === 'board') body = R.boardView(r.id, v, state.sel, state.bMore[r.id]);
       else if (r.view === 'timeline') body = R.timelineView(r.id, v, state.tlZoom);
       else if (r.view === 'gantt') body = !global.OrbitFlags.on('gantt') ? global.OrbitFlags.offCard('gantt') : ganttLegendBar(r.id, v) +
         R.ganttView(r.id, v, state.ganttCollapsed, v.q);
@@ -735,6 +822,7 @@
     if (prevScroll) state.tlScrollLeft = prevScroll.scrollLeft;
     var prevG = $view.querySelector('.gantt-scroll');
     if (prevG) state.ganttScroll = { x: prevG.scrollLeft, y: prevG.scrollTop };
+    var prevCols = boardScrollSnap();
 
     /* 3c — ตัวแก้ไขในหน้า (บรีฟ ประกาศ) ที่กำลังพิมพ์อยู่ ไม่ให้หายเมื่อหน้าวาดใหม่ระหว่างพิมพ์ */
     var keepEd = (function () {
@@ -768,6 +856,8 @@
     resumeInlineAdd();
     restoreTimelineScroll();
     restoreGanttScroll();
+    restoreBoardScroll(prevCols);
+    watchBoardMore();
     markKbCursor();
     EXT.after.forEach(function (fn) { try { fn($view); } catch (e) { console.error(e); } });
   }
@@ -2802,6 +2892,17 @@
   /* ---------- inline add ---------- */
 
   /* Sprint 3 — พิมพ์เร็ว: ใส่ @ชื่อ วันที่ และ #เซกชัน ในบรรทัดเดียว */
+  /** ปุ่ม "+ เพิ่มงาน" ล่างคอลัมน์บอร์ดที่ยังโหลดไม่ครบ (data-after) — วางงานใหม่ต่อจากการ์ดใบสุดท้ายที่เห็น
+   *  และวาดเพิ่มหนึ่งใบให้เห็นงานที่เพิ่งเพิ่ม · ปุ่มอื่น ๆ (หรือพิมพ์ #เซกชันอื่น) = แบบเดิม */
+  function boardQuickCreate(v, projectId, sectionId, btn) {
+    var after = btn && btn.getAttribute('data-after');
+    if (!after) return quickCreate(v, projectId, sectionId);
+    var q = S.quickAdd(v, projectId);
+    if (q.sectionId && q.sectionId !== sectionId) return S.createTask(q, projectId, q.sectionId);
+    var body = btn.parentNode && btn.parentNode.querySelector(':scope > .col-body');
+    if (body) boardKeep(projectId, btn.getAttribute('data-ckey'), body.querySelectorAll(':scope > .card[data-id]').length + 1);
+    return S.createTaskNear(q, projectId, after, false);
+  }
   function quickCreate(v, projectId, sectionId) {
     var q = S.quickAdd(v, projectId);
     return S.createTask(q, projectId, q.sectionId || sectionId);
@@ -2921,7 +3022,7 @@
       input.remove();
       hint.remove();
       btn.style.display = '';
-      if (v) quickCreate(v, projectId, sectionId);
+      if (v) boardQuickCreate(v, projectId, sectionId, btn);
     }
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
@@ -2930,7 +3031,7 @@
         input.value = '';
         if (v) {
           state.reopenAddIn = sectionId;
-          quickCreate(v, projectId, sectionId);
+          boardQuickCreate(v, projectId, sectionId, btn);
         }
       } else if (e.key === 'Escape') {
         input.value = '';
@@ -12313,6 +12414,7 @@
 
       /* --- task basics --- */
       case 'toggle': toggleDone(id); break;
+      case 'bcol-more': boardLoadMore(el); break;
       case 'card-rename': {        // บอร์ดแบบ Asana — ปุ่มดินสอมุมขวาบนของการ์ด = เปลี่ยนชื่อตรงนั้น (เหมือนดับเบิลคลิกชื่อ)
         e.stopPropagation();
         var crCard = el.closest('.card');
@@ -17221,6 +17323,8 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     /* แถวในมุมมองรายการแบ่งเป็นสามแถบ — ขอบบนกับขอบล่างคือสลับลำดับ
      * ส่วนกลางแถวคือวางเป็นงานย่อยของแถวนั้น แบบเดียวกับลากไฟล์ลงโฟลเดอร์ */
     var over = e.target.closest('.card, .row, .tr');
+    var moreBtn = !over && e.target.closest('.col-more');
+    if (moreBtn) moreBtn.classList.add('drop-before');      // บอร์ดใหญ่ — วางตรงรอยต่อที่ยังไม่โหลด
     if (over && over.dataset.id !== drag.id && !over.classList.contains('sub')) {
       var r = over.getBoundingClientRect();
       var rel = (e.clientY - r.top) / r.height;
@@ -17242,7 +17346,10 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
 
     var toSection = zone.dataset.section;
     var marker = document.querySelector('.drop-before');
-    var beforeId = marker ? marker.dataset.id : null;
+    var beforeId = marker ? marker.dataset.id || marker.dataset.next || null : null;
+    /* บอร์ดใหญ่ — วางต่อจากการ์ดใบสุดท้ายที่โหลดแล้ว: วาดเพิ่มให้เห็นใบที่วาง ไม่หายไปอยู่ในส่วนที่ยังไม่โหลด */
+    var moreKey = marker && marker.classList.contains('col-more') ? marker.dataset.key : null;
+    var moreHave = moreKey ? zone.querySelectorAll(':scope > .card[data-id]').length : 0;
     var into = document.querySelector('.drop-into');
     var intoId = into ? into.dataset.id : null;
     var movingId = drag.id;
@@ -17272,6 +17379,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     var ids = state.sel[movingId] && selCount() > 1 ? selectedIds() : [movingId];
     ids = ids.filter(function (x) { return S.can('write', x) && S.projectsOfTask(x).some(function (m) { return m.project.id === pid; }); });
     if (!ids.length) return;
+    if (moreKey) boardKeep(pid, moreKey, moreHave + ids.length);
     var sets = [];
     if (zone.dataset.gby) sets.push({ by: zone.dataset.gby, key: zone.dataset.gkey || '' });
     else if (toSection) sets.push({ by: 'section', key: toSection });
