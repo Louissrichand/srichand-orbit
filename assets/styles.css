@@ -5120,8 +5120,7 @@ button.xo-kpi:hover { border-color: var(--line-strong); background: var(--bg-sun
 .x2c-land .opt-note { margin: 0; }
 
 /* --- หน้ากระดาษสำหรับพิมพ์ / บันทึก PDF ---
- * บนจอซ่อนไว้ ตอนพิมพ์ (body.printing) ซ่อนทุกอย่างที่เหลือ
- * body.print-preview แสดงหน้ากระดาษบนจอแบบเดียวกับที่จะพิมพ์ ไว้ตรวจหน้าตาโดยไม่ต้องเปิดกล่องพิมพ์
+ * บนจอซ่อนไว้ ตอนพิมพ์ (body.printing) ซ่อนทุกอย่างที่เหลือ — ทุกปุ่มพิมพ์ใช้ R.printSheet (exec2c.js) ทางเดียว
  * สีเป็นชุดสว่างเสมอแม้ผู้ใช้ใช้ธีมมืด (ประกาศ token ทับที่ตัวหน้ากระดาษ) */
 .print-sheet {
   display: none;

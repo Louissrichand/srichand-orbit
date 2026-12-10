@@ -397,10 +397,16 @@
     }
     return el;
   }
-  /** วาดหน้ากระดาษแล้วเปิดกล่องพิมพ์ ชื่อหน้าต่างเปลี่ยนชั่วคราวให้เป็นชื่อไฟล์ PDF ที่อ่านรู้เรื่อง */
-  function printSheet(html, title) {
+  /** วาดหน้ากระดาษแล้วเปิดกล่องพิมพ์ ชื่อหน้าต่างเปลี่ยนชั่วคราวให้เป็นชื่อไฟล์ PDF ที่อ่านรู้เรื่อง
+   *  ทางพิมพ์เดียวของแอป (เดิมแกนต์มีตัวพิมพ์แนวนอนซ้ำอยู่ใน sprint4b.js) — opts.landscape = กระดาษ A4 แนวนอน */
+  function printSheet(html, title, opts) {
     if (!html) return false;
-    var el = sheetEl(), oldTitle = document.title;
+    var el = sheetEl(), oldTitle = document.title, page = null;
+    if (opts && opts.landscape) {
+      page = document.createElement('style');
+      page.textContent = '@page { size: A4 landscape; margin: 10mm; }';
+      document.head.appendChild(page);
+    }
     el.innerHTML = html;
     document.body.classList.add('printing');
     if (title) document.title = title;
@@ -409,6 +415,7 @@
       document.body.classList.remove('printing');
       document.title = oldTitle;
       el.innerHTML = '';
+      if (page) page.remove();
     };
     global.addEventListener('afterprint', done);
     /* รอหนึ่งจังหวะให้เบราว์เซอร์จัดหน้าและโหลดฟอนต์ไทยก่อนเปิดกล่องพิมพ์ */
@@ -421,7 +428,7 @@
   var X = {
     ui2c: ui, execWidget: execWidget, homeActTabs: homeActTabs, homeActivityBody: homeActivityBody,
     statusChangeHtml: statusChangeHtml, statusThread: statusThread, pfCards: pfCards, landingPicker: landingPicker,
-    printProject: printProject, printPortfolio: printPortfolio, printReport: printReport, printLink: printLink,
+    printProject: printProject, printPortfolio: printPortfolio, printReport: printReport, printLink: printLink, printSheet: printSheet,
     /* ปุ่มพิมพ์บนแถบบน — ทุกแท็บของพอร์ตโฟลิโอ และหน้ารายงาน (ของโปรเจกต์อยู่ในการ์ด "ตอนนี้ถึงไหนแล้ว" ของหน้าภาพรวม) */
     topbarActsExt: function (route) {
       var h = baseActs ? baseActs(route) || '' : '';
