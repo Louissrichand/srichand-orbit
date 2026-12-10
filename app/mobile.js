@@ -410,8 +410,12 @@
     }
 
     /** ปุ่ม "ย้ายไป…" บนแถบแก้หลายงาน (render.js bulkbar เรียก) */
-    api.R.bulkExt = function () {
+    api.R.bulkExt = function (ids) {
       var r = state.route || {};
+      /* ธ.ค. 2026 — แกนต์แบบ Asana: เลือกหลายงานแล้วกด "ต่อลำดับก่อนหลัง" ได้จากแถบเลย (เดิมซ่อนใน "เพิ่มเติม") */
+      var chain = r.type === 'project' && r.view === 'gantt' && ids && ids.length > 1
+        ? '<button data-act="bulk-chain" title="' + L('ต่อลำดับก่อนหลังเป็นสายเดียว') + '">' + I('subtask', 12) + ' ' + L('ต่อลำดับก่อนหลัง') + '</button>' : '';
+      if (chain) return chain;
       if (r.type === 'project' && S.project(r.id) && S.canArrangeIn(r.id)) {
         /* จอกว้างมีอยู่แล้วในเมนู "เพิ่มเติม" — ปุ่มนี้เห็นเฉพาะจอสัมผัส/มือถือที่ลากไม่สะดวก */
         return '<button class="m2a-touch-only" data-act="bulk-section">' + I('grid', 12) + ' ' + L('ย้ายไปเซกชัน…') + '</button>';

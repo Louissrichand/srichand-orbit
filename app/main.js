@@ -137,7 +137,8 @@
   function updateSelectionUI(id) {
     var on = !!state.sel[id];
     if (id) {
-      var nodes = $view.querySelectorAll('.row[data-id="' + id + '"], .card[data-id="' + id + '"], .tr[data-id="' + id + '"]');
+      var nodes = $view.querySelectorAll('.row[data-id="' + id + '"], .card[data-id="' + id + '"], .tr[data-id="' + id + '"], ' +
+        '.g-lrow.g-task[data-id="' + id + '"], .g-bar[data-id="' + id + '"], .g-ms[data-id="' + id + '"]');
       Array.prototype.forEach.call(nodes, function (n) {
         if (on) n.classList.add('sel'); else n.classList.remove('sel');
         var box = n.querySelector('.selbox');
@@ -166,7 +167,7 @@
    *  เดิมล้างเฉพาะแถวที่อยู่ใน state.sel ถ้าสถานะถูกล้างไปก่อน (เช่นหลังมอบหมายหลายงาน) แถวยังติดไฮไลต์
    *  จอบอกว่าเลือก 3 งาน แต่คำสั่งถัดไปเห็นว่าไม่ได้เลือกอะไร — ไล่ทุกแถวแทน จอกับสถานะจึงตรงกันเสมอ */
   function syncSelDom() {
-    Array.prototype.forEach.call($view.querySelectorAll('.row[data-id], .card[data-id], .tr[data-id]'), function (n) {
+    Array.prototype.forEach.call($view.querySelectorAll('.row[data-id], .card[data-id], .tr[data-id], .g-lrow.g-task[data-id], .g-bar[data-id], .g-ms[data-id]'), function (n) {
       var on = !!state.sel[n.dataset.id];
       n.classList.toggle('sel', on);
       var box = n.querySelector('.selbox');
@@ -746,7 +747,7 @@
       if (r.view === 'board') body = R.boardView(r.id, v, state.sel, state.bMore[r.id]);
       else if (r.view === 'timeline') body = R.timelineView(r.id, v, state.tlZoom);
       else if (r.view === 'gantt') body = !global.OrbitFlags.on('gantt') ? global.OrbitFlags.offCard('gantt') : ganttLegendBar(r.id, v) +
-        R.ganttView(r.id, v, state.ganttCollapsed, v.q);
+        R.ganttView(r.id, v, state.ganttCollapsed, v.q, state.sel);
       else if (r.view === 'calendar') body = R.projectCalendar(r.id, v, calxGet('p:' + r.id).anchor);
       else if (r.view === 'dashboard') body = R.dashboardView(r.id);
       else if (r.view === 'overview') body = R.overviewView(r.id);
@@ -1198,6 +1199,10 @@
     }
     if (isG || vw === 'timeline') {
       h += optToggle('crit-toggle', L('ไฮไลต์เส้นทางวิกฤต'), !!v.critical, L('สายงานที่ต่อกันด้วยลำดับก่อนหลังแล้วกินเวลายาวที่สุด งานในสายนี้ช้า = ทั้งโปรเจกต์ช้า'));
+    }
+    if (isG) {
+      h += optToggle('g-autosched', L('จัดวันให้งานใหม่อัตโนมัติ'), v.gAutoSched !== false,
+        L('งานที่เพิ่มในแกนต์ได้วันถัดจากงานก่อนหน้า ยาว 1 วัน (ซูมครึ่งปี/ปี = 5 วัน) ข้ามวันหยุดของโปรเจกต์ พิมพ์วันที่ต่อท้ายชื่อเองได้เสมอ'));
     }
     h += optRow('g-opt-page', 'filter', L('ตัวกรอง'),
       S.filterCount(v) ? L('ใช้อยู่ {n}', { n: S.filterCount(v) }) : L('ไม่มี'), true, ' data-page="filters"');
@@ -2913,7 +2918,52 @@
   }
   function quickCreate(v, projectId, sectionId) {
     var q = S.quickAdd(v, projectId);
+    ganttAutoDate(q, projectId, q.sectionId || sectionId);
     return S.createTask(q, projectId, q.sectionId || sectionId);
+  }
+
+  /* ธ.ค. 2026 — แกนต์แบบ Asana: จัดวันให้งานใหม่ที่เพิ่มในแกนต์ (ปิดได้ใน ⚙ ตัวเลือก)
+   * งานก่อนหน้า = งานสุดท้ายที่มีวันในเซกชันเดียวกัน ไม่มีก็ไล่เซกชันก่อนหน้าขึ้นไป · ไม่มีเลย = วันเริ่มโปรเจกต์ หรือวันนี้
+   * งานใหม่เริ่มวันทำงานถัดไป ยาว 1 วัน (ซูมครึ่งปี/ปี = 5 วัน) ข้ามวันหยุดตามวันทำงานของโปรเจกต์ · พิมพ์วันที่เองได้เสมอ */
+  function ganttSchedLen(v) { return (v.gZoom === 'half' || v.gZoom === 'year') ? 5 : 1; }
+  function ganttSpan(start, len, mode) {
+    var s = S.nextWorkday(start, mode), d = s;
+    for (var k = 1; k < len; k++) d = S.nextWorkday(S.addDays(d, 1), mode);
+    return len > 1 ? { startOn: s, dueOn: d } : { dueOn: d };
+  }
+  function ganttAutoDate(attrs, projectId, sectionId) {
+    var r = state.route;
+    if (!attrs || attrs.dueOn || attrs.startOn) return attrs;
+    if (r.type !== 'project' || r.id !== projectId || r.view !== 'gantt') return attrs;
+    var p = S.project(projectId), v = viewFor(projectId);
+    if (!p || v.gAutoSched === false) return attrs;
+    var secs = p.sections.map(function (x) { return x.id; }), prev = null;
+    for (var i = Math.max(secs.indexOf(sectionId), 0); i >= 0 && !prev; i--) {
+      var items = S.tasksInSection(projectId, secs[i]);
+      for (var j = items.length - 1; j >= 0; j--) {
+        var pt = items[j].task;
+        if (pt.dueOn || pt.startOn) { prev = pt; break; }
+      }
+    }
+    var start = prev ? S.addDays(prev.dueOn || prev.startOn, 1) : (p.startOn || S.today());
+    var sp = ganttSpan(start, ganttSchedLen(v), p.workDays || 'all');
+    Object.keys(sp).forEach(function (k) { attrs[k] = sp[k]; });
+    return attrs;
+  }
+  /** เปิดช่องเพิ่มงานท้ายเซกชันในแกนต์ (secId ว่าง = เซกชันแรกที่เห็น) · เซกชันถูกย่อ = กางก่อน */
+  function ganttAddInto(secId, retry) {
+    var sel = secId ? '.g-addbtn[data-act="inline-add"][data-section="' + CSS.escape(secId) + '"]' : '.g-addbtn[data-act="inline-add"]';
+    var b = $view.querySelector(sel);
+    if (!b) {
+      if (retry) return false;
+      if (secId) delete state.ganttCollapsed[secId];
+      else { var gp0 = S.project(state.route.id); if (gp0 && gp0.sections[0]) delete state.ganttCollapsed[gp0.sections[0].id]; }
+      renderViewBody();
+      return ganttAddInto(secId, true);
+    }
+    b.scrollIntoView({ block: 'nearest' });
+    inlineAdd(b, b.dataset.section);
+    return true;
   }
 
   /* Pre-pilot A — พิมพ์เร็วในหน้าต่างถามชื่องาน: ตัวอย่างสดใต้ช่อง + แปลงเป็นค่าตอนบันทึก (ตัวอ่านเดียวกับช่องเพิ่มงาน)
@@ -4707,7 +4757,7 @@
   /** เลือกทุกแถว/การ์ดระหว่างสองงานตามลำดับที่เห็นบนจอ (Shift+คลิก) */
   function selectRange(fromId, toId) {
     var ids = [];
-    Array.prototype.forEach.call($view.querySelectorAll('.tr[data-id], .card[data-id], .row[data-id]'), function (n) {
+    Array.prototype.forEach.call($view.querySelectorAll('.tr[data-id], .card[data-id], .row[data-id], .g-lrow.g-task[data-id]'), function (n) {
       if (ids.indexOf(n.dataset.id) < 0) ids.push(n.dataset.id);
     });
     var a = ids.indexOf(fromId), b = ids.indexOf(toId);
@@ -4919,6 +4969,7 @@
     if (state.route.type !== 'project' || !p) return false;
     if (!S.canCreateTask(pid)) { denyToast(); return true; }
     var vw = state.route.view || 'list';
+    if (vw === 'gantt') return ganttAddInto(null, retry);
     if (vw !== 'list' && vw !== 'board') {
       state.route.view = 'list';
       delete state.route.sv;
@@ -11423,9 +11474,10 @@
       /* ถังขยะ — store ตรวจซ้ำว่าเป็นของที่ตัวเองลบ (ผู้ดูแลกู้ได้ทุกอย่าง) */
       'trash-restore', 'trash-purge'
     ]);
-    put('create', ['quick-add', 'inline-add', 'inline-add-top']);
+    put('create', ['quick-add', 'inline-add', 'inline-add-top', 'g-sec-add']);
+    put('self', ['g-autosched']);
     put('write:task', [
-      'toggle', 'add-subtask',
+      'toggle', 'add-subtask', 'g-sched',
       'edit-title', 'edit-notes', 'edit-due', 'edit-start', 'edit-duetime', 'edit-starttime',
       'edit-type', 'edit-recur', 'edit-recur-n', 'recur-day', 'stop-recur', 'fit-parent-dates',
       'edit-field', 'edit-dep-type',
@@ -12323,6 +12375,23 @@
         openPop(el, vh);
         break;
       }
+      case 'g-autosched': {
+        var vas = viewFor(state.route.id);
+        vas.gAutoSched = vas.gAutoSched === false;
+        refreshOpts();
+        break;
+      }
+      case 'g-sec-add': ganttAddInto(el.dataset.section); break;
+      case 'g-sched': {
+        /* คลิกในแถวของงานที่ยังไม่มีวัน = ได้วันตรงที่คลิก (ยาวเท่างานใหม่) */
+        var gsT = S.task(id), gsc = el.closest('.gantt-scroll'), gsRows = el.closest('.g-rows');
+        if (!gsT || gsT.startOn || gsT.dueOn || !gsc || !gsRows) break;
+        var gsW = parseFloat(gsc.dataset.w) || 6;
+        var gsDay = S.addDays(gsc.dataset.from, Math.max(0, Math.floor((e.clientX - gsRows.getBoundingClientRect().left) / gsW)));
+        var gsP = S.project(state.route.id);
+        setDates(id, ganttSpan(gsDay, ganttSchedLen(viewFor(state.route.id)), (gsP && gsP.workDays) || 'all'));
+        break;
+      }
       case 'g-toggle-sec': {
         var gk = el.dataset.key;
         if (state.ganttCollapsed[gk]) delete state.ganttCollapsed[gk];
@@ -12331,12 +12400,14 @@
         break;
       }
       case 'g-collapse-all': {
+        closePops();
         var gp = S.project(state.route.id);
         gp.sections.forEach(function (x) { state.ganttCollapsed[x.id] = true; });
         renderViewBody();
         break;
       }
       case 'g-expand-all':
+        closePops();
         state.ganttCollapsed = {};
         renderViewBody();
         break;
@@ -12597,6 +12668,9 @@
             L('ย่อคอลัมน์นี้') + '</button>' +
             '<button data-act="bcol-all" data-v="1">' + I('shrink', 14) + ' ' + L('ย่อทุกคอลัมน์') + '</button>' +
             '<button data-act="bcol-all" data-v="0">' + I('expand', 14) + ' ' + L('ขยายทุกคอลัมน์') + '</button>';
+        } else if (el.dataset.gantt === '1') {
+          smh += '<button data-act="g-collapse-all">' + I('shrink', 14) + ' ' + L('ย่อทุกกลุ่ม') + '</button>' +
+            '<button data-act="g-expand-all">' + I('expand', 14) + ' ' + L('ขยายทุกกลุ่ม') + '</button>';
         } else {
           smh += '<button data-act="sec-collapse-all">' + I('shrink', 14) + ' ' + L('ย่อทุกกลุ่ม') + '</button>' +
             '<button data-act="sec-expand-all">' + I('expand', 14) + ' ' + L('ขยายทุกกลุ่ม') + '</button>';
@@ -13041,7 +13115,7 @@
       }
       case 'open-task': {
         /* Shift+คลิก = เลือกช่วงจากแถวที่เลือกล่าสุด  Ctrl/⌘+คลิก = เลือกทีละแถว (ไม่เปิดแผงงาน) */
-        var rowEl = el.closest('.tr, .card, .row');
+        var rowEl = el.closest('.tr, .card, .row, .g-lrow.g-task, .g-bar, .g-ms');
         if (rowEl && (e.shiftKey || e.ctrlKey || e.metaKey)) {
           e.preventDefault();
           if (e.shiftKey && state.selAnchor) selectRange(state.selAnchor, id);
@@ -13261,7 +13335,8 @@
           if (!v) return;
           var qsel = document.getElementById('qaSec');
           var qpz = quickParse(v, qp.id);
-          var nt = S.createTask(qpz.attrs, qp.id, qpz.sectionId || (qsel && qsel.value) || qaCtx.sectionId);
+          var qaSecId = qpz.sectionId || (qsel && qsel.value) || qaCtx.sectionId;
+          var nt = S.createTask(ganttAutoDate(qpz.attrs, qp.id, qaSecId), qp.id, qaSecId);
           if (nt) openTask(nt.id);          // Sprint 1B — ถูกด่านสร้างงานปฏิเสธ = null (ขึ้นข้อความแล้ว)
         }, { ok: L('เพิ่มงาน'), pasteCtx: qaCtx,
              note: L('วางข้อความหลายบรรทัดเพื่อสร้างหลายงานพร้อมกัน') });
@@ -17409,12 +17484,22 @@
     document.addEventListener('contextmenu', function (e) {
       var tg = e.target;
       if (!tg || !tg.closest || state.route.type !== 'project' || tg.closest('input, textarea, a[href], [contenteditable="true"]')) return;
-      var row = tg.closest('#view .tr[data-id][data-act="open-task"], #view .card[data-id][data-act="open-task"]');
+      var row = tg.closest('#view .tr[data-id][data-act="open-task"], #view .card[data-id][data-act="open-task"], ' +
+        '#view .g-lrow.g-task[data-id][data-act="open-task"], #view .g-bar[data-id], #view .g-ms[data-id]');
       if (!row || !S.task(row.dataset.id)) return;
       e.preventDefault();
       closePops();
       setCursor(row.dataset.id);
-      openTaskMenu(row.querySelector('.nm') || row, row.dataset.id);
+      openTaskMenu(row.querySelector('.nm, .g-nm') || row, row.dataset.id);
+    });
+    /* ธ.ค. 2026 — แกนต์: กรอบประตามเมาส์ในแถวงานที่ยังไม่มีวัน ตรงกับวันที่จะได้ถ้าคลิก */
+    document.addEventListener('mousemove', function (e) {
+      var gs = e.target;
+      if (!gs || !gs.classList || !gs.classList.contains('g-sched')) return;
+      var gsc = gs.closest('.gantt-scroll'), gsr = gs.closest('.g-rows');
+      if (!gsc || !gsr) return;
+      var gw = parseFloat(gsc.dataset.w) || 6;
+      gs.style.setProperty('--gx', Math.floor((e.clientX - gsr.getBoundingClientRect().left) / gw) * gw + 'px');
     });
     document.addEventListener('contextmenu', function (e) {
       var t = tabOf(e.target);

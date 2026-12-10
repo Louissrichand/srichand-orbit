@@ -4226,6 +4226,7 @@
       gColorBy: 'blue',
       gCols: { due: true, blockedBy: true, duration: false, blocking: false },
       gSubtasks: 'collapsed',
+      gAutoSched: true,        // ธ.ค. 2026 — งานใหม่ที่เพิ่มในแกนต์ได้วันต่อจากงานก่อนหน้าเอง (แบบ Asana)
       gShowBaseline: false
     };
   }
@@ -5033,7 +5034,7 @@
     list: ['group', 'cols', 'colShow', 'foot', 'collapsed'],
     board: ['bGroup', 'bSwim', 'bSize', 'bCard', 'bCollapsed'],
     timeline: ['tColorBy', 'critical'],
-    gantt: ['gZoom', 'gColorBy', 'gCols', 'gSubtasks', 'gShowBaseline', 'critical'],
+    gantt: ['gZoom', 'gColorBy', 'gCols', 'gSubtasks', 'gAutoSched', 'gShowBaseline', 'critical'],
     calendar: ['cMode', 'cWeekends', 'cColorBy']
   };
 
