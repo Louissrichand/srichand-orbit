@@ -150,7 +150,7 @@
     return h;
   }
 
-  function ganttView(projectId, view, collapsed, search) {
+  function ganttView(projectId, view, collapsed, search, sel) {
     var p = S.project(projectId);
     view = S.fillView(view);
     var zoom = view.gZoom || 'month';
@@ -162,6 +162,9 @@
     var crit = view.critical ? S.criticalPath(projectId) : null;     // 3c — เส้นทางวิกฤต
     var groups = S.viewGroups(projectId, view);
     collapsed = collapsed || {};
+    sel = sel || {};
+    var canAddG = S.canCreateTask(projectId);
+    var schedLen = (zoom === 'half' || zoom === 'year') ? 5 : 1;   // ความยาวงานใหม่/งานที่คลิกใส่วัน (แบบ Asana)
 
     var q = (search || '').trim().toLowerCase();
     function hit(t) { return !q || t.name.toLowerCase().indexOf(q) >= 0; }
@@ -264,13 +267,26 @@
       return out;   // UX#8 — ช่องว่างปล่อยว่าง ไม่ใส่ "—"
     }
 
+    /* ธ.ค. 2026 — หัวเซกชันในแกนต์มี + กับ ⋯ เหมือนรายการ (ชี้แล้วโผล่ จอสัมผัสเห็นตลอด) */
+    function secActs(r) {
+      var lb = L(r.label), out = '';
+      if (r.isSection && canAddG) {
+        out += '<button class="g-sec-btn" data-act="g-sec-add" data-section="' + esc(r.key) + '" title="' +
+          esc(L('เพิ่มงานในเซกชันนี้')) + '" aria-label="' + esc(L('เพิ่มงานใน {s}', { s: lb })) + '">' + I('plus', 14) + '</button>';
+      }
+      out += '<button class="g-sec-btn" data-act="sec-menu" data-gantt="1" data-key="' + esc(r.key || '_') + '"' +
+        (r.isSection ? ' data-section="' + esc(r.key) + '"' : '') + ' title="' + esc(L('ตัวเลือกเพิ่มเติม')) +
+        '" aria-label="' + esc(L('ตัวเลือกของ {s}', { s: lb })) + '">' + I('more', 14) + '</button>';
+      return '<span class="g-sec-acts">' + out + '</span>';
+    }
+
     rows.forEach(function (r, i) {
       if (r.kind === 'section') {
         h += '<div class="g-lrow g-sec" data-row="' + i + '">' +
           '<button class="g-caret' + (collapsed[r.key] ? ' closed' : '') +
           '" data-act="g-toggle-sec" data-key="' + esc(r.key) + '" title="' + L('ย่อ/ขยาย') + '">▾' + '</button>' +
           '<span class="g-c-name"><strong>' + esc(L(r.label)) + '</strong>' +
-          '<span class="g-n">' + r.count + '</span></span>';
+          '<span class="g-n">' + r.count + '</span>' + secActs(r) + '</span>';
         colDefs.forEach(function (c) { h += '<span class="g-c-' + c.id + '"></span>'; });
         h += '</div>';
         return;
@@ -292,7 +308,7 @@
 
       h += '<div class="g-lrow g-task' + (t.completed ? ' done' : '') +
         (r.depth ? ' g-sub' : '') + (q && !hit(t) ? ' g-dim' : '') +
-        (q && hit(t) ? ' g-hit' : '') +
+        (q && hit(t) ? ' g-hit' : '') + (sel[t.id] ? ' sel' : '') +
         '" data-row="' + i + '" data-act="open-task" data-id="' + esc(t.id) + '">' +
         '<span class="g-caret"></span>' +
         '<span class="g-c-name"' + (r.depth ? ' style="padding-left:16px"' : '') + '>' +
@@ -371,7 +387,14 @@
 
       var t = r.task;
       var s = span(t);
-      if (!s) return;
+      if (!s) {
+        /* แบบ Asana — งานที่ยังไม่มีวัน: ชี้ในแถวเห็นกรอบประตามเมาส์ คลิกตรงไหนได้วันนั้น */
+        if (S.can && S.can('write', t.id)) {
+          h += '<div class="g-sched" data-act="g-sched" data-id="' + esc(t.id) + '" style="top:' + top + 'px;--gw:' +
+            Math.max(Math.round(W * schedLen), 14) + 'px" title="' + esc(L('คลิกเพื่อใส่วันที่ให้ “{t}”', { t: t.name })) + '"></div>';
+        }
+        return;
+      }
       var blocked = !t.completed && S.isBlocked(t.id);
       var color = S.cssColor(barColor(t, p, colorBy));      // ตรวจเทคนิค S3
       var dim = q && !hit(t) ? ' g-dim' : '';
@@ -395,13 +418,13 @@
       }
 
       if (t.type === 'milestone') {
-        h += '<div class="g-ms' + dim + (crit && crit.ids[t.id] ? ' crit' : '') + '" data-act="open-task" data-id="' + esc(t.id) +
+        h += '<div class="g-ms' + dim + (sel[t.id] ? ' sel' : '') + (crit && crit.ids[t.id] ? ' crit' : '') + '" data-act="open-task" data-id="' + esc(t.id) +
           '" data-tid="' + esc(t.id) + '" data-role="move" title="' + esc(t.name) +
           '" style="left:' + (xAt(s[1]) + W / 2 - 8) + 'px;top:' + (top + 9) +
           'px;background:' + color + '"></div>';
       } else {
         var bx = xAt(s[0]), bw = Math.max(xEnd(s[1]) - bx, 6);
-        h += '<div class="g-bar' + (t.completed ? ' done' : '') + (blocked ? ' blocked' : '') + dim + (crit && crit.ids[t.id] ? ' crit' : '') +
+        h += '<div class="g-bar' + (t.completed ? ' done' : '') + (blocked ? ' blocked' : '') + dim + (sel[t.id] ? ' sel' : '') + (crit && crit.ids[t.id] ? ' crit' : '') +
           '" data-act="open-task" data-id="' + esc(t.id) + '" data-tid="' + esc(t.id) +
           '" data-role="move" title="' + esc(t.name + (wdur ? ' · ' + L('{n} วันทำการ', { n: wdur }) : '')) +
           '" style="left:' + bx + 'px;width:' + bw + 'px;top:' + (top + 8) +

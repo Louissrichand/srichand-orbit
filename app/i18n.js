@@ -3471,6 +3471,18 @@
   };
   Object.keys(EN_LISTBOARD).forEach(function (k) { if (!(k in EN)) EN[k] = EN_LISTBOARD[k]; });
 
+  /* ธ.ค. 2026 — แกนต์แบบ Asana */
+  var EN_GANTT = {
+    'เพิ่มงานในเซกชันนี้': 'Add task to this section',
+    'ตัวเลือกของ {s}': 'Options for {s}',
+    'คลิกเพื่อใส่วันที่ให้ “{t}”': 'Click to schedule “{t}”',
+    'ต่อลำดับก่อนหลัง': 'Chain dependencies',
+    'จัดวันให้งานใหม่อัตโนมัติ': 'Auto-schedule new tasks',
+    'งานที่เพิ่มในแกนต์ได้วันถัดจากงานก่อนหน้า ยาว 1 วัน (ซูมครึ่งปี/ปี = 5 วัน) ข้ามวันหยุดของโปรเจกต์ พิมพ์วันที่ต่อท้ายชื่อเองได้เสมอ':
+      'New tasks added in Gantt start the day after the task above and last 1 day (5 days at half-year/year zoom), skipping the project’s days off. You can still type a date after the name.'
+  };
+  Object.keys(EN_GANTT).forEach(function (k) { if (!(k in EN)) EN[k] = EN_GANTT[k]; });
+
 
   var lang = 'th';
 

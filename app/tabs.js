@@ -876,7 +876,7 @@
         case 'go-form': return id ? '#/form/' + id : null;
         case 'open-task':
           /* Ctrl+คลิกแถวงาน = เลือกทีละแถวอยู่แล้ว (ไม่แย่ง) ปุ่มกลางเปิดแท็บใหม่ได้ทุกที่ */
-          if (!middle && el.closest('.tr, .card, .row')) return null;
+          if (!middle && el.closest('.tr, .card, .row, .g-lrow.g-task, .g-bar, .g-ms')) return null;   // ธ.ค. 2026 — แถว/แท่งในแกนต์ก็เลือกหลายงานได้
           return id && /^t_/.test(id) ? curPage() + '/' + id : null;
         default: return null;
       }

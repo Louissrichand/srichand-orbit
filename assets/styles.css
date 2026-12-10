@@ -7745,3 +7745,25 @@ button.np-pic:hover { box-shadow: 0 0 0 3px var(--accent-bg); }
 }
 .tr[draggable="true"]:hover > .td-name::before { opacity: 1; }
 @media (hover: none), (max-width: 860px) { .tr[draggable="true"] > .td-name::before { display: none; } }
+
+/* ===== ธ.ค. 2026 — แกนต์แบบ Asana: + ⋯ บนหัวเซกชัน · เลือกหลายงาน · คลิกในแถวเพื่อใส่วันที่ ===== */
+.g-sec-acts { margin-left: auto; display: inline-flex; gap: 2px; opacity: 0; transition: opacity .12s; }
+.g-lrow.g-sec:hover .g-sec-acts, .g-sec-acts:focus-within { opacity: 1; }
+.g-sec-btn {
+  width: 24px; height: 24px; display: grid; place-items: center;
+  border-radius: 4px; color: var(--fg-soft);
+}
+.g-sec-btn:hover { background: var(--bg-inset); color: var(--fg); }
+@media (hover: none) { .g-sec-acts { opacity: 1; } }
+/* จอแคบ ช่องชื่อเหลือ ~130px ปุ่มสองปุ่มจะเบียดชื่อเซกชันจนขึ้นสองบรรทัด — ยังมีแถว "+ เพิ่มงาน" ท้ายเซกชันอยู่ */
+@media (max-width: 860px) { .g-sec-acts { display: none; } }
+.g-lrow.g-task.sel, .g-lrow.g-task.sel:hover { background: var(--accent-bg); }
+.g-bar.sel, .g-ms.sel { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-dk); }
+/* งานที่ยังไม่มีวัน — ทั้งแถวคลิกได้ กรอบประตามเมาส์บอกวันที่จะได้ */
+.g-sched { position: absolute; left: 0; right: 0; height: 36px; z-index: 1; cursor: pointer; }
+.g-sched::after {
+  content: ''; position: absolute; top: 9px; height: 18px; left: var(--gx, 0); width: var(--gw, 14px);
+  border: 1.5px dashed var(--accent); border-radius: 4px; background: var(--accent-bg);
+  opacity: 0; pointer-events: none; transition: opacity .1s;
+}
+.g-sched:hover::after { opacity: 1; }

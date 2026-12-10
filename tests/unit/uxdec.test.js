@@ -188,4 +188,25 @@
     var bad = T.sanitize({ tabs: [{ id: 'a', hash: '#/home', u: 'x' }, { id: 'b', hash: '#/inbox', u: Infinity }], active: 'a' });
     ok(!('u' in bad.tabs[0]) && !('u' in bad.tabs[1]));
   });
+
+  /* ---------- แกนต์แบบ Asana: จัดวันให้งานใหม่อัตโนมัติ ---------- */
+  test('แกนต์: จัดวันงานใหม่อัตโนมัติเปิดเป็นค่าเริ่มต้น ทั้งมุมมองใหม่และมุมมองเก่าที่ไม่มีคีย์นี้', function () {
+    eq(S.fillView({}).gAutoSched, true);
+    eq(S.fillView({ gZoom: 'week', gCols: { due: true } }).gAutoSched, true);
+    ok(!('gAutoSched' in S.viewDiff(S.fillView({}))), 'ค่าเริ่มต้นไม่ถูกเก็บซ้ำในข้อมูลกลาง');
+    var off = S.fillView({});
+    off.gAutoSched = false;
+    eq(S.viewDiff(off).gAutoSched, false);
+  });
+
+  test('แกนต์: ปิดจัดวันอัตโนมัติแล้วตั้งเป็นค่าเริ่มต้นของโปรเจกต์ได้ (เก็บกับชนิดแกนต์ ไม่ติดไปมุมมองรายการ)', function () {
+    fresh();
+    var pid = S.db.projects[0].id;
+    var v = S.fillView({});
+    v.gAutoSched = false;
+    ok(S.setProjectViewDefault(pid, 'gantt', v));
+    eq(S.projectViewDefault(pid, 'gantt').gAutoSched, false);
+    ok(S.setProjectViewDefault(pid, 'list', v));
+    eq(S.projectViewDefault(pid, 'list').gAutoSched, true, 'คีย์ของแกนต์ไม่ถูกเก็บเป็นค่าเริ่มต้นของรายการ');
+  });
 })();
