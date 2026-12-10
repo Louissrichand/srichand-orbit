@@ -728,6 +728,9 @@ select.inp, input.inp { background: var(--bg-sunk); }
   color: var(--fg);
 }
 .pop button:hover { background: var(--bg-sunk); }
+/* เมนู ⋯ ของโปรเจกต์: แชร์/ติดตามมีปุ่มบนหัวโปรเจกต์แล้ว ขึ้นในเมนูเฉพาะจอแคบที่ซ่อนปุ่มบนหัว (≤620px) */
+.pop .pm-m { display: none; }
+@media (max-width: 620px) { .pop button.pm-m { display: flex; } .pop .pop-sep.pm-m { display: block; } }
 
 .dw-sec-title {
   font-size: 12px; font-weight: 700; text-transform: uppercase;

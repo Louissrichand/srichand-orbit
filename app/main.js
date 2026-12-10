@@ -3891,21 +3891,21 @@
         '<div class="pm-sub-list" id="pmsub-' + k + '" role="group" aria-label="' + R.esc(label) + '" hidden>' + body + '</div>';
     }
     /* Sprint 1B — เมนูตามสิทธิ์ เดิมทุกคนเห็นครบ (ลบโปรเจกต์ นำเข้า CSV อัตโนมัติ คัดลอก…)
-     * กดแล้วค่อยโดนปฏิเสธ คนที่แก้ไม่ได้เห็นแค่ของที่ใช้ได้จริง: ดูสิทธิ์ แจ้งเตือน ลิงก์ ส่งออก ฟอร์ม */
+     * กดแล้วค่อยโดนปฏิเสธ คนที่แก้ไม่ได้เห็นแค่ของที่ใช้ได้จริง: ดูสิทธิ์ แจ้งเตือน ลิงก์ ส่งออก ฟอร์ม
+     * ธ.ค. 2026 — ตัดรายการที่ซ้ำกับปุ่มอื่นออก: สถานะ (ป้ายสถานะบนหัว) · คัดลอกลิงก์ (ในหน้าต่างแชร์)
+     * ฟิลด์/ฟิลด์ที่ต้องกรอก/เตือนงานนิ่ง/แจ้งเตือนของโปรเจกต์/อัตโนมัติ (แผงปรับแต่ง) · แชร์กับติดตามขึ้นเฉพาะจอแคบ
+     * ที่ซ่อนปุ่มบนหัวโปรเจกต์ (class pm-m) */
     var canStruct = S.can('structure') && S.canInProject(projectId, 'edit');
     var canCreate = S.canCreateTask(projectId);
     var canAdm = S.canStructureProject(projectId);   /* Pre-pilot B — เจ้าของ/ผู้ดูแลโปรเจกต์/ผู้ดูแลระบบ */
     var canW = S.can('write') && S.canInProject(projectId, 'edit');
     if (canAdm) h += item('project-settings', 'settings', L('ตั้งค่าโปรเจกต์'));
     /* adm-share A — "ใครเข้าถึงโปรเจกต์นี้ได้" กับ "แชร์ให้ทีม…" รวมเป็นหน้าต่างแชร์เดียว (ปุ่ม "แชร์" บนหัวโปรเจกต์ก็เปิดอันเดียวกัน) */
-    h += item('project-access', 'users', L('แชร์…'));
-    if (canStruct) h += item('update-status', 'flag', L('อัปเดตสถานะโปรเจกต์'));
+    h += item('project-access', 'users', L('แชร์…'), ' class="pm-m"');
     /* Sprint 2B — ติดตาม/เลิกติดตามจากเมนูด้วย (จอแคบซ่อนปุ่มบนหัวโปรเจกต์ไว้ ไม่ให้เบียดชื่อกับสถานะ) */
     h += item('follow-toggle', 'bell', S.projFollowing(projectId) ? L('เลิกติดตามโปรเจกต์') : L('ติดตามโปรเจกต์'),
-      ' data-kind="project"');
-    h += item('proj-notify-menu', 'bell', L('การแจ้งเตือนของโปรเจกต์นี้'));
-    h += item('copy-project-link', 'link', L('คัดลอกลิงก์โปรเจกต์'));
-    h += '<div class="pop-sep"></div>';
+      ' data-kind="project" class="pm-m"');
+    h += '<div class="pop-sep pm-m"></div>';
     /* ประชุม — เฉพาะโปรเจกต์ประชุม (UX ธ.ค. ข้อ 14) · เลื่อนงานเลยกำหนดใช้ได้ทุกโปรเจกต์ */
     var meet = '';
     if (canW && isMeetingProject(p)) {
@@ -3916,15 +3916,9 @@
     h += sub('meet', 'calendar', L('ประชุม'), meet);
     if (canW) h += item('slip-overdue', 'calendar', L('เลื่อนงานเลยกำหนดไปรอบถัดไป…'));
     if (feat('forms')) h += item('forms-open', 'note', L('ฟอร์ม'));          // ฟอร์มเปิดให้คนนอกส่งเรื่องเข้ามาได้โดยตั้งใจ
-    if (canAdm) h += item('auto-open', 'bolt', L('ระบบอัตโนมัติ'));
     var setup = '';
     if (canAdm) setup += item('project-look', 'pencil', L('ตั้งสีและไอคอน'));   // M2 รอบสอง — store ตรวจ canStructureProject
-    if (canAdm) {
-      setup += item('manage-fields', 'filter', L('จัดการฟิลด์'));
-      setup += item('required-fields', 'check', L('ฟิลด์ที่ต้องกรอกก่อนทำเสร็จ…'));   // Sprint 4
-      setup += item('stale-days', 'bell', L('เตือนงานไม่มีความเคลื่อนไหว…'));
-      setup += item('types-open', 'diamond', L('ชนิดงานและสถานะ'));
-    }
+    if (canAdm) setup += item('types-open', 'diamond', L('ชนิดงานและสถานะ'));
     if (canStruct) {
       setup += item('manage-templates', 'star', L('เทมเพลตงาน'));
       setup += item('reset-cols', 'arrowLeft', L('คืนความกว้างคอลัมน์เดิม'));
