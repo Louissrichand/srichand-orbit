@@ -132,8 +132,13 @@
 
   /* ---------- ประโยคสรุป ---------- */
   function condText(pid, cd) {
+    var cp = condParts(pid, cd);
+    return cp[0] + (cp[1] ? ' ' + cp[1] : '') + (cp[2] ? ' ' + cp[2] : '');
+  }
+  /** เงื่อนไขแยกเป็น [ฟิลด์, ตัวดำเนินการ, ค่า] — การ์ด "ตรวจว่า" ในตัวสร้างแสดงฟิลด์กับค่าเป็นป้าย */
+  function condParts(pid, cd) {
     var def = S.filterField('a:' + pid, cd.f);
-    if (!def) return L('(ฟิลด์ถูกลบ)');
+    if (!def) return [L('(ฟิลด์ถูกลบ)'), '', ''];
     var lab = def.custom ? def.label : L(def.label);
     var op = ((S.FILTER_OPS[def.kind] || []).filter(function (o) { return o[0] === cd.op; })[0] || [])[1] || '';
     var v = cd.v, vs = '';
@@ -144,7 +149,7 @@
         return x;
       }).join(', ');
     } else if (v != null && v !== '') vs = String(v);
-    return lab + ' ' + L(op) + (vs ? ' ' + vs : '');
+    return [lab, L(op), vs];
   }
 
   function previewHtml(pid, a) {
@@ -154,7 +159,7 @@
     a.paths.forEach(function (pt, i) {
       var cs = pt.conds.map(function (x) { return condText(pid, x); });
       var as = pt.acts.map(function (x) { return c.actText(pid, x); });
-      h += '<div class="au2-line">' + (multi ? '<em>' + L('เส้นทาง {n}', { n: i + 1 }) + '</em> ' : '') +
+      h += '<div class="au2-line">' + (multi ? '<em>' + esc(pt.name || L('เส้นทาง {n}', { n: i + 1 })) + '</em> ' : '') +
         '<b>' + L('ถ้า') + '</b> ' + esc(cs.length ? cs.join(' ' + L('และ') + ' ') : L('ทุกครั้ง')) +
         ' <b>' + L('ให้') + '</b> ' + esc(as.length ? as.join(' → ') : L('(ยังไม่มีการกระทำ)')) + '</div>';
     });
@@ -396,7 +401,7 @@
     actText: function (pid, a) { return actText(pid, a); },
     trigParams: function (pid, tr) { return trigParams(pid, tr); },
     actParams: function (pid, a, d) { return actParams(pid, a, d); },
-    newAct: newAct, previewHtml: previewHtml, dryBlock: dryBlock, runDry: runDry,
+    newAct: newAct, previewHtml: previewHtml, condParts: condParts, dryBlock: dryBlock, runDry: runDry,
     galleryHtml: galleryHtml, previewTpl: previewTpl, build: build, runExtra: runExtra, TEMPLATES: TEMPLATES
   };
 })(window);
