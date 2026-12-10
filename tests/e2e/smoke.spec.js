@@ -193,7 +193,8 @@ test.describe('smoke', () => {
 
     await page.route('**/flags.json*', (route) =>
       route.fulfill({ contentType: 'application/json', body: JSON.stringify({ goals: true, workload: true }) }));
-    await page.goto('/?demo=1#/goals');
+    /* เปลี่ยน query ด้วย ไม่งั้นเปลี่ยนแค่ # แล้วเบราว์เซอร์ไม่โหลดหน้าใหม่ flags.json ไม่ถูกอ่านซ้ำ */
+    await page.goto('/?demo=1&flags=on#/goals');
     await expect(page.locator('#sidebar [data-route="goals"]')).toHaveCount(1);
     await expect(page.locator('#sidebar [data-route="workload"]')).toHaveCount(1);
     await expect(page.locator('#view .err-card')).toHaveCount(0);
