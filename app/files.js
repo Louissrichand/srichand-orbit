@@ -217,16 +217,6 @@
     for (var k = 0; k < raw.length; k++) arr[k] = raw.charCodeAt(k);
     return new Blob([arr], { type: mime });
   }
-  /** เก็บไฟล์ตามโหมด — graph: อัปแล้วคืน meta · local: data URI (≤ localMax) */
-  function store(file, entityId, opts) {
-    opts = opts || {};
-    if (mode() === 'graph') return upload(file, file.name, entityId, opts.onProgress);
-    var max = opts.localMax || LOCAL_MAX;
-    if (file.size > max) return Promise.reject(err('too-big', 'ไฟล์ใหญ่เกิน', { max: max }));
-    return readDataUrl(file).then(function (u) {
-      return { id: rid(), name: file.name, url: u, size: file.size, mime: file.type || null };
-    });
-  }
 
   /* ---------- เติมรูปจากไดรฟ์ลงหน้าจอ ----------
    * ตัวแสดงผลใส่พิกเซลใสที่มี #gfile=<driveId>|<itemId> ไว้ก่อน (ดู Store.attImgSrc) ตรงนี้โหลดจริงแล้วแทนที่ */
@@ -255,7 +245,7 @@
     LOCAL_MAX: LOCAL_MAX, REMOTE_MAX: REMOTE_MAX, SIMPLE_MAX: SIMPLE_MAX, CHUNK: CHUNK,
     setTransport: setTransport, mode: mode, status: status, limit: limit, baseFolder: baseFolder,
     upload: upload, download: download, previewUrl: previewUrl, cachedUrl: cachedUrl,
-    browse: browse, search: search, linkMeta: linkMeta, store: store,
+    browse: browse, search: search, linkMeta: linkMeta,
     readDataUrl: readDataUrl, dataUrlToBlob: dataUrlToBlob, hydrate: hydrate, drive: drive
   };
 

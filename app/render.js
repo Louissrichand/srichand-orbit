@@ -384,11 +384,6 @@
     h += '<div class="sb-rail-foot">' + railAccount(me) + '</div>';
     h += '</nav>';
 
-    /* ---- ชั้นใน ---- */
-    var g0 = NAV_GROUPS.filter(function (g) { return g.id === group; })[0];
-    var p = '<div class="sb-panel-head"><span class="sb-panel-title">' + gLabel(g0) + '</span>' +
-      '<button class="sb-panel-hide" data-act="toggle-sidebar" title="' + esc(L('ซ่อนแถบเมนู')) + ' (Tab+O)">' + I('menu', 16) + '</button></div>';
-
     /* UX#11 — เนื้อในของแต่ละหมวด แยกเป็นฟังก์ชัน ใช้ได้ทั้งแบบรางสองชั้นเดิมและแบบแถบเดียว */
     function build(group) {
     var p = '';
@@ -986,7 +981,6 @@
 
     var subs = S.subtasks(t.id);
     if (subs.length) {
-      var doneSubs = subs.filter(function (s) { return s.completed; }).length;
       /* Sprint 4 — นับทุกชั้นงานย่อย + แสดง % ใน tooltip */
       var rollA = S.subRollup(t.id);
       h += '<span class="chip" title="' + (rollA.total ? Math.round(100 * rollA.done / rollA.total) + '%' : '') + '">' + I('subtask', 11) + ' ' + rollA.done + '/' + rollA.total + '</span>';
@@ -1451,7 +1445,6 @@
    */
   function listView(projectId, view, sel, ui) {
     ui = ui || {};
-    var p = S.project(projectId);
     var groups = S.viewGroups(projectId, view);
     var cols = S.listColumns(projectId, view).filter(function (c) { return c.on; });
     var canStruct = S.can('structure') && S.canInProject(projectId, 'edit');
@@ -2096,12 +2089,6 @@
     return h;
   }
 
-  /** ชื่อระดับสิทธิ์ในโปรเจกต์ */
-  function accessLabel(id) {
-    var a = S.PROJECT_ACCESS.filter(function (x) { return x.id === id; })[0];
-    return a ? L(a.label) : id;
-  }
-
   /** คนที่มีสิทธิ์ในโปรเจกต์นี้แบบระบุตัว เรียงเจ้าของขึ้นก่อน */
   function projectPeople(projectId) {
     var p = S.project(projectId);
@@ -2441,94 +2428,6 @@
       h += '</button>';
     });
     return h + '</div></div>';
-  }
-
-  function dashboardView(projectId) {
-    var p = S.project(projectId);
-    var s = S.projectStats(projectId);
-    var h = '<div class="dash">';
-
-    // สถานะโปรเจกต์
-    h += '<div class="panel"><h3>' + L('สถานะโปรเจกต์') +
-      /* Sprint 3 — ปุ่มแก้สถานะ เฉพาะคนที่แก้โครงสร้างโปรเจกต์ได้ (ไม่งั้นกดแล้วโดนปฏิเสธ) */
-      (S.can('structure') && S.canInProject(p.id, 'edit') ? '<button class="btn btn-sm" data-act="update-status" style="float:right">' + L('อัปเดตสถานะ') + '</button>' : '') + '</h3>';
-    if (p.status) {
-      var st = projectState(p.status.state);
-      var by = S.user(p.status.by);
-      h += '<div class="status-card"><span class="status-dot" style="background:' + st.color +
-        '"></span><div><div style="font-weight:600;color:' + st.color + '">' + esc(L(st.label)) +
-        '</div><div style="margin-top:4px">' + esc(p.status.text) + '</div>' +
-        '<div style="font-size:12px;color:var(--fg-faint);margin-top:6px">' +
-        esc(by ? by.name : '?') + ' · ' + esc(fmtWhen(S.statusAt(p))) + '</div></div></div>';
-
-      /* ประวัติย้อนหลัง ตอบคำถามที่ถามกันบ่อยที่สุดคือ "เปลี่ยนเป็นสีแดงตั้งแต่เมื่อไร"
-       * ตัดรายการล่าสุดออกเพราะแสดงเต็ม ๆ อยู่ข้างบนแล้ว */
-      var hist = S.statusLog(projectId, 6).slice(1);
-      if (hist.length) {
-        h += '<div class="st-trail">';
-        hist.forEach(function (e) {
-          var s2 = projectState(e.state);
-          h += '<div class="st-trail-row"><i style="background:' + s2.color + '"></i>' +
-            '<b style="color:' + s2.color + '">' + esc(L(s2.label)) + '</b>' +
-            '<span title="' + esc(fmtExact(e.at)) + '">' + esc(fmtWhen(e.at)) + '</span></div>';
-        });
-        h += '</div>';
-      }
-    } else {
-      h += '<div style="color:var(--fg-faint)">' + L('ยังไม่มีการอัปเดตสถานะ') + '</div>';
-    }
-    h += '</div>';
-
-    // ตัวเลขรวม
-    h += '<div class="dash-stats">';
-    h += '<div class="stat"><div class="k">' + L('งานทั้งหมด') + '</div><div class="v">' + s.total + '</div></div>';
-    h += '<div class="stat ok"><div class="k">' + L('เสร็จแล้ว') + '</div><div class="v">' + s.done + '</div></div>';
-    h += '<div class="stat"><div class="k">' + L('ยังค้าง') + '</div><div class="v">' + s.open + '</div></div>';
-    h += '<div class="stat alert"><div class="k">' + L('เลยกำหนด') + '</div><div class="v">' + s.overdue + '</div></div>';
-    h += '<div class="stat warn"><div class="k">' + L('ครบใน 7 วัน') + '</div><div class="v">' + s.dueWeek + '</div></div>';
-    h += '<div class="stat alert"><div class="k">' + L('ถูกบล็อก') + '</div><div class="v">' + s.blocked + '</div></div>';
-    h += '</div>';
-
-    h += '<div class="panel"><h3>' + L('ความคืบหน้ารวม') + ' ' + s.percent + '%</h3>' +
-      '<div class="progress"><span style="width:' + s.percent + '%"></span></div></div>';
-
-    h += '<div class="dash-cols">';
-
-    // ตามผู้รับผิดชอบ
-    h += '<div class="panel"><h3>' + L('ตามผู้รับผิดชอบ') + '</h3>';
-    var anyA = false;
-    S.orgPeople().forEach(function (u) {
-      var a = s.byAssignee[u.id];
-      if (!a) return;
-      anyA = true;
-      h += bar(u.name, a.done, a.total, u.color);
-    });
-    if (s.byAssignee['']) {
-      anyA = true;
-      h += bar(L('ยังไม่มอบหมาย'), s.byAssignee[''].done, s.byAssignee[''].total, 'var(--fg-faint)');
-    }
-    if (!anyA) h += '<div style="color:var(--fg-faint)">' + L('ยังไม่มีข้อมูล') + '</div>';
-    h += '<div style="font-size:12px;color:var(--fg-faint);margin-top:8px">' +
-      L('แท่ง = สัดส่วนงานที่เสร็จของแต่ละคน') + '</div></div>';
-
-    // ตามความสำคัญ
-    h += '<div class="panel"><h3>' + L('ตามความสำคัญ') + '</h3>';
-    S.PRIORITIES.forEach(function (x) {
-      var n = s.byPriority[x.id] || 0;
-      if (!n) return;
-      h += bar(L(x.label), n, s.total, x.color);
-    });
-    h += '</div>';
-
-    // ตามคอลัมน์
-    h += '<div class="panel"><h3>' + L('ตามเซกชัน') + '</h3>';
-    p.sections.forEach(function (sec) {
-      h += bar(sec.name, s.bySection[sec.id] || 0, s.total, p.color);
-    });
-    h += '</div>';
-
-    h += '</div></div>';
-    return h;
   }
 
   /* ---------- พอร์ตโฟลิโอ ----------
@@ -3330,24 +3229,6 @@
     }).join('') + (list.length > HOME_ROWS ? '<div class="hmore">+' + (list.length - HOME_ROWS) + ' ' + L('อื่น ๆ') + '</div>' : '');
   }
 
-  /** ส่วน "เป้าหมาย" ในหน้าผู้ดูแล — ปีงบ พันธกิจ ฟิลด์ของเป้าหมาย */
-  function adminGoalsSection() {
-    var fy = S.fyStart();
-    var h = '<section class="admin-sec" id="adminGoals"><h3>' + L('เป้าหมาย') + '</h3><div class="admin-grid">';
-    h += '<div class="kv"><span class="k">' + L('ปีงบประมาณเริ่มเดือน') + '</span><span class="v"><select class="opt-select" data-act="goal-fy">' +
-      MONF().map(function (mn, i) { return '<option value="' + (i + 1) + '"' + (fy === i + 1 ? ' selected' : '') + '>' + esc(mn) + '</option>'; }).join('') +
-      '</select></span></div>';
-    h += '<div class="kv"><span class="k">' + L('พันธกิจ') + '</span><span class="v">' + esc((S.db.settings || {}).mission || '—') +
-      ' <button class="as-link" data-act="goal-mission">' + L('แก้ไข') + '</button></span></div></div>';
-    h += '<div class="gf-list"><b>' + L('ฟิลด์ของเป้าหมาย') + '</b>';
-    (S.db.goalFields || []).forEach(function (f) {
-      h += '<span class="chip">' + esc(f.name) + ' · ' + esc(L(({ text: 'ข้อความ', number: 'ตัวเลข', select: 'ตัวเลือกเดียว' })[f.type])) +
-        '<button data-act="goal-field-del" data-f="' + esc(f.id) + '" title="' + L('ลบ') + '">✕</button></span>';
-    });
-    h += '<button class="btn btn-sm" data-act="goal-field-add">' + I('plus', 13) + ' ' + L('เพิ่มฟิลด์') + '</button></div></section>';
-    return h;
-  }
-
   /* ====================== 4a — ทีม ====================== */
   var TEAM_TABS = [['overview', 'ภาพรวม'], ['tasks', 'งานทั้งหมด'], ['messages', 'ข้อความ'], ['calendar', 'ปฏิทินทีม']];
 
@@ -3497,7 +3378,7 @@
     return h;
   }
 
-  /* ชื่อซ้ำกับ accessLabel ด้านบน (ตัวนี้ชนะเพราะประกาศทีหลัง) — เดิมไม่แปล ภาพรวมภาษาอังกฤษจึงขึ้น "ผู้ดูแลโปรเจกต์"
+  /* ชื่อระดับสิทธิ์ในโปรเจกต์ — เดิมไม่แปล ภาพรวมภาษาอังกฤษจึงขึ้น "ผู้ดูแลโปรเจกต์"
    * แปลที่นี่ ผู้เรียกที่ครอบ L() ซ้ำไม่เป็นไร (ข้อความที่แปลแล้วไม่มีในพจนานุกรม คืนค่าเดิม) */
   function accessLabel(id) {
     var a = S.PROJECT_ACCESS.filter(function (x) { return x.id === id; })[0];
@@ -5200,8 +5081,6 @@
     var t = S.task(taskId);
     if (!t) return '';
     var u = S.user(t.assigneeId);
-    var pr = prio(t.priority);
-    var tt = taskType(t.type);
     var homes = S.projectsOfTask(t.id);
     var subs = S.subtasks(t.id);
     var stories = S.storiesOfTask(t.id);
@@ -5449,7 +5328,6 @@
       h += '</div></div>';
     } else {
       var collapsedMap = S.pref('dwCollapsed') || {};
-      var pMore = (opts && opts.pMore) || {};
       var fsOn = !!(opts && opts.fsOn);
       /* QA สิทธิ์ — งานที่อยู่หลายโปรเจกต์: คู่กรณีที่เข้าโปรเจกต์บางอันไม่ได้ (เช่นบุคคลภายนอก) เดิมเห็นชื่อ ฟิลด์ และค่าในฟิลด์
        * ของโปรเจกต์ปิดนั้นครบ ตอนนี้แสดงเฉพาะโปรเจกต์ที่เข้าได้ ที่เหลือบอกแค่จำนวน */
@@ -6183,27 +6061,6 @@
         '<span>' + L('ดึงข้อมูลล่าสุดเดี๋ยวนี้') + '</span></button>';
     }
     return h;
-  }
-
-  /** แถวบัญชีท้ายแถบข้าง — โหมดทีมกดแล้วเป็นเมนูบัญชี ไม่ใช่สลับผู้ใช้ */
-  function accountBlock(me) {
-    var team = global.OrbitSync && global.OrbitSync.state.mode === 'team';
-    var inner = avatar(me, 'lg') +
-      '<span class="meta"><span class="nm">' + esc(me ? me.name : '-') + '</span>' +
-      '<span class="em">' + esc(me ? me.email : '') + '</span></span>';
-    if (team) {
-      return '<button class="sb-user" data-act="account-menu" title="' +
-        L('บัญชีบริษัท') + '">' + inner +
-        '<span class="sb-user-badge">' + I('building', 13) + '</span></button>';
-    }
-    // ตั้งค่าโหมดทีมไว้แล้วแต่ยังไม่ได้ล็อกอิน — ต้องมีทางกลับเข้าไป
-    var signin = teamReady()
-      ? '<button class="sb-item sb-signin" data-act="show-gate">' + I('signIn') +
-        '<span class="grow">' + L('เข้าสู่ระบบด้วยบัญชีบริษัท') + '</span></button>'
-      : '';
-    /* โหมดเครื่องเดียวก็เปิดเมนูเดียวกัน ไม่งั้นจะแก้โปรไฟล์กับตั้งค่าไม่ได้เลย
-     * จนกว่าจะเชื่อมต่อระบบทีม ซึ่งไม่มีเหตุผล */
-    return signin + '<button class="sb-user" data-act="account-menu">' + inner + '</button>';
   }
 
   /** เมนูบัญชี — ทางเข้าเดียวสำหรับทุกอย่างที่เป็นเรื่องของ "ตัวฉัน"
@@ -7361,9 +7218,9 @@
   }
 
   global.Render = {
-    adminView: adminView, roleLabel: roleLabel, authTag: authTag, ADMIN_TABS: ADMIN_TABS, adminGoalsSection: adminGoalsSection,
+    adminView: adminView, roleLabel: roleLabel, authTag: authTag, ADMIN_TABS: ADMIN_TABS,
     teamReady: teamReady, syncChip: syncChip, syncMenu: syncMenu, disabledScreen: disabledScreen,
-    accountBlock: accountBlock, accountMenu: accountMenu, gateScreen: gateScreen,
+    accountMenu: accountMenu, gateScreen: gateScreen,
     esc: esc, href: href, avatar: avatar, initials: initials,
     fmtDate: fmtDate, fmtRange: fmtRange, fmtWhen: fmtWhen, adminAccessSettings: adminAccessSettings, fmtExact: fmtExact, whenTag: whenTag,
     yearTag: yearTag, dateParams: dateParams, labelParams: labelParams, localizeIso: localizeIso, notifText: notifText,   // Sprint 1C

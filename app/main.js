@@ -19,7 +19,6 @@
   var state = {
     route: { type: 'home' },
     openTaskId: null,
-    calOffset: 0,
     /* กล่องแจ้งเตือน — แท็บและตัวกรองอยู่แค่ในหน้าจอ (การเรียงกับความหนาแน่นจำไว้ใน db.personal) */
     /* Sprint 2B — open: งานที่กางรายการรวมกลุ่มไว้ (taskId -> true)  snoozed: กำลังดูรายการที่เลื่อนเตือนไว้ */
     inbox: { tab: 'activity', f: {}, open: {}, snoozed: false },
@@ -872,17 +871,6 @@
   function zoomLabel(id) {
     var z = S.GANTT_ZOOMS.filter(function (x) { return x.id === id; })[0];
     return z ? L(z.label) : id;
-  }
-
-  /** จำนวนตัวกรองที่เปิดใช้อยู่ ใช้ขึ้นตัวเลขบนปุ่ม ไม่งั้นคนลืมว่ากรองอะไรค้างไว้ */
-  function activeFilterCount(v) {
-    var n = 0;
-    if (v.assignee) n++;
-    if (v.priority) n++;
-    if (v.tag) n++;
-    if (v.due && v.due !== 'any') n++;
-    if (!v.showCompleted) n++;
-    return n;
   }
 
   /* แถบสีอธิบายผัง Gantt — ส่วนควบคุมย้ายไปอยู่บนแถบเครื่องมือร่วมแล้ว
@@ -2209,7 +2197,7 @@
       return;
     }
 
-    if (kind === 'due' || kind === 'start') { openTaskDatePicker(cell, tid, kind); return; }      // Date+Grid — ปฏิทินเลือกช่วงวันทันที (3c ดูงานที่ขยับตามก่อนอยู่ใน setDates)
+    if (kind === 'due' || kind === 'start') { openTaskDatePicker(cell, tid, kind); return; }      // Date+Grid — ปฏิทินเลือกช่วงวันทันที (งานที่รออยู่เลื่อนตามใน setDates)
     if (kind === 'priority') {
       if (popIsOpenFor(cell)) { closePops(); return; }
       var prh = '';
@@ -2837,7 +2825,6 @@
       : dtt2 && dtt2.type === 'page' ? { type: 'project', id: id, view: 'pages', page: dtt2.key }
       : dtt2 && dtt2.type === 'embed' ? { type: 'project', id: id, view: 'embed', embed: dtt2.key }
       : { type: 'project', id: id, view: v };
-    state.calOffset = 0;
     state.tlScrollLeft = null;
     clearSel();
     renderAll();
@@ -4917,18 +4904,6 @@
     return h;
   }
 
-  /** เลื่อนวันของงานที่รออยู่ต่อจากงานนี้ ตามโหมดของโปรเจกต์แรกที่งานอยู่ (ใช้หลังลากในปฏิทิน)
-   *  คืนจำนวนงานที่ถูกขยับตาม */
-  function shiftDependents(taskId, delta) {
-    if (!delta) return 0;
-    var t = S.task(taskId);
-    if (!t) return 0;
-    var hp = S.projectsOfTask(S.rootOf(t).id)[0];
-    var pd = hp ? hp.project : null;
-    var ds = (pd && pd.depShift) || { mode: 'consume', scope: 'downstream' };
-    return S.autoSchedule(taskId, delta, { mode: ds.mode, scope: ds.scope, workDays: pd ? pd.workDays : 'all' }).length;
-  }
-
   /** Ctrl+↑/↓ เลื่อนแถวที่ชี้อยู่ในคอลัมน์  Ctrl+Shift+↑/↓ ย้ายไปคอลัมน์ก่อนหน้า/ถัดไป */
   function moveCursorTask(delta, crossSection) {
     var pid = state.route.id, id = state.cursor;
@@ -6696,23 +6671,6 @@
     return global.Auto2 ? global.Auto2.actParams(pid, a, d) : '';
   }
 
-  function autoActsHtml(pid, acts, pi) {
-    var h = '';
-    acts.forEach(function (a, ai) {
-      var d = ' data-p="' + pi + '" data-i="' + ai + '"';
-      h += '<div class="au-act"><div class="flt-line"><span class="au-n">' + (ai + 1) + '</span>' +
-        auSel('ae-act-type', S.AUTO_ACTIONS.filter(function (x) { return !x.personal; }).map(function (x) { return [x.id, L(x.label)]; }), a.type, d) +
-        (ai > 0 ? '<button class="flt-del" data-act="ae-act-up"' + d + ' title="' + esc(L('ย้ายขึ้น')) + '">' + I('arrowUp', 13) + '</button>' : '') +
-        '<button class="flt-del" data-act="ae-act-del"' + d + ' title="' + esc(L('เอาการกระทำนี้ออก')) + '">' + I('close', 13) + '</button></div>' +
-        '<div class="au-params">' + autoActParams(pid, a, d) + '</div></div>';
-    });
-    if (acts.length < S.AUTO_MAX_ACTS) {
-      h += '<div class="au-add">' + auSel('ae-act-add', [['', '+ ' + L('เพิ่มการกระทำ…')]].concat(S.AUTO_ACTIONS.filter(function (x) { return !x.personal; })
-        .map(function (x) { return [x.id, L(x.label)]; })), '', ' data-p="' + pi + '"') + '</div>';
-    }
-    return h;
-  }
-
   /* ======================================================================
    * ธ.ค. 2026 — ตัวสร้างอัตโนมัติแบบ Asana (Customize → Automations → + Add → Start from scratch)
    * ดูจากศูนย์ช่วยเหลือของ Asana (บทความ Automations / Conditions and branching อัปเดต พ.ย. 2026):
@@ -8314,7 +8272,6 @@
   }
 
   function settingsModal(tab) {
-    var db = S.db;
     var me = S.me();
     tab = tab || 'general';
 
@@ -8922,14 +8879,7 @@
     if (n) toast(L('ข้าม {n} ไฟล์ที่ใหญ่เกิน {m}', { n: n, m: limit }));
   }
 
-  /* ---------- เปลี่ยนวันนอก Gantt/ไทม์ไลน์: ดูงานที่จะขยับตามก่อนแล้วค่อยใช้ ---------- */
-  var pendingShift = null;
-  function spanText(a) {
-    var s = a[0], d = a[1];
-    if (!s && !d) return '—';
-    if (!s || !d || s === d) return R.fmtDate(d || s);
-    return R.fmtDate(s) + ' – ' + R.fmtDate(d);
-  }
+  /* ---------- เปลี่ยนวันนอก Gantt/ไทม์ไลน์: เลื่อนงานที่รออยู่ตามให้เลย แล้วบอกในแถบแจ้ง ---------- */
   function setDates(taskId, patch, done) {
     /* QA-A — วันเริ่มต้องไม่เกินวันกำหนดส่ง: ถ้าชนกัน ปรับค่าที่เพิ่งแก้ให้เท่ากับอีกฝั่งแล้วบอกผู้ใช้ */
     var qt = S.task(taskId);
@@ -8951,26 +8901,6 @@
     var nAuto = S.applyDates(taskId, patch, true);
     if (done) done(nAuto);
     toast(nAuto ? L('เปลี่ยนวันแล้ว และเลื่อนงานที่รออยู่ {n} งาน', { n: nAuto }) : L('เปลี่ยนวันแล้ว'), L('ย้อนกลับ'), 'undo');
-    return;
-    /* eslint-disable no-unreachable */
-    pendingShift = { id: taskId, patch: patch, done: done };
-    var t = S.task(taskId);
-    var h = '<h2>' + L('งานที่รออยู่จะขยับตาม') + '</h2>' +
-      '<p class="modal-sub">' + esc(L('เปลี่ยนวันของ “{t}” แล้ว งานที่พึ่งพากันจะเลื่อนตามโหมดของโปรเจกต์ ตรวจดูก่อนใช้', { t: t.name })) + '</p>' +
-      '<div class="shift-list"><div class="shift-row head"><span class="grow">' + L('งาน') + '</span><span>' + L('เดิม') + '</span><span></span><span>' +
-      L('ใหม่') + '</span></div>' +
-      '<div class="shift-row self"><span class="grow">' + esc(t.name) + '</span><span>' + esc(spanText([t.startOn, t.dueOn])) +
-      '</span><span>→</span><span>' + esc(spanText(['startOn' in patch ? patch.startOn : t.startOn, 'dueOn' in patch ? patch.dueOn : t.dueOn])) + '</span></div>';
-    list.slice(0, 60).forEach(function (x) {
-      h += '<div class="shift-row"><span class="grow">' + esc(x.name) + '</span><span>' + esc(spanText(x.from)) + '</span><span>→</span><span><b>' +
-        esc(spanText(x.to)) + '</b></span></div>';
-    });
-    if (list.length > 60) h += '<div class="shift-row"><span class="grow">' + esc(L('และอีก {n} งาน', { n: list.length - 60 })) + '</span></div>';
-    h += '</div><div class="modal-actions"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
-      '<button class="btn" data-act="shift-only">' + L('เปลี่ยนเฉพาะงานนี้') + '</button>' +
-      '<button class="btn btn-primary" data-act="shift-apply">' + esc(L('เลื่อนงานที่รออยู่ด้วย ({n})', { n: list.length })) +
-      '</button></div>';
-    openModal(h, true);
   }
 
   /* ---------- Date+Grid — ตัวเลือกวันที่แบบ Asana (ช่วงวัน เริ่ม→กำหนดส่ง) ----------
@@ -9135,7 +9065,6 @@
   function dpApply(patch) {
     if (!dp) return;
     dp.cfg.apply(patch);
-    if (pendingShift) { closePops(); return; }      // มีงานรออยู่ต้องขยับตาม — หน้าต่างยืนยันขึ้นแทน
     if (dp && dp.pop && document.body.contains(dp.pop)) dpRender();
   }
   function dpPick(key) {
@@ -9341,7 +9270,6 @@
         var patch = {};
         if ('start' in p) patch.startOn = p.start;
         if ('due' in p) patch.dueOn = p.due;
-        pendingShift = null;
         setDates(tid, patch);
       }
     }, active);
@@ -9515,18 +9443,6 @@
         renderAll();
         toast(nc ? L('ต่อลำดับก่อนหลังแล้ว {n} ช่วง', { n: nc })
                  : L('ไม่มีลำดับใหม่ (มีอยู่แล้ว หรือจะทำให้รอวนกัน)'), nc ? L('ย้อนกลับ') : null, nc ? 'undo' : null);
-        return true;
-      }
-      case 'shift-apply':
-      case 'shift-only': {
-        var ps = pendingShift;
-        pendingShift = null;
-        closeModal();
-        if (!ps || !S.task(ps.id)) return true;
-        var ns = S.applyDates(ps.id, ps.patch, act === 'shift-apply');
-        if (ps.done) ps.done(ns);
-        toast(ns ? L('เปลี่ยนวันแล้ว และเลื่อนงานที่รออยู่ {n} งาน', { n: ns })
-                 : L('เปลี่ยนวันแล้ว'), L('ย้อนกลับ'), 'undo');
         return true;
       }
 
@@ -9721,7 +9637,6 @@
       });
       return true;
     }
-    if (act === 'ms-due') { setDates(el.dataset.id, { dueOn: el.value || null }); return true; }
     if (act === 'dwe' && state.dashEdit) {
       var w = state.dashEdit.w, k = el.dataset.k;
       w[k] = k === 'n' ? (parseInt(el.value, 10) || 8) : k === 'bench' ? (el.value === '' ? null : +el.value) : el.value;
@@ -10378,7 +10293,7 @@
     return h;
   }
   function pffEditHtml() {
-    var e = state.pffEdit, d = e.def, f = S.portfolio(e.pf);
+    var e = state.pffEdit, d = e.def;
     var h = '<h2>' + (d.id ? L('แก้ฟิลด์') : L('เพิ่มฟิลด์')) + '</h2>';
     h += '<div class="field"><label>' + L('ชื่อฟิลด์') + '</label><input id="pffName" class="inp" maxlength="80" value="' + esc(d.name || '') + '"></div>';
     h += '<label class="opt-lbl">' + L('ชนิด') + '</label><div class="flt-chips">';
@@ -11336,25 +11251,6 @@
           if (S.setGoalSettings({ mission: v })) { renderAll(); toast(L('บันทึกพันธกิจแล้ว'), L('ย้อนกลับ'), 'undo'); }
         }, { note: L('แสดงบนสุดของแผนผังกลยุทธ์ แก้ได้เฉพาะผู้ดูแลระบบ') });
         return true;
-      case 'goal-field-add':
-        askText(L('ชื่อฟิลด์ของเป้าหมาย'), '', function (name) {
-          if (!name) return;
-          askChoice(L('ชนิดฟิลด์'), name, [
-            { label: L('ข้อความ'), run: function () { S.saveGoalField({ name: name, type: 'text' }); renderAll(); } },
-            { label: L('ตัวเลข'), run: function () { S.saveGoalField({ name: name, type: 'number' }); renderAll(); } },
-            { label: L('ตัวเลือกเดียว'), run: function () {
-              askText(L('ตัวเลือก (คั่นด้วยจุลภาค)'), '', function (ops) {
-                S.saveGoalField({ name: name, type: 'select', options: String(ops || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean)
-                  .map(function (n, i) { return { name: n, color: S.OPTION_COLORS[i % S.OPTION_COLORS.length] }; }) });
-                renderAll();
-              });
-            } }
-          ]);
-        }, { ok: L('ถัดไป') });
-        return true;
-      case 'goal-field-del':
-        if (S.deleteGoalField(el.dataset.f)) { renderAll(); toast(L('ลบฟิลด์แล้ว'), L('ย้อนกลับ'), 'undo'); }
-        return true;
       case 'smap-zoom': {
         var d = +el.dataset.d;
         if (!d) state.smap = { x: 0, y: 0, k: 1 };
@@ -11459,7 +11355,7 @@
       'pf-add', 'pf-pick', 'pf-pick-multi', 'pf-remove', 'pfb-remove', 'pf-pick-status', 'pf-clear-status',
       'pf-toggle-project', 'add-to-portfolio',
       'manage-templates', 'delete-template', 'save-template', 'use-template',
-      'save-view', 'delete-view', 'reset-cols',
+      'save-view', 'reset-cols',
       'g-set-baseline', 'g-clear-baseline',
       'save-project-details', 'set-depmode', 'set-depscope', 'set-workdays',
       'project-look', 'save-project-look', 'import-csv', 'import-asana',
@@ -11477,14 +11373,14 @@
     put('create', ['quick-add', 'inline-add', 'inline-add-top', 'g-sec-add']);
     put('self', ['g-autosched']);
     put('write:task', [
-      'toggle', 'add-subtask', 'g-sched',
-      'edit-title', 'edit-notes', 'edit-due', 'edit-start', 'edit-duetime', 'edit-starttime',
+      'toggle', 'g-sched',
+      'edit-title', 'edit-notes', 'edit-due', 'edit-duetime', 'edit-starttime',
       'edit-type', 'edit-recur', 'edit-recur-n', 'recur-day', 'stop-recur', 'fit-parent-dates',
       'edit-field', 'edit-dep-type',
       'pick-assignee', 'set-assignee', 'pick-priority', 'set-priority', 'set-approval',
-      'add-dependency', 'do-add-dependency', 'remove-dependency', 'g-del-dep', 'g-dep-pop', 'g-dep-type',
+      'add-dependency', 'do-add-dependency', 'remove-dependency', 'g-dep-pop', 'g-dep-type',
       'add-attachment', 'remove-attachment',
-      'add-tag', 'remove-tag', 'task-tags', 'sub-edit', 'pick-tag',   // M2 รอบสอง — เลือกแท็กแก้งาน (เดิมอยู่ระดับแสดงความเห็น)
+      'add-tag', 'task-tags', 'sub-edit', 'pick-tag',   // M2 รอบสอง — เลือกแท็กแก้งาน (เดิมอยู่ระดับแสดงความเห็น)
       'edit-cell', 'dp-open', 'cell-set-assignee', 'cell-set-option', 'cell-toggle-option',
       'dw-field-multi', 'dw-clear-dates', 'card-rename'
     ]);
@@ -11492,7 +11388,6 @@
       'send-comment', 'toggle-follow',
       'toggle-like', 'react', 'react-menu',
       'pick-file', 'att-file', 'sub-dates', 'sub-assign', 'set-sub-assignee',
-      'sub-start', 'sub-due', 'sub-clear-dates',
       /* ความเห็นแบบเธรด — แก้และลบได้เฉพาะของตัวเอง ตรวจซ้ำที่ store อีกชั้น */
       'send-reply', 'comment-reply', 'comment-edit', 'comment-save', 'comment-delete', 'comment-pin'
     ]);
@@ -11518,7 +11413,7 @@
     ]);
     /* 2b — แท็บมุมมองที่บันทึกไว้เป็นของทั้งโปรเจกต์ (แก้ได้เฉพาะคนที่แก้โครงสร้างได้)
      * ส่วนตัวกรอง เรียง จัดกลุ่ม คอลัมน์ การ์ด และปฏิทินเป็นมุมมองของแต่ละคน จำลง db.personal */
-    put('structure', ['sv-rename', 'sv-move', 'sv-update', 'sv-save-base', 'sv-delete', 'tab-default',
+    put('structure', ['sv-update', 'sv-save-base', 'tab-default',
       'tab-add', 'tab-embed-save', 'tab-rename', 'tab-dup', 'tab-move', 'tab-del',
       'dup-section', 'do-dup-section']);
     put('write', ['carry-over', 'slip-overdue', 'pg-move', 'set-next-meeting', 'new-meeting-page', 'carry-open', 'carry-open-go']);
@@ -11529,7 +11424,7 @@
     put('create', ['tl-new', 'tb-add-type']);
     put('self', [
       'flt-add', 'flt-del', 'flt-opt', 'flt-me', 'flt-week', 'flt-clear', 'flt-field', 'flt-op', 'flt-val', 'flt-val2',
-      'srt-add', 'srt-del', 'srt-dir', 'srt-key', 'tb-flt-status', 'tb-flt-due', 'tb-sort-set', 'tb-sort-dir', 'tb-group-set', 'tb-group-reset', 'tb-swim-add', 'tb-swim-off', 'srt-dirsel', 'sort-col', 'clear-sort', 'f-completed', 'f-showempty', 'reset-view',
+      'srt-add', 'srt-del', 'srt-dir', 'srt-key', 'tb-flt-status', 'tb-flt-due', 'tb-sort-set', 'tb-group-set', 'tb-group-reset', 'tb-swim-add', 'tb-swim-off', 'srt-dirsel', 'sort-col', 'clear-sort', 'f-completed', 'f-showempty', 'reset-view',
       'lcol-toggle', 'lcol-move', 'foot-set', 'sec-collapse', 'sec-collapse-all', 'sec-expand-all',
       'bcol-toggle', 'bcol-all', 'bcard', 'bsize', 'b-group', 'b-swim',
       'cal-weekends', 'cal-colorby', 'tl-colorby', 'sv-discard'
@@ -11568,13 +11463,12 @@
     put('structure', ['kr-link', 'kr-file', 'kr-file-pick', 'kr-move', 'kr-del', 'brief-save', 'ms-show',
       'dash-add', 'dash-edit', 'dash-save', 'dash-del', 'dash-dup', 'dash-move', 'dash-size', 'dash-reset']);
     put('create', ['ms-add']);
-    put('write:task', ['ms-due']);
     put('comment', ['msg-reply', 'msg-reply-del', 'msg-join', 'msg-file', 'msg-file-pick', 'msg-file-del', 'post-message']);
     put('self', ['crit-toggle']);
     /* Sprint 2B — เลื่อนเตือน ติดตามโปรเจกต์/พอร์ตโฟลิโอ เป็นของส่วนตัว
      * ตัดสินอนุมัติจากกล่องแจ้งเตือน/หน้าแรก ใช้กติกาเดียวกับ set-approval (store.canApprove ตัดสินคนเดียว) */
     put('self', ['notif-snooze', 'notif-snooze-set', 'notif-unsnooze', 'follow-toggle', 'apv-set']);
-    put('write', ['bulk-chain', 'shift-apply', 'shift-only']);
+    put('write', ['bulk-chain']);
     /* 3c ส่วนที่ 2 — หน้าเอกสาร (store ตรวจสิทธิ์ของหน้า: หน้าของโปรเจกต์ = แก้โปรเจกต์ได้ หน้าเดี่ยว = เจ้าของ/ทุกคน)
      * เวลา: ประมาณ = แก้งานได้ บันทึกเวลา/จับเวลา = แสดงความเห็นได้ ตรวจรูป/อ้างอิง = แก้งานได้ */
     put('self', ['pg-new', 'pg-new-go', 'pg-del', 'pg-private', 'pg-restore', 'pg-comment', 'pg-reply', 'pg-resolve', 'pg-cdel', 'pg-title',
@@ -11600,7 +11494,7 @@
     put('self', ['goal-save', 'goal-edit', 'goal-value', 'goal-metric', 'gm-save', 'goal-update', 'goal-close', 'gst-save',
       'goal-reopen', 'goal-delete', 'goal-rel', 'goal-rel-pick', 'goal-fv', 'goal-remind', 'goal-cdel']);
     put('comment', ['goal-comment']);
-    put('manage', ['goal-mission', 'goal-fy', 'goal-field-add', 'goal-field-del']);
+    put('manage', ['goal-mission', 'goal-fy']);
     /* หน้าต่าง "ใครเข้าถึงโปรเจกต์นี้ได้" — เดิมอยู่ใน manage (ผู้ดูแลระบบเท่านั้น) ทั้งที่หน้าต่างโชว์ปุ่มให้
      * ผู้ดูแลโปรเจกต์ด้วย กดแล้วโดนปฏิเสธ ตอนนี้ใช้ S.canAddMembers ตัวเดียวกับหน้าต่าง ตัวเลือก
      * "เพิ่มเป็นสมาชิก" ตอนมอบงานให้คนนอก และชั้นข้อมูล (ผู้ดูแลระบบ หรือผู้ดูแลโปรเจกต์ที่ไม่ได้ล็อก)
@@ -11612,8 +11506,8 @@
     put('manage', ['set-embed-any']);                               // L4 — แท็บลิงก์เว็บนอกรายการ (store ตรวจซ้ำ)
     put('structure', ['share-team-add', 'share-team-drop']);
     /* งานย่อยในแผงงาน — เดิมเป็น comment คนที่แสดงความเห็นได้จึงตั้งวัน/มอบงานย่อยได้ทั้งที่แก้งานไม่ได้
-     * ปุ่มที่เปิดเมนู (sub-dates/sub-assign) ซ่อนในแผงงานแล้ว ตัวที่แก้ค่าจริงต้องแก้งานย่อยนั้นได้ */
-    put('write:task', ['set-sub-assignee', 'sub-start', 'sub-due', 'sub-clear-dates']);
+     * ปุ่มที่เปิดเมนู (sub-dates/sub-assign) ซ่อนในแผงงานแล้ว ตัวที่มอบงานย่อยต้องแก้งานย่อยนั้นได้ */
+    put('write:task', ['set-sub-assignee']);
     /* ลบงาน — เดิมเป็น write (ตรวจแค่บทบาทองค์กร) คนที่แสดงความเห็นได้ในโปรเจกต์ปิดจึงลบงานจากเมนูงานได้จริง
      * ต้องแก้งานชิ้นนั้นได้ (data-id = รหัสงาน) store ตรวจซ้ำอีกชั้น */
     put('write:task', ['delete-task']);
@@ -11782,7 +11676,7 @@
          'project-menu', 'status-menu', 'g-zoom-menu', 'g-views-menu', 'pf-menu', 'pf-status',
          'view-menu', 'toggle-view', 'tab-add', 'add-menu', 'react-menu', 'g-filter', 'g-sort', 'g-group',
          'add-tag', 'tag-search', 'sub-dates', 'sub-assign',
-         'sub-start', 'sub-due', 'comment-menu', 'dw-field-multi',
+         'comment-menu', 'dw-field-multi',
          'mt-filter', 'mt-sort', 'mt-group', 'inbox-filter', 'inbox-sort', 'dnd-menu', 'notif-snooze',
          'sec-menu', 'foot-menu', 'tab-menu', 'col-menu', 'bulk-more', 'bulk-section', 'cell-status',
          'collab-open', 'collab-add', 'task-share', 'task-menu'].indexOf(el.dataset.act) < 0) {
@@ -11867,7 +11761,6 @@
         var mtf = el.dataset.mtf;
         if (rt === 'mytasks' && mtf) S.mtSetView(mtf === 'done' ? { show: 'done', due: 'any' } : { show: 'open', due: mtf });
         state.route = { type: rt };
-        state.calOffset = 0;
         clearSel();
         renderAll();
         break;
@@ -11892,7 +11785,6 @@
       case 'set-view':
         state.route.view = el.dataset.view;
         delete state.route.sv;
-        state.calOffset = 0;
         state.tlScrollLeft = null;      // เข้าไทม์ไลน์ใหม่ ให้ไปหยุดที่วันนี้
         state.ganttScroll = null;
         renderAll();
@@ -11914,13 +11806,6 @@
         else cur = [];                                   // กดครบรอบ กลับเป็นลำดับเดิม
         S.setSorts(vw, cur);
         refreshView();
-        break;
-      }
-      case 'f-sortdir': {
-        var vd = viewFor(state.route.id);
-        vd.sortDir = (vd.sortDir === 'desc') ? 'asc' : 'desc';
-        renderAll();
-        refreshOpts();
         break;
       }
 
@@ -12222,7 +12107,6 @@
         if (tbp) { tbp.dataset.tb = tbk; tbp.classList.add('tb-pop'); tbPopFit(tbp); }
         break;
       }
-      case 'tb-flt-more': closePops(); openOpts('filters'); break;
       case 'tb-flt-status': {
         var vts = viewFor(state.route.id);
         var tsCur = !vts.showCompleted ? 'open' : vts.filters.some(function (c) { return c.f === 'completed' && c.op === 'yes'; }) ? 'done' : 'all';
@@ -12245,12 +12129,6 @@
         var vss = viewFor(state.route.id), skk = el.dataset.k;
         var sd0 = vss.sorts[0] ? vss.sorts[0].d : 'asc';
         S.setSorts(vss, skk === 'manual' ? [] : [{ k: skk, d: sd0 }]);
-        refreshView(); tbRepop();
-        break;
-      }
-      case 'tb-sort-dir': {
-        var vsx = viewFor(state.route.id);
-        if (vsx.sorts[0]) S.setSorts(vsx, [{ k: vsx.sorts[0].k, d: el.dataset.d }].concat(vsx.sorts.slice(1)));
         refreshView(); tbRepop();
         break;
       }
@@ -12440,16 +12318,6 @@
         S.setDependencyType(id, el.dataset.blocker, el.dataset.v);
         toast(L('เปลี่ยนชนิดเป็น') + ' ' + el.dataset.v, L('ย้อนกลับ'), 'undo');
         break;
-      case 'g-del-dep': {
-        var gb = S.task(el.dataset.blocker), gt = S.task(id);
-        if (!gb || !gt) break;
-        var ddTid = id, ddBid = el.dataset.blocker;
-        askConfirm(L('ลบลำดับก่อนหลังนี้?'), gb.name + ' → ' + gt.name, function () {
-          S.removeDependency(ddTid, ddBid);
-          toast(L('ลบลำดับแล้ว'), L('ย้อนกลับ'), 'undo');
-        }, { ok: L('ลบลำดับ') });
-        break;
-      }
 
       /* --- timeline --- */
       case 'tl-zoom':
@@ -12462,11 +12330,6 @@
         state.tlScrollLeft = null;
         scrollTimelineToToday();
         break;
-
-      /* --- calendar --- */
-      case 'cal-prev': state.calOffset--; renderViewBody(); break;
-      case 'cal-next': state.calOffset++; renderViewBody(); break;
-      case 'cal-today': state.calOffset = 0; renderViewBody(); break;
 
       /* --- filters --- */
       case 'f-completed': {
@@ -12951,20 +12814,6 @@
         toast(L('ตั้งเป็นมุมมองเริ่มต้นของโปรเจกต์แล้ว'), L('ย้อนกลับ'), 'undo');
         break;
       }
-      case 'sv-rename': {
-        closePops();
-        var rsv = S.savedView(state.route.id, id);
-        if (!rsv) break;
-        var rPid = state.route.id, rId = id;
-        askText(L('เปลี่ยนชื่อแท็บ'), rsv.name, function (nv) {
-          if (nv) S.renameSavedView(rPid, rId, nv);
-        });
-        break;
-      }
-      case 'sv-move':
-        closePops();
-        S.moveSavedView(state.route.id, id, +el.dataset.d);
-        break;
       case 'sv-menu': {
         if (popIsOpenFor(el)) { closePops(); break; }
         var smCan = !!el.dataset.can, smBase = id === '__base';
@@ -12998,50 +12847,11 @@
         delete state.svWork[id];
         refreshView();
         break;
-      case 'sv-delete': {
-        closePops();
-        var dsv = S.savedView(state.route.id, id);
-        if (!dsv) break;
-        var dPid = state.route.id, dId = id;
-        askConfirm(L('ลบแท็บ “{n}”?', { n: dsv.name }), L('ทุกคนในโปรเจกต์จะไม่เห็นแท็บนี้อีก งานไม่ได้ถูกลบ'), function () {
-          S.deleteSavedView(dPid, dId);
-          delete state.svWork[dId];
-          if (state.route.sv === dId) { delete state.route.sv; state.route.view = dsv.kind || 'list'; }
-          renderAll();
-          toast(L('ลบแท็บแล้ว'), L('ย้อนกลับ'), 'undo');
-        }, { ok: L('ลบแท็บ') });
-        break;
-      }
       case 'reset-view':
         if (state.route.sv) delete state.svWork[state.route.sv];
         else state.views[state.route.id] = S.projectViewDefault(state.route.id, state.route.view);
         refreshView();
         break;
-      case 'save-opts': {
-        /* View save — ยืนยันการตั้งค่าของมุมมองนี้ ปิดแผง แล้วแจ้ง (บนแท็บที่บันทึกไว้และมีแก้ค้าง = บันทึกลงแท็บ) */
-        var oPid = state.route.id, oKind = state.route.view;
-        var oChk = document.getElementById('ovDefault');
-        var oDef = !!(oChk && oChk.checked) && S.canStructureProject(oPid);
-        var oLabel = L((S.PROJECT_VIEWS.filter(function (x) { return x.id === oKind; })[0] || {}).label || '');
-        var oDsv = dirtySv();
-        if (oDsv && S.can('structure')) {
-          var osv = S.savedView(oPid, oDsv);
-          S.updateSavedView(oPid, oDsv, state.svWork[oDsv]);
-          delete state.svWork[oDsv];
-          if (oDef) S.setProjectViewDefault(oPid, oKind, viewFor(oPid));
-          closeOpts();
-          refreshView();
-          toast(L('บันทึกแท็บ “{n}” แล้ว ทุกคนจะเห็นแบบนี้', { n: osv.name }), L('ย้อนกลับ'), 'undo');
-          break;
-        }
-        if (!state.route.sv) persistView();
-        if (oDef) S.setProjectViewDefault(oPid, oKind, viewFor(oPid));
-        closeOpts();
-        refreshView();
-        toast(L('บันทึกการตั้งค่าของ {v} แล้ว', { v: oLabel }) + (oDef ? ' · ' + L('เป็นค่าเริ่มต้นของโปรเจกต์') : ''),
-          oDef ? L('ย้อนกลับ') : undefined, oDef ? 'undo' : undefined);
-        break;
-      }
       case 'save-view': {
         /* บันทึกเป็นแท็บใหม่ของโปรเจกต์ ใช้ชื่อในแผงตัวเลือกถ้าเปิดอยู่ ไม่งั้นถาม */
         var svPid = state.route.id, svKind = state.route.view;
@@ -13070,10 +12880,9 @@
         break;
       }
       case 'load-view':
-      case 'delete-view':
         /* ปุ่มรุ่นเก่า — ตอนนี้แท็บที่บันทึกไว้เปิดจากแถบแท็บ */
         closePops();
-        if (act === 'load-view' && S.savedView(state.route.id, id)) {
+        if (S.savedView(state.route.id, id)) {
           state.route = { type: 'project', id: state.route.id, view: S.savedView(state.route.id, id).kind, sv: id };
           renderAll();
         }
@@ -13381,15 +13190,6 @@
         seIn.addEventListener('blur', function () { seFin(true); });
         break;
       }
-      case 'add-subtask': {
-        var parentId = id;
-        askText(L('ชื่องานย่อย'), '', function (v) {
-          if (!v) return;
-          S.createTask({ name: v, parentId: parentId }, null, null);
-          renderAll();
-        });
-        break;
-      }
 
       /* --- pickers --- */
       case 'pick-assignee': {
@@ -13559,26 +13359,7 @@
         e.stopPropagation();
         openTaskDatePicker(el, id, 'due');      // ใช้ปฏิทินตัวเดียวกับตารางรายการ
         break;
-        openPop(el,
-          '<div class="subdate">' +
-          '<label>' + L('วันเริ่ม') + '</label>' +
-          '<input type="date" data-act="sub-start" data-id="' + R.esc(id) +
-          '" value="' + R.esc(sd.startOn || '') + '">' +
-          '<label>' + L('กำหนดส่ง') + '</label>' +
-          '<input type="date" data-act="sub-due" data-id="' + R.esc(id) +
-          '" value="' + R.esc(sd.dueOn || '') + '">' +
-          (sd.startOn || sd.dueOn
-            ? '<button class="as-link danger" data-act="sub-clear-dates" data-id="' +
-              R.esc(id) + '">' + L('ล้างวันทั้งสอง') + '</button>'
-            : '') +
-          '</div>');
-        break;
       }
-      case 'sub-clear-dates':
-        S.updateTask(id, { startOn: null, dueOn: null });
-        closePops();
-        renderAll();
-        break;
       case 'sub-assign': {
         if (popIsOpenFor(el)) { closePops(); break; }
         var ah = '<button data-act="set-sub-assignee" data-id="' + R.esc(id) +
@@ -13608,13 +13389,6 @@
           S.updateTask(id, { tags: pt.tags.concat([nt]) });
         }
         closePops();
-        break;
-      }
-      case 'remove-tag': {
-        var t3 = S.task(id);
-        S.updateTask(id, {
-          tags: t3.tags.filter(function (x) { return x !== el.dataset.tag; })
-        });
         break;
       }
 
@@ -14642,9 +14416,8 @@
         if (nbF) nbF.focus();
         break;
       }
-      case 'np-tab':      // ชื่อเดิม (ลิงก์เก่าในหน้าต่างอื่น) = กลับไปแกลเลอรี
       case 'np-step': {
-        var nsV = act === 'np-tab' ? 'gallery' : el.dataset.v;
+        var nsV = el.dataset.v;
         if (!state.np || !$mdBack.classList.contains('open') || !$modal.querySelector('.np-top')) {   // มาจากหน้าต่างอื่น (แชร์เทมเพลต) — เปิดแกลเลอรีใหม่
           if (!state.np) npStart(); else { state.np.step = 'gallery'; npOpen(); }
           break;
@@ -16881,15 +16654,6 @@
     }
     if (act === 'np-sec' && state.np) { state.np.secs[+el.dataset.i] = el.value; return; }
 
-    /* วันของงานย่อย บันทึกทันทีที่เลือก แล้ววาดใหม่ทั้งหน้าให้แถวอัปเดตตาม
-     * เมนูยังเปิดค้างไว้ เพื่อให้ตั้งอีกวันต่อได้โดยไม่ต้องกดเปิดใหม่ */
-    if (act === 'sub-start' || act === 'sub-due') {
-      var patch = {};
-      patch[act === 'sub-start' ? 'startOn' : 'dueOn'] = el.value || null;
-      setDates(el.dataset.id, patch);
-      renderDrawer();
-      return;
-    }
 
     /* 3a — ตัวแก้ไขอัตโนมัติ (สำเนาในหน้าจอ บันทึกจริงตอนกด "บันทึก") */
     if (/^(ae-|aec-)/.test(act) && state.auto && state.auto.edit) {
@@ -17159,11 +16923,6 @@
     // ตัวกรอง
     if (act.indexOf('f-') === 0 && state.route.type === 'project') {
       var v = viewFor(state.route.id);
-      if (act === 'f-assignee') v.assignee = el.value;
-      if (act === 'f-priority') v.priority = el.value;
-      if (act === 'f-tag') v.tag = el.value;
-      if (act === 'f-due') v.due = el.value;
-      if (act === 'f-sort') { v.sort = el.value; v.sortDir = 'asc'; }
       if (act === 'f-group') v.group = el.value;
       renderAll();
       refreshOpts();
@@ -17249,9 +17008,7 @@
       case 'edit-title':
         if (el.value.trim()) S.updateTask(id, { name: el.value.trim() });
         break;
-      case 'edit-notes': S.updateTask(id, { notes: el.value }); break;
       case 'edit-due': setDates(id, { dueOn: el.value || null }); break;
-      case 'edit-start': setDates(id, { startOn: el.value || null }); break;
       case 'edit-duetime': S.updateTask(id, { dueTime: el.value || null }); break;
       case 'edit-starttime': S.updateTask(id, { startTime: el.value || null }); break;
       case 'edit-type': S.setTaskType(id, el.value); break;           // 3b — รวมชนิดกำหนดเอง

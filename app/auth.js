@@ -25,14 +25,6 @@
               global.msal && global.msal.PublicClientApplication);
   }
 
-  /** เหตุผลที่ใช้ไม่ได้ ไว้บอกผู้ใช้ให้ตรงจุด */
-  function unavailableReason() {
-    if (!cfg.clientId || !cfg.tenantId) return 'not-configured';
-    if (!servedOverWeb()) return 'not-web';
-    if (!global.msal || !global.msal.PublicClientApplication) return 'library-missing';
-    return null;
-  }
-
   var SCOPES = ['User.Read', 'User.ReadBasic.All', 'Files.ReadWrite.All'];
 
   /* รหัสประจำตัวใน Orbit ต้องมาจาก object id ของ Entra เท่านั้น
@@ -229,7 +221,6 @@
 
   global.OrbitAuth = {
     available: available,
-    unavailableReason: unavailableReason,
     init: init,
     signIn: signIn,
     reauth: reauth,

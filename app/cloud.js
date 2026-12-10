@@ -236,14 +236,6 @@
     });
   }
 
-  /** ใครแก้ล่าสุด ไว้บอกในข้อความขัดแย้ง */
-  function lastEditor() {
-    return stat().then(function (meta) {
-      if (!meta || !meta.lastModifiedBy || !meta.lastModifiedBy.user) return null;
-      return meta.lastModifiedBy.user.displayName || meta.lastModifiedBy.user.email || null;
-    }).catch(function () { return null; });
-  }
-
 
   /* ค้นหารายชื่อคนในองค์กร
    *
@@ -279,7 +271,7 @@
 
   global.OrbitCloud = {
     load: load, push: push, forcePush: forcePush, useETag: useETag,
-    remoteChanged: remoteChanged, lastEditor: lastEditor,
+    remoteChanged: remoteChanged,
     stat: stat, reset: reset, searchPeople: searchPeople,
     get eTag() { return eTag; },
     get lastError() { return lastError; },

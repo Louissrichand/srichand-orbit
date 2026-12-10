@@ -18,12 +18,11 @@
 
     /* ---------- สิทธิ์ ----------
      * store ตรวจซ้ำทุกจุด (แก้ของตัวเองหรือผู้ดูแล / ผู้ตรวจ / เจ้าของรายงาน / แก้งานได้) */
-    api.needs('self', ['wl-zoom', 'wl-nav', 'wl-src', 'wl-unit', 'wl-team', 'wl-cap', 'away-add', 'away-del', 'cap-set',
+    api.needs('self', ['wl-zoom', 'wl-nav', 'wl-src', 'wl-unit', 'wl-team', 'wl-cap', 'away-add', 'away-del',
       'ts-submit', 'ts-recall', 'ts-approve', 'ts-reject', 'ts-reopen', 'ts-edel', 'ts-bill', 'ts-cat',
       'rp-wsave', 'rp-wdel', 'rp-wup', 'rp-wdown', 'rp-wfull', 'rp-wdup', 'rp-rename', 'rp-scope-save', 'rp-share-save', 'rp-delete']);
     api.needs('comment', ['ts-cell']);
     api.needs('create', ['wl-cell-new', 'wl-track', 'rp-new', 'rp-create']);
-    api.needs('manage', ['tscat-add', 'tscat-del', 'tsrev-add', 'tsrev-del']);
 
     /* ---------- เส้นทาง ---------- */
     api.route('workload', {
@@ -536,21 +535,6 @@
             if (S.reopenTimesheet(id)) toast(L('ปลดล็อกแล้ว'), L('ย้อนกลับ'), 'undo'); else api.denyToast();
           }, { ok: L('ปลดล็อก') });
           return true;
-        case 'tscat-add':
-          api.askText(L('ชื่อหมวดของเวลา'), '', function (v) {
-            if (!v) return;
-            if (S.setTsSettings({ cats: S.timeCats().concat([v]) })) toast(L('เพิ่มหมวดแล้ว'), L('ย้อนกลับ'), 'undo');
-          });
-          return true;
-        case 'tscat-del': {
-          var cs = S.timeCats();
-          cs.splice(+el.dataset.i, 1);
-          if (S.setTsSettings({ cats: cs })) toast(L('ลบหมวดแล้ว'), L('ย้อนกลับ'), 'undo');
-          return true;
-        }
-        case 'tsrev-del':
-          S.setTsSettings({ reviewers: ((S.db.settings || {}).tsReviewers || []).filter(function (x) { return x !== el.dataset.uid; }) });
-          return true;
 
         /* --- รายงาน --- */
         case 'rp-new':
@@ -696,20 +680,12 @@
         }
         case 'wl-unit': wlSet({ unit: el.value }); return true;
         case 'wl-team': wlSet({ team: el.value }); return true;
-        case 'cap-set': {
-          var p = {}; p[el.dataset.k] = +el.value;
-          if (S.setCapacity(el.dataset.uid, p)) toast(L('ตั้งความจุแล้ว'), L('ย้อนกลับ'), 'undo');
-          return true;
-        }
         case 'ts-cell': tsCommitCell(el); return true;
         case 'ts-bill':
           if (!S.setTimeRowMeta(el.dataset.id, tsWeek(), { billable: el.checked ? true : null })) api.renderViewBody();
           return true;
         case 'ts-cat':
           if (el.value === '*' || !S.setTimeRowMeta(el.dataset.id, tsWeek(), { category: el.value || null })) api.renderViewBody();
-          return true;
-        case 'tsrev-add':
-          if (el.value) S.setTsSettings({ reviewers: ((S.db.settings || {}).tsReviewers || []).concat([el.value]) });
           return true;
         case 'rpsc-k': {
           var nmEl = document.getElementById('rpName');

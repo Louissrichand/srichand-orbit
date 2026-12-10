@@ -9,7 +9,6 @@
   var S = global.Store, R = global.Render, L = global.I18N.t;
   function esc(x) { return R.esc(x); }
   function I(n, s) { return global.Icons ? global.Icons.icon(n, s) : ''; }
-  var API = null;
 
   var DEC = { approved: ['อนุมัติ', '#37c5ab'], changes: ['ขอให้แก้ไข', '#fd612c'], rejected: ['ปฏิเสธ', '#e8384f'], pending: ['รอ', '#f5a623'] };
   function pill(k) {
@@ -91,7 +90,6 @@
   /* ====================== ส่วนขยาย (ปุ่มกด) ====================== */
   global.OrbitExt = global.OrbitExt || [];
   global.OrbitExt.push(function (api) {
-    API = api;
     var toast = api.toast;
     api.needs('write:task', ['apv-people', 'apv-people-save']);
     api.needs('self', ['rm-open', 'rm-pick', 'rm-custom', 'rm-custom-ok', 'rm-del']);
