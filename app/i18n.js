@@ -3409,7 +3409,7 @@
     'การกระทำ': 'Actions', 'ทำบางอย่างใน Orbit': 'Do something in Orbit', 'ตัวควบคุมลำดับ': 'Flow control',
     'เส้นทาง': 'Paths', 'แยกทางตามเงื่อนไข': 'Branch on conditions', 'ไม่พบที่ตรงกับคำค้น': 'No matches',
     'ค้นหาทริกเกอร์': 'Search triggers', 'ค้นหาการกระทำ': 'Search actions', 'เลือกทริกเกอร์': 'Trigger',
-    'ดูทริกเกอร์ทั้งหมด': 'See all triggers', 'เลือกการกระทำ': 'Action', 'ลบขั้นตอนนี้': 'Delete step',
+    'ดูทริกเกอร์ทั้งหมด': 'See all triggers', 'เปลี่ยนทริกเกอร์': 'Change trigger', 'เลือกการกระทำ': 'Action', 'ลบขั้นตอนนี้': 'Delete step',
     'ไม่มีเส้นทางอื่นตรง': 'No other path matches', 'ตรงเงื่อนไขทั้งหมดที่ตั้ง': 'All conditions are met',
     'ขอบเขต': 'Scope', 'ทำเส้นทางนี้เมื่อ': 'Follow this path when',
     'เส้นทางนี้ทำเฉพาะเมื่อไม่มีเส้นทางอื่นตรงเงื่อนไข': 'This path runs only when no other path matches',

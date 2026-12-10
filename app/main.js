@@ -6419,20 +6419,6 @@
   }
 
   function auSel(act, options, cur, d) { return optSelect(act, options, cur == null ? '' : String(cur), d); }
-  /* UX#13 — ตัวเลือก "เมื่อ" แบ่งกลุ่มแบบ Asana: งาน · วันที่ · คน · อนุมัติ · ฟอร์ม/เวลา (ทริกเกอร์ใหม่ที่ไม่อยู่ในกลุ่ม ตกไปกลุ่มงาน) */
-  var TRIG_GROUPS = [    ['งาน', ['added', 'moved', 'movedout', 'completed', 'subsdone', 'unblocked', 'field', 'tagadd', 'tagdel', 'attachment', 'comment']],
-    ['วันที่', ['due', 'start', 'approaching', 'overdue']],
-    ['คน', ['assignee', 'follower']],
-    ['อนุมัติ', ['approval']],
-    ['ฟอร์ม/เวลา', ['form', 'scheduled', 'manual']]  ];
-  function trigSelect(cur) {
-    var all = shownTriggers(), seen = {}, h = '<select class="opt-select" data-act="ae-trig">';
-    var opt = function (x) { seen[x.id] = 1; return '<option value="' + esc(x.id) + '"' + (cur === x.id ? ' selected' : '') + '>' + esc(L(x.label)) + '</option>'; };
-    TRIG_GROUPS.forEach(function (g, gi) {
-      var xs = all.filter(function (x) { return g[1].indexOf(x.id) >= 0; });
-      if (gi === 0) xs = xs.concat(all.filter(function (x) { return TRIG_GROUPS.every(function (gg) { return gg[1].indexOf(x.id) < 0; }); }));
-      if (xs.length) h += '<optgroup label="' + esc(L(g[0])) + '">' + xs.map(opt).join('') + '</optgroup>';    });
-    return h + '</select>';  }
   function auUsers(withNone) {
     return S.orgPeople()
       .map(function (u) { return [u.id, u.name + (S.isAway(u.id) ? ' · ' + L('ไม่อยู่') : '')]; });
@@ -6881,8 +6867,8 @@
         if (!abTrigReady(a)) return '';
         var td = trigDefOf(a.trigger.type) || {};
         return head(abIcon(a.trigger.type), trigText(pid, a.trigger)) + '<div class="ab-sb">' +
-          '<label class="ab-lbl">' + L('เลือกทริกเกอร์') + '</label><div class="flt-line">' + trigSelect(a.trigger.type) + '</div>' +
-          '<button class="as-link ab-swap" data-act="ae-sel" data-k="trig-pick">' + L('ดูทริกเกอร์ทั้งหมด') + '</button>' +
+          /* เปลี่ยนทริกเกอร์จากรายการเดียว (เดิมมีทั้งดรอปดาวน์รุ่นเก่าและรายการ "ดูทริกเกอร์ทั้งหมด" ซ้อนกัน) */
+          '<button class="as-link ab-swap" data-act="ae-sel" data-k="trig-pick">' + I('repeat', 12) + ' ' + L('เปลี่ยนทริกเกอร์') + '</button>' +
           '<label class="ab-lbl">' + L('ตั้งค่า') + '</label><div class="au-params">' + autoTrigParams(pid, a.trigger) +
           (global.Auto2 ? global.Auto2.trigParams(pid, a.trigger) : '') + '</div>' +
           (td.time ? '<p class="opt-note au-hint">' + I('alert', 12) + ' ' + L(AU_TIME_NOTE) + '</p>' : '') +
@@ -16637,16 +16623,11 @@
         return;
       }
       if (state.auto.edit.dry) state.auto.edit.dry.stale = true;
-      if (act === 'ae-trig') {
-        ea.trigger = autoNewTrig(epid, el.value, ea.trigger.sec);
-      } else if (act === 'ae-tp') {
+      if (act === 'ae-tp') {
         ea.trigger[el.dataset.k] = auVal(el);
         if (el.dataset.k === 'field') ea.trigger.val = '';
         if (el.dataset.k === 'ctype') ea.trigger.v = '';
         if (el.dataset.k === 'freq') ea.trigger.day = el.value === 'monthly' ? 1 : 1;
-      } else if (act === 'ae-act-add') {
-        if (!el.value) return;
-        auActs(el.dataset.p).push(autoNewAct(epid, el.value));
       } else if (act === 'ae-act-type') {
         auActs(el.dataset.p)[+el.dataset.i] = autoNewAct(epid, el.value);
       } else if (act === 'ae-ap') {
