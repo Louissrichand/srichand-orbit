@@ -3389,6 +3389,71 @@
     'เลือกโปรเจกต์และเซกชันก่อน': 'Choose a project and section first'
   };
   Object.keys(EN_UXDEC).forEach(function (k) { if (!(k in EN)) EN[k] = EN_UXDEC[k]; });
+  /* ธ.ค. 2026 — ตัวสร้างอัตโนมัติแบบ Asana (หน้าเต็มจอ) */
+  var EN_AUTOB = {
+    'ในโปรเจกต์นี้': 'In this project', 'แกลเลอรี': 'Gallery', 'เริ่มจากศูนย์': 'Start from scratch',
+    'สร้างอัตโนมัติของคุณเอง เลือกตัวเริ่ม เงื่อนไข และสิ่งที่ให้ทำทีละขั้น': 'Build your own automation: pick a trigger, conditions and actions step by step',
+    'ทำงานเมื่อมีความเคลื่อนไหวในโปรเจกต์นี้': 'Run when something happens in this project',
+    'ยังไม่มีอัตโนมัติ กด “+ เพิ่ม” แล้วเลือกจากแกลเลอรี หรือเริ่มจากศูนย์ เช่น ย้ายเข้า “เสร็จแล้ว” → ทำเครื่องหมายเสร็จ': 'No automations yet. Click “+ Add” to pick one from the gallery or start from scratch, e.g. moved to “Done” → mark complete.',
+    'ปิดอยู่': 'Off', 'รันล่าสุด {t}': 'Last run {t}', 'ยังไม่เคยรัน': 'Hasn’t run yet',
+    'ชื่ออัตโนมัติ': 'Automation name', 'อัตโนมัติไม่มีชื่อ': 'Untitled automation', 'ฉบับร่าง': 'Draft',
+    'มุมมองของตัวสร้าง': 'Builder view', 'ทดลอง': 'Test', 'เผยแพร่': 'Publish', 'การกระทำเพิ่มเติม': 'More actions',
+    'ย่อขยายผัง': 'Zoom', 'ตั้งค่าขั้นตอน': 'Step settings',
+    'มีบางอย่างเกิดขึ้นใน Orbit': 'Something happens in Orbit', 'เริ่มเมื่อมีคนกดรันจากงาน': 'Starts when someone runs it from a task',
+    'ถึงเวลาที่ตั้งไว้': 'At a time you set', 'มีคนส่งฟอร์มของโปรเจกต์นี้': 'Someone submits this project’s form',
+    'อะไรเป็นตัวเริ่มเวิร์กโฟลว์นี้?': 'What starts this workflow?', 'งานใน': 'Task in', 'ทริกเกอร์': 'Trigger',
+    'เมื่อไม่ตรงเส้นทางไหนเลย': 'When no other path matches', 'ตัวเลือกของเส้นทาง “อื่น ๆ”': 'Options for the “Otherwise” path',
+    'เพิ่มทางแยก': 'Add branch', 'ทุกครั้ง (ยังไม่มีเงื่อนไข)': 'Always (no conditions yet)', 'ตัวเลือกของ{p}': 'Options for {p}',
+    'ยังตั้งค่าไม่ครบ': 'Needs setup', 'ตัวเลือกของขั้นตอนที่ {n}': 'Options for step {n}',
+    'ครบ {n} ขั้นตอนแล้ว': 'Reached the limit of {n} steps', 'อะไรเกิดขึ้นต่อ?': 'What happens next?', 'เพิ่มขั้นตอน': 'Add step',
+    'การกระทำ': 'Actions', 'ทำบางอย่างใน Orbit': 'Do something in Orbit', 'ตัวควบคุมลำดับ': 'Flow control',
+    'เส้นทาง': 'Paths', 'แยกทางตามเงื่อนไข': 'Branch on conditions', 'ไม่พบที่ตรงกับคำค้น': 'No matches',
+    'ค้นหาทริกเกอร์': 'Search triggers', 'ค้นหาการกระทำ': 'Search actions', 'เลือกทริกเกอร์': 'Trigger',
+    'ดูทริกเกอร์ทั้งหมด': 'See all triggers', 'เลือกการกระทำ': 'Action', 'ลบขั้นตอนนี้': 'Delete step',
+    'ไม่มีเส้นทางอื่นตรง': 'No other path matches', 'ตรงเงื่อนไขทั้งหมดที่ตั้ง': 'All conditions are met',
+    'ขอบเขต': 'Scope', 'ทำเส้นทางนี้เมื่อ': 'Follow this path when',
+    'เส้นทางนี้ทำเฉพาะเมื่อไม่มีเส้นทางอื่นตรงเงื่อนไข': 'This path runs only when no other path matches',
+    'เจ้าของอัตโนมัติ': 'Automation owner', 'อัตโนมัตินี้ทำอะไร (ไม่บังคับ)': 'What does this automation do? (optional)',
+    'การควบคุม': 'Controls', 'ทดลองกับงาน': 'Test on a task', 'ชื่อเส้นทาง': 'Path name', 'เงื่อนไข': 'Conditions',
+    'เพิ่มเงื่อนไขที่ต้องเป็นจริงทั้งหมด เส้นทางนี้จึงจะทำงาน': 'Add conditions that must all be true for this path to run',
+    'ยังไม่มีความเคลื่อนไหว เผยแพร่อัตโนมัตินี้ก่อน แล้วประวัติการรันจะขึ้นที่นี่': 'No activity yet. Publish this automation and its run history will show here.',
+    'ประวัติการรันของอัตโนมัตินี้': 'This automation’s run history', 'ย้ายไปซ้าย': 'Move left', 'ย้ายไปขวา': 'Move right',
+    'ทำสำเนาทางแยก': 'Duplicate branch', 'เอาทางแยกออก': 'Remove branching',
+    'เลือกก่อนว่าอะไรเป็นตัวเริ่มอัตโนมัตินี้': 'Choose what starts this automation first',
+    'เผยแพร่อัตโนมัติแล้ว': 'Automation published',
+    'งานถูกย้าย': 'Task moved', 'ค่าในงานเปลี่ยน': 'Task values changed', 'สถานะเปลี่ยน': 'Status changed',
+    'ความเห็นและไฟล์': 'Comments and files', 'ฟอร์มและเวลา': 'Forms and time', 'เปลี่ยนงาน': 'Change the task',
+    'คนและการสื่อสาร': 'People and communication'
+  };
+  Object.keys(EN_AUTOB).forEach(function (k) { if (!(k in EN)) EN[k] = EN_AUTOB[k]; });
+  /* ธ.ค. 2026 — สร้างโปรเจกต์แบบ Asana: แกลเลอรีเทมเพลต หน้าเทมเพลต โปรเจกต์ใหม่ แก้ไขเซกชัน */
+  var EN_NEWPROJ = {
+    'ของพอร์ตโฟลิโอนี้': 'This portfolio', 'สำหรับคุณ': 'For you', 'ขององค์กร': 'Your organization',
+    'แกลเลอรีเทมเพลต': 'Template gallery', 'นำเข้า': 'Import', 'หมวดเทมเพลต': 'Template categories',
+    'เทมเพลตของพอร์ตโฟลิโอนี้': 'This portfolio’s templates',
+    'พอร์ตโฟลิโอนี้ผูกเทมเพลตเหล่านี้ไว้ โปรเจกต์ที่สร้างจะเข้าพอร์ตนี้ให้': 'This portfolio is linked to these templates. New projects are added to the portfolio.',
+    'เทมเพลตที่คนในองค์กรบันทึกไว้และแชร์ให้คุณใช้': 'Templates people in your organization saved and shared with you',
+    'เทมเพลตพร้อมใช้ของ Orbit สำหรับงานของทีม': 'Ready-made Orbit templates for your team’s work',
+    'เทมเพลตของคุณ': 'Your templates', 'เทมเพลตที่คุณสร้างไว้': 'Templates you created',
+    'เริ่มทำงานได้ในไม่กี่วินาที': 'Get started in seconds',
+    'เทมเพลตยอดนิยมของ Orbit สำหรับงานประจำของทีม': 'Popular Orbit templates for everyday team work',
+    'กลับไปที่เทมเพลต': 'Back to templates', 'สร้างโดย Orbit': 'Created by Orbit', 'สร้างโดย {n}': 'Created by {n}',
+    'ใช้เทมเพลต': 'Use template', 'ตัวอย่างโปรเจกต์': 'Project preview', 'กดเพื่อเปลี่ยนสี': 'Click to change the color',
+    'เปลี่ยนสีโปรเจกต์': 'Change project color', 'อีก {n} งาน': '[n|1 more task|{n} more tasks]',
+    'แก้ไขเซกชัน': 'Edit sections',
+    'Orbit จะสร้างเซกชันเหล่านี้ในโปรเจกต์ เพิ่ม ลบ หรือเปลี่ยนชื่อเพื่อบอกว่าโปรเจกต์นี้ทำอะไร': 'Orbit will create these sections in your project. Add, remove or rename them to show what this project is about.',
+    'ชื่อเซกชันที่ {n}': 'Section {n} name', 'ลบเซกชัน “{s}”': 'Remove section “{s}”',
+    'สร้างโปรเจกต์แล้วเลือกไฟล์': 'Create project and choose a file', 'นำเข้าเป็นโปรเจกต์ใหม่': 'Import as a new project',
+    'ตั้งชื่อโปรเจกต์ก่อน แล้วเลือกไฟล์ CSV หรือ Excel ที่จะนำงานเข้า': 'Name the project first, then choose the CSV or Excel file to import tasks from.',
+    'การเข้าถึงโปรเจกต์': 'Project access', 'ส่วนตัว — เห็นเฉพาะคนที่เชิญ': 'Private — only people you invite',
+    'แชร์กับ (ไม่บังคับ)': 'Share with (optional)',
+    'เห็นเฉพาะคนที่คุณเชิญ และสมาชิกทีม “{t}” ซึ่งแก้ไขงานได้': 'Only people you invite and members of “{t}”, who can edit tasks',
+    'เห็นเฉพาะคนที่คุณเชิญ เชิญเพิ่มได้จากปุ่ม “แชร์” ของโปรเจกต์': 'Only people you invite. Invite more from the project’s “Share” button.',
+    'ทุกคนในองค์กรเห็นและเข้าร่วมได้ สมาชิกทีม “{t}” แก้ไขงานได้': 'Everyone in your organization can find and join. Members of “{t}” can edit tasks.',
+    'ทุกคนในองค์กรเห็นและเข้าร่วมโปรเจกต์นี้ได้': 'Everyone in your organization can find and join this project',
+    'ดำเนินการต่อ': 'Continue', 'ใส่ชื่อโปรเจกต์ก่อน': 'Enter a project name first'
+  };
+  Object.keys(EN_NEWPROJ).forEach(function (k) { if (!(k in EN)) EN[k] = EN_NEWPROJ[k]; });
 
 
   var lang = 'th';
