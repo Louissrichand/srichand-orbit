@@ -7358,6 +7358,14 @@ ul.audit li > div { min-width: 0; overflow-wrap: anywhere; }
 .card-cnts svg { width: 13px; height: 13px; flex: none; }
 .board.sz-s .card-meta { margin-top: 8px; }
 .board.sz-s .card-pills { margin-top: 8px; }
+/* บอร์ดใหญ่ — ปุ่ม "แสดงอีก" ท้ายคอลัมน์ที่ยังโหลดไม่ครบ (เลื่อนลงใกล้ ๆ แล้วโหลดเอง กดเองก็ได้) */
+.board .col-more { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; margin: 0; padding: 8px 12px; border: 1px dashed var(--line-strong); border-radius: 8px; background: transparent; color: var(--fg-soft); font: inherit; font-size: 13px; cursor: pointer; }
+.board .col-more:hover { background: var(--bg); color: var(--fg); }
+.board .col-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.board .col-more .col-more-n { color: var(--fg-faint); }
+.board .col-more { position: relative; }
+.board .col-more.drop-before::before { content: ''; position: absolute; left: 0; right: 0; top: -5px; height: 2px; background: var(--accent); border-radius: 2px; }
+
 
 /* ======================================================================
  * ธ.ค. 2026 — หน้าต่างเต็มจอแบบ Asana: ตัวสร้างอัตโนมัติ (.ab-*) และสร้างโปรเจกต์ (.np-*)
