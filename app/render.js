@@ -820,7 +820,7 @@
   /* ---------- view bar ---------- */
 
   /* มุมมองที่มีแถบเครื่องมือของตัวเอง ต้องตรงกับที่ renderTopbar ตัดสินใจ */
-  var VIEWS_WITH_TOOLBAR = ['list', 'board', 'timeline', 'gantt', 'calendar'];
+  var VIEWS_WITH_TOOLBAR = ['list', 'board', 'gantt', 'calendar'];
 
   /** จำนวนตัวกรองที่เปิดอยู่ ใช้ติดตัวเลขบนปุ่มให้รู้ว่ากำลังกรองอยู่กี่ชั้น */
   function filterCount(v) { return S.filterCount(v); }
@@ -1718,7 +1718,7 @@
     return h + '</div>';
   }
 
-  /* ---------- สีตามเกณฑ์ (ปฏิทินและไทม์ไลน์) ---------- */
+  /* ---------- สีตามเกณฑ์ (ปฏิทิน) ---------- */
 
   function colorFor(t, by, p) {
     var proj = p || (S.projectsOfTask(S.rootOf(t).id)[0] || {}).project;
@@ -1769,197 +1769,6 @@
       '<select data-act="' + act + '">' + choices.map(function (c) {
         return '<option value="' + esc(c[0]) + '"' + (c[0] === cur ? ' selected' : '') + '>' + esc(L(c[1])) + '</option>';
       }).join('') + '</select></label>';
-  }
-
-  /* ---------- timeline ----------
-   * แถบข้าง "ยังไม่มีวัน" ลากลงผังเพื่อใส่วัน  แถวว่างท้ายผัง คลิกวันที่เพื่อสร้างงาน
-   * เส้นลำดับก่อนหลังเป็นสีแดงทึบเมื่อวันชนกัน (งานถัดไปเริ่มก่อนงานก่อนหน้าเสร็จ) */
-
-  var ZOOMS = { day: 28, week: 12, month: 4 };
-  var ROW_H = 36;   // = G_ROW ของ Gantt (gantt.js โหลดทีหลัง จึงใส่เลขตรง ๆ)
-
-  /** วันชนกันไหม ตามชนิดความสัมพันธ์ (FS SS FF SF) */
-  function depConflict(pred, succ, type) {
-    var ps = pred.startOn || pred.dueOn, pe = pred.dueOn || pred.startOn;
-    var ss = succ.startOn || succ.dueOn, se = succ.dueOn || succ.startOn;
-    if (!ps || !ss) return false;
-    if (type === 'SS') return ss < ps;
-    if (type === 'FF') return se < pe;
-    if (type === 'SF') return se < ps;
-    return ss < pe;
-  }
-
-  function timelineView(projectId, view, zoom) {
-    var p = S.project(projectId);
-    var DAY_W = ZOOMS[zoom] || ZOOMS.day;
-    var groups = S.viewGroups(projectId, view);
-    var items = [];
-    groups.forEach(function (g) {
-      g.items.forEach(function (x) { items.push(x); });
-    });
-    var dated = items.filter(function (x) { return x.task.dueOn || x.task.startOn; });
-    var undated = items.filter(function (x) { return !x.task.dueOn && !x.task.startOn; });
-    var canAdd = S.can('write') && S.canInProject(projectId, 'edit');
-
-    var td = S.today();
-    var min = td, max = S.addDays(td, 14);
-    dated.forEach(function (x) {
-      var a = x.task.startOn || x.task.dueOn;
-      var b = x.task.dueOn || x.task.startOn;
-      if (a < min) min = a;
-      if (b > max) max = b;
-    });
-    var from = S.addDays(min, -7);
-    var to = S.addDays(max, 7);
-    var days = S.daysBetween(from, to) + 1;
-    var width = days * DAY_W;
-    var by = view.tColorBy || 'priority';
-    var crit = view.critical ? S.criticalPath(projectId) : null;   // 3c — เส้นทางวิกฤต
-
-    var h = '<div class="tl">';
-    h += '<div class="tl-head"><strong style="font-size:14px">' + L('ไทม์ไลน์') + '</strong>' +
-      '<div class="segmented">' +
-      ['day', 'week', 'month'].map(function (z, i) {
-        return '<button data-act="tl-zoom" data-v="' + z + '" class="' +
-          ((zoom || 'day') === z ? 'on' : '') + '">' +
-          [L('วัน'), L('สัปดาห์'), L('เดือน')][i] + '</button>';
-      }).join('') + '</div>' +
-      '<button class="btn btn-sm btn-ghost" data-act="tl-today">' + L('ไปวันนี้') + '</button>' +
-      colorSelect('tl-colorby', S.colorChoices(projectId), by) +
-      '<button class="btn btn-sm' + (crit ? ' btn-on' : ' btn-ghost') + '" data-act="crit-toggle" title="' + esc(L('ไฮไลต์สายงานที่ต่อกันยาวที่สุด เลื่อนงานในสายนี้ = โปรเจกต์เลื่อน')) + '">' + I('bolt', 13) + ' ' + L('เส้นทางวิกฤต') + (crit && crit.days ? ' · ' + esc(L('{n} วัน', { n: crit.days })) : '') + '</button>' +
-      '<span class="tl-hint">' +
-      L('ลากแท่งเพื่อเลื่อนวัน · ลากขอบเพื่อยืด/หด · ◆ = หมุดหมาย · เส้นประ = ลำดับก่อนหลัง · เส้นแดง = วันชนกัน') +
-      '</span></div>';
-    h += colorLegendOf(by, p);
-    h += '<div class="tl-body"><div class="tl-scroll"><div class="tl-grid" style="width:' + width +
-      'px" data-from="' + from + '" data-w="' + DAY_W + '">';
-
-    // แถบเดือน
-    h += '<div class="tl-months">';
-    var i = 0;
-    while (i < days) {
-      var d = new Date(S.addDays(from, i) + 'T00:00:00');
-      var mLeft = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate() + 1;
-      var span = Math.min(mLeft, days - i);
-      h += '<div class="tl-month" style="width:' + (span * DAY_W) + 'px">' +
-        MONF()[d.getMonth()] + ' ' + YR(d.getFullYear()) + '</div>';
-      i += span;
-    }
-    h += '</div>';
-
-    // แถบวัน
-    h += '<div class="tl-days">';
-    for (i = 0; i < days; i++) {
-      var ds = S.addDays(from, i);
-      var dd = new Date(ds + 'T00:00:00');
-      var wk = dd.getDay() === 0 || dd.getDay() === 6;
-      h += '<div class="tl-day' + (wk ? ' weekend' : '') + (ds === td ? ' today' : '') +
-        '" style="width:' + DAY_W + 'px">' + (DAY_W >= 18 ? dd.getDate() : '') + '</div>';
-    }
-    h += '</div>';
-
-    // แถวงาน + แถวว่างท้ายผังสำหรับคลิกสร้างงาน
-    var rowOf = {};
-    var nRows = dated.length + (canAdd ? 1 : 0);
-    h += '<div class="tl-rows" style="height:' + (Math.max(nRows, 1) * ROW_H) + 'px">';
-    dated.forEach(function (x, idx) {
-      var t = x.task;
-      rowOf[t.id] = idx;
-      var start = t.startOn || t.dueOn;
-      var end = t.dueOn || t.startOn;
-      if (end < start) { var tmp = start; start = end; end = tmp; }
-      var x0 = S.daysBetween(from, start) * DAY_W;
-      var w = (S.daysBetween(start, end) + 1) * DAY_W;
-      var color = S.cssColor(colorFor(t, by, p));      // ตรวจเทคนิค S3
-
-      h += '<div class="tl-row" data-row="' + idx + '">';
-      if (t.type === 'milestone') {
-        h += '<div class="tl-milestone' + (crit && crit.ids[t.id] ? ' crit' : '') + '" data-act="open-task" data-id="' + esc(t.id) +
-          '" data-tid="' + esc(t.id) + '" data-role="move" title="' + esc(t.name) +
-          ' ' + L('— ลากเพื่อเลื่อนวัน') + '" style="left:' + (x0 + DAY_W / 2 - 9) + 'px;background:' +
-          color + '"></div>';
-        h += '<div class="tl-label" style="left:' + (x0 + DAY_W / 2 + 14) + 'px">' + I('diamond', 11) + ' ' +
-          esc(t.name) + '</div>';
-      } else {
-        var blocked = !t.completed && S.isBlocked(t.id);
-        /* ชื่องานบนแถบ: ตัวขาวหรือเข้มตามสีแถบ (สีกลาง ๆ เข้มขึ้นนิดให้ตัวขาวได้ ≥ 4.5:1) — เดิมขาวเสมอ ได้ 2–4:1 บนแถบส้ม/เหลือง */
-        var tbc = global.A11y.avatarColors(color);
-        h += '<div class="tl-bar' + (t.completed ? ' done' : '') + (blocked ? ' blocked' : '') + (crit && crit.ids[t.id] ? ' crit' : '') +
-          '" style="left:' + x0 + 'px;width:' + Math.max(w, 8) + 'px;background:' + (tbc.bg || color) + ';color:' + tbc.fg +
-          '" data-act="open-task" data-id="' + esc(t.id) + '" data-tid="' + esc(t.id) +
-          '" data-role="move" title="' + esc(t.name) + ' ' + L('— ลากเพื่อเลื่อน ลากขอบเพื่อยืด/หด') + '">' +
-          '<span class="tl-handle l" data-role="start" data-tid="' + esc(t.id) + '"></span>' +
-          '<span class="tl-bar-txt">' + esc(t.name) + '</span>' +
-          '<span class="tl-handle r" data-role="end" data-tid="' + esc(t.id) + '"></span></div>';
-        if (w < 140) {
-          h += '<div class="tl-label" style="left:' + (x0 + Math.max(w, 8) + 8) +
-            'px">' + esc(t.name) + '</div>';
-        }
-      }
-      h += '</div>';
-    });
-    if (canAdd) {
-      h += '<div class="tl-row tl-new" data-act="tl-new" title="' + L('คลิกวันที่เพื่อสร้างงานใหม่') + '">' +
-        '<span class="tl-new-hint" style="left:' + (S.daysBetween(from, td) * DAY_W + 6) + 'px">' +
-        I('plus', 12) + ' ' + L('คลิกวันที่เพื่อสร้างงาน') + '</span></div>';
-    }
-
-    // เส้นเชื่อมลำดับก่อนหลัง — แดงทึบเมื่อวันชนกัน
-    var lines = '';
-    dated.forEach(function (x) {
-      var t = x.task;
-      if (rowOf[t.id] === undefined) return;
-      var startA = t.startOn || t.dueOn;
-      var xa = S.daysBetween(from, startA) * DAY_W;
-      var ya = rowOf[t.id] * ROW_H + ROW_H / 2;
-      t.dependsOn.forEach(function (dep) {
-        var bid = dep.id;
-        if (rowOf[bid] === undefined) return;
-        var b = S.task(bid);
-        var endB = b.dueOn || b.startOn;
-        var startB = b.startOn || b.dueOn;
-        if (endB < startB) endB = startB;
-        var xb = (S.daysBetween(from, endB) + 1) * DAY_W;
-        var yb = rowOf[bid] * ROW_H + ROW_H / 2;
-        var midX = Math.max(xb + 8, xa - 8);
-        var bad = depConflict(b, t, dep.type || 'FS');
-        var ce = !!(crit && crit.edges[bid + '>' + t.id]);
-        lines += '<path class="' + (bad ? 'conflict' : '') + (ce ? ' crit' : '') + '" d="M' + xb + ' ' + yb + ' H' + midX + ' V' + ya + ' H' + xa +
-          '" fill="none" stroke="' + (bad ? 'var(--danger)' : ce ? 'var(--crit)' : 'var(--fg-faint)') + '" stroke-width="' +
-          (bad || ce ? '2.2' : '1.4') + '"' + (bad || ce ? '' : ' stroke-dasharray="4 3"') +
-          ' marker-end="url(#' + (bad ? 'orbArrowBad' : 'orbArrow') + ')">' +
-          (bad ? '<title>' + esc(L('วันชนกัน: “{a}” ต้องเสร็จก่อน “{b}” เริ่ม', { a: b.name, b: t.name })) + '</title>' : '') +
-          '</path>';
-      });
-    });
-    if (lines) {
-      h += '<svg class="tl-dep" width="' + width + '" height="' + (nRows * ROW_H) + '">' +
-        '<defs><marker id="orbArrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" ' +
-        'orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="var(--fg-faint)"/></marker>' +
-        '<marker id="orbArrowBad" markerWidth="7" markerHeight="7" refX="6" refY="3.5" ' +
-        'orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="var(--danger)"/></marker></defs>' +
-        lines + '</svg>';
-    }
-
-    var todayX = S.daysBetween(from, td) * DAY_W + DAY_W / 2;
-    h += '<div class="tl-today-line" style="left:' + todayX + 'px"></div>';
-    h += '<div class="tl-drop-line" hidden></div>';
-    h += '</div></div></div></div>';
-
-    /* แถบข้าง — งานที่ยังไม่มีวัน ลากลงผังเพื่อใส่กำหนดส่ง */
-    h += '<aside class="tl-side"><div class="calx-side-head">' + I('calendar', 14) + '<b>' + L('ยังไม่มีวัน') + '</b>' +
-      '<span class="n">' + undated.length + '</span></div>' +
-      '<div class="calx-side-hint">' + L('ลากงานไปวางบนวันที่ในผังเพื่อใส่กำหนดส่ง') + '</div>';
-    if (!undated.length) h += '<div class="calx-side-empty">' + L('ทุกงานมีวันแล้ว') + '</div>';
-    undated.forEach(function (x) {
-      var t = x.task;
-      h += '<div class="calx-un tl-un' + (t.completed ? ' done' : '') + '" draggable="true" data-act="open-task" data-id="' +
-        esc(t.id) + '">' + checkbox(t) + '<span class="nm">' + esc(t.name) + '</span></div>';
-    });
-    h += '</aside>';
-
-    h += '</div></div>';
-    return h;
   }
 
   /* ---------- dashboard ---------- */
@@ -7233,12 +7042,12 @@
     prio: prio, taskType: taskType, approvalState: approvalState,
     projectState: projectState, recurLabel: recurLabel, dpExtraHtml: dpExtraHtml,
     MON: MON, MONF: MONF, DOW: DOW, DOWR: DOWR, weekStart: weekStart, YR: YR, ICON: ICON,
-    TAB_IDS: TAB_IDS, projectTabs: projectTabs, ZOOMS: ZOOMS, ROW_H: ROW_H,
+    TAB_IDS: TAB_IDS, projectTabs: projectTabs,
 
     checkbox: checkbox, dueClass: dueClass, badges: badges, depTypeHint: depTypeHint,
     sidebar: sidebar, routeKey: routeKey, topbar: topbar, viewToolbar: viewToolbar, filterCount: filterCount, bulkbar: bulkbar,
     VIEWS_WITH_TOOLBAR: VIEWS_WITH_TOOLBAR,
-    listView: listView, boardView: boardView, boardMore: boardMore, BOARD_PAGE: BOARD_PAGE, timelineView: timelineView,
+    listView: listView, boardView: boardView, boardMore: boardMore, BOARD_PAGE: BOARD_PAGE,
     homeView: homeView, dashboardView: dashBuilderView, profileView: profileView,
     remoteBtns: remoteBtns,
     pageEditor: pageEditor, pagesView: pagesView, timeSection: timeSection, timerPill: timerPill, refChips: refChips, proofHtml: proofHtml,

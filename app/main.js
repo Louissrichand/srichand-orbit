@@ -29,14 +29,12 @@
     sel: {},                 // งานที่ถูกเลือกไว้ (id -> true)
     views: {},               // ตัวกรองต่อโปรเจกต์
     bMore: {},               // บอร์ดใหญ่ — จำนวนการ์ดที่โหลดแล้วต่อคอลัมน์ (projectId -> { ckey: n }) ไม่หดกลับเมื่อแก้งาน
-    tlZoom: 'day',           // ระดับซูมของไทม์ไลน์
     ganttCollapsed: {},
     ganttScroll: null,
     ganttSearch: null,       // null = ยังไม่เปิดช่องค้นหา, '' = เปิดแต่ยังไม่พิมพ์
     optPage: 'root',         // หน้าย่อยที่เปิดอยู่ในแผงตัวเลือก Gantt
     viewName: 'Gantt',
     viewIcon: '📊',
-    tlScrollLeft: null,      // ตำแหน่งเลื่อนไทม์ไลน์ (null = ให้เลื่อนไปวันนี้เอง)
     suppressHash: false,
     auditFilter: { group: '', q: '' },  // ตัวกรองบันทึกการทำงานในหน้าผู้ดูแล
     /* จัดการองค์กร — แท็บสมาชิก: ค้นหา/ตัวกรอง คนที่เลือก (ทำพร้อมกัน) ตารางบทบาทเปิด/ปิด รายชื่อคนที่ถูกลบ */
@@ -759,7 +757,6 @@
       }
       var v = viewFor(r.id);
       if (r.view === 'board') body = R.boardView(r.id, v, state.sel, state.bMore[r.id]);
-      else if (r.view === 'timeline') body = R.timelineView(r.id, v, state.tlZoom);
       else if (r.view === 'gantt') body = !global.OrbitFlags.on('gantt') ? global.OrbitFlags.offCard('gantt') : ganttLegendBar(r.id, v) +
         R.ganttView(r.id, v, state.ganttCollapsed, v.q, state.sel);
       else if (r.view === 'calendar') body = R.projectCalendar(r.id, v, calxGet('p:' + r.id).anchor);
@@ -832,9 +829,7 @@
     // ออกจาก Gantt แล้วแผงตัวเลือกไม่มีความหมายอีก ปล่อยค้างไว้จะบังหน้าจอเปล่า ๆ
     if (!(r.type === 'project' && R.VIEWS_WITH_TOOLBAR.indexOf(r.view) >= 0) && optOpen()) closeOpts();
 
-    // เก็บตำแหน่งเลื่อนไทม์ไลน์ไว้ก่อน re-render ไม่งั้นจอจะเด้งกลับต้นทุกครั้งที่ลาก
-    var prevScroll = $view.querySelector('.tl-scroll');
-    if (prevScroll) state.tlScrollLeft = prevScroll.scrollLeft;
+    // เก็บตำแหน่งเลื่อนแกนต์ไว้ก่อน re-render ไม่งั้นจอจะเด้งกลับต้นทุกครั้งที่ลาก
     var prevG = $view.querySelector('.gantt-scroll');
     if (prevG) state.ganttScroll = { x: prevG.scrollLeft, y: prevG.scrollTop };
     var prevCols = boardScrollSnap();
@@ -869,7 +864,6 @@
       if (ne3) { ne3.innerHTML = keepEd.html; ne3.focus(); global.RichText.setOffsets(ne3, keepEd.off); }
     }
     resumeInlineAdd();
-    restoreTimelineScroll();
     restoreGanttScroll();
     restoreBoardScroll(prevCols);
     watchBoardMore();
@@ -1195,15 +1189,9 @@
       h += '<div class="opt-row"><span class="ic-wrap">' + I('palette', 15) + '</span>' +
         '<span class="grow">' + L('ระบายสีตาม') + '</span>' +
         optSelect('cal-colorby', S.colorChoices(id).map(function (c) { return [c[0], L(c[1])]; }), v.cColorBy) + '</div>';
-    } else if (vw === 'timeline') {
-      h += '<div class="opt-row"><span class="ic-wrap">' + I('palette', 15) + '</span>' +
-        '<span class="grow">' + L('ระบายสีตาม') + '</span>' +
-        optSelect('tl-colorby', S.colorChoices(id).map(function (c) { return [c[0], L(c[1])]; }), v.tColorBy) + '</div>';
-    }
-    if (isG || vw === 'timeline') {
-      h += optToggle('crit-toggle', L('ไฮไลต์เส้นทางวิกฤต'), !!v.critical, L('สายงานที่ต่อกันด้วยลำดับก่อนหลังแล้วกินเวลายาวที่สุด งานในสายนี้ช้า = ทั้งโปรเจกต์ช้า'));
     }
     if (isG) {
+      h += optToggle('crit-toggle', L('ไฮไลต์เส้นทางวิกฤต'), !!v.critical, L('สายงานที่ต่อกันด้วยลำดับก่อนหลังแล้วกินเวลายาวที่สุด งานในสายนี้ช้า = ทั้งโปรเจกต์ช้า'));
       h += optToggle('g-autosched', L('จัดวันให้งานใหม่อัตโนมัติ'), v.gAutoSched !== false,
         L('งานที่เพิ่มในแกนต์ได้วันถัดจากงานก่อนหน้า ยาว 1 วัน (ซูมครึ่งปี/ปี = 5 วัน) ข้ามวันหยุดของโปรเจกต์ พิมพ์วันที่ต่อท้ายชื่อเองได้เสมอ'));
     }
@@ -1404,23 +1392,6 @@
     var lw = pane ? pane.getBoundingClientRect().width : 0;
     sc.scrollLeft = Math.max(0, x + lw - sc.clientWidth / 2);
     state.ganttScroll = { x: sc.scrollLeft, y: sc.scrollTop };
-  }
-
-  /** คืนตำแหน่งเลื่อนเดิม หรือถ้ายังไม่เคยเลื่อน ให้ไปหยุดที่วันนี้ */
-  function restoreTimelineScroll() {
-    var sc = $view.querySelector('.tl-scroll');
-    if (!sc) return;
-    if (state.tlScrollLeft !== null) { sc.scrollLeft = state.tlScrollLeft; return; }
-    scrollTimelineToToday();
-  }
-
-  function scrollTimelineToToday() {
-    var sc = $view.querySelector('.tl-scroll');
-    var line = $view.querySelector('.tl-today-line');
-    if (!sc || !line) return;
-    var x = parseFloat(line.style.left) || 0;
-    sc.scrollLeft = Math.max(0, x - sc.clientWidth / 3);
-    state.tlScrollLeft = sc.scrollLeft;
   }
 
   function renderTopbar() {
@@ -2844,7 +2815,6 @@
       : dtt2 && dtt2.type === 'page' ? { type: 'project', id: id, view: 'pages', page: dtt2.key }
       : dtt2 && dtt2.type === 'embed' && !S.viewHidden('embed') ? { type: 'project', id: id, view: 'embed', embed: dtt2.key }
       : { type: 'project', id: id, view: v };
-    state.tlScrollLeft = null;
     clearSel();
     renderAll();
   }
@@ -11384,13 +11354,13 @@
     put('manage', ['fix-user-name', 'set-manager']);        // Sprint 4 — เฉพาะผู้ดูแลระบบ        // Sprint 4
     put('manage', ['set-org-lang', 'set-org-privacy']);       // Sprint 3 — เฉพาะผู้ดูแลระบบ        // Sprint 3 — ย้ายงานระหว่างเซกชัน = แก้งาน ไม่ใช่แก้โครงสร้าง
     put('write:task', ['set-cover', 'clear-cover', 'cell-set-priority']);
-    put('create', ['tl-new', 'tb-add-type']);
+    put('create', ['tb-add-type']);
     put('self', [
       'flt-add', 'flt-del', 'flt-opt', 'flt-me', 'flt-week', 'flt-clear', 'flt-field', 'flt-op', 'flt-val', 'flt-val2',
       'srt-add', 'srt-del', 'srt-dir', 'srt-key', 'tb-flt-status', 'tb-flt-due', 'tb-sort-set', 'tb-group-set', 'tb-group-reset', 'tb-swim-add', 'tb-swim-off', 'srt-dirsel', 'sort-col', 'clear-sort', 'f-completed', 'f-showempty', 'reset-view',
       'lcol-toggle', 'lcol-move', 'foot-set', 'sec-collapse', 'sec-collapse-all', 'sec-expand-all',
       'bcol-toggle', 'bcol-all', 'bcard', 'bsize', 'b-group', 'b-swim',
-      'cal-weekends', 'cal-colorby', 'tl-colorby', 'sv-discard'
+      'cal-weekends', 'cal-colorby', 'sv-discard'
     ]);
     /* 2c — แก้หลายงาน (เดิม bulk-assignee/bulk-priority ไม่ได้ลงทะเบียน ใครก็เปลี่ยนได้) */
     put('write', [
@@ -11748,7 +11718,6 @@
       case 'set-view':
         state.route.view = el.dataset.view;
         delete state.route.sv;
-        state.tlScrollLeft = null;      // เข้าไทม์ไลน์ใหม่ ให้ไปหยุดที่วันนี้
         state.ganttScroll = null;
         renderAll();
         break;
@@ -12282,18 +12251,6 @@
         toast(L('เปลี่ยนชนิดเป็น') + ' ' + el.dataset.v, L('ย้อนกลับ'), 'undo');
         break;
 
-      /* --- timeline --- */
-      case 'tl-zoom':
-        state.tlZoom = el.dataset.v;
-        state.tlScrollLeft = null;      // เปลี่ยนซูมแล้วตำแหน่งเดิมไม่มีความหมาย
-        renderViewBody();
-        renderTopbar();
-        break;
-      case 'tl-today':
-        state.tlScrollLeft = null;
-        scrollTimelineToToday();
-        break;
-
       /* --- filters --- */
       case 'f-completed': {
         var v1 = viewFor(state.route.id);
@@ -12661,8 +12618,7 @@
         closePops();
         var osv = S.savedView(state.route.id, id);
         if (!osv) break;
-        state.route = { type: 'project', id: state.route.id, view: osv.kind || 'list', sv: osv.id };
-        state.tlScrollLeft = null;
+        state.route = { type: 'project', id: state.route.id, view: S.viewAlias(osv.kind || 'list'), sv: osv.id };
         state.ganttScroll = null;
         clearSel();
         renderAll();
@@ -12707,7 +12663,7 @@
         state.route = ta.how === 'saved' ? { type: 'project', id: taPid, view: ta.kind, sv: ta.key }
           : ta.how === 'page' ? { type: 'project', id: taPid, view: 'pages', page: ta.key }
           : { type: 'project', id: taPid, view: ta.key };
-        state.tlScrollLeft = null; state.ganttScroll = null;
+        state.ganttScroll = null;
         clearSel();
         renderAll();
         if (ta.how !== 'open') toast(L('เพิ่มแท็บแล้ว'), L('ย้อนกลับ'), 'undo');
@@ -12860,22 +12816,6 @@
           toast(act === 'set-cover' ? L('ตั้งเป็นรูปปกแล้ว') : L('เอารูปปกออกแล้ว'), L('ย้อนกลับ'), 'undo');
         }
         break;
-
-      /* --- ไทม์ไลน์: คลิกแถวว่างที่วันไหนก็สร้างงานวันนั้น --- */
-      case 'tl-new': {
-        var grid = el.closest('.tl-grid');
-        if (!grid) break;
-        var gx = e.clientX - grid.getBoundingClientRect().left;
-        var tday = S.addDays(grid.dataset.from, Math.max(0, Math.floor(gx / (+grid.dataset.w || 28))));
-        var tnPid = state.route.id;
-        var tnSec = S.project(tnPid).sections[0].id;
-        askText(L('งานใหม่ วันที่ {d}', { d: R.fmtDate(tday) }), '', function (v) {
-          if (!v) return;
-          var nt = S.createTask({ name: v, startOn: tday, dueOn: tday }, tnPid, tnSec);
-          if (nt) toast(L('สร้างงานแล้ว'), L('ย้อนกลับ'), 'undo');
-        }, { ok: L('เพิ่มงาน') });
-        break;
-      }
 
       /* --- task basics --- */
       case 'toggle': toggleDone(id); break;
@@ -16818,7 +16758,7 @@
 
     /* 2b — ตัวสร้างตัวกรอง การเรียงหลายชั้น บอร์ด สี — ทุกอย่างอยู่ในมุมมอง ไม่แตะงาน */
     if (act === 'cal-colorby' && state.route.type === 'calendar') { S.setCalPrefs({ colorBy: el.value }); return; }
-    if (state.route.type === 'project' && /^(flt-|srt-key$|srt-dirsel$|b-group$|b-swim$|cal-colorby$|tl-colorby$)/.test(act)) {
+    if (state.route.type === 'project' && /^(flt-|srt-key$|srt-dirsel$|b-group$|b-swim$|cal-colorby$)/.test(act)) {
       var vv = viewFor(state.route.id);
       var fi = +el.dataset.i;
       var cnd = vv.filters[fi];
@@ -16849,7 +16789,6 @@
       } else if (act === 'b-swim') {
         vv.bSwim = el.value === vv.bGroup ? 'none' : el.value;
       } else if (act === 'cal-colorby') vv.cColorBy = el.value;
-      else if (act === 'tl-colorby') vv.tColorBy = el.value;
       refreshView();
       return;
     }
@@ -17775,22 +17714,21 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       return;
     }
 
-    var bar = e.target.closest('.tl-bar, .tl-milestone, .g-bar, .g-ms');
+    var bar = e.target.closest('.g-bar, .g-ms');
     if (!bar) return;
-    var isG = bar.classList.contains('g-bar') || bar.classList.contains('g-ms');
-    var handle = e.target.closest('.tl-handle, .g-h');
+    var handle = e.target.closest('.g-h');
     var tid = (handle && handle.dataset.tid) || bar.dataset.tid;
     var t = S.task(tid);
     if (!t) return;
-    if (!S.can('write', tid)) return;   // ลากแท่งในไทม์ไลน์ก็คือการแก้วันที่
+    if (!S.can('write', tid)) return;   // ลากแท่งในแกนต์ก็คือการแก้วันที่
 
     e.preventDefault();
     tlDrag = {
       el: bar,
       id: tid,
       role: handle ? handle.dataset.role : 'move',
-      milestone: bar.classList.contains('tl-milestone') || bar.classList.contains('g-ms'),
-      movingClass: isG ? 'g-moving' : 'tl-moving',
+      milestone: bar.classList.contains('g-ms'),
+      movingClass: 'g-moving',
       startX: e.clientX,
       left0: parseFloat(bar.style.left) || 0,
       width0: parseFloat(bar.style.width) || 0,
@@ -17799,7 +17737,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       /* ความกว้างต่อวัน อ่านจาก data-w ที่ผังวาดไว้จริง ไม่ใช่ค่าที่เดาจาก state
        * ระดับซูมของ Gantt ย้ายไปอยู่ในมุมมองแล้ว ถ้าอ่านผิดที่
        * ลากหนึ่งวันจะกลายเป็นห้าวันโดยไม่มีอะไรฟ้อง */
-      dayW: isG ? ganttDayW() : (R.ZOOMS[state.tlZoom] || R.ZOOMS.day),
+      dayW: ganttDayW(),
       delta: 0,
       moved: false
     };
@@ -17902,7 +17840,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     var drag2 = tlDrag;
     tlDrag = null;
     hideTip();
-    drag2.el.classList.remove(drag2.movingClass || 'tl-moving');
+    drag2.el.classList.remove(drag2.movingClass);
 
     var d = drag2.delta;
     if (!drag2.moved || !d) return;
@@ -18151,60 +18089,6 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     if (S.moveTaskDates(t.id, nd)) {
       /* งานของฉันไม่ขยับงานของคนอื่น */
       toast(L('ครบกำหนด {d} แล้ว', { d: R.fmtDate(nd) }), L('ย้อนกลับ'), 'undo');
-    }
-  });
-
-  /* ---------- ไทม์ไลน์: ลากงานที่ยังไม่มีวันจากแถบข้างลงผัง ---------- */
-  var tlUn = null;
-
-  document.addEventListener('dragstart', function (e) {
-    if (isTouch()) return;
-    var el = e.target.closest ? e.target.closest('.tl-un') : null;
-    if (!el) return;
-    if (!S.can('write', el.dataset.id)) { e.preventDefault(); denyToast(); return; }
-    tlUn = el.dataset.id;
-  });
-
-  document.addEventListener('dragend', function () {
-    tlUn = null;
-    var ln = document.querySelector('.tl-drop-line');
-    if (ln) ln.hidden = true;
-    hideTip();
-  });
-
-  function tlDropDate(grid, x) {
-    var w = +grid.dataset.w || 28;
-    var i = Math.max(0, Math.floor((x - grid.getBoundingClientRect().left) / w));
-    return { i: i, w: w, date: S.addDays(grid.dataset.from, i) };
-  }
-
-  document.addEventListener('dragover', function (e) {
-    if (!tlUn) return;
-    var grid = e.target.closest ? e.target.closest('.tl-grid') : null;
-    if (!grid) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    var at = tlDropDate(grid, e.clientX);
-    var ln = grid.querySelector('.tl-drop-line');
-    if (ln) { ln.hidden = false; ln.style.left = (at.i * at.w) + 'px'; ln.style.width = at.w + 'px'; }
-    var tip = tipEl();
-    tip.textContent = R.fmtDate(at.date);
-    tip.style.left = (e.clientX + 14) + 'px';
-    tip.style.top = (e.clientY - 32) + 'px';
-  });
-
-  document.addEventListener('drop', function (e) {
-    if (!tlUn) return;
-    var grid = e.target.closest ? e.target.closest('.tl-grid') : null;
-    if (!grid) return;
-    e.preventDefault();
-    var id = tlUn;
-    tlUn = null;
-    hideTip();
-    lastDragEnd = Date.now();
-    var at = tlDropDate(grid, e.clientX);
-    if (S.moveTaskDates(id, at.date)) {
-      toast(L('ครบกำหนด {d} แล้ว', { d: R.fmtDate(at.date) }), L('ย้อนกลับ'), 'undo');
     }
   });
 

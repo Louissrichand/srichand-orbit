@@ -528,71 +528,12 @@ a { color: var(--accent); }
 
 .cal { padding: 16px 24px 40px; }
 
-/* ---------- timeline (gantt) ---------- */
-
-.tl { padding: 16px 0 40px; }
-.tl-head { display: flex; align-items: center; gap: 10px; padding: 0 24px 12px; }
-.tl-scroll { overflow-x: auto; padding: 0 24px; }
-.tl-grid { position: relative; min-width: 100%; }
-.tl-months {
-  display: flex; border-bottom: 1px solid var(--line);
-  position: sticky; top: 0; background: var(--bg); z-index: 3;
-}
-.tl-month {
-  font-size: 12px; font-weight: 600; color: var(--fg-soft);
-  padding: 6px 8px; border-left: 1px solid var(--line); white-space: nowrap;
-}
-.tl-days { display: flex; border-bottom: 1px solid var(--line); }
-.tl-day {
-  font-size: 10px; color: var(--fg-faint); text-align: center;
-  padding: 3px 0; border-left: 1px solid var(--line-soft); flex: 0 0 auto;
-}
-.tl-day.weekend { background: var(--bg-sunk); }
-.tl-day.today { background: var(--accent-bg); color: var(--accent-dk); font-weight: 700; }
-.tl-rows { position: relative; }
-.tl-row {
-  position: relative; height: 36px; border-bottom: 1px solid var(--line-soft);
-}
-.tl-row:hover { background: var(--bg-sunk); }
-.tl-bar {
-  position: absolute; top: 7px; height: 22px; border-radius: 5px;
-  display: flex; align-items: center; gap: 6px;
-  font-size: 12px; color: #fff; cursor: grab; overflow: hidden;
-  white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,.15);
-  user-select: none;
-}
-.tl-bar-txt { padding: 0 2px; overflow: hidden; text-overflow: ellipsis; flex: 1; }
-.tl-bar.done { opacity: .5; }
-.tl-bar.blocked { outline: 2px solid var(--danger); outline-offset: -2px; }
-.tl-bar.tl-moving { cursor: grabbing; opacity: .85; z-index: 5; box-shadow: var(--shadow-lg); }
-
-.tl-handle {
-  flex: 0 0 7px; align-self: stretch; cursor: ew-resize;
-  background: rgba(255,255,255,.28);
-}
-.tl-handle:hover { background: rgba(255,255,255,.55); }
-.tl-bar.done .tl-handle { cursor: default; }
-
-.tl-milestone {
-  position: absolute; top: 9px; width: 18px; height: 18px;
-  transform: rotate(45deg); border-radius: 3px; cursor: grab;
-  box-shadow: 0 1px 3px rgba(0,0,0,.25); user-select: none;
-}
-.tl-milestone.tl-moving { cursor: grabbing; opacity: .85; z-index: 5; }
+/* ---------- ป้ายวันที่ลอยตามเมาส์ตอนลากแท่งในแกนต์ (ไทม์ไลน์รวมเข้าแกนต์แล้ว ธ.ค. 2026) ---------- */
 
 .tl-tip {
   position: fixed; z-index: 90; background: var(--sidebar); color: #fff;
   font-size: 12px; padding: 4px 9px; border-radius: 6px; pointer-events: none;
   box-shadow: var(--shadow-lg); white-space: nowrap;
-}
-.tl-label {
-  position: absolute; top: 10px; font-size: 12px; color: var(--fg-soft);
-  white-space: nowrap; pointer-events: none;
-}
-.tl-dep { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
-.tl-today-line {
-  position: absolute; top: 0; bottom: 0; width: 2px;
-  background: var(--accent); opacity: .5; pointer-events: none;
 }
 
 /* ---------- dashboard ---------- */
@@ -1104,8 +1045,8 @@ button.g-caret:hover { background: var(--bg-inset); color: var(--fg); }
   .tb-tab { padding: 11px 13px; }
 
   /* การลากยังไม่รองรับนิ้ว — ซ่อนที่จับไว้ไม่ให้เข้าใจผิด */
-  .g-dot, .g-h, .tl-handle { display: none; }
-  .g-bar, .g-ms, .tl-bar, .tl-milestone { cursor: pointer; }
+  .g-dot, .g-h { display: none; }
+  .g-bar, .g-ms { cursor: pointer; }
 }
 
 /* ================================================================
@@ -3593,38 +3534,14 @@ button.prof-away:hover { color: var(--accent); }
 .clr-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .clr-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 
-/* ไทม์ไลน์: แถบข้างงานไม่มีวัน แถวคลิกสร้างงาน เส้นวันชนกัน */
-.tl-head { flex-wrap: wrap; }
-.tl-hint { font-size: 12px; color: var(--fg-soft); }
-.tl > .clr-legend { padding: 0 24px; margin-top: 0; }
-.tl-body { display: flex; gap: 14px; align-items: flex-start; padding-right: 24px; }
-.tl-body > .tl-scroll { flex: 1 1 auto; min-width: 0; }
-.tl-side { flex: 0 0 230px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-raise);
-  padding: 10px; max-height: 70vh; overflow-y: auto; position: sticky; top: 0; }
-.tl-row.tl-new { cursor: copy; border-bottom: 1px dashed var(--line); }
-.tl-row.tl-new:hover { background: var(--accent-bg); }
-.tl-new-hint { position: absolute; top: 9px; font-size: 12px; color: var(--fg-faint); white-space: nowrap; pointer-events: none;
-  display: inline-flex; align-items: center; gap: 4px; }
-.tl-row.tl-new:hover .tl-new-hint { color: var(--accent-dk); }
-.tl-drop-line { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 18%, transparent);
-  box-shadow: inset 1px 0 0 var(--accent), inset -1px 0 0 var(--accent); pointer-events: none; z-index: 3; }
-.tl-un { cursor: grab; }
-
 /* ไฟล์แนบ — ปุ่มรูปปก */
 .att-cover.on { color: var(--accent); }
 
-@media (max-width: 860px) {
-  .tl-body { flex-direction: column; align-items: stretch; padding-right: 0; }
-  .tl-side { position: static; flex-basis: auto; margin: 0 24px; max-height: 240px; }
-}
 @media (max-width: 620px) {
   .tb-sv-nm { max-width: 110px; }
   .flt-line { flex-wrap: wrap; }
   .flt-line .opt-select { flex: 1 1 40%; }
   .calx-head .clr-pick select { max-width: 110px; }
-  .tl-side { margin: 0 12px; }
-  .tl-head { padding: 0 12px 10px; }
-  .tl-hint { display: none; }
   .vtb-dirty .btn-ghost { display: none; }
   .tbl-sec { padding-left: 30px; }
 }
@@ -4107,7 +4024,7 @@ ul.rt-cl > li[data-on="1"]::after { content: ''; position: absolute; left: 6.5px
 .msg-actions .grow { flex: 1; }
 
 /* เส้นทางวิกฤต */
-.g-bar.crit, .tl-bar.crit, .g-ms.crit, .tl-milestone.crit { box-shadow: 0 0 0 2px var(--crit); }
+.g-bar.crit, .g-ms.crit { box-shadow: 0 0 0 2px var(--crit); }
 .g-dep-line.crit { stroke: var(--crit); stroke-width: 2.4; stroke-dasharray: none; }
 
 @media (max-width: 860px) {
@@ -6844,7 +6761,7 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
 
 /* ข้อ 5 — แผงงานลอยทับเนื้อหาบนเดสก์ท็อป: Gantt เหลือคอลัมน์ชื่อ (แผนภูมิยังมีที่ให้เห็น) และเลื่อนเนื้อหาออกมาจากใต้แผงได้ */
 @media (min-width: 1024px) {
-  body.dw-over .gantt-scroll, body.dw-over .tl-scroll { padding-right: var(--drawer-user-w, var(--drawer-w)); box-sizing: border-box; }
+  body.dw-over .gantt-scroll { padding-right: var(--drawer-user-w, var(--drawer-w)); box-sizing: border-box; }
   body.dw-over .g-left { width: calc(var(--gnw, 272px) + 22px) !important; }
   body.dw-over .g-lhead, body.dw-over .g-lrow { grid-template-columns: 22px 1fr !important; }
   body.dw-over .g-left .g-c-due, body.dw-over .g-left .g-c-duration,
@@ -6993,11 +6910,6 @@ ul.audit li > div { min-width: 0; overflow-wrap: anywhere; }
  * ตัวเลขแจ้งเตือนสีแดง: แดงเข้มคงที่ทั้งสองธีม (แถบข้างเป็นพื้นเข้มเสมอ) ตัวขาวได้ 5.5:1 */
 .sb-item .count { color: var(--sidebar-fg); }
 .sb-item .count.alert, .count.alert { background: #c8283e; color: #fff; }
-
-/* แถบไทม์ไลน์ของงานที่เสร็จแล้ว: เดิมจางทั้งแถบ (opacity .5) ชื่องานเหลือ 1.7:1 — จางเฉพาะพื้น ชื่องานใช้สีตัวอักษรหลัก + ขีดฆ่า */
-.tl-bar.done { opacity: 1; }
-.tl-bar.done::before { content: ''; position: absolute; inset: 0; background: var(--bg); opacity: .55; border-radius: inherit; pointer-events: none; }
-.tl-bar.done .tl-bar-txt { position: relative; color: var(--fg); text-decoration: line-through; }
 
 /* ตัวอักษรรองบนพื้นเทา/ฟ้าอ่อน (ชิป แถวแจ้งเตือนที่ยังไม่อ่าน) เดิม 4.3–4.49:1 · ลิงก์/ป้ายสีน้ำเงินบนพื้นฟ้าอ่อน 3.9–4.3:1
  * เขียว "ทำซ้ำ" / ✓ ในตารางสมาชิก 2.7–3.1:1 — ปรับโทเคนเข้มขึ้นเล็กน้อย (ธีมสว่างเท่านั้น ธีมมืดผ่านอยู่แล้ว) */
