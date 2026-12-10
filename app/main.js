@@ -8617,27 +8617,6 @@
     return h;
   }
 
-  /** ตั้งสถานะไม่อยู่ — มีวันสิ้นสุดเสมอ ไม่งั้นป้ายจะค้างจนไม่มีใครเชื่อ */
-  function awayModal() {
-    var me = S.me();
-    var cur = (me && me.away) || null;
-    var h = '<h2>' + L('ตั้งสถานะไม่อยู่') + '</h2>';
-    h += '<p class="prj-note">' +
-      L('ระหว่างนี้ชื่อของคุณจะมีจุดสีส้มกำกับ คนที่กำลังจะมอบหมายงานให้จะได้รู้ก่อน') + '</p>';
-    h += '<div class="prj-2col">';
-    h += '<div class="field"><label>' + L('ไม่อยู่ถึงวันที่') + '</label>' +
-      '<input id="awUntil" type="date" value="' + R.esc(cur ? cur.until : '') + '"></div>';
-    h += '<div class="field"><label>' + L('ข้อความสั้น ๆ (ไม่บังคับ)') + '</label>' +
-      '<input id="awNote" value="' + R.esc(cur ? cur.note : '') +
-      '" placeholder="' + L('เช่น ลาพักร้อน ติดต่อคุณมานีแทน') + '"></div>';
-    h += '</div>';
-    h += '<div class="modal-acts">' +
-      (cur ? '<button class="btn" data-act="clear-away">' + L('ยกเลิกสถานะไม่อยู่') + '</button>' : '') +
-      '<button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
-      '<button class="btn btn-primary" data-act="save-away">' + L('บันทึก') + '</button></div>';
-    return h;
-  }
-
   function copyModal() {
     return '<h2>' + L('คัดลอกข้อมูลสำรอง') + '</h2>' +
       '<p style="font-size:13px;color:var(--fg-soft);margin:0 0 12px">' +
@@ -16513,23 +16492,6 @@
         break;
       }
 
-      /* --- สถานะไม่อยู่ --- */
-      case 'set-away': closePops(); openModal(awayModal()); break;
-      case 'save-away': {
-        var au = document.getElementById('awUntil').value;
-        if (!au) { toast(L('เลือกวันที่กลับมาก่อน')); break; }
-        S.setAway(au, document.getElementById('awNote').value.trim());
-        closeModal();
-        renderAll();
-        toast(L('ตั้งสถานะไม่อยู่ถึง {d} แล้ว', { d: R.fmtDate(au) }));
-        break;
-      }
-      case 'clear-away':
-        S.setAway(null, '');
-        closeModal();
-        renderAll();
-        toast(L('ยกเลิกสถานะไม่อยู่แล้ว'));
-        break;
       case 'export': doExport(); break;
       case 'import': doImport(); break;
       case 'copy-backup': openModal(copyModal()); break;

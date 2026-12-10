@@ -9477,25 +9477,6 @@
       .slice(0, limit || 5);
   }
 
-  /* ---------- สถานะไม่อยู่ ----------
-   *
-   * หมดอายุเองตามวันที่ ไม่ต้องมีใครมาปิด
-   * ถ้าต้องกดปิดเอง คนส่วนใหญ่จะลืม แล้วป้าย "ไม่อยู่" จะค้างจนไม่มีใครเชื่ออีก
-   */
-  function setAway(until, note) {
-    var u = me();
-    if (!u) return;
-    /* 4b — สถานะไม่อยู่เป็นหลายช่วงแล้ว ปุ่มเดิม "ไม่อยู่ถึงวันที่" = แทนช่วงที่ครอบวันนี้ด้วยช่วงใหม่ที่เริ่มวันนี้ */
-    var td0 = today();
-    u.awayRanges = (u.awayRanges || []).filter(function (r) { return !((!r.from || r.from <= td0) && r.to >= td0); });
-    if (until) u.awayRanges.push({ id: uid('aw'), from: td0, to: until, note: note || '' });
-    u.away = until ? { until: until, note: note || '' } : null;
-    /* ไม่ใส่ target เพราะเป็นการกระทำกับตัวเอง ชื่อผู้ทำอยู่หน้าบรรทัดแล้ว
-     * ถ้าใส่ด้วยจะอ่านว่า "สมชาย ได้ตั้งสถานะไม่อยู่ สมชาย" */
-    audit(until ? 'user.away' : 'user.back', null, until || null);
-    commit();
-  }
-
   /** 4b — ไม่อยู่ในวันนั้นไหม (ไม่ระบุ = วันนี้) ดูทุกช่วงใน awayRanges — ใช้ทั้งป้าย การมอบหมายแบบวนรอบ และภาระงาน */
   function isAway(userId, date) {
     return !!awayOn(userId, date);
@@ -15988,7 +15969,7 @@
     openTasksOf: openTasksOf, handoverTasks: handoverTasks,
     projectRolesOf: projectRolesOf, emailProblem: emailProblem,   // Sprint 1B
     NOTIFY_KINDS: NOTIFY_KINDS, pref: pref, setPref: setPref, setNotifyPref: setNotifyPref,
-    updateProfile: updateProfile, setAway: setAway, isAway: isAway,
+    updateProfile: updateProfile, isAway: isAway,
     setPhoto: setPhoto, removePhoto: removePhoto,
     isStarred: isStarred, toggleStar: toggleStar, starredProjects: starredProjects,
     filesOfProject: filesOfProject,
