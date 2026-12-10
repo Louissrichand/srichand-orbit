@@ -3347,7 +3347,7 @@
     'เมื่อฟิลด์สถานะ อย. เปลี่ยนเป็นค่าที่แปลว่าผ่าน (อนุมัติ/ได้รับ/ผ่าน) ย้ายงานไปเซกชันที่อยู่ถัดจากเซกชัน อย. แจ้งผู้รับผิดชอบกับเจ้าของโปรเจกต์ ไม่เจอค่าหรือเซกชันที่ตรง ให้เลือกเองก่อนบันทึก':
       'When the FDA status field becomes an “approved/received/passed” value, move the task to the section right after the FDA section and notify the assignee and owner. If no matching value or section is found, you choose it before saving',
     'ค่าฟิลด์เปลี่ยน → ไปต่อ': 'Field changes → move on', 'อนุมัติแล้ว (ได้รับเลขจดแจ้ง)': 'Approved (notification number received)',
-    'งานนี้': 'This task', 'จัดระเบียบ': 'Organize', 'ลำดับ เวลา และอัตโนมัติ': 'Dependencies, time & automation', 'เมนูงาน': 'Task menu',
+    'งานนี้': 'This task', 'จัดระเบียบ': 'Organize', 'ลำดับ เวลา และอัตโนมัติ': 'Dependencies, time & automation', 'ลำดับและอัตโนมัติ': 'Dependencies & automation', 'เมนูงาน': 'Task menu',
     'ต้องเสร็จก่อนจึงเริ่ม': 'Must finish before this starts', 'เริ่มได้เมื่ออีกงานเริ่ม': 'Starts when the other starts',
     'เสร็จได้เมื่ออีกงานเสร็จ': 'Finishes when the other finishes', 'เสร็จได้เมื่ออีกงานเริ่ม': 'Finishes when the other starts',
     'ซ่อนงานที่เสร็จแล้ว {n} งาน': '[n|1 completed task hidden|{n} completed tasks hidden]', 'โปรเจกต์เดียวกัน': 'Same project', 'ครบ {d}': 'Due {d}',
@@ -3409,7 +3409,7 @@
     'การกระทำ': 'Actions', 'ทำบางอย่างใน Orbit': 'Do something in Orbit', 'ตัวควบคุมลำดับ': 'Flow control',
     'เส้นทาง': 'Paths', 'แยกทางตามเงื่อนไข': 'Branch on conditions', 'ไม่พบที่ตรงกับคำค้น': 'No matches',
     'ค้นหาทริกเกอร์': 'Search triggers', 'ค้นหาการกระทำ': 'Search actions', 'เลือกทริกเกอร์': 'Trigger',
-    'ดูทริกเกอร์ทั้งหมด': 'See all triggers', 'เลือกการกระทำ': 'Action', 'ลบขั้นตอนนี้': 'Delete step',
+    'ดูทริกเกอร์ทั้งหมด': 'See all triggers', 'เปลี่ยนทริกเกอร์': 'Change trigger', 'เลือกการกระทำ': 'Action', 'ลบขั้นตอนนี้': 'Delete step',
     'ไม่มีเส้นทางอื่นตรง': 'No other path matches', 'ตรงเงื่อนไขทั้งหมดที่ตั้ง': 'All conditions are met',
     'ขอบเขต': 'Scope', 'ทำเส้นทางนี้เมื่อ': 'Follow this path when',
     'เส้นทางนี้ทำเฉพาะเมื่อไม่มีเส้นทางอื่นตรงเงื่อนไข': 'This path runs only when no other path matches',

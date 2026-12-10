@@ -350,7 +350,7 @@
             ? { title: L('ไม่มีสิทธิ์เข้าถึง'), icon: 'lock', noaccess: true } : gone();
         }
         var key = seg[2] === 'pages' || seg[2] === 'embed' ? (seg[3] || seg[2]) : seg[2];
-        if (!key) key = p.defaultTab || p.defaultView || (S.projectViews ? S.projectViews(p.id)[0] : 'list');
+        if (!key) key = p.defaultTab || (S.viewAlias ? S.viewAlias(p.defaultView) : p.defaultView) || (S.shownViews ? S.shownViews(p.id)[0] : 'list');
         var tabs = S.projectTabs ? S.projectTabs(p.id) : [];
         var hit = tabs.filter(function (x) { return x.key === key; })[0];
         var sub = hit ? (hit.custom ? hit.label : L(hit.label)) : (key === 'pages' ? L('หน้า') : '');

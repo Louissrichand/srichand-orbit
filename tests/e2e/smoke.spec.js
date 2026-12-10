@@ -9,7 +9,6 @@ const ROUTES = [
   ['รายการ', '#/project/p_launch/list'],
   ['บอร์ด', '#/project/p_launch/board'],
   ['Gantt', '#/project/p_launch/gantt'],
-  ['ไทม์ไลน์', '#/project/p_launch/timeline'],
   ['ปฏิทิน', '#/project/p_launch/calendar'],
   ['งานของฉัน', '#/mytasks'],
   ['กล่องแจ้งเตือน', '#/inbox'],
@@ -45,8 +44,6 @@ test.describe('smoke', () => {
   });
 
   test('เปิดทุกมุมมอง/หน้าหลักได้โดยไม่มีส่วนไหนพัง', async ({ page }) => {
-    /* โปรเจกต์ตัวอย่างไม่มีแท็บแกนต์ — เพิ่มก่อน (ที่อยู่ของแท็บที่ไม่มีจะถูกพาไปมุมมองเริ่มต้น ดูเทสต์ถัดไป) */
-    await page.evaluate(() => window.Store.addTab('p_launch', 'gantt'));
     for (const [name, hash] of ROUTES) {
       await page.evaluate((h) => { window.location.hash = h; }, hash);
       await page.waitForFunction((h) => window.location.hash.indexOf(h) === 0, hash);
@@ -134,10 +131,19 @@ test.describe('smoke', () => {
   });
 
   test('ที่อยู่ของแท็บที่โปรเจกต์ไม่มี -> ไปมุมมองเริ่มต้น แก้ที่อยู่ให้ตรง และแท็บนั้นถูกเลือกอยู่', async ({ page }) => {
-    await page.evaluate(() => { window.location.hash = '#/project/p_ops/gantt'; });
-    await page.waitForFunction(() => window.location.hash.indexOf('#/project/p_ops/') === 0 && window.location.hash.indexOf('/gantt') < 0);
+    await page.evaluate(() => { window.location.hash = '#/project/p_ops/dashboard'; });
+    await page.waitForFunction(() => window.location.hash.indexOf('#/project/p_ops/') === 0 && window.location.hash.indexOf('/dashboard') < 0);
     await expect(page.locator('.tb-tabs .tb-tab.active')).toHaveCount(1);
     await expect(page.locator('#view .err-card')).toHaveCount(0);
+  });
+
+  test('ไทม์ไลน์รวมเข้าแกนต์: ลิงก์เก่า #/…/timeline เปิดแท็บแกนต์ และเมนูเพิ่มแท็บไม่มีไทม์ไลน์', async ({ page }) => {
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/timeline'; });
+    await page.waitForFunction(() => window.location.hash.indexOf('#/project/p_launch/gantt') === 0);
+    await expect(page.locator('.tb-tabs .tb-tab.active')).toContainText('แกนต์');
+    await expect(page.locator('#view .err-card')).toHaveCount(0);
+    await page.locator('[data-act="view-menu"]').click();
+    await expect(page.locator('.pop [data-act="tab-add"][data-kind="timeline"]')).toHaveCount(0);
   });
 
   test('เพิ่มงานในแถวเพิ่ม -> เปิดแผงงาน -> ติ๊กเสร็จ -> ย้อนกลับ', async ({ page }) => {
@@ -174,6 +180,24 @@ test.describe('smoke', () => {
     await page.evaluate(() => { window.location.hash = '#/project/p_launch/board'; });
     await expect(page.locator('#view .err-card')).toHaveCount(0);
     await expect(page.locator('#view')).not.toBeEmpty();
+  });
+
+  test('ฟีเจอร์ที่ซ่อนด้วยสวิตช์: ไม่ขึ้นในแถบข้าง/เมนู ลิงก์เก่าเจอ "ซ่อนอยู่" และเปิดคืนได้จาก flags.json', async ({ page }) => {
+    await expect(page.locator('#sidebar [data-route="goals"]')).toHaveCount(0);
+    await expect(page.locator('#sidebar [data-route="workload"]')).toHaveCount(0);
+    await page.evaluate(() => { window.location.hash = '#/goals'; });
+    await expect(page.locator('#view .err-card.off')).toContainText('ซ่อนอยู่');
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/list'; });
+    await page.locator('[data-act="view-menu"]').click();
+    await expect(page.locator('.pop [data-act="tab-add"][data-kind="timesheets"]')).toHaveCount(0);
+
+    await page.route('**/flags.json*', (route) =>
+      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ goals: true, workload: true }) }));
+    /* เปลี่ยน query ด้วย ไม่งั้นเปลี่ยนแค่ # แล้วเบราว์เซอร์ไม่โหลดหน้าใหม่ flags.json ไม่ถูกอ่านซ้ำ */
+    await page.goto('/?demo=1&flags=on#/goals');
+    await expect(page.locator('#sidebar [data-route="goals"]')).toHaveCount(1);
+    await expect(page.locator('#sidebar [data-route="workload"]')).toHaveCount(1);
+    await expect(page.locator('#view .err-card')).toHaveCount(0);
   });
 
   test('กล่องกันพัง: วาดมุมมองพัง -> ขึ้นการ์ด + จดบันทึก + ลองใหม่แล้วกลับมาปกติ', async ({ page }) => {

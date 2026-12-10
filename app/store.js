@@ -307,7 +307,7 @@
     var pLaunch = {
       id: 'p_launch', name: L('เปิดตัวสินค้าใหม่'), color: '#796eff', icon: '🚀',
       description: L('ตัวอย่างแผนเปิดตัวสินค้า ทั้งช่องทางออนไลน์และออฟไลน์'),
-      archived: false, defaultView: 'list', owner: 'u_me', dueOn: addDays(today(), 21), views: ['overview', 'list', 'board', 'timeline', 'calendar'],   // UX ตรวจซ้ำ #3 — แท็บตั้งต้น 5 อันเหมือนโปรเจกต์ใหม่
+      archived: false, defaultView: 'list', owner: 'u_me', dueOn: addDays(today(), 21), views: ['overview', 'list', 'board', 'gantt', 'calendar'],   // UX ตรวจซ้ำ #3 — แท็บตั้งต้น 5 อันเหมือนโปรเจกต์ใหม่
       sections: [
         { id: 's_l1', name: 'รอเริ่ม' },
         { id: 's_l2', name: L('กำลังทำ') },
@@ -341,7 +341,7 @@
     var pContent = {
       id: 'p_content', name: 'Content Calendar', color: '#14aaf5', icon: '📅',
       description: L('คอนเทนต์รายเดือนทุกช่องทาง'),
-      archived: false, defaultView: 'list', owner: 'u_ploy', dueOn: addDays(today(), 45), views: ['overview', 'list', 'board', 'timeline', 'calendar'],   // UX ตรวจซ้ำ #3 — แท็บตั้งต้น 5 อันเหมือนโปรเจกต์ใหม่
+      archived: false, defaultView: 'list', owner: 'u_ploy', dueOn: addDays(today(), 45), views: ['overview', 'list', 'board', 'gantt', 'calendar'],   // UX ตรวจซ้ำ #3 — แท็บตั้งต้น 5 อันเหมือนโปรเจกต์ใหม่
       sections: [
         { id: 's_c1', name: L('ไอเดีย') },
         { id: 's_c2', name: L('เขียนบท') },
@@ -358,7 +358,7 @@
     var pOps = {
       id: 'p_ops', name: 'IT & Operations', color: '#37c5ab', icon: '⚙️',
       description: L('งานระบบภายใน'),
-      archived: false, defaultView: 'list', owner: 'u_tor', dueOn: addDays(today(), 10), views: ['overview', 'list', 'board', 'timeline', 'calendar'],   // UX ตรวจซ้ำ #3 — แท็บตั้งต้น 5 อันเหมือนโปรเจกต์ใหม่
+      archived: false, defaultView: 'list', owner: 'u_tor', dueOn: addDays(today(), 10), views: ['overview', 'list', 'board', 'gantt', 'calendar'],   // UX ตรวจซ้ำ #3 — แท็บตั้งต้น 5 อันเหมือนโปรเจกต์ใหม่
       sections: [
         { id: 's_o1', name: L('ค้างอยู่') },
         { id: 's_o2', name: L('กำลังทำ') },
@@ -3697,9 +3697,16 @@
     }).map(function (x) { return { w: x.w, full: !!x.full }; });
   }
 
+  /* วิดเจ็ตของฟีเจอร์ที่ซ่อนด้วยสวิตช์ใน flags.json ไม่ขึ้นบนหน้าแรกและในรายการเพิ่มวิดเจ็ต */
+  var WIDGET_FLAG = { goals: 'goals', forms: 'forms' };
+  function widgetHidden(id) {
+    var fl = WIDGET_FLAG[id];
+    return !!(fl && global.OrbitFlags && !global.OrbitFlags.on(fl));
+  }
+
   function homeLayout(userId) {
     var p = personalOf(userId);
-    return cleanHome(p.home || HOME_DEFAULT);
+    return cleanHome(p.home || HOME_DEFAULT).filter(function (x) { return !widgetHidden(x.w); });
   }
 
   function setHomeLayout(list) {
@@ -4114,16 +4121,38 @@
       .filter(function (id) { return ids.indexOf(id) >= 0; });
   }
 
+  /* มุมมองของฟีเจอร์ที่ซ่อนได้ด้วยสวิตช์ใน flags.json — ปิดสวิตช์แล้วแท็บหาย แต่ p.views ยังจำไว้ เปิดคืนแล้วกลับมาเหมือนเดิม */
+  var VIEW_FLAG = { workload: 'workload', timesheets: 'timesheets', embed: 'embeds' };
+  function viewHidden(id) {
+    var fl = VIEW_FLAG[id];
+    return !!(fl && global.OrbitFlags && !global.OrbitFlags.on(fl));
+  }
+
+  /** ธ.ค. 2026 — ไทม์ไลน์รวมเข้าแกนต์ (แกนต์ทำได้ครบกว่า) ข้อมูลเดิมที่จำว่า 'timeline' ไม่ต้องแปลง แสดงเป็นแกนต์แทน */
+  function viewAlias(id) { return id === 'timeline' ? 'gantt' : id; }
+
+  /** มุมมองที่แสดงจริง = มุมมองที่เปิดไว้ (ไทม์ไลน์ → แกนต์) ลบอันที่ฟีเจอร์ถูกซ่อน (ใช้กับแท็บและการพาไปหน้า ไม่ใช้ตอนแก้ p.views) */
+  function shownViews(projectId) {
+    var out = [];
+    projectViews(projectId).forEach(function (id) {
+      id = viewAlias(id);
+      if (!viewHidden(id) && out.indexOf(id) < 0) out.push(id);
+    });
+    return out.length ? out : ['list'];
+  }
+
   /** เปิดหรือปิดมุมมอง คืน false ถ้าปิดไม่ได้เพราะจะไม่เหลือมุมมองเลย */
   function toggleProjectView(projectId, viewId) {
     var p = project(projectId);
     if (!p || !mayEditProject(projectId)) return false;
     var cur = projectViews(projectId);
-    var on = cur.indexOf(viewId) >= 0;
-    if (on && cur.length <= 1) return false;      // ต้องเหลืออย่างน้อยหนึ่งมุมมอง
+    /* แท็บแกนต์อาจมาจาก 'timeline' เดิม — ปิดแกนต์ = เอาออกทั้งคู่ */
+    var ids = viewId === 'gantt' ? ['gantt', 'timeline'] : [viewId];
+    var on = cur.some(function (x) { return ids.indexOf(x) >= 0; });
+    var after = cur.filter(function (x) { return ids.indexOf(x) < 0; });
+    if (on && !after.some(function (x) { return !viewHidden(viewAlias(x)); })) return false;      // ต้องเหลืออย่างน้อยหนึ่งมุมมองที่เห็น
     snapshot(on ? 'ปิดมุมมอง' : 'เปิดมุมมอง');
-    p.views = on ? cur.filter(function (x) { return x !== viewId; })
-                 : cur.concat([viewId]);
+    p.views = on ? after : cur.concat([viewId]);
     /* มุมมองเริ่มต้นต้องเป็นอันที่ยังเปิดอยู่ ไม่งั้นเปิดโปรเจกต์มาแล้วเจอหน้าว่าง */
     var left = projectViews(projectId);
     if (left.indexOf(p.defaultView) < 0) p.defaultView = left[0];
@@ -7332,7 +7361,7 @@
       workDays: 'all',
       baseline: null,
       fields: [], status: null, automations: [], autoRuns: [], savedViews: [], colWidths: {},
-      visibility: 'org', locked: false, views: ['overview', 'list', 'board', 'timeline', 'calendar'],   /* UX#4 — แท็บตั้งต้น 5 อันแบบ Asana */ statusLog: [], messages: [],
+      visibility: 'org', locked: false, views: ['overview', 'list', 'board', 'gantt', 'calendar'],   /* UX#4 — แท็บตั้งต้น 5 อันแบบ Asana */ statusLog: [], messages: [],
       defaultTab: null, roles: {}, accessRequests: [],
       forms: [], types: [], defaultType: '', taskTemplates: [],
       statusLayout: null, statusRemind: false, remindKey: null, remindTask: null,
@@ -9455,25 +9484,6 @@
       .filter(function (x) { return x.user && x.user.active !== false; })
       .sort(function (a, b) { return b.n - a.n || a.user.name.localeCompare(b.user.name); })
       .slice(0, limit || 5);
-  }
-
-  /* ---------- สถานะไม่อยู่ ----------
-   *
-   * หมดอายุเองตามวันที่ ไม่ต้องมีใครมาปิด
-   * ถ้าต้องกดปิดเอง คนส่วนใหญ่จะลืม แล้วป้าย "ไม่อยู่" จะค้างจนไม่มีใครเชื่ออีก
-   */
-  function setAway(until, note) {
-    var u = me();
-    if (!u) return;
-    /* 4b — สถานะไม่อยู่เป็นหลายช่วงแล้ว ปุ่มเดิม "ไม่อยู่ถึงวันที่" = แทนช่วงที่ครอบวันนี้ด้วยช่วงใหม่ที่เริ่มวันนี้ */
-    var td0 = today();
-    u.awayRanges = (u.awayRanges || []).filter(function (r) { return !((!r.from || r.from <= td0) && r.to >= td0); });
-    if (until) u.awayRanges.push({ id: uid('aw'), from: td0, to: until, note: note || '' });
-    u.away = until ? { until: until, note: note || '' } : null;
-    /* ไม่ใส่ target เพราะเป็นการกระทำกับตัวเอง ชื่อผู้ทำอยู่หน้าบรรทัดแล้ว
-     * ถ้าใส่ด้วยจะอ่านว่า "สมชาย ได้ตั้งสถานะไม่อยู่ สมชาย" */
-    audit(until ? 'user.away' : 'user.back', null, until || null);
-    commit();
   }
 
   /** 4b — ไม่อยู่ในวันนั้นไหม (ไม่ระบุ = วันนี้) ดูทุกช่วงใน awayRanges — ใช้ทั้งป้าย การมอบหมายแบบวนรอบ และภาระงาน */
@@ -12590,7 +12600,7 @@
         ] },
       { id: 'event', icon: '🎪', color: '#fd612c', name: L('แผนงานอีเวนต์'),
         desc: L('วางแผน ประสานงาน วันงาน และสรุปผลหลังงาน'),
-        secs: [L('วางแผน'), L('ประสานงาน'), L('วันงาน'), L('หลังงาน')], view: 'timeline',
+        secs: [L('วางแผน'), L('ประสานงาน'), L('วันงาน'), L('หลังงาน')], view: 'gantt',
         fields: [[L('งบประมาณ'), 'number', [], { kind: 'currency', currency: 'THB', unit: '', decimals: 0 }]],
         roles: [L('ผู้จัดงาน'), L('ฝ่ายประสานงาน')],
         tasks: [
@@ -15826,7 +15836,7 @@
     PALETTE: PALETTE,
     DUE_FILTERS: DUE_FILTERS, SORTS: SORTS, GROUPS: GROUPS,
     GANTT_ZOOMS: GANTT_ZOOMS, COLOR_BYS: COLOR_BYS, GANTT_COLS: GANTT_COLS,
-    PROJECT_VIEWS: PROJECT_VIEWS, projectViews: projectViews,
+    PROJECT_VIEWS: PROJECT_VIEWS, projectViews: projectViews, shownViews: shownViews, viewHidden: viewHidden, viewAlias: viewAlias,
     toggleProjectView: toggleProjectView,
     WORK_DAYS: WORK_DAYS, DEP_SHIFT: DEP_SHIFT,
     projectCsv: projectCsv, importTasksCsv: importTasksCsv,
@@ -15915,7 +15925,7 @@
     mtMoveSection: mtMoveSection, mtDeleteSection: mtDeleteSection,
     mtMove: mtMove, mtCreateTasks: mtCreateTasks,
     filesOfTasks: filesOfTasks, moveTaskDates: moveTaskDates,
-    HOME_WIDGETS: HOME_WIDGETS, homeLayout: homeLayout, setHomeLayout: setHomeLayout,
+    HOME_WIDGETS: HOME_WIDGETS, widgetHidden: widgetHidden, homeLayout: homeLayout, setHomeLayout: setHomeLayout,
     setNotepad: setNotepad, recentProjects: recentProjects, statusFeed: statusFeed,
     completedStats: completedStats,
     inboxList: inboxList, inboxPeople: inboxPeople, notification: notification,
@@ -15968,7 +15978,7 @@
     openTasksOf: openTasksOf, handoverTasks: handoverTasks,
     projectRolesOf: projectRolesOf, emailProblem: emailProblem,   // Sprint 1B
     NOTIFY_KINDS: NOTIFY_KINDS, pref: pref, setPref: setPref, setNotifyPref: setNotifyPref,
-    updateProfile: updateProfile, setAway: setAway, isAway: isAway,
+    updateProfile: updateProfile, isAway: isAway,
     setPhoto: setPhoto, removePhoto: removePhoto,
     isStarred: isStarred, toggleStar: toggleStar, starredProjects: starredProjects,
     filesOfProject: filesOfProject,
@@ -17453,21 +17463,25 @@
     var p = project(pid);
     if (!p) return [];
     var names = p.tabNames || {}, list = [];
-    projectViews(pid).forEach(function (id) {
+    shownViews(pid).forEach(function (id) {
       list.push({ key: id, type: 'view', id: id, label: names[id] || viewLabel(id), custom: !!names[id] });
     });
     (p.savedViews || []).forEach(function (v) {
-      list.push({ key: v.id, type: 'sv', id: v.id, label: v.name, custom: true, icon: v.icon, kind: v.kind || 'list' });
+      list.push({ key: v.id, type: 'sv', id: v.id, label: v.name, custom: true, icon: v.icon, kind: viewAlias(v.kind || 'list') });
     });
     (p.pages || []).forEach(function (g) {
       if (g.tab) list.push({ key: g.id, type: 'page', id: g.id, label: g.title || 'หน้าใหม่', custom: !g.title, icon: g.icon });
     });
-    (p.embeds || []).forEach(function (e) {
+    if (!viewHidden('embed')) (p.embeds || []).forEach(function (e) {
       list.push({ key: e.id, type: 'embed', id: e.id, label: e.name, custom: true });
     });
     var ord = Array.isArray(p.tabOrder) ? p.tabOrder : null;
     if (!ord || !ord.length) return list;
-    var idx = function (t) { var i = ord.indexOf(t.key); return i < 0 ? 1e6 : i; };
+    var idx = function (t) {
+      var i = ord.indexOf(t.key);
+      if (i < 0 && t.key === 'gantt') i = ord.indexOf('timeline');      // ตำแหน่งเดิมของแท็บไทม์ไลน์
+      return i < 0 ? 1e6 : i;
+    };
     return list.map(function (t, i) { return { t: t, i: i }; })
       .sort(function (a, b) { return (idx(a.t) - idx(b.t)) || (a.i - b.i); })
       .map(function (x) { return x.t; });
@@ -17490,7 +17504,7 @@
   function addTab(pid, kind) {
     var p = project(pid);
     if (!p || !canStructureProject(pid)) return { ok: false, reason: 'perm' };
-    var view = kind === 'knowledge' ? 'files' : kind;
+    var view = viewAlias(kind === 'knowledge' ? 'files' : kind);      // ไทม์ไลน์ → แกนต์
     if (kind === 'page') {
       if ((p.pages || []).length >= PAGE_MAX) return { ok: false, reason: 'max' };
       snapshot('เพิ่มแท็บ');
@@ -17505,7 +17519,7 @@
     }
     var vdef = PROJECT_VIEWS.filter(function (v) { return v.id === view; })[0];
     if (!vdef) return { ok: false, reason: 'kind' };
-    var on = projectViews(pid).indexOf(view) >= 0;
+    var on = shownViews(pid).indexOf(view) >= 0;
     if (!on) {
       snapshot('เพิ่มแท็บ');
       freezeTabOrder(p);

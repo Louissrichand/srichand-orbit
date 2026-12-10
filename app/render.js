@@ -13,6 +13,9 @@
   function DOW()  { return global.I18N.dow(); }
   function YR(y)   { return global.I18N.year(y); }
 
+  /* ฟีเจอร์ที่ซ่อนได้ด้วยสวิตช์ใน flags.json (ปิด = ไม่ขึ้นในแถบข้าง เมนู หรือแท็บ) */
+  function feat(name) { return global.OrbitFlags.on(name); }
+
   /* ---------- helpers ---------- */
 
   function esc(s) {
@@ -369,7 +372,7 @@
     /* ---- ตัวเลขที่ต้องเห็นจากชั้นนอกด้วย ไม่งั้นงานเข้าแล้วไม่รู้ถ้าเปิดหมวดอื่นค้างไว้ ---- */
     var dnd = S.isDnd();
     var unread = S.unreadCount(db.currentUserId);
-    var tsDue = S.tsReviewQueue ? S.tsReviewQueue().filter(function (x) { return x.status === 'submitted'; }).length : 0;
+    var tsDue = feat('timesheets') && S.tsReviewQueue ? S.tsReviewQueue().filter(function (x) { return x.status === 'submitted'; }).length : 0;
     var dot = { work: !dnd && unread > 0, people: tsDue > 0 };
 
     /* ---- ชั้นนอก ---- */
@@ -429,9 +432,9 @@
       }
     } else if (group === 'strategy') {
       p += section('',
-        go('goals', route.type === 'goals' || route.type === 'goal', 'flag', 'เป้าหมาย') +
+        (feat('goals') ? go('goals', route.type === 'goals' || route.type === 'goal', 'flag', 'เป้าหมาย') : '') +
         go('portfolios', route.type === 'portfolios', 'grid', 'พอร์ตโฟลิโอ') +
-        go('reports', route.type === 'reports' || route.type === 'report', 'chart', 'รายงาน'));
+        (feat('reports') ? go('reports', route.type === 'reports' || route.type === 'report', 'chart', 'รายงาน') : ''));
       /* พอร์ตโฟลิโอ ซ่อนหัวข้อทั้งก้อนถ้ายังไม่มีและสร้างไม่ได้ ไม่งั้นมีหัวข้อว่าง */
       var pfs = S.portfolios().filter(function (f) { return !f.archived || global.Render.pfShowArch || (route.type === 'portfolio' && route.id === f.id); });
       if (pfs.length || S.can('structure')) {
@@ -462,23 +465,25 @@
     } else if (group === 'people') {
       /* 4a — ทีมที่เป็นสมาชิก หัวข้อกดได้ = หน้ารวมทีมทั้งหมด (เรียกดู/ขอเข้าร่วม) */
       p += section('',
-        go('workload', route.type === 'workload', 'gauge', 'ภาระงาน') +
-        go('timesheets', route.type === 'timesheets', 'clock', 'ไทม์ชีต',
-          tsDue ? '<span class="count alert" title="' + esc(L('ไทม์ชีตรอตรวจ')) + '">' + tsDue + '</span>' : '') +
+        (feat('workload') ? go('workload', route.type === 'workload', 'gauge', 'ภาระงาน') : '') +
+        (feat('timesheets') ? go('timesheets', route.type === 'timesheets', 'clock', 'ไทม์ชีต',
+          tsDue ? '<span class="count alert" title="' + esc(L('ไทม์ชีตรอตรวจ')) + '">' + tsDue + '</span>' : '') : '') +
         (me ? item(route.type === 'profile' && route.id === me.id, 'data-act="go" data-route="profile" data-id="' + esc(me.id) + '"',
           I('users'), L('โปรไฟล์ของฉัน')) : ''));
-      var teamBody = '';
-      S.myTeams().forEach(function (tm) {
-        teamBody += item(route.type === 'team' && route.id === tm.id, 'data-act="go-team" data-id="' + esc(tm.id) + '"',
-          '<span class="emoji">' + esc(tm.icon) + '</span><span class="swatch" style="background:' + esc(tm.color) + '"></span>',
-          esc(tm.name), tm.privacy === 'private' ? '<span class="lockmark" title="' + L('ทีมส่วนตัว') + '">' + I('shield', 12) + '</span>' : '');
-      });
-      if (!S.myTeams().length) teamBody += go('teams', route.type === 'teams', 'users', 'เรียกดูทีม');
-      p += foldSection('teams', '<button class="sb-labelbtn" data-act="go" data-route="teams" title="' +
-        L('ดูทีมทั้งหมด') + '">' + L('ทีม') + '</button>' +
-        (S.canCreateTeam() ? '<button data-act="team-new" title="' + L('สร้างทีม') + '">+</button>' : ''), teamBody);
+      if (feat('teams')) {          // หน้าทีมซ่อนด้วยสวิตช์ใน flags.json ได้
+        var teamBody = '';
+        S.myTeams().forEach(function (tm) {
+          teamBody += item(route.type === 'team' && route.id === tm.id, 'data-act="go-team" data-id="' + esc(tm.id) + '"',
+            '<span class="emoji">' + esc(tm.icon) + '</span><span class="swatch" style="background:' + esc(tm.color) + '"></span>',
+            esc(tm.name), tm.privacy === 'private' ? '<span class="lockmark" title="' + L('ทีมส่วนตัว') + '">' + I('shield', 12) + '</span>' : '');
+        });
+        if (!S.myTeams().length) teamBody += go('teams', route.type === 'teams', 'users', 'เรียกดูทีม');
+        p += foldSection('teams', '<button class="sb-labelbtn" data-act="go" data-route="teams" title="' +
+          L('ดูทีมทั้งหมด') + '">' + L('ทีม') + '</button>' +
+          (S.canCreateTeam() ? '<button data-act="team-new" title="' + L('สร้างทีม') + '">+</button>' : ''), teamBody);
+      }
     } else {
-      /* ชื่อเดียวกันทุกบทบาท เพราะปุ่มนี้เปิดหน้าตั้งค่าเหมือนกันหมด ต่างกันแค่ผู้ดูแลมีแท็บข้อมูลและสำรองเพิ่ม */
+      /* ชื่อเดียวกันทุกบทบาท เพราะปุ่มนี้เปิดหน้าตั้งค่าเหมือนกันหมด (ข้อมูลและสำรองอยู่ที่ จัดการองค์กร) */
       p += section('',
         item(false, 'data-act="open-settings" data-tab="general"', I('settings'), L('ตั้งค่า')) +
         (S.isAdmin() ? go('admin', route.type === 'admin', 'shield', 'จัดการองค์กร') : '') +
@@ -713,9 +718,9 @@
     if (route.type === 'project') {
       var tp = S.project(route.id);
       var canStruct = S.canStructureProject(route.id);
-      var onViews = S.projectViews(route.id);
+      var onViews = S.shownViews(route.id);
       var defTab = tp && tp.defaultTab && S.defaultTabTarget(route.id) ? tp.defaultTab
-        : ((tp && tp.defaultView) || onViews[0]);
+        : S.viewAlias((tp && tp.defaultView) || onViews[0]);
       /* Add tab — แถวแท็บเรียงตาม project.tabOrder (ลากสลับได้) ครบสี่แบบ: ในตัว · ที่บันทึกไว้ · หน้า · สื่อฝัง
        * แท็บที่บันทึกเป็นของทั้งโปรเจกต์ ทุกคนเห็นเหมือนกัน แต่ตัวกรอง "ฉัน" ตีความตามคนที่เปิดดู */
       h += '<div class="tb-tabs' + (canStruct ? ' tb-edit' : '') + '">';
@@ -766,6 +771,7 @@
       var pfT = S.portfolio(route.id);
       h += '<div class="tb-tabs">';
       PF_TABS.forEach(function (v) {
+        if (v[0] === 'workload' && !feat('workload')) return;      // ซ่อนด้วยสวิตช์ใน flags.json
         h += '<button class="tb-tab' + ((route.view || 'list') === v[0] && !route.sv ? ' active' : '') +
              '" data-act="set-view" data-view="' + v[0] + '">' + L(v[1]) +
              (pfT && !pfT.defaultTab && v[0] === 'list' && pfT.views.length ? '<span class="tb-def" title="' + L('มุมมองเริ่มต้น') + '"></span>' : '') + '</button>';
@@ -814,7 +820,7 @@
   /* ---------- view bar ---------- */
 
   /* มุมมองที่มีแถบเครื่องมือของตัวเอง ต้องตรงกับที่ renderTopbar ตัดสินใจ */
-  var VIEWS_WITH_TOOLBAR = ['list', 'board', 'timeline', 'gantt', 'calendar'];
+  var VIEWS_WITH_TOOLBAR = ['list', 'board', 'gantt', 'calendar'];
 
   /** จำนวนตัวกรองที่เปิดอยู่ ใช้ติดตัวเลขบนปุ่มให้รู้ว่ากำลังกรองอยู่กี่ชั้น */
   function filterCount(v) { return S.filterCount(v); }
@@ -986,7 +992,7 @@
       h += '<span class="chip" title="' + (rollA.total ? Math.round(100 * rollA.done / rollA.total) + '%' : '') + '">' + I('subtask', 11) + ' ' + rollA.done + '/' + rollA.total + '</span>';
     }
     if (t.attachments.length) h += '<span class="chip" title="' + esc(L('ไฟล์แนบ {n} ไฟล์', { n: t.attachments.length })) + '">' + I('paperclip', 11) + ' ' + t.attachments.length + '</span>';
-    if (t.likes.length) h += '<span class="chip">' + I('heart', 11) + ' ' + t.likes.length + '</span>';
+    if (t.likes.length && feat('taskExtras')) h += '<span class="chip">' + I('heart', 11) + ' ' + t.likes.length + '</span>';
     /* แท็กกดแล้วไปหน้าแท็ก (#/tag/<ชื่อ>) */
     t.tags.forEach(function (tg) {
       h += '<button class="chip tag" data-act="go-tag" data-tag="' + esc(tg) + '">' + esc(tg) + '</button>';
@@ -1110,7 +1116,7 @@
     if (size !== 's') {
       if (show('counts')) {
         var nl = (t.likes || []).length, nc = S.commentCount(t.id), na = (t.attachments || []).length;
-        if (nl) cnt += '<span class="cnt" title="' + esc(L('ถูกใจ {n} คน', { n: nl })) + '">' + (nl > 1 ? nl : '') + I('thumbsUp', 13) + '</span>';
+        if (nl && feat('taskExtras')) cnt += '<span class="cnt" title="' + esc(L('ถูกใจ {n} คน', { n: nl })) + '">' + (nl > 1 ? nl : '') + I('thumbsUp', 13) + '</span>';
         if (nc) cnt += '<span class="cnt" title="' + esc(L('ความเห็น {n} รายการ', { n: nc })) + '">' + nc + I('comment', 13) + '</span>';
         if (na) cnt += '<span class="cnt" title="' + esc(L('ไฟล์แนบ {n} ไฟล์', { n: na })) + '">' + na + I('paperclip', 13) + '</span>';
       }
@@ -1712,7 +1718,7 @@
     return h + '</div>';
   }
 
-  /* ---------- สีตามเกณฑ์ (ปฏิทินและไทม์ไลน์) ---------- */
+  /* ---------- สีตามเกณฑ์ (ปฏิทิน) ---------- */
 
   function colorFor(t, by, p) {
     var proj = p || (S.projectsOfTask(S.rootOf(t).id)[0] || {}).project;
@@ -1765,197 +1771,6 @@
       }).join('') + '</select></label>';
   }
 
-  /* ---------- timeline ----------
-   * แถบข้าง "ยังไม่มีวัน" ลากลงผังเพื่อใส่วัน  แถวว่างท้ายผัง คลิกวันที่เพื่อสร้างงาน
-   * เส้นลำดับก่อนหลังเป็นสีแดงทึบเมื่อวันชนกัน (งานถัดไปเริ่มก่อนงานก่อนหน้าเสร็จ) */
-
-  var ZOOMS = { day: 28, week: 12, month: 4 };
-  var ROW_H = 36;   // = G_ROW ของ Gantt (gantt.js โหลดทีหลัง จึงใส่เลขตรง ๆ)
-
-  /** วันชนกันไหม ตามชนิดความสัมพันธ์ (FS SS FF SF) */
-  function depConflict(pred, succ, type) {
-    var ps = pred.startOn || pred.dueOn, pe = pred.dueOn || pred.startOn;
-    var ss = succ.startOn || succ.dueOn, se = succ.dueOn || succ.startOn;
-    if (!ps || !ss) return false;
-    if (type === 'SS') return ss < ps;
-    if (type === 'FF') return se < pe;
-    if (type === 'SF') return se < ps;
-    return ss < pe;
-  }
-
-  function timelineView(projectId, view, zoom) {
-    var p = S.project(projectId);
-    var DAY_W = ZOOMS[zoom] || ZOOMS.day;
-    var groups = S.viewGroups(projectId, view);
-    var items = [];
-    groups.forEach(function (g) {
-      g.items.forEach(function (x) { items.push(x); });
-    });
-    var dated = items.filter(function (x) { return x.task.dueOn || x.task.startOn; });
-    var undated = items.filter(function (x) { return !x.task.dueOn && !x.task.startOn; });
-    var canAdd = S.can('write') && S.canInProject(projectId, 'edit');
-
-    var td = S.today();
-    var min = td, max = S.addDays(td, 14);
-    dated.forEach(function (x) {
-      var a = x.task.startOn || x.task.dueOn;
-      var b = x.task.dueOn || x.task.startOn;
-      if (a < min) min = a;
-      if (b > max) max = b;
-    });
-    var from = S.addDays(min, -7);
-    var to = S.addDays(max, 7);
-    var days = S.daysBetween(from, to) + 1;
-    var width = days * DAY_W;
-    var by = view.tColorBy || 'priority';
-    var crit = view.critical ? S.criticalPath(projectId) : null;   // 3c — เส้นทางวิกฤต
-
-    var h = '<div class="tl">';
-    h += '<div class="tl-head"><strong style="font-size:14px">' + L('ไทม์ไลน์') + '</strong>' +
-      '<div class="segmented">' +
-      ['day', 'week', 'month'].map(function (z, i) {
-        return '<button data-act="tl-zoom" data-v="' + z + '" class="' +
-          ((zoom || 'day') === z ? 'on' : '') + '">' +
-          [L('วัน'), L('สัปดาห์'), L('เดือน')][i] + '</button>';
-      }).join('') + '</div>' +
-      '<button class="btn btn-sm btn-ghost" data-act="tl-today">' + L('ไปวันนี้') + '</button>' +
-      colorSelect('tl-colorby', S.colorChoices(projectId), by) +
-      '<button class="btn btn-sm' + (crit ? ' btn-on' : ' btn-ghost') + '" data-act="crit-toggle" title="' + esc(L('ไฮไลต์สายงานที่ต่อกันยาวที่สุด เลื่อนงานในสายนี้ = โปรเจกต์เลื่อน')) + '">' + I('bolt', 13) + ' ' + L('เส้นทางวิกฤต') + (crit && crit.days ? ' · ' + esc(L('{n} วัน', { n: crit.days })) : '') + '</button>' +
-      '<span class="tl-hint">' +
-      L('ลากแท่งเพื่อเลื่อนวัน · ลากขอบเพื่อยืด/หด · ◆ = หมุดหมาย · เส้นประ = ลำดับก่อนหลัง · เส้นแดง = วันชนกัน') +
-      '</span></div>';
-    h += colorLegendOf(by, p);
-    h += '<div class="tl-body"><div class="tl-scroll"><div class="tl-grid" style="width:' + width +
-      'px" data-from="' + from + '" data-w="' + DAY_W + '">';
-
-    // แถบเดือน
-    h += '<div class="tl-months">';
-    var i = 0;
-    while (i < days) {
-      var d = new Date(S.addDays(from, i) + 'T00:00:00');
-      var mLeft = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate() + 1;
-      var span = Math.min(mLeft, days - i);
-      h += '<div class="tl-month" style="width:' + (span * DAY_W) + 'px">' +
-        MONF()[d.getMonth()] + ' ' + YR(d.getFullYear()) + '</div>';
-      i += span;
-    }
-    h += '</div>';
-
-    // แถบวัน
-    h += '<div class="tl-days">';
-    for (i = 0; i < days; i++) {
-      var ds = S.addDays(from, i);
-      var dd = new Date(ds + 'T00:00:00');
-      var wk = dd.getDay() === 0 || dd.getDay() === 6;
-      h += '<div class="tl-day' + (wk ? ' weekend' : '') + (ds === td ? ' today' : '') +
-        '" style="width:' + DAY_W + 'px">' + (DAY_W >= 18 ? dd.getDate() : '') + '</div>';
-    }
-    h += '</div>';
-
-    // แถวงาน + แถวว่างท้ายผังสำหรับคลิกสร้างงาน
-    var rowOf = {};
-    var nRows = dated.length + (canAdd ? 1 : 0);
-    h += '<div class="tl-rows" style="height:' + (Math.max(nRows, 1) * ROW_H) + 'px">';
-    dated.forEach(function (x, idx) {
-      var t = x.task;
-      rowOf[t.id] = idx;
-      var start = t.startOn || t.dueOn;
-      var end = t.dueOn || t.startOn;
-      if (end < start) { var tmp = start; start = end; end = tmp; }
-      var x0 = S.daysBetween(from, start) * DAY_W;
-      var w = (S.daysBetween(start, end) + 1) * DAY_W;
-      var color = S.cssColor(colorFor(t, by, p));      // ตรวจเทคนิค S3
-
-      h += '<div class="tl-row" data-row="' + idx + '">';
-      if (t.type === 'milestone') {
-        h += '<div class="tl-milestone' + (crit && crit.ids[t.id] ? ' crit' : '') + '" data-act="open-task" data-id="' + esc(t.id) +
-          '" data-tid="' + esc(t.id) + '" data-role="move" title="' + esc(t.name) +
-          ' ' + L('— ลากเพื่อเลื่อนวัน') + '" style="left:' + (x0 + DAY_W / 2 - 9) + 'px;background:' +
-          color + '"></div>';
-        h += '<div class="tl-label" style="left:' + (x0 + DAY_W / 2 + 14) + 'px">' + I('diamond', 11) + ' ' +
-          esc(t.name) + '</div>';
-      } else {
-        var blocked = !t.completed && S.isBlocked(t.id);
-        /* ชื่องานบนแถบ: ตัวขาวหรือเข้มตามสีแถบ (สีกลาง ๆ เข้มขึ้นนิดให้ตัวขาวได้ ≥ 4.5:1) — เดิมขาวเสมอ ได้ 2–4:1 บนแถบส้ม/เหลือง */
-        var tbc = global.A11y.avatarColors(color);
-        h += '<div class="tl-bar' + (t.completed ? ' done' : '') + (blocked ? ' blocked' : '') + (crit && crit.ids[t.id] ? ' crit' : '') +
-          '" style="left:' + x0 + 'px;width:' + Math.max(w, 8) + 'px;background:' + (tbc.bg || color) + ';color:' + tbc.fg +
-          '" data-act="open-task" data-id="' + esc(t.id) + '" data-tid="' + esc(t.id) +
-          '" data-role="move" title="' + esc(t.name) + ' ' + L('— ลากเพื่อเลื่อน ลากขอบเพื่อยืด/หด') + '">' +
-          '<span class="tl-handle l" data-role="start" data-tid="' + esc(t.id) + '"></span>' +
-          '<span class="tl-bar-txt">' + esc(t.name) + '</span>' +
-          '<span class="tl-handle r" data-role="end" data-tid="' + esc(t.id) + '"></span></div>';
-        if (w < 140) {
-          h += '<div class="tl-label" style="left:' + (x0 + Math.max(w, 8) + 8) +
-            'px">' + esc(t.name) + '</div>';
-        }
-      }
-      h += '</div>';
-    });
-    if (canAdd) {
-      h += '<div class="tl-row tl-new" data-act="tl-new" title="' + L('คลิกวันที่เพื่อสร้างงานใหม่') + '">' +
-        '<span class="tl-new-hint" style="left:' + (S.daysBetween(from, td) * DAY_W + 6) + 'px">' +
-        I('plus', 12) + ' ' + L('คลิกวันที่เพื่อสร้างงาน') + '</span></div>';
-    }
-
-    // เส้นเชื่อมลำดับก่อนหลัง — แดงทึบเมื่อวันชนกัน
-    var lines = '';
-    dated.forEach(function (x) {
-      var t = x.task;
-      if (rowOf[t.id] === undefined) return;
-      var startA = t.startOn || t.dueOn;
-      var xa = S.daysBetween(from, startA) * DAY_W;
-      var ya = rowOf[t.id] * ROW_H + ROW_H / 2;
-      t.dependsOn.forEach(function (dep) {
-        var bid = dep.id;
-        if (rowOf[bid] === undefined) return;
-        var b = S.task(bid);
-        var endB = b.dueOn || b.startOn;
-        var startB = b.startOn || b.dueOn;
-        if (endB < startB) endB = startB;
-        var xb = (S.daysBetween(from, endB) + 1) * DAY_W;
-        var yb = rowOf[bid] * ROW_H + ROW_H / 2;
-        var midX = Math.max(xb + 8, xa - 8);
-        var bad = depConflict(b, t, dep.type || 'FS');
-        var ce = !!(crit && crit.edges[bid + '>' + t.id]);
-        lines += '<path class="' + (bad ? 'conflict' : '') + (ce ? ' crit' : '') + '" d="M' + xb + ' ' + yb + ' H' + midX + ' V' + ya + ' H' + xa +
-          '" fill="none" stroke="' + (bad ? 'var(--danger)' : ce ? 'var(--crit)' : 'var(--fg-faint)') + '" stroke-width="' +
-          (bad || ce ? '2.2' : '1.4') + '"' + (bad || ce ? '' : ' stroke-dasharray="4 3"') +
-          ' marker-end="url(#' + (bad ? 'orbArrowBad' : 'orbArrow') + ')">' +
-          (bad ? '<title>' + esc(L('วันชนกัน: “{a}” ต้องเสร็จก่อน “{b}” เริ่ม', { a: b.name, b: t.name })) + '</title>' : '') +
-          '</path>';
-      });
-    });
-    if (lines) {
-      h += '<svg class="tl-dep" width="' + width + '" height="' + (nRows * ROW_H) + '">' +
-        '<defs><marker id="orbArrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" ' +
-        'orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="var(--fg-faint)"/></marker>' +
-        '<marker id="orbArrowBad" markerWidth="7" markerHeight="7" refX="6" refY="3.5" ' +
-        'orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="var(--danger)"/></marker></defs>' +
-        lines + '</svg>';
-    }
-
-    var todayX = S.daysBetween(from, td) * DAY_W + DAY_W / 2;
-    h += '<div class="tl-today-line" style="left:' + todayX + 'px"></div>';
-    h += '<div class="tl-drop-line" hidden></div>';
-    h += '</div></div></div></div>';
-
-    /* แถบข้าง — งานที่ยังไม่มีวัน ลากลงผังเพื่อใส่กำหนดส่ง */
-    h += '<aside class="tl-side"><div class="calx-side-head">' + I('calendar', 14) + '<b>' + L('ยังไม่มีวัน') + '</b>' +
-      '<span class="n">' + undated.length + '</span></div>' +
-      '<div class="calx-side-hint">' + L('ลากงานไปวางบนวันที่ในผังเพื่อใส่กำหนดส่ง') + '</div>';
-    if (!undated.length) h += '<div class="calx-side-empty">' + L('ทุกงานมีวันแล้ว') + '</div>';
-    undated.forEach(function (x) {
-      var t = x.task;
-      h += '<div class="calx-un tl-un' + (t.completed ? ' done' : '') + '" draggable="true" data-act="open-task" data-id="' +
-        esc(t.id) + '">' + checkbox(t) + '<span class="nm">' + esc(t.name) + '</span></div>';
-    });
-    h += '</aside>';
-
-    h += '</div></div>';
-    return h;
-  }
-
   /* ---------- dashboard ---------- */
 
   function bar(label, value, total, color) {
@@ -1986,7 +1801,7 @@
     h += p.description
       ? '<div class="ovw-desc">' + richText(p.description) + '</div>'
       : '<div class="ovw-empty">' + L('ยังไม่มีคำอธิบาย') +
-        (S.canStructureProject(p.id) ? ' <button class="as-link" data-act="edit-project" data-id="' +
+        (S.canStructureProject(p.id) ? ' <button class="as-link" data-act="project-settings" data-id="' +
           esc(p.id) + '">' + L('เพิ่มคำอธิบาย') + '</button>' : '') + '</div>';
     h += '</section>';
 
@@ -2577,7 +2392,7 @@
     var hide = {};
     view.hide.forEach(function (k) { hide[k] = true; });
     var hasGoals = typeof S.goalsOfItem === 'function';
-    var cols = PF_COLS.filter(function (c) { return !hide[c[0]] && (c[0] !== 'goals' || hasGoals); });
+    var cols = PF_COLS.filter(function (c) { return !hide[c[0]] && (c[0] !== 'goals' || (hasGoals && feat('goals'))); });
     var fields = (f.fields || []).filter(function (fd) { return !hide['pff:' + fd.id]; });
     var tpl = 'minmax(220px, 2.2fr) ' + cols.map(function (c) { return c[2]; }).join(' ') +
       (fields.length ? ' ' + fields.map(function () { return '128px'; }).join(' ') : '') + ' 38px';
@@ -3519,8 +3334,8 @@
         esc(L('{n} งานเลยกำหนด', { n: stats.overdue })) + '</button>'
       : '<button class="hstat hstat-btn" data-act="go" data-route="mytasks" data-mtf="week">' + I('calendar', 14) +
         esc(L('{n} งานครบกำหนดใน 7 วัน', { n: stats.dueWeek })) + '</button>';
-    h += '<button class="hstat hstat-btn" data-act="go" data-route="teams">' + I('users', 14) +
-      esc(L('{n} เพื่อนร่วมงาน', { n: stats.collaborators })) + '</button>';
+    h += (feat('teams') ? '<button class="hstat hstat-btn" data-act="go" data-route="teams">' : '<span class="hstat">') + I('users', 14) +
+      esc(L('{n} เพื่อนร่วมงาน', { n: stats.collaborators })) + (feat('teams') ? '</button>' : '</span>');
     h += '<button class="hstat hstat-btn' + (execOn ? ' on' : '') + '" data-act="home-exec" aria-pressed="' + execOn +
       '" title="' + esc(L('แสดงภาพรวมผู้บริหารไว้บนสุด ซ่อนงานส่วนตัวชั่วคราว (กดอีกครั้งเพื่อกลับ)')) + '">' +
       I('gauge', 14) + esc(L('มุมมองผู้บริหาร')) + '</button>';
@@ -3548,7 +3363,7 @@
     if (edit) {
       var have = {};
       layout.forEach(function (x) { have[x.w] = true; });
-      var rest = S.HOME_WIDGETS.filter(function (w) { return !have[w.id]; });
+      var rest = S.HOME_WIDGETS.filter(function (w) { return !have[w.id] && !S.widgetHidden(w.id); });
       h += '<div class="home-add"><div class="home-add-h">' + L('เพิ่มวิดเจ็ต') + '</div>';
       if (!rest.length) h += '<div class="hempty">' + L('ใส่ครบทุกวิดเจ็ตแล้ว') + '</div>';
       h += '<div class="home-add-grid">';
@@ -5140,10 +4955,10 @@
       '<button class="btn btn-sm dw-share" data-act="task-share" data-id="' + esc(t.id) + '" aria-haspopup="dialog">' +
       I('userPlus', 14) + '<span>' + L('แชร์') + '</span></button>' +
       '<span class="dw-head-sep" aria-hidden="true"></span>' +
-      '<button class="btn btn-sm btn-ghost dw-ic dw-like' + (liked ? ' on' : '') + '" data-act="toggle-like" data-id="' + esc(t.id) +
+      (feat('taskExtras') ? '<button class="btn btn-sm btn-ghost dw-ic dw-like' + (liked ? ' on' : '') + '" data-act="toggle-like" data-id="' + esc(t.id) +
       '" title="' + esc(likeTip) + '" aria-label="' + esc(L('ถูกใจ')) + '" aria-pressed="' + liked + '"' +
       (canC ? '' : ' disabled') + '>' + I('thumbsUp', 15) +
-      (t.likes.length ? '<span class="dw-like-n">' + t.likes.length + '</span>' : '') + '</button>' +
+      (t.likes.length ? '<span class="dw-like-n">' + t.likes.length + '</span>' : '') + '</button>' : '') +
       iconBtn('copy-task-link', I('link', 15), L('คัดลอกลิงก์งาน'), ' data-id="' + esc(t.id) + '"', ' dw-link-btn') +
       /* ขยายเต็มจอ สำหรับงานที่มีรายละเอียดยาวหรือคุยกันหลายสิบความเห็น
        * แผงข้างกว้างคงที่ อ่านสรุปประชุมที่มีหัวข้อย่อยสามชั้นแล้วตัดบรรทัดถี่มาก */
@@ -5631,7 +5446,7 @@
 
     /* ส่วน "เวลา" เอาออกจากแผงงาน (เจ้าของสั่ง ธ.ค. 2026) — ยังโผล่เฉพาะตอนกำลังจับเวลางานนี้อยู่ เพื่อให้กดหยุดได้ */
     var runT = S.runningTimer();
-    if (runT && runT.taskId === t.id) h += timeSection(t);
+    if (feat('timesheets') && runT && runT.taskId === t.id) h += timeSection(t);
 
     /* ส่วน "ผู้ติดตาม" เอาออกจากเนื้อแผง (ธ.ค. 2026 แบบ Asana) — ดู/เพิ่ม/เอาออกที่รูปผู้ร่วมงานบนหัวแผง (collabPop) · Tab+F เปิดหน้าต่างเดียวกัน */
 
@@ -6541,7 +6356,7 @@
       L('เมื่อเปิด เฉพาะผู้ดูแลระบบที่เปลี่ยนฟิลด์ คอลัมน์ การแชร์ สมาชิก และเก็บพอร์ตได้ คนอื่นยังดูและโพสต์อัปเดตสถานะได้') + '</em></div>' +
       '<label class="chk"><input type="checkbox" data-act="set-pf-admin"' + (S.pfAdminOnly() ? ' checked' : '') + '> ' + L('เปิด') + '</label></div>';
     /* ตรวจความปลอดภัย L4 — แท็บสื่อฝังรับเฉพาะบริการในรายการ เปิดตรงนี้ = ใส่ลิงก์เว็บอื่นเป็นแท็บได้ (เปิดในแท็บใหม่ ไม่ฝังในหน้า) */
-    h += '<div class="adm-set"><div><b>' + L('อนุญาตแท็บลิงก์ไปเว็บอื่น') + '</b><em>' +
+    if (feat('embeds')) h += '<div class="adm-set"><div><b>' + L('อนุญาตแท็บลิงก์ไปเว็บอื่น') + '</b><em>' +
       L('ปิดอยู่ = แท็บสื่อฝังรับเฉพาะ Google, Figma, Miro, Loom, YouTube, Canva และ Microsoft 365 · เปิด = ใส่ลิงก์เว็บอื่นได้ แต่จะเปิดในแท็บใหม่ ไม่ฝังในหน้า') + '</em></div>' +
       '<label class="chk"><input type="checkbox" data-act="set-embed-any"' + (S.embedAnyHost && S.embedAnyHost() ? ' checked' : '') + '> ' + L('เปิด') + '</label></div>';
     h += '</section>';
@@ -7169,7 +6984,7 @@
   /** ป้ายนาฬิกาที่เดินอยู่ ลอยมุมจอ ทุกหน้า */
   function timerPill() {
     var run = S.runningTimer();
-    if (!run) return '';
+    if (!run || !feat('timesheets')) return '';
     var t = S.task(run.taskId);
     return '<div class="tpill"><button class="tpill-nm" data-act="open-task" data-id="' + esc(t.id) + '">⏱ <span>' + esc(t.name) +
       '</span></button><b class="tt-live" data-start="' + esc(run.start) + '"></b><button class="tpill-stop" data-act="timer-stop" title="' +
@@ -7227,12 +7042,12 @@
     prio: prio, taskType: taskType, approvalState: approvalState,
     projectState: projectState, recurLabel: recurLabel, dpExtraHtml: dpExtraHtml,
     MON: MON, MONF: MONF, DOW: DOW, DOWR: DOWR, weekStart: weekStart, YR: YR, ICON: ICON,
-    TAB_IDS: TAB_IDS, projectTabs: projectTabs, ZOOMS: ZOOMS, ROW_H: ROW_H,
+    TAB_IDS: TAB_IDS, projectTabs: projectTabs,
 
     checkbox: checkbox, dueClass: dueClass, badges: badges, depTypeHint: depTypeHint,
     sidebar: sidebar, routeKey: routeKey, topbar: topbar, viewToolbar: viewToolbar, filterCount: filterCount, bulkbar: bulkbar,
     VIEWS_WITH_TOOLBAR: VIEWS_WITH_TOOLBAR,
-    listView: listView, boardView: boardView, boardMore: boardMore, BOARD_PAGE: BOARD_PAGE, timelineView: timelineView,
+    listView: listView, boardView: boardView, boardMore: boardMore, BOARD_PAGE: BOARD_PAGE,
     homeView: homeView, dashboardView: dashBuilderView, profileView: profileView,
     remoteBtns: remoteBtns,
     pageEditor: pageEditor, pagesView: pagesView, timeSection: timeSection, timerPill: timerPill, refChips: refChips, proofHtml: proofHtml,

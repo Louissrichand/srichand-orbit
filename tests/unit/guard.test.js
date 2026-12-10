@@ -2,9 +2,25 @@
 
 function resetLog() { OrbitGuard.clear(); OrbitGuard.notify = null; }
 
-test('flags: ค่าเริ่มต้นเปิดทั้งหมด และชื่อที่ไม่รู้จัก = เปิด', function () {
-  eq(OrbitFlags.all(), { automations: true, gantt: true, portfolios: true, asanaImport: true, embeds: true, mcpWrites: true });
+test('flags: ค่าเริ่มต้น — สวิตช์กันพังเปิด ฟีเจอร์ที่เลือกซ่อนปิด และชื่อที่ไม่รู้จัก = เปิด', function () {
+  eq(OrbitFlags.all(), { automations: true, gantt: true, portfolios: true, asanaImport: true, mcpWrites: true,
+    embeds: false, timesheets: false, workload: false, goals: false, reports: false, teams: false, forms: false,
+    taskExtras: false });
   eq(OrbitFlags.on('ไม่มีสวิตช์นี้'), true);
+});
+
+test('flags: ฟีเจอร์ที่เลือกซ่อนบอกว่า "ซ่อนอยู่" ไม่ใช่ "ปิดชั่วคราว" และเปิดคืนได้จาก config', function () {
+  var keep = OrbitConfig.flags;
+  try {
+    OrbitConfig.flags = {};
+    ok(/ซ่อนอยู่/.test(OrbitFlags.offCard('goals')), 'การ์ดต้องบอกว่าซ่อนอยู่');
+    ok(!/ปิดใช้งานชั่วคราว/.test(OrbitFlags.offCard('goals')));
+    var msg = null;
+    eq(OrbitFlags.blocked('forms', function (m) { msg = m; }), true);
+    ok(/ซ่อนอยู่/.test(msg), msg);
+    OrbitConfig.flags = { goals: true };
+    eq(OrbitFlags.on('goals'), true);
+  } finally { OrbitConfig.flags = keep; }
 });
 
 test('flags: ค่าใน config.js ปิดฟีเจอร์ได้ และ blocked() แจ้งข้อความ', function () {

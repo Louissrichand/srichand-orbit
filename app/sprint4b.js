@@ -109,24 +109,6 @@
     h += '<p class="ps-meta">' + esc(L('แถบเทา = เสาร์อาทิตย์/วันหยุดราชการ · เส้นเทาใต้แท่ง = แผนเดิม')) + '</p></div>';
     return h;
   }
-  function printLandscape(html, title) {
-    var st = document.createElement('style');
-    st.textContent = '@page { size: A4 landscape; margin: 10mm; }';
-    document.head.appendChild(st);
-    var el = document.getElementById('printSheet');
-    if (!el) { el = document.createElement('div'); el.id = 'printSheet'; el.className = 'print-sheet'; document.body.appendChild(el); }
-    var old = document.title;
-    el.innerHTML = html;
-    document.body.classList.add('printing');
-    document.title = title;
-    var done = function () {
-      global.removeEventListener('afterprint', done);
-      document.body.classList.remove('printing');
-      document.title = old; el.innerHTML = ''; st.remove();
-    };
-    global.addEventListener('afterprint', done);
-    setTimeout(function () { try { global.print(); } catch (e) { done(); } }, 120);
-  }
 
   /* ====================== ลงทะเบียนการกระทำ ====================== */
   global.OrbitExt = global.OrbitExt || [];
@@ -249,7 +231,7 @@
       if (act === 's4b-print-gantt') {
         var h = printGanttHtml(el.dataset.id);
         if (!h) { api.toast(L('ยังไม่มีงานที่มีวันที่ให้พิมพ์')); return true; }
-        printLandscape(h, 'Orbit - Gantt - ' + ((S.project(el.dataset.id) || {}).name || '') + ' - ' + S.today());
+        R.printSheet(h, 'Orbit - Gantt - ' + ((S.project(el.dataset.id) || {}).name || '') + ' - ' + S.today(), { landscape: true });     // ทางพิมพ์เดียวกับโปรเจกต์/พอร์ตโฟลิโอ/รายงาน (exec2c.js)
         return true;
       }
       return false;
