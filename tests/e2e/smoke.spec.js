@@ -176,6 +176,23 @@ test.describe('smoke', () => {
     await expect(page.locator('#view')).not.toBeEmpty();
   });
 
+  test('ฟีเจอร์ที่ซ่อนด้วยสวิตช์: ไม่ขึ้นในแถบข้าง/เมนู ลิงก์เก่าเจอ "ซ่อนอยู่" และเปิดคืนได้จาก flags.json', async ({ page }) => {
+    await expect(page.locator('#sidebar [data-route="goals"]')).toHaveCount(0);
+    await expect(page.locator('#sidebar [data-route="workload"]')).toHaveCount(0);
+    await page.evaluate(() => { window.location.hash = '#/goals'; });
+    await expect(page.locator('#view .err-card.off')).toContainText('ซ่อนอยู่');
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/list'; });
+    await page.locator('[data-act="view-menu"]').click();
+    await expect(page.locator('.pop [data-act="tab-add"][data-kind="timesheets"]')).toHaveCount(0);
+
+    await page.route('**/flags.json*', (route) =>
+      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ goals: true, workload: true }) }));
+    await page.goto('/?demo=1#/goals');
+    await expect(page.locator('#sidebar [data-route="goals"]')).toHaveCount(1);
+    await expect(page.locator('#sidebar [data-route="workload"]')).toHaveCount(1);
+    await expect(page.locator('#view .err-card')).toHaveCount(0);
+  });
+
   test('กล่องกันพัง: วาดมุมมองพัง -> ขึ้นการ์ด + จดบันทึก + ลองใหม่แล้วกลับมาปกติ', async ({ page }) => {
     await page.evaluate(() => {
       window.__listView = window.Render.listView;

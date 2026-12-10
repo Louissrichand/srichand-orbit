@@ -3697,9 +3697,16 @@
     }).map(function (x) { return { w: x.w, full: !!x.full }; });
   }
 
+  /* วิดเจ็ตของฟีเจอร์ที่ซ่อนด้วยสวิตช์ใน flags.json ไม่ขึ้นบนหน้าแรกและในรายการเพิ่มวิดเจ็ต */
+  var WIDGET_FLAG = { goals: 'goals', forms: 'forms' };
+  function widgetHidden(id) {
+    var fl = WIDGET_FLAG[id];
+    return !!(fl && global.OrbitFlags && !global.OrbitFlags.on(fl));
+  }
+
   function homeLayout(userId) {
     var p = personalOf(userId);
-    return cleanHome(p.home || HOME_DEFAULT);
+    return cleanHome(p.home || HOME_DEFAULT).filter(function (x) { return !widgetHidden(x.w); });
   }
 
   function setHomeLayout(list) {
@@ -4112,6 +4119,19 @@
      * ไม่งั้นแท็บจะสลับที่ทุกครั้งที่เพิ่มมุมมอง แล้วคนกดผิดเพราะจำตำแหน่งเดิมไว้ */
     return PROJECT_VIEWS.map(function (v) { return v.id; })
       .filter(function (id) { return ids.indexOf(id) >= 0; });
+  }
+
+  /* มุมมองของฟีเจอร์ที่ซ่อนได้ด้วยสวิตช์ใน flags.json — ปิดสวิตช์แล้วแท็บหาย แต่ p.views ยังจำไว้ เปิดคืนแล้วกลับมาเหมือนเดิม */
+  var VIEW_FLAG = { workload: 'workload', timesheets: 'timesheets', embed: 'embeds' };
+  function viewHidden(id) {
+    var fl = VIEW_FLAG[id];
+    return !!(fl && global.OrbitFlags && !global.OrbitFlags.on(fl));
+  }
+
+  /** มุมมองที่แสดงจริง = มุมมองที่เปิดไว้ ลบอันที่ฟีเจอร์ถูกซ่อน (ใช้กับแท็บและการพาไปหน้า ไม่ใช้ตอนแก้ p.views) */
+  function shownViews(projectId) {
+    var out = projectViews(projectId).filter(function (id) { return !viewHidden(id); });
+    return out.length ? out : ['list'];
   }
 
   /** เปิดหรือปิดมุมมอง คืน false ถ้าปิดไม่ได้เพราะจะไม่เหลือมุมมองเลย */
@@ -15826,7 +15846,7 @@
     PALETTE: PALETTE,
     DUE_FILTERS: DUE_FILTERS, SORTS: SORTS, GROUPS: GROUPS,
     GANTT_ZOOMS: GANTT_ZOOMS, COLOR_BYS: COLOR_BYS, GANTT_COLS: GANTT_COLS,
-    PROJECT_VIEWS: PROJECT_VIEWS, projectViews: projectViews,
+    PROJECT_VIEWS: PROJECT_VIEWS, projectViews: projectViews, shownViews: shownViews, viewHidden: viewHidden,
     toggleProjectView: toggleProjectView,
     WORK_DAYS: WORK_DAYS, DEP_SHIFT: DEP_SHIFT,
     projectCsv: projectCsv, importTasksCsv: importTasksCsv,
@@ -15915,7 +15935,7 @@
     mtMoveSection: mtMoveSection, mtDeleteSection: mtDeleteSection,
     mtMove: mtMove, mtCreateTasks: mtCreateTasks,
     filesOfTasks: filesOfTasks, moveTaskDates: moveTaskDates,
-    HOME_WIDGETS: HOME_WIDGETS, homeLayout: homeLayout, setHomeLayout: setHomeLayout,
+    HOME_WIDGETS: HOME_WIDGETS, widgetHidden: widgetHidden, homeLayout: homeLayout, setHomeLayout: setHomeLayout,
     setNotepad: setNotepad, recentProjects: recentProjects, statusFeed: statusFeed,
     completedStats: completedStats,
     inboxList: inboxList, inboxPeople: inboxPeople, notification: notification,
@@ -17453,7 +17473,7 @@
     var p = project(pid);
     if (!p) return [];
     var names = p.tabNames || {}, list = [];
-    projectViews(pid).forEach(function (id) {
+    shownViews(pid).forEach(function (id) {
       list.push({ key: id, type: 'view', id: id, label: names[id] || viewLabel(id), custom: !!names[id] });
     });
     (p.savedViews || []).forEach(function (v) {
@@ -17462,7 +17482,7 @@
     (p.pages || []).forEach(function (g) {
       if (g.tab) list.push({ key: g.id, type: 'page', id: g.id, label: g.title || 'หน้าใหม่', custom: !g.title, icon: g.icon });
     });
-    (p.embeds || []).forEach(function (e) {
+    if (!viewHidden('embed')) (p.embeds || []).forEach(function (e) {
       list.push({ key: e.id, type: 'embed', id: e.id, label: e.name, custom: true });
     });
     var ord = Array.isArray(p.tabOrder) ? p.tabOrder : null;

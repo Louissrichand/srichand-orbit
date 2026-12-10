@@ -13,6 +13,9 @@
   function DOW()  { return global.I18N.dow(); }
   function YR(y)   { return global.I18N.year(y); }
 
+  /* ฟีเจอร์ที่ซ่อนได้ด้วยสวิตช์ใน flags.json (ปิด = ไม่ขึ้นในแถบข้าง เมนู หรือแท็บ) */
+  function feat(name) { return global.OrbitFlags.on(name); }
+
   /* ---------- helpers ---------- */
 
   function esc(s) {
@@ -369,7 +372,7 @@
     /* ---- ตัวเลขที่ต้องเห็นจากชั้นนอกด้วย ไม่งั้นงานเข้าแล้วไม่รู้ถ้าเปิดหมวดอื่นค้างไว้ ---- */
     var dnd = S.isDnd();
     var unread = S.unreadCount(db.currentUserId);
-    var tsDue = S.tsReviewQueue ? S.tsReviewQueue().filter(function (x) { return x.status === 'submitted'; }).length : 0;
+    var tsDue = feat('timesheets') && S.tsReviewQueue ? S.tsReviewQueue().filter(function (x) { return x.status === 'submitted'; }).length : 0;
     var dot = { work: !dnd && unread > 0, people: tsDue > 0 };
 
     /* ---- ชั้นนอก ---- */
@@ -429,9 +432,9 @@
       }
     } else if (group === 'strategy') {
       p += section('',
-        go('goals', route.type === 'goals' || route.type === 'goal', 'flag', 'เป้าหมาย') +
+        (feat('goals') ? go('goals', route.type === 'goals' || route.type === 'goal', 'flag', 'เป้าหมาย') : '') +
         go('portfolios', route.type === 'portfolios', 'grid', 'พอร์ตโฟลิโอ') +
-        go('reports', route.type === 'reports' || route.type === 'report', 'chart', 'รายงาน'));
+        (feat('reports') ? go('reports', route.type === 'reports' || route.type === 'report', 'chart', 'รายงาน') : ''));
       /* พอร์ตโฟลิโอ ซ่อนหัวข้อทั้งก้อนถ้ายังไม่มีและสร้างไม่ได้ ไม่งั้นมีหัวข้อว่าง */
       var pfs = S.portfolios().filter(function (f) { return !f.archived || global.Render.pfShowArch || (route.type === 'portfolio' && route.id === f.id); });
       if (pfs.length || S.can('structure')) {
@@ -462,21 +465,23 @@
     } else if (group === 'people') {
       /* 4a — ทีมที่เป็นสมาชิก หัวข้อกดได้ = หน้ารวมทีมทั้งหมด (เรียกดู/ขอเข้าร่วม) */
       p += section('',
-        go('workload', route.type === 'workload', 'gauge', 'ภาระงาน') +
-        go('timesheets', route.type === 'timesheets', 'clock', 'ไทม์ชีต',
-          tsDue ? '<span class="count alert" title="' + esc(L('ไทม์ชีตรอตรวจ')) + '">' + tsDue + '</span>' : '') +
+        (feat('workload') ? go('workload', route.type === 'workload', 'gauge', 'ภาระงาน') : '') +
+        (feat('timesheets') ? go('timesheets', route.type === 'timesheets', 'clock', 'ไทม์ชีต',
+          tsDue ? '<span class="count alert" title="' + esc(L('ไทม์ชีตรอตรวจ')) + '">' + tsDue + '</span>' : '') : '') +
         (me ? item(route.type === 'profile' && route.id === me.id, 'data-act="go" data-route="profile" data-id="' + esc(me.id) + '"',
           I('users'), L('โปรไฟล์ของฉัน')) : ''));
-      var teamBody = '';
-      S.myTeams().forEach(function (tm) {
-        teamBody += item(route.type === 'team' && route.id === tm.id, 'data-act="go-team" data-id="' + esc(tm.id) + '"',
-          '<span class="emoji">' + esc(tm.icon) + '</span><span class="swatch" style="background:' + esc(tm.color) + '"></span>',
-          esc(tm.name), tm.privacy === 'private' ? '<span class="lockmark" title="' + L('ทีมส่วนตัว') + '">' + I('shield', 12) + '</span>' : '');
-      });
-      if (!S.myTeams().length) teamBody += go('teams', route.type === 'teams', 'users', 'เรียกดูทีม');
-      p += foldSection('teams', '<button class="sb-labelbtn" data-act="go" data-route="teams" title="' +
-        L('ดูทีมทั้งหมด') + '">' + L('ทีม') + '</button>' +
-        (S.canCreateTeam() ? '<button data-act="team-new" title="' + L('สร้างทีม') + '">+</button>' : ''), teamBody);
+      if (feat('teams')) {          // หน้าทีมซ่อนด้วยสวิตช์ใน flags.json ได้
+        var teamBody = '';
+        S.myTeams().forEach(function (tm) {
+          teamBody += item(route.type === 'team' && route.id === tm.id, 'data-act="go-team" data-id="' + esc(tm.id) + '"',
+            '<span class="emoji">' + esc(tm.icon) + '</span><span class="swatch" style="background:' + esc(tm.color) + '"></span>',
+            esc(tm.name), tm.privacy === 'private' ? '<span class="lockmark" title="' + L('ทีมส่วนตัว') + '">' + I('shield', 12) + '</span>' : '');
+        });
+        if (!S.myTeams().length) teamBody += go('teams', route.type === 'teams', 'users', 'เรียกดูทีม');
+        p += foldSection('teams', '<button class="sb-labelbtn" data-act="go" data-route="teams" title="' +
+          L('ดูทีมทั้งหมด') + '">' + L('ทีม') + '</button>' +
+          (S.canCreateTeam() ? '<button data-act="team-new" title="' + L('สร้างทีม') + '">+</button>' : ''), teamBody);
+      }
     } else {
       /* ชื่อเดียวกันทุกบทบาท เพราะปุ่มนี้เปิดหน้าตั้งค่าเหมือนกันหมด ต่างกันแค่ผู้ดูแลมีแท็บข้อมูลและสำรองเพิ่ม */
       p += section('',
@@ -713,7 +718,7 @@
     if (route.type === 'project') {
       var tp = S.project(route.id);
       var canStruct = S.canStructureProject(route.id);
-      var onViews = S.projectViews(route.id);
+      var onViews = S.shownViews(route.id);
       var defTab = tp && tp.defaultTab && S.defaultTabTarget(route.id) ? tp.defaultTab
         : ((tp && tp.defaultView) || onViews[0]);
       /* Add tab — แถวแท็บเรียงตาม project.tabOrder (ลากสลับได้) ครบสี่แบบ: ในตัว · ที่บันทึกไว้ · หน้า · สื่อฝัง
@@ -766,6 +771,7 @@
       var pfT = S.portfolio(route.id);
       h += '<div class="tb-tabs">';
       PF_TABS.forEach(function (v) {
+        if (v[0] === 'workload' && !feat('workload')) return;      // ซ่อนด้วยสวิตช์ใน flags.json
         h += '<button class="tb-tab' + ((route.view || 'list') === v[0] && !route.sv ? ' active' : '') +
              '" data-act="set-view" data-view="' + v[0] + '">' + L(v[1]) +
              (pfT && !pfT.defaultTab && v[0] === 'list' && pfT.views.length ? '<span class="tb-def" title="' + L('มุมมองเริ่มต้น') + '"></span>' : '') + '</button>';
@@ -986,7 +992,7 @@
       h += '<span class="chip" title="' + (rollA.total ? Math.round(100 * rollA.done / rollA.total) + '%' : '') + '">' + I('subtask', 11) + ' ' + rollA.done + '/' + rollA.total + '</span>';
     }
     if (t.attachments.length) h += '<span class="chip" title="' + esc(L('ไฟล์แนบ {n} ไฟล์', { n: t.attachments.length })) + '">' + I('paperclip', 11) + ' ' + t.attachments.length + '</span>';
-    if (t.likes.length) h += '<span class="chip">' + I('heart', 11) + ' ' + t.likes.length + '</span>';
+    if (t.likes.length && feat('taskExtras')) h += '<span class="chip">' + I('heart', 11) + ' ' + t.likes.length + '</span>';
     /* แท็กกดแล้วไปหน้าแท็ก (#/tag/<ชื่อ>) */
     t.tags.forEach(function (tg) {
       h += '<button class="chip tag" data-act="go-tag" data-tag="' + esc(tg) + '">' + esc(tg) + '</button>';
@@ -1110,7 +1116,7 @@
     if (size !== 's') {
       if (show('counts')) {
         var nl = (t.likes || []).length, nc = S.commentCount(t.id), na = (t.attachments || []).length;
-        if (nl) cnt += '<span class="cnt" title="' + esc(L('ถูกใจ {n} คน', { n: nl })) + '">' + (nl > 1 ? nl : '') + I('thumbsUp', 13) + '</span>';
+        if (nl && feat('taskExtras')) cnt += '<span class="cnt" title="' + esc(L('ถูกใจ {n} คน', { n: nl })) + '">' + (nl > 1 ? nl : '') + I('thumbsUp', 13) + '</span>';
         if (nc) cnt += '<span class="cnt" title="' + esc(L('ความเห็น {n} รายการ', { n: nc })) + '">' + nc + I('comment', 13) + '</span>';
         if (na) cnt += '<span class="cnt" title="' + esc(L('ไฟล์แนบ {n} ไฟล์', { n: na })) + '">' + na + I('paperclip', 13) + '</span>';
       }
@@ -2577,7 +2583,7 @@
     var hide = {};
     view.hide.forEach(function (k) { hide[k] = true; });
     var hasGoals = typeof S.goalsOfItem === 'function';
-    var cols = PF_COLS.filter(function (c) { return !hide[c[0]] && (c[0] !== 'goals' || hasGoals); });
+    var cols = PF_COLS.filter(function (c) { return !hide[c[0]] && (c[0] !== 'goals' || (hasGoals && feat('goals'))); });
     var fields = (f.fields || []).filter(function (fd) { return !hide['pff:' + fd.id]; });
     var tpl = 'minmax(220px, 2.2fr) ' + cols.map(function (c) { return c[2]; }).join(' ') +
       (fields.length ? ' ' + fields.map(function () { return '128px'; }).join(' ') : '') + ' 38px';
@@ -3519,8 +3525,8 @@
         esc(L('{n} งานเลยกำหนด', { n: stats.overdue })) + '</button>'
       : '<button class="hstat hstat-btn" data-act="go" data-route="mytasks" data-mtf="week">' + I('calendar', 14) +
         esc(L('{n} งานครบกำหนดใน 7 วัน', { n: stats.dueWeek })) + '</button>';
-    h += '<button class="hstat hstat-btn" data-act="go" data-route="teams">' + I('users', 14) +
-      esc(L('{n} เพื่อนร่วมงาน', { n: stats.collaborators })) + '</button>';
+    h += (feat('teams') ? '<button class="hstat hstat-btn" data-act="go" data-route="teams">' : '<span class="hstat">') + I('users', 14) +
+      esc(L('{n} เพื่อนร่วมงาน', { n: stats.collaborators })) + (feat('teams') ? '</button>' : '</span>');
     h += '<button class="hstat hstat-btn' + (execOn ? ' on' : '') + '" data-act="home-exec" aria-pressed="' + execOn +
       '" title="' + esc(L('แสดงภาพรวมผู้บริหารไว้บนสุด ซ่อนงานส่วนตัวชั่วคราว (กดอีกครั้งเพื่อกลับ)')) + '">' +
       I('gauge', 14) + esc(L('มุมมองผู้บริหาร')) + '</button>';
@@ -3548,7 +3554,7 @@
     if (edit) {
       var have = {};
       layout.forEach(function (x) { have[x.w] = true; });
-      var rest = S.HOME_WIDGETS.filter(function (w) { return !have[w.id]; });
+      var rest = S.HOME_WIDGETS.filter(function (w) { return !have[w.id] && !S.widgetHidden(w.id); });
       h += '<div class="home-add"><div class="home-add-h">' + L('เพิ่มวิดเจ็ต') + '</div>';
       if (!rest.length) h += '<div class="hempty">' + L('ใส่ครบทุกวิดเจ็ตแล้ว') + '</div>';
       h += '<div class="home-add-grid">';
@@ -5140,10 +5146,10 @@
       '<button class="btn btn-sm dw-share" data-act="task-share" data-id="' + esc(t.id) + '" aria-haspopup="dialog">' +
       I('userPlus', 14) + '<span>' + L('แชร์') + '</span></button>' +
       '<span class="dw-head-sep" aria-hidden="true"></span>' +
-      '<button class="btn btn-sm btn-ghost dw-ic dw-like' + (liked ? ' on' : '') + '" data-act="toggle-like" data-id="' + esc(t.id) +
+      (feat('taskExtras') ? '<button class="btn btn-sm btn-ghost dw-ic dw-like' + (liked ? ' on' : '') + '" data-act="toggle-like" data-id="' + esc(t.id) +
       '" title="' + esc(likeTip) + '" aria-label="' + esc(L('ถูกใจ')) + '" aria-pressed="' + liked + '"' +
       (canC ? '' : ' disabled') + '>' + I('thumbsUp', 15) +
-      (t.likes.length ? '<span class="dw-like-n">' + t.likes.length + '</span>' : '') + '</button>' +
+      (t.likes.length ? '<span class="dw-like-n">' + t.likes.length + '</span>' : '') + '</button>' : '') +
       iconBtn('copy-task-link', I('link', 15), L('คัดลอกลิงก์งาน'), ' data-id="' + esc(t.id) + '"', ' dw-link-btn') +
       /* ขยายเต็มจอ สำหรับงานที่มีรายละเอียดยาวหรือคุยกันหลายสิบความเห็น
        * แผงข้างกว้างคงที่ อ่านสรุปประชุมที่มีหัวข้อย่อยสามชั้นแล้วตัดบรรทัดถี่มาก */
@@ -5631,7 +5637,7 @@
 
     /* ส่วน "เวลา" เอาออกจากแผงงาน (เจ้าของสั่ง ธ.ค. 2026) — ยังโผล่เฉพาะตอนกำลังจับเวลางานนี้อยู่ เพื่อให้กดหยุดได้ */
     var runT = S.runningTimer();
-    if (runT && runT.taskId === t.id) h += timeSection(t);
+    if (feat('timesheets') && runT && runT.taskId === t.id) h += timeSection(t);
 
     /* ส่วน "ผู้ติดตาม" เอาออกจากเนื้อแผง (ธ.ค. 2026 แบบ Asana) — ดู/เพิ่ม/เอาออกที่รูปผู้ร่วมงานบนหัวแผง (collabPop) · Tab+F เปิดหน้าต่างเดียวกัน */
 
@@ -6541,7 +6547,7 @@
       L('เมื่อเปิด เฉพาะผู้ดูแลระบบที่เปลี่ยนฟิลด์ คอลัมน์ การแชร์ สมาชิก และเก็บพอร์ตได้ คนอื่นยังดูและโพสต์อัปเดตสถานะได้') + '</em></div>' +
       '<label class="chk"><input type="checkbox" data-act="set-pf-admin"' + (S.pfAdminOnly() ? ' checked' : '') + '> ' + L('เปิด') + '</label></div>';
     /* ตรวจความปลอดภัย L4 — แท็บสื่อฝังรับเฉพาะบริการในรายการ เปิดตรงนี้ = ใส่ลิงก์เว็บอื่นเป็นแท็บได้ (เปิดในแท็บใหม่ ไม่ฝังในหน้า) */
-    h += '<div class="adm-set"><div><b>' + L('อนุญาตแท็บลิงก์ไปเว็บอื่น') + '</b><em>' +
+    if (feat('embeds')) h += '<div class="adm-set"><div><b>' + L('อนุญาตแท็บลิงก์ไปเว็บอื่น') + '</b><em>' +
       L('ปิดอยู่ = แท็บสื่อฝังรับเฉพาะ Google, Figma, Miro, Loom, YouTube, Canva และ Microsoft 365 · เปิด = ใส่ลิงก์เว็บอื่นได้ แต่จะเปิดในแท็บใหม่ ไม่ฝังในหน้า') + '</em></div>' +
       '<label class="chk"><input type="checkbox" data-act="set-embed-any"' + (S.embedAnyHost && S.embedAnyHost() ? ' checked' : '') + '> ' + L('เปิด') + '</label></div>';
     h += '</section>';
@@ -7169,7 +7175,7 @@
   /** ป้ายนาฬิกาที่เดินอยู่ ลอยมุมจอ ทุกหน้า */
   function timerPill() {
     var run = S.runningTimer();
-    if (!run) return '';
+    if (!run || !feat('timesheets')) return '';
     var t = S.task(run.taskId);
     return '<div class="tpill"><button class="tpill-nm" data-act="open-task" data-id="' + esc(t.id) + '">⏱ <span>' + esc(t.name) +
       '</span></button><b class="tt-live" data-start="' + esc(run.start) + '"></b><button class="tpill-stop" data-act="timer-stop" title="' +

@@ -3,7 +3,7 @@
  * โหลดเป็นไฟล์แรกสุด ไม่พึ่งไฟล์อื่น (อ่าน OrbitConfig ตอนเรียกใช้ ไม่ใช่ตอนโหลด)
  *
  * ลำดับความสำคัญของค่า:  flags.json ที่ราก repo (ดึงสดทุกครั้งที่เปิดแอป)
- *                        > config.js (OrbitConfig.flags) > ค่าเริ่มต้นในไฟล์นี้ (เปิดทั้งหมด)
+ *                        > config.js (OrbitConfig.flags) > ค่าเริ่มต้นในไฟล์นี้ (DEFAULTS)
  *
  * ถ้าฟีเจอร์ไหนพังหลัง deploy เจ้าของแก้ flags.json บน GitHub บรรทัดเดียว เช่น  "gantt": false
  * ผู้ใช้เปิดแอปครั้งถัดไปจะเห็น "ปิดใช้งานชั่วคราว" แทนฟีเจอร์นั้น โดยไม่ต้องแก้โค้ด */
@@ -13,12 +13,21 @@
   /* ต้องตรงกับ VERSION ใน sw.js (มีเทสต์เช็กให้) */
   var VERSION = 'v9';
 
-  var DEFAULTS = { automations: true, gantt: true, portfolios: true, asanaImport: true, embeds: true, mcpWrites: true };
+  var DEFAULTS = { automations: true, gantt: true, portfolios: true, asanaImport: true, mcpWrites: true,
+    /* ฟีเจอร์ที่ซ่อนไว้เพราะทีมยังไม่ได้ใช้ (ธ.ค. 2026) — ไม่ขึ้นในเมนู แถบข้าง หรือแท็บเลย ข้อมูลเดิมยังอยู่ครบ
+     * เปิดคืนได้โดยตั้งค่าเป็น true ใน flags.json */
+    embeds: false, timesheets: false, workload: false, goals: false, reports: false, teams: false, forms: false,
+    taskExtras: false };
+  /* สวิตช์ที่ปิดเพราะเลือกซ่อน ไม่ใช่เพราะพัง — ข้อความบอกผู้ใช้ต่างกัน */
+  var HIDDEN = ['embeds', 'timesheets', 'workload', 'goals', 'reports', 'teams', 'forms', 'taskExtras'];
   var LABELS = {
     automations: ['อัตโนมัติ', 'Automations'], gantt: ['Gantt', 'Gantt'], portfolios: ['พอร์ตโฟลิโอ', 'Portfolios'],
     asanaImport: ['นำเข้าจาก Asana', 'Asana import'], embeds: ['สื่อฝัง', 'Embeds'],
     /* ส่วนขยาย Claude (mcp/) อ่าน flags.json เองก่อนเขียนทุกครั้ง — false = Claude อ่านได้อย่างเดียว (ดู docs/MCP.md) */
-    mcpWrites: ['Claude แก้ข้อมูล (MCP)', 'Claude edits (MCP)']
+    mcpWrites: ['Claude แก้ข้อมูล (MCP)', 'Claude edits (MCP)'],
+    timesheets: ['ไทม์ชีตและการบันทึกเวลา', 'Timesheets and time tracking'], workload: ['ภาระงาน', 'Workload'],
+    goals: ['เป้าหมาย', 'Goals'], reports: ['รายงาน', 'Reports'], teams: ['หน้าทีม', 'Team pages'],
+    forms: ['ฟอร์ม', 'Forms'], taskExtras: ['ถูกใจ · รวมงานซ้ำ · แปลงเป็นโปรเจกต์', 'Likes · merge duplicates · convert to project']
   };
   var KEY = 'orbit.flags';
   var remote = null;
@@ -53,9 +62,17 @@
 
   function label(name) { var l = LABELS[name]; return l ? l[lang()] : name; }
 
+  function hiddenByChoice(name) { return HIDDEN.indexOf(name) >= 0; }
+
   /** กล่องแทนฟีเจอร์ที่ถูกปิด */
   function offCard(name) {
     var en = lang();
+    if (hiddenByChoice(name)) {
+      return '<div class="err-card off" role="status"><div class="err-ic">&#9208;</div><div class="err-body"><b>' +
+        esc(label(name)) + ' — ' + (en ? 'hidden' : 'ซ่อนอยู่') + '</b><p>' +
+        (en ? 'The team does not use this feature yet, so it is hidden to keep Orbit simple. Existing data is kept, and an admin can turn it back on.'
+            : 'ทีมยังไม่ได้ใช้ฟีเจอร์นี้ จึงซ่อนไว้ให้แอปดูง่ายขึ้น ข้อมูลเดิมยังอยู่ครบ และผู้ดูแลเปิดคืนได้') + '</p></div></div>';
+    }
     return '<div class="err-card off" role="status"><div class="err-ic">&#9208;</div><div class="err-body"><b>' +
       esc(label(name)) + ' — ' + (en ? 'temporarily unavailable' : 'ปิดใช้งานชั่วคราว') + '</b><p>' +
       (en ? 'The admin turned this feature off while it is being fixed. Everything else works as usual.'
@@ -65,7 +82,10 @@
   /** ปิดอยู่หรือไม่ ถ้าปิดจะเรียก notify(ข้อความ) ให้ (ใช้กับปุ่ม/เมนูที่ไม่มีหน้าให้โชว์กล่อง) */
   function blocked(name, notify) {
     if (on(name)) return false;
-    if (notify) notify(label(name) + ' — ' + (lang() ? 'temporarily unavailable' : 'ปิดใช้งานชั่วคราว'));
+    if (notify) {
+      notify(label(name) + ' — ' + (hiddenByChoice(name) ? (lang() ? 'hidden' : 'ซ่อนอยู่')
+        : (lang() ? 'temporarily unavailable' : 'ปิดใช้งานชั่วคราว')));
+    }
     return true;
   }
 

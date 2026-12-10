@@ -322,7 +322,7 @@
     var homes = S.projectsOfTask(taskId).filter(function (x) { return S.projectAccess(x.project.id); });
     if (homes.length) {
       var pid = homes[0].project.id;
-      var okV = S.projectViews(pid);
+      var okV = S.shownViews(pid);
       var dv = homes[0].project.defaultView;
       return { type: 'project', id: pid, view: okV.indexOf(dv) >= 0 ? dv : okV[0] };
     }
@@ -345,14 +345,14 @@
       if (!p) return null;
       /* ยอมเฉพาะมุมมองที่โปรเจกต์นี้เปิดอยู่ ลิงก์เก่าที่ชี้ไปมุมมองที่ถูกปิดแล้ว
        * ต้องตกไปมุมมองแรกที่เหลือ ไม่ใช่เปิดมาแล้วเจอหน้าว่าง */
-      var okViews = S.projectViews(seg[1]);
+      var okViews = S.shownViews(seg[1]);
       /* แท็บที่บันทึกไว้อยู่ในตำแหน่งเดียวกับมุมมอง (#/project/<id>/v_…) */
       var svId = seg[2] && seg[2].indexOf('v_') === 0 ? seg[2]
         : (!seg[2] && p.defaultTab ? p.defaultTab : null);
       var sv = svId ? S.savedView(seg[1], svId) : null;
       var dtt = !seg[2] && !sv ? S.defaultTabTarget(seg[1]) : null;      // เก็บตก 2 — หน้า/สื่อฝังเป็นแท็บเริ่มต้น
       if (dtt && dtt.type === 'page') return { route: { type: 'project', id: seg[1], view: 'pages', page: dtt.key }, taskId: taskId };
-      if (dtt && dtt.type === 'embed') return { route: { type: 'project', id: seg[1], view: 'embed', embed: dtt.key }, taskId: taskId };
+      if (dtt && dtt.type === 'embed' && !S.viewHidden('embed')) return { route: { type: 'project', id: seg[1], view: 'embed', embed: dtt.key }, taskId: taskId };
       if (sv) return { route: { type: 'project', id: seg[1], view: sv.kind || 'list', sv: sv.id }, taskId: taskId };
       var tabPg = seg[2] === 'pages' && seg[3] ? S.pageLoc(seg[3]) : null;
       if (seg[2] === 'embed' && seg[3] && S.projectEmbeds(seg[1]).some(function (e) { return e.id === seg[3]; })) return { route: { type: 'project', id: seg[1], view: 'embed', embed: seg[3] }, taskId: taskId };
@@ -719,6 +719,16 @@
     if (next) observeMore(next);
   }
 
+  /* ฟีเจอร์ที่ซ่อนด้วยสวิตช์ใน flags.json — ลิงก์เก่าหรือการแจ้งเตือนที่ชี้มาเจอกล่อง "ซ่อนอยู่" แทนหน้า */
+  var ROUTE_FLAG = { goals: 'goals', goal: 'goals', reports: 'reports', report: 'reports',
+    workload: 'workload', timesheets: 'timesheets', team: 'teams', teams: 'teams', form: 'forms' };
+  function hiddenRouteFlag(r) {
+    var fl = ROUTE_FLAG[r.type];
+    if (!fl && r.type === 'project' && !r.sv && S.viewHidden(r.view)) fl = r.view === 'embed' ? 'embeds' : r.view;
+    if (!fl && r.type === 'portfolio' && r.view === 'workload') fl = 'workload';
+    return fl && !global.OrbitFlags.on(fl) ? fl : null;
+  }
+
   function renderViewBodyRaw() {
     var r = state.route;
     var body = '', listKey = null;
@@ -730,7 +740,10 @@
       document.activeElement.classList.contains('hnote') ? document.activeElement : null;
     var keepNote = note ? { v: note.value, a: note.selectionStart, b: note.selectionEnd, top: note.scrollTop } : null;
 
-    if (r.type === 'home') {
+    var hideFlag = hiddenRouteFlag(r);
+    if (hideFlag) {
+      body = global.OrbitFlags.offCard(hideFlag);
+    } else if (r.type === 'home') {
       body = R.homeView(state.home, { drafts: draftList() });
     } else if (r.type === 'project') {
       var p = S.project(r.id);
@@ -2133,6 +2146,8 @@
   global.addEventListener('orbit:flags', function () { renderAll(); });
   /** ฟีเจอร์ถูกปิดไหม — ปิดอยู่จะขึ้น toast "ปิดใช้งานชั่วคราว" แล้วคืน true */
   function flagOff(name) { return global.OrbitFlags.blocked(name, toast); }
+  /** ฟีเจอร์ที่ซ่อนได้ด้วยสวิตช์ใน flags.json เปิดอยู่ไหม (ใช้ตัดสินว่าจะแสดงปุ่ม/เมนูหรือไม่) */
+  function feat(name) { return global.OrbitFlags.on(name); }
 
   /** style.background คืนเป็น rgb() — แปลงกลับเป็น hex ให้เก็บลงข้อมูล */
   function rgbToHex(v) {
@@ -2816,14 +2831,14 @@
   function goProject(id, view) {
     var p = S.project(id);
     if (!p) return;
-    var okViews = S.projectViews(id);
+    var okViews = S.shownViews(id);
     var dsv = !view && p.defaultTab ? S.savedView(id, p.defaultTab) : null;
     var v = view || p.defaultView || okViews[0];
     if (okViews.indexOf(v) < 0) v = okViews[0];
     var dtt2 = !view && !dsv ? S.defaultTabTarget(id) : null;      // เก็บตก 2
     state.route = dsv ? { type: 'project', id: id, view: dsv.kind || 'list', sv: dsv.id }
       : dtt2 && dtt2.type === 'page' ? { type: 'project', id: id, view: 'pages', page: dtt2.key }
-      : dtt2 && dtt2.type === 'embed' ? { type: 'project', id: id, view: 'embed', embed: dtt2.key }
+      : dtt2 && dtt2.type === 'embed' && !S.viewHidden('embed') ? { type: 'project', id: id, view: 'embed', embed: dtt2.key }
       : { type: 'project', id: id, view: v };
     state.tlScrollLeft = null;
     clearSel();
@@ -3207,7 +3222,7 @@
 
     h += formulaFieldsHtml(state.route.id, '', ft.id !== 'formula');      // 3c — สูตรและอ้างอิง
     h += '<div class="field" id="nfRefWrap"' + (ft.id === 'ref' ? '' : ' hidden') + '><label>' + L('อ้างอิงถึง') + '</label>' +
-      S.REF_KINDS.map(function (k) { return '<label class="chk"><input type="checkbox" class="nf-refkind" value="' + k[0] + '" checked> ' + L(k[1]) + '</label>'; }).join('') +
+      S.REF_KINDS.filter(function (k) { return k[0] !== 'goal' || feat('goals'); }).map(function (k) { return '<label class="chk"><input type="checkbox" class="nf-refkind" value="' + k[0] + '" checked> ' + L(k[1]) + '</label>'; }).join('') +
       '</div>';    // Sprint 1A — เอาข้อความ "เป้าหมายจะเพิ่มได้เมื่อมีหน้าเป้าหมาย" ออก หน้าเป้าหมายมีแล้วและอ้างอิงเป้าหมายได้จริง
     h += '<div id="nfNumWrap"' + (ft.id === 'number' || ft.id === 'formula' ? '' : ' hidden') + '>' + numberFormatFields(null) + '</div>';
 
@@ -3921,7 +3936,7 @@
     }
     h += sub('meet', 'calendar', L('ประชุม'), meet);
     if (canW) h += item('slip-overdue', 'calendar', L('เลื่อนงานเลยกำหนดไปรอบถัดไป…'));
-    h += item('forms-open', 'note', L('ฟอร์ม'));          // ฟอร์มเปิดให้คนนอกส่งเรื่องเข้ามาได้โดยตั้งใจ
+    if (feat('forms')) h += item('forms-open', 'note', L('ฟอร์ม'));          // ฟอร์มเปิดให้คนนอกส่งเรื่องเข้ามาได้โดยตั้งใจ
     if (canAdm) h += item('auto-open', 'bolt', L('ระบบอัตโนมัติ'));
     var setup = '';
     if (canAdm) setup += item('project-look', 'pencil', L('ตั้งสีและไอคอน'));   // M2 รอบสอง — store ตรวจ canStructureProject
@@ -3948,7 +3963,7 @@
     if (canAdm && canCreate) io += item('import-asana', 'archive', L('นำเข้าจาก Asana'));
     io += item('export-csv', 'send', L('ส่งออกเป็น CSV'));
     io += item('export-xlsx', 'send', L('ส่งออกเป็น Excel (.xlsx)'));          // Sprint 4c
-    io += item('time-csv', 'send', L('ส่งออกเวลาที่บันทึก (CSV)'));          // 3c
+    if (feat('timesheets')) io += item('time-csv', 'send', L('ส่งออกเวลาที่บันทึก (CSV)'));          // 3c
     io += item('export-json', 'send', L('ส่งออกเป็น JSON'));
     io += item('export-ics', 'calendar', L('ดาวน์โหลดปฏิทิน .ics'));
     io += item('print-list', 'note', L('พิมพ์รายการงาน'));
@@ -4273,7 +4288,7 @@
         '<input id="psDue" type="date" value="' + R.esc(pv.due) + '"></div>';
       h += '<div class="field"><label>' + L('มุมมองที่เปิดเป็นค่าเริ่มต้น') + '</label><select id="psView">';
       S.PROJECT_VIEWS.filter(function (v) {
-        return S.projectViews(projectId).indexOf(v.id) >= 0;
+        return S.shownViews(projectId).indexOf(v.id) >= 0;
       }).forEach(function (v) {
         h += '<option value="' + v.id + '"' + (pv.view === v.id ? ' selected' : '') +
           '>' + R.esc(L(v.label)) + '</option>';
@@ -4396,6 +4411,7 @@
   }
   /** จับเวลา / บันทึกเวลา / เวลาประมาณ ในเมนู ⋯ ของงาน (สิทธิ์เดียวกับปุ่มเดิมในส่วน "เวลา") */
   function timeMenuItems(t) {
+    if (!feat('timesheets')) return '';          // ซ่อนด้วยสวิตช์ใน flags.json
     var q = R.esc(t.id), run = S.runningTimer(), mine = run && run.taskId === t.id;
     var canC = S.can('comment', t.id), canW = S.can('write', t.id);
     var act = S.timeRollup(t).ownAct;
@@ -4433,7 +4449,7 @@
       /* ติดตาม/เลิกติดตาม — ย้ายจากปุ่มกระดิ่งบนหัวแผงมาไว้ในหน้าต่างผู้ร่วมงาน และยังอยู่ตรงนี้ด้วย */
       (canC ? item('toggle-follow', 'bell', t.followers.indexOf(S.db.currentUserId) >= 0 ? L('เลิกติดตาม') : L('ติดตามงานนี้')) : ''),
       /* จอมือถือหัวแผงเหลือแค่ ← ทำเสร็จ รูปผู้ร่วมงาน ⋯ — ถูกใจกับแชร์มาอยู่ในเมนูนี้ (จอใหญ่ก็ใช้ได้) */
-      (canC ? item('toggle-like', 'thumbsUp', t.likes.indexOf(S.db.currentUserId) >= 0 ? L('เลิกถูกใจ') : L('ถูกใจ')) : ''),
+      (canC && feat('taskExtras') ? item('toggle-like', 'thumbsUp', t.likes.indexOf(S.db.currentUserId) >= 0 ? L('เลิกถูกใจ') : L('ถูกใจ')) : ''),
       (S.isActive() ? item('rm-open', 'bell', L('เตือนฉัน…')) : '')
     ];
     var g2 = [
@@ -4441,8 +4457,8 @@
       /* Sprint 2A — ย้ายคอลัมน์ในโปรเจกต์/เซกชันในงานของฉันได้โดยไม่ต้องลาก (จอสัมผัส) — mobile.js */
       (global.OrbitMobile && global.OrbitMobile.canMoveSec(taskId) ? item('m2a-move-sec', 'grid', L('ย้ายไปเซกชัน…')) : ''),
       (!canW ? '' : t.parentId ? item('promote-task', 'arrowUp', L('ย้ายออกเป็นงานหลัก')) : item('make-subtask', 'subtask', L('แปลงเป็นงานย่อยของ…'))),
-      (canW ? item('merge-task', 'checkCircle', L('รวมเป็นงานซ้ำของ…')) : ''),
-      (!t.parentId && canW && S.canCreateProject() ? item('to-project', 'grid', L('แปลงเป็นโปรเจกต์…')) : ''),
+      (canW && feat('taskExtras') ? item('merge-task', 'checkCircle', L('รวมเป็นงานซ้ำของ…')) : ''),
+      (!t.parentId && canW && feat('taskExtras') && S.canCreateProject() ? item('to-project', 'grid', L('แปลงเป็นโปรเจกต์…')) : ''),
       (canW && S.can('structure') ? item('save-template', 'star', L('บันทึกเป็นเทมเพลต')) : '')   // NEEDS: structure — ไม่โชว์ปุ่มที่กดแล้วโดนปฏิเสธ
     ];
     /* ลำดับก่อนหลังและเวลา — สองส่วนนี้ไม่อยู่ในเนื้อแผงแล้ว (เจ้าของสั่ง ธ.ค. 2026) ทางเข้าอยู่ที่เมนูนี้แทน */
@@ -4454,7 +4470,7 @@
                (S.manualAutomationsFor(taskId).length ? item('auto-run-pick', 'bolt', L('รันอัตโนมัติ…')) : '')]);
     var g4 = [canW ? item('delete-task', 'trash', L('ลบงาน'), 'btn-danger danger') : ''];
     return [{ label: L('งานนี้'), items: g1 }, { label: L('จัดระเบียบ'), items: g2 },
-            { label: L('ลำดับ เวลา และอัตโนมัติ'), items: g3 }, { label: '', items: g4 }]
+            { label: feat('timesheets') ? L('ลำดับ เวลา และอัตโนมัติ') : L('ลำดับและอัตโนมัติ'), items: g3 }, { label: '', items: g4 }]
       .map(function (g) { return { label: g.label, items: g.items.filter(Boolean) }; })
       .filter(function (g) { return g.items.length; });
   }
@@ -4856,7 +4872,7 @@
       if (h && canSt) h += '<div class="pop-sep"></div>';
     }
     if (!canSt) return h || '<div class="pop-note">' + L('เฉพาะคนที่แก้โครงสร้างโปรเจกต์ได้จึงแก้แท็บนี้ได้') + '</div>';
-    var defKey = S.defaultTabTarget(pid) ? p.defaultTab : (p.defaultView || S.projectViews(pid)[0]);
+    var defKey = S.defaultTabTarget(pid) ? p.defaultTab : (p.defaultView || S.shownViews(pid)[0]);
     h += '<button data-act="tab-rename" data-key="' + k + '">' + I('pencil', 14) + ' ' + L('เปลี่ยนชื่อ') + '</button>';
     if (t.type === 'view' || t.type === 'sv' || t.type === 'page' || t.type === 'embed') {
       h += defKey === key ? '<div class="pop-note">' + L('นี่คือมุมมองเริ่มต้นของโปรเจกต์') + '</div>'
@@ -5415,7 +5431,7 @@
 
   function viewMenu(projectId) {
     /* UX#4 — มุมมองที่เปิดเป็นแท็บอยู่แล้ว ติ๊ก ✓ “มีแล้ว” (หน้า/สื่อฝังเพิ่มได้หลายอัน ไม่ติ๊ก) */
-    var open = S.projectViews(projectId) || [];
+    var open = S.shownViews(projectId) || [];
     var item = function (x) {
       var pgTab = ((S.project(projectId) || {}).pages || []).some(function (g) { return g.tab; });
       var has = x[0] === 'page' ? (pgTab || open.indexOf('pages') >= 0) : x[0] !== 'embed' && open.indexOf(x[0]) >= 0;   // UX ตรวจซ้ำ #3 — มีแท็บหน้าอยู่แล้วก็ติ๊ก
@@ -5424,8 +5440,10 @@
         '<span class="at-tx"><b>' + R.esc(L(x[1])) + (has ? ' <span class="at-has">✓ ' + R.esc(L('มีแล้ว')) + '</span>' : '') +
         '</b><em>' + R.esc(L(x[2])) + '</em></span></button>';
     };
-    return '<div class="at-hd">' + L('ยอดนิยม') + '</div><div class="at-grid">' + ADD_TAB_ITEMS.popular.map(item).join('') + '</div>' +
-      '<div class="at-hd">' + (global.I18N.getLang() === 'en' ? 'Other' : 'อื่น ๆ') + '</div><div class="at-grid">' + ADD_TAB_ITEMS.other.map(item).join('') + '</div>';
+    /* ฟีเจอร์ที่ซ่อนด้วยสวิตช์ใน flags.json ไม่ขึ้นในเมนูเพิ่มแท็บ */
+    var shown = function (x) { return !S.viewHidden(x[0]); };
+    return '<div class="at-hd">' + L('ยอดนิยม') + '</div><div class="at-grid">' + ADD_TAB_ITEMS.popular.filter(shown).map(item).join('') + '</div>' +
+      '<div class="at-hd">' + (global.I18N.getLang() === 'en' ? 'Other' : 'อื่น ๆ') + '</div><div class="at-grid">' + ADD_TAB_ITEMS.other.filter(shown).map(item).join('') + '</div>';
   }
 
   /** เมนูเลือกสถานะ — แยกสถานะที่ยังเดินอยู่ออกจากสถานะที่จบแล้วด้วยเส้นคั่น */
@@ -6075,6 +6093,12 @@
    * ทริกเกอร์/การกระทำใหม่ (3b) เพิ่มช่องตั้งค่าใน autoTrigParams / autoActParams / AUTO_ACT_DEFAULT
    * ====================================================================== */
 
+  /** ทริกเกอร์ที่เลือกได้ — ของฟีเจอร์ที่ซ่อนด้วยสวิตช์ใน flags.json ไม่ขึ้น (กฎเดิมที่ใช้อยู่ยังทำงานตามปกติ) */
+  function shownTriggers() {
+    return S.AUTO_TRIGGERS.filter(function (x) {
+      return !(x.id === 'timelog' && !feat('timesheets')) && !(x.id === 'form' && !feat('forms'));
+    });
+  }
   function trigDefOf(id) { return S.AUTO_TRIGGERS.filter(function (x) { return x.id === id; })[0] || null; }
   function actDefOf(id) { return S.AUTO_ACTIONS.filter(function (x) { return x.id === id; })[0] || null; }
   function auSecName(pid, sid) { var s = S.section(pid, sid); return s ? s.name : L('(เซกชันถูกลบ)'); }
@@ -6429,7 +6453,7 @@
     ['อนุมัติ', ['approval']],
     ['ฟอร์ม/เวลา', ['form', 'scheduled', 'manual']]  ];
   function trigSelect(cur) {
-    var all = S.AUTO_TRIGGERS, seen = {}, h = '<select class="opt-select" data-act="ae-trig">';
+    var all = shownTriggers(), seen = {}, h = '<select class="opt-select" data-act="ae-trig">';
     var opt = function (x) { seen[x.id] = 1; return '<option value="' + esc(x.id) + '"' + (cur === x.id ? ' selected' : '') + '>' + esc(L(x.label)) + '</option>'; };
     TRIG_GROUPS.forEach(function (g, gi) {
       var xs = all.filter(function (x) { return g[1].indexOf(x.id) >= 0; });
@@ -6876,7 +6900,7 @@
     switch (s.k) {
       case 'trig-pick':
         return head('bolt', 'Orbit') + '<div class="ab-sb">' + abSearch(L('ค้นหาทริกเกอร์')) +
-          abPickList(abGrouped(S.AUTO_TRIGGERS, AB_TRIG_GROUPS), 'ae-pick-trig', '', a.trigger && a.trigger.type) + '</div>';
+          abPickList(abGrouped(shownTriggers(), AB_TRIG_GROUPS), 'ae-pick-trig', '', a.trigger && a.trigger.type) + '</div>';
       case 'act-pick':
         return head('bolt', 'Orbit') + '<div class="ab-sb">' + abSearch(L('ค้นหาการกระทำ')) +
           abPickList(abGrouped(abProjActs(), AB_ACT_GROUPS), 'ae-pick-act', ' data-p="' + s.p + '"', '') + '</div>';
@@ -7384,7 +7408,7 @@
       ['Tab + S', L('เพิ่มงานย่อย')],
       ['Tab + F', L('เพิ่มผู้ติดตาม')],
       ['Tab + J / Tab + L', L('ติดตาม / เลิกติดตามงาน')],
-      ['Tab + K', L('ถูกใจงาน')],
+      (feat('taskExtras') ? ['Tab + K', L('ถูกใจงาน')] : null),
       ['Tab + R', L('แก้รายละเอียด')],
       ['Tab + C', L('ไปที่ช่องความเห็น')],
       ['Tab + Delete', L('ลบงานที่เลือก')],
@@ -7410,6 +7434,7 @@
       ['Delete', L('ลบงานที่เลือกไว้')],
       [L('คลิกช่องสี่เหลี่ยม'), L('เลือกหลายงานเพื่อแก้พร้อมกัน')]
     ];
+    rows = rows.filter(Boolean);      // แถวของฟีเจอร์ที่ซ่อนด้วยสวิตช์เป็น null
     if (global.OrbitTabs) rows = rows.concat(global.OrbitTabs.shortcutRows());     // แถบแท็บด้านบน (app/tabs.js)
     var h = '<h2>' + L('คีย์ลัด') + '</h2><div class="shortcuts">';
     rows.forEach(function (r) {
@@ -7983,7 +8008,7 @@
     h += '<div class="pop-sep"></div>';
     h += item('bulk-dep', 'blocked', L('ให้รองานอื่น…'));
     h += item('bulk-chain', 'subtask', L('ต่อลำดับก่อนหลังเป็นสายเดียว'));
-    h += item('bulk-merge', 'copy', L('รวมเป็นงานซ้ำ…'));
+    if (feat('taskExtras')) h += item('bulk-merge', 'copy', L('รวมเป็นงานซ้ำ…'));
     h += item('bulk-links', 'link', L('คัดลอกลิงก์'));
     if (r.type === 'project' && S.automations(r.id).some(function (a) { return a.on && a.trigger.type === 'manual'; })) {
       h += '<div class="pop-sep"></div>' + item('auto-bulk', 'bolt', L('รันอัตโนมัติ…'));
@@ -8379,6 +8404,7 @@
       h += '<p class="prj-note">' +
         L('เลือกว่าเรื่องไหนควรขึ้นในกล่องแจ้งเตือน ปิดเรื่องที่ไม่สำคัญออก กล่องแจ้งเตือนจะได้ยังน่าอ่าน') + '</p>';
       S.NOTIFY_KINDS.forEach(function (k) {
+        if (k.id === 'timelog' && !feat('timesheets')) return;      // ซ่อนด้วยสวิตช์ใน flags.json
         /* Sprint 2B — ค่าเริ่มต้นตามชนิด (บันทึกเวลาปิดไว้ก่อน) อ่านจากที่เดียวกับตอนส่งจริง */
         var on = me ? S.wantsNotify(me.id, k.id) : k.def !== false;
         h += setToggle('set-notify', L(k.label), on, k.desc ? L(k.desc) : '',
@@ -10048,6 +10074,7 @@
 
       /* --- เวลา --- */
       case 'timer-start':
+        if (flagOff('timesheets')) return true;
         if (el.closest('#modal')) closeModal();      // จากเมนู ⋯ ของงาน
         S.startTimer(id);
         toast(L('เริ่มจับเวลาแล้ว'));
@@ -10061,7 +10088,7 @@
       case 'timer-discard':
         askConfirm(L('ทิ้งเวลาที่จับอยู่?'), L('เวลาที่จับไว้จะไม่ถูกบันทึก'), function () { S.discardTimer(); }, { ok: L('ทิ้ง'), danger: true });
         return true;
-      case 'tt-add': openModal(timeAddModal(id)); setTimeout(function () { var d = document.getElementById('teDur'); if (d) d.focus(); }, 30); return true;
+      case 'tt-add': if (flagOff('timesheets')) return true; openModal(timeAddModal(id)); setTimeout(function () { var d = document.getElementById('teDur'); if (d) d.focus(); }, 30); return true;
       case 'tt-save': {
         var mins = S.parseDuration((document.getElementById('teDur') || {}).value);
         if (!mins) { toast(L('ใส่ระยะเวลาให้ถูกต้อง เช่น 1h 30m')); return true; }
@@ -10262,7 +10289,7 @@
       });
       h += '</div>';
     } else {
-      var cols = R.PF_COLS.filter(function (c) { return c[0] !== 'goals' || typeof S.goalsOfItem === 'function'; })
+      var cols = R.PF_COLS.filter(function (c) { return c[0] !== 'goals' || (feat('goals') && typeof S.goalsOfItem === 'function'); })
         .map(function (c) { return [c[0], L(c[1])]; })
         .concat((f.fields || []).map(function (x) { return ['pff:' + x.id, x.name]; }));
       cols.forEach(function (c) {
@@ -12725,6 +12752,7 @@
       case 'tab-add': {
         closePops();
         var taKind = el.dataset.kind, taPid = id || state.route.id;
+        if (S.viewHidden(taKind)) { flagOff(taKind === 'embed' ? 'embeds' : taKind); break; }
         if (taKind === 'embed') {
           openModal('<h2>' + L('ฝังเนื้อหา') + '</h2><p class="prj-note">' +
             esc(L('วางลิงก์ https ของ YouTube, Google Docs/Sheets/Slides, Figma, Miro, Loom, Canva หรือ Microsoft 365 — ลิงก์แชร์ปกติจะถูกแปลงเป็นลิงก์ฝังให้เอง')) + '</p>' +
@@ -12750,6 +12778,7 @@
         break;
       }
       case 'tab-embed-save': {
+        if (flagOff('embeds')) break;
         var er = S.addEmbed(id, (document.getElementById('embName') || {}).value, (document.getElementById('embUrl') || {}).value);
         if (!er.ok) {
           var emsg = { https: L('ต้องเป็นลิงก์ https'), invalid: L('ลิงก์ไม่ถูกต้อง'), max: L('ครบจำนวนสื่อฝังแล้ว'), perm: L('คุณแก้โปรเจกต์นี้ไม่ได้'),
@@ -12997,7 +13026,7 @@
         if (fu) { openTask(fu.id); toast(L('สร้างงานติดตามผลแล้ว'), L('ย้อนกลับ'), 'undo'); }
         break;
       }
-      case 'merge-task': openModal(taskPickModal(id, 'merge')); break;
+      case 'merge-task': if (flagOff('taskExtras')) break; openModal(taskPickModal(id, 'merge')); break;
       case 'make-subtask': openModal(taskPickModal(id, 'parent')); break;
       case 'do-merge': {
         var mt = el.dataset.target;
@@ -13292,6 +13321,7 @@
         copyText(global.location.href.split('#')[0] + '#/task/' + id, L('คัดลอกลิงก์แล้ว'));
         break;
       case 'toggle-like':
+        if (flagOff('taskExtras')) break;
         if (el.closest('#modal')) closeModal();        // จากเมนู ⋯
         S.toggleLike(id);
         break;
@@ -13318,6 +13348,7 @@
         break;
       case 'dep-open': openModal(dependencyModal(id)); break;
       case 'est-open': {
+        if (flagOff('timesheets')) break;
         var esT = S.task(id), esId = id;
         if (!esT) break;
         askText(L('เวลาประมาณ'), S.fmtMinutes(esT.estimate) || '', function (v) {
@@ -13753,6 +13784,7 @@
         break;
       }
       case 'bulk-merge':
+        if (flagOff('taskExtras')) break;
         if (selCount() < 2) { toast(L('เลือกอย่างน้อย 2 งาน')); break; }
         openModal(bulkMergeModal());
         break;
@@ -13909,6 +13941,7 @@
         break;
       }
       case 'to-project': {
+        if (flagOff('taskExtras')) break;
         var tpT = S.task(id);
         if (!tpT || !S.can('write', id)) { denyToast(); break; }
         askConfirm(L('แปลง “{t}” เป็นโปรเจกต์?', { t: tpT.name }),
@@ -14836,7 +14869,7 @@
         var vw = el.dataset.view;
         if (!S.toggleProjectView(id, vw)) { toast(L('ต้องเหลืออย่างน้อยหนึ่งมุมมอง')); break; }
         /* ถ้าเพิ่งปิดมุมมองที่เปิดค้างอยู่ ต้องย้ายไปมุมมองที่ยังเหลือ ไม่ใช่ปล่อยหน้าว่าง */
-        var left = S.projectViews(id);
+        var left = S.shownViews(id);
         if (left.indexOf(state.route.view) < 0) state.route.view = left[0];
         renderAll();
         openPop(document.querySelector('[data-act="view-menu"]'), viewMenu(id));
@@ -15499,7 +15532,7 @@
       }
 
       /* --- 3b ฟอร์ม --- */
-      case 'forms-open': closePops(); openForms(id || state.route.id); break;
+      case 'forms-open': if (flagOff('forms')) break; closePops(); openForms(id || state.route.id); break;
       case 'go-form':
         closePops();
         closeModal();
@@ -17627,7 +17660,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
         var isF = jt.followers.indexOf(meId) >= 0;
         if ((k === 'j') !== isF) S.toggleFollower(ft, meId);
         toast(k === 'j' ? L('ติดตามงานนี้แล้ว') : L('เลิกติดตามงานนี้แล้ว'));
-      } else if (k === 'k' && ft) {
+      } else if (k === 'k' && ft && feat('taskExtras')) {
         if (!S.can('comment', ft)) { denyToast(); return; }
         S.toggleLike(ft);
         toast(S.task(ft).likes.indexOf(S.db.currentUserId) >= 0 ? L('ถูกใจแล้ว') : L('เลิกถูกใจแล้ว'));
@@ -18683,9 +18716,10 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       var lpf = S.portfolio(lm[2]);
       state.route = lpf.defaultTab && S.pfSavedView(lpf.id, lpf.defaultTab)
         ? { type: 'portfolio', id: lpf.id, view: 'list', sv: lpf.defaultTab } : { type: 'portfolio', id: lpf.id, view: 'list' };
-    } else if (lm[1] === 'report' && S.report(lm[2]) && S.canSeeReport(lm[2])) {
+    } else if (lm[1] === 'report' && feat('reports') && S.report(lm[2]) && S.canSeeReport(lm[2])) {
       state.route = { type: 'report', id: lm[2] };
     }
+    if (state.route && hiddenRouteFlag(state.route)) state.route = { type: 'home' };     // หน้าแรกที่เลือกไว้ถูกซ่อนด้วยสวิตช์
   }
   /* ตรวจรอบ 2 (P5) — โหมดทีมที่ยังไม่ได้ตรวจว่าใครล็อกอิน: ไม่วาดข้อมูลองค์กรจากแคชใต้ประตูล็อกอิน
    * (เดิมวาดก่อนแล้วค่อยปิดทับ ข้อมูลของคนก่อนหน้าจึงอยู่ใน DOM) bootAccount วาดเองเมื่อรู้ผลแล้ว */
@@ -18699,7 +18733,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     /* 3b — งานเตือนรายงานสถานะวันศุกร์ (ทดสอบวันอื่นได้ด้วย Store.checkStatusReminders({ today: 'YYYY-MM-DD' })) */
     try { S.checkStatusReminders(); } catch (err2) { console.error('เตือนรายงานสถานะไม่สำเร็จ', err2); }
     /* 4a — เตือนอัปเดตสถานะเป้าหมาย (สัปดาห์ละครั้ง) และจุดกราฟความคืบหน้าของวันนี้ */
-    try { S.checkGoalReminders(); } catch (err3) { console.error('เตือนเป้าหมายไม่สำเร็จ', err3); }
+    if (feat('goals')) try { S.checkGoalReminders(); } catch (err3) { console.error('เตือนเป้าหมายไม่สำเร็จ', err3); }
   }
   setTimeout(runReminders, 2500);
   setInterval(runReminders, 3600 * 1000);

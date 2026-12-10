@@ -1,9 +1,17 @@
 {
   "_note": "สวิตช์ปิดฟีเจอร์ — เปลี่ยน true เป็น false เพื่อปิดฟีเจอร์ทันทีที่ผู้ใช้เปิดแอปครั้งถัดไป (ไม่ต้อง deploy โค้ด)",
+  "_hidden": "ตั้งแต่ embeds ลงไป = ฟีเจอร์ที่ซ่อนไว้เพราะทีมยังไม่ได้ใช้ (ข้อมูลเดิมยังอยู่ครบ) เปลี่ยนเป็น true เพื่อเปิดคืน",
   "automations": true,
   "gantt": true,
   "portfolios": true,
   "asanaImport": true,
-  "embeds": true,
-  "mcpWrites": true
+  "mcpWrites": true,
+  "embeds": false,
+  "timesheets": false,
+  "workload": false,
+  "goals": false,
+  "reports": false,
+  "teams": false,
+  "forms": false,
+  "taskExtras": false
 }

@@ -528,7 +528,7 @@
       var r = state.route || {};
       if (wideNoteOff || !isPhone() || r.type !== 'project' || (r.view !== 'gantt' && r.view !== 'timeline')) return;
       if ($view.querySelector('.m2a-wide-note')) return;
-      var hasList = S.projectViews(r.id).indexOf('list') >= 0;
+      var hasList = S.shownViews(r.id).indexOf('list') >= 0;
       $view.insertAdjacentHTML('beforeend', '<div class="m2a-wide-note" role="note">' + I('alert', 15) +
         '<span class="grow">' + esc(L('ดูบนคอมพิวเตอร์จะสะดวกกว่า')) + '</span>' +
         (hasList ? '<button class="btn btn-sm btn-primary" data-act="set-view" data-view="list">' + esc(L('ดูแบบรายการ')) + '</button>' : '') +

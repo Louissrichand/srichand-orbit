@@ -103,7 +103,8 @@
         (r.late ? '<span class="chip due-over">' + esc(L('ค้าง {n}', { n: r.late })) + '</span>' : '') +
         (r.over ? '<span class="chip xo-over">' + esc(L('งานล้น')) + '</span>' : '') + '</button>';
     });
-    b += '<button class="xo-more" data-act="go" data-route="workload">' + esc(L('ดูภาระงานทั้งหมด')) + ' ' + I('arrowRight', 11) + '</button></section>';
+    if (global.OrbitFlags.on('workload')) b += '<button class="xo-more" data-act="go" data-route="workload">' + esc(L('ดูภาระงานทั้งหมด')) + ' ' + I('arrowRight', 11) + '</button>';
+    b += '</section>';
     b += '</div>';
     /* Pre-pilot B — ยังไม่มีพอร์ตโฟลิโอ: ชี้ทางไปสร้าง (ผู้บริหารมักมองหาตรงนี้) */
     if (!S.portfolios().length) {
@@ -244,7 +245,7 @@
   /* ====================== 8 — หน้าที่เปิดเมื่อเข้าแอป ====================== */
   function landingPicker(cur) {
     cur = String(cur || '');
-    var pfs = S.portfolios(), rps = S.visibleReports();
+    var pfs = S.portfolios(), rps = global.OrbitFlags.on('reports') ? S.visibleReports() : [];      // รายงานซ่อนด้วยสวิตช์ใน flags.json ได้
     if (!pfs.length && !rps.length) return '';
     var opt = function (v, label) { return '<option value="' + esc(v) + '"' + (cur === v ? ' selected' : '') + '>' + esc(label) + '</option>'; };
     var h = '<div class="x2c-land"><label for="x2cLand">' + esc(L('หรือเปิดหน้าที่ติดตามประจำ')) + '</label>' +

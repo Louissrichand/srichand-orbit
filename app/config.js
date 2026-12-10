@@ -33,9 +33,11 @@ window.OrbitConfig = {
   filePath: 'Orbit Project/orbit-db.json',
 
   /* ---- สวิตช์ปิดฟีเจอร์ ----
-   * ค่าเริ่มต้น (เปิดทั้งหมด) — ไฟล์ flags.json ที่รากของเว็บ (ถ้ามี) ชนะค่าตรงนี้
-   * ปิดฟีเจอร์ที่พังได้ทันทีโดยแก้ flags.json บรรทัดเดียว ไม่ต้องแก้โค้ด */
-  flags: { automations: true, gantt: true, portfolios: true, asanaImport: true, embeds: true, mcpWrites: true },
+   * ไฟล์ flags.json ที่รากของเว็บ (ถ้ามี) ชนะค่าตรงนี้
+   * ปิดฟีเจอร์ที่พังได้ทันทีโดยแก้ flags.json บรรทัดเดียว ไม่ต้องแก้โค้ด
+   * ค่า false แถวที่สอง = ฟีเจอร์ที่ซ่อนไว้เพราะทีมยังไม่ได้ใช้ (ธ.ค. 2026) ตั้ง true เพื่อเปิดคืน */
+  flags: { automations: true, gantt: true, portfolios: true, asanaImport: true, mcpWrites: true,
+    embeds: false, timesheets: false, workload: false, goals: false, reports: false, teams: false, forms: false, taskExtras: false },
 
   /* ---- พฤติกรรมการซิงก์ ---- */
 

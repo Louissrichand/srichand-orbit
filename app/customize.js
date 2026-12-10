@@ -139,7 +139,7 @@
             L('เปิดอยู่ {n}/{t}', { n: nOn, t: rules.length }), ' data-id="' + esc(pid) + '"')
         : info('bolt', L('กฎที่เปิดอยู่'), L('เปิดอยู่ {n}/{t}', { n: nOn, t: rules.length })), 'a');
       var nForms = (p.forms || []).length;
-      h += sec(L('แบบฟอร์ม'), link('forms-open', 'note', can ? L('จัดการแบบฟอร์ม') : L('ดูแบบฟอร์ม'),
+      if (global.OrbitFlags.on('forms')) h += sec(L('แบบฟอร์ม'), link('forms-open', 'note', can ? L('จัดการแบบฟอร์ม') : L('ดูแบบฟอร์ม'),
         nForms ? L('{n} ฟอร์ม', { n: nForms }) : L('ไม่มี'), ' data-id="' + esc(pid) + '"'), 'm');
       if (can) h += sec(L('เทมเพลตงาน'), link('manage-templates', 'star', L('เทมเพลตงาน')), 't');
       var sd = +p.staleDays || 0;
