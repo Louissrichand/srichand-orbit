@@ -323,7 +323,7 @@
     if (homes.length) {
       var pid = homes[0].project.id;
       var okV = S.shownViews(pid);
-      var dv = homes[0].project.defaultView;
+      var dv = S.viewAlias(homes[0].project.defaultView);
       return { type: 'project', id: pid, view: okV.indexOf(dv) >= 0 ? dv : okV[0] };
     }
     return { type: 'mytasks' };
@@ -343,6 +343,8 @@
     if (type === 'project' && seg[1]) {
       var p = S.project(seg[1]);
       if (!p) return null;
+      var oldTl = seg[2] === 'timeline';
+      if (oldTl) seg[2] = 'gantt';          // ไทม์ไลน์รวมเข้าแกนต์แล้ว (ลิงก์เก่า — แก้ที่อยู่ให้เป็น /gantt ด้วย)
       /* ยอมเฉพาะมุมมองที่โปรเจกต์นี้เปิดอยู่ ลิงก์เก่าที่ชี้ไปมุมมองที่ถูกปิดแล้ว
        * ต้องตกไปมุมมองแรกที่เหลือ ไม่ใช่เปิดมาแล้วเจอหน้าว่าง */
       var okViews = S.shownViews(seg[1]);
@@ -353,15 +355,15 @@
       var dtt = !seg[2] && !sv ? S.defaultTabTarget(seg[1]) : null;      // เก็บตก 2 — หน้า/สื่อฝังเป็นแท็บเริ่มต้น
       if (dtt && dtt.type === 'page') return { route: { type: 'project', id: seg[1], view: 'pages', page: dtt.key }, taskId: taskId };
       if (dtt && dtt.type === 'embed' && !S.viewHidden('embed')) return { route: { type: 'project', id: seg[1], view: 'embed', embed: dtt.key }, taskId: taskId };
-      if (sv) return { route: { type: 'project', id: seg[1], view: sv.kind || 'list', sv: sv.id }, taskId: taskId };
+      if (sv) return { route: { type: 'project', id: seg[1], view: S.viewAlias(sv.kind || 'list'), sv: sv.id }, taskId: taskId };
       var tabPg = seg[2] === 'pages' && seg[3] ? S.pageLoc(seg[3]) : null;
       if (seg[2] === 'embed' && seg[3] && S.projectEmbeds(seg[1]).some(function (e) { return e.id === seg[3]; })) return { route: { type: 'project', id: seg[1], view: 'embed', embed: seg[3] }, taskId: taskId };
       if (seg[2] === 'pages' && (okViews.indexOf('pages') >= 0 || (tabPg && tabPg.project && tabPg.project.id === seg[1] && tabPg.page.tab))) return { route: { type: 'project', id: seg[1], view: 'pages', page: seg[3] && S.pageLoc(seg[3]) ? seg[3] : null }, taskId: taskId };
-      var v = seg[2] || p.defaultView || okViews[0];
+      var v = seg[2] || S.viewAlias(p.defaultView) || okViews[0];
       /* UX ธ.ค. ข้อ 24 — แท็บที่โปรเจกต์ไม่มี (#/project/p/gantt) ไปมุมมองเริ่มต้น และแก้ที่อยู่ให้ตรง (fixHash) */
       var vBad = okViews.indexOf(v) < 0;
-      if (vBad) v = okViews.indexOf(p.defaultView) >= 0 ? p.defaultView : okViews[0];
-      return { route: { type: 'project', id: seg[1], view: v }, taskId: taskId, fixHash: vBad && !!seg[2] };
+      if (vBad) v = okViews.indexOf(S.viewAlias(p.defaultView)) >= 0 ? S.viewAlias(p.defaultView) : okViews[0];
+      return { route: { type: 'project', id: seg[1], view: v }, taskId: taskId, fixHash: (vBad && !!seg[2]) || oldTl };
     }
     if (type === 'portfolio' && seg[1]) {
       var pfx = S.portfolio(seg[1]);
@@ -1474,6 +1476,8 @@
   }
 
   function renderAll(skipHash) {
+    /* ไทม์ไลน์รวมเข้าแกนต์แล้ว — แท็บที่บันทึกไว้ชนิดไทม์ไลน์หรือทางเข้าเก่าใดก็ตามเปิดเป็นแกนต์ */
+    if (state.route.type === 'project' && state.route.view === 'timeline') state.route.view = 'gantt';
     // โปรเจกต์อาจถูกลบไประหว่างนี้ ต้องถอยกลับก่อนวาด ไม่งั้นหน้าจะพัง
     if (state.route.type === 'project' && !S.project(state.route.id)) {
       state.route = { type: 'home' };
@@ -2833,10 +2837,10 @@
     if (!p) return;
     var okViews = S.shownViews(id);
     var dsv = !view && p.defaultTab ? S.savedView(id, p.defaultTab) : null;
-    var v = view || p.defaultView || okViews[0];
+    var v = S.viewAlias(view || p.defaultView || okViews[0]);
     if (okViews.indexOf(v) < 0) v = okViews[0];
     var dtt2 = !view && !dsv ? S.defaultTabTarget(id) : null;      // เก็บตก 2
-    state.route = dsv ? { type: 'project', id: id, view: dsv.kind || 'list', sv: dsv.id }
+    state.route = dsv ? { type: 'project', id: id, view: S.viewAlias(dsv.kind || 'list'), sv: dsv.id }
       : dtt2 && dtt2.type === 'page' ? { type: 'project', id: id, view: 'pages', page: dtt2.key }
       : dtt2 && dtt2.type === 'embed' && !S.viewHidden('embed') ? { type: 'project', id: id, view: 'embed', embed: dtt2.key }
       : { type: 'project', id: id, view: v };
@@ -4169,7 +4173,7 @@
   var PS_KEYS = ['name', 'owner', 'start', 'due', 'view', 'desc'];
   function psFromProject(p) {
     return { pid: p.id, name: p.name || '', owner: p.owner || '', start: p.startOn || '', due: p.dueOn || '',
-             view: p.defaultView || 'list', desc: p.description || '' };
+             view: S.viewAlias(p.defaultView || 'list'), desc: p.description || '' };
   }
   function psValues(p) { return psDraft && psDraft.pid === p.id ? psDraft : psFromProject(p); }
   /** อ่านค่าจากช่องของแท็บรายละเอียด (ถ้าเปิดอยู่) เก็บเป็นร่าง */
@@ -4845,7 +4849,7 @@
       if (h && canSt) h += '<div class="pop-sep"></div>';
     }
     if (!canSt) return h || '<div class="pop-note">' + L('เฉพาะคนที่แก้โครงสร้างโปรเจกต์ได้จึงแก้แท็บนี้ได้') + '</div>';
-    var defKey = S.defaultTabTarget(pid) ? p.defaultTab : (p.defaultView || S.shownViews(pid)[0]);
+    var defKey = S.defaultTabTarget(pid) ? p.defaultTab : S.viewAlias(p.defaultView || S.shownViews(pid)[0]);
     h += '<button data-act="tab-rename" data-key="' + k + '">' + I('pencil', 14) + ' ' + L('เปลี่ยนชื่อ') + '</button>';
     if (t.type === 'view' || t.type === 'sv' || t.type === 'page' || t.type === 'embed') {
       h += defKey === key ? '<div class="pop-note">' + L('นี่คือมุมมองเริ่มต้นของโปรเจกต์') + '</div>'
@@ -5393,7 +5397,7 @@
     popular: [
       ['list', 'รายการ', 'จัดงานในตารางที่ใช้ง่าย'], ['page', 'หน้า', 'เขียน แก้ และทำงานร่วมกัน'],
       ['gantt', 'แกนต์', 'ติดตามความเชื่อมโยงและแผนเดิม'], ['board', 'บอร์ด', 'ติดตามงานแบบคัมบัง'],
-      ['calendar', 'ปฏิทิน', 'วางแผนรายสัปดาห์หรือรายเดือน'], ['timeline', 'ไทม์ไลน์', 'วางกำหนดการตามเวลา']
+      ['calendar', 'ปฏิทิน', 'วางแผนรายสัปดาห์หรือรายเดือน']
     ],
     other: [
       ['workload', 'ภาระงาน', 'ดูว่าทีมยุ่งแค่ไหนจากงานและงานย่อย'], ['dashboard', 'สรุปผล', 'ดูตัวชี้วัดและภาพรวมของโปรเจกต์'],
@@ -14631,7 +14635,7 @@
         closePops();
         var lp2 = S.project(id);
         copyText(global.location.origin + global.location.pathname +
-          '#/project/' + id + '/' + (lp2.defaultView || 'list'), L('คัดลอกลิงก์แล้ว'));
+          '#/project/' + id + '/' + S.viewAlias(lp2.defaultView || 'list'), L('คัดลอกลิงก์แล้ว'));
         break;
       }
       case 'export-csv': {
