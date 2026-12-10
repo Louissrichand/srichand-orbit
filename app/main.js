@@ -3472,27 +3472,6 @@
     return h;
   }
 
-  function projectModal(existing) {
-    /* ธ.ค. 2026 — สร้างโปรเจกต์ใหม่ย้ายไปหน้าเต็มจอแบบ Asana (npStart) หน้าต่างนี้เหลือไว้แก้โปรเจกต์ที่มีอยู่ */
-    var p = existing || { name: '', icon: '📁', color: S.PALETTE[0], description: '' };
-    var h = '<h2>' + L('แก้ไขโปรเจกต์') + '</h2>';
-    h += '<div class="field"><label>' + L('ชื่อโปรเจกต์') + '</label><input id="pName" value="' +
-      R.esc(p.name) + '" placeholder="' + L('เช่น เปิดตัวสินค้าใหม่') + ' 2026">' + '</div>';
-    h += '<div class="field"><label>' + L('คำอธิบาย') + '</label><input id="pDesc" value="' +
-      R.esc(p.description) + '"></div>';
-    h += '<div class="field"><label>' + L('ไอคอน') + '</label><input id="pIcon" value="' +
-      R.esc(p.icon) + '" maxlength="4" style="width:80px"></div>';
-    h += '<div class="field"><label>' + L('สี') + '</label><div class="swatch-pick" id="pColors">';
-    S.PALETTE.forEach(function (c) {
-      h += '<button type="button" data-color="' + c + '" class="' + (c === p.color ? 'on' : '') +
-        '" style="background:' + c + '"></button>';
-    });
-    h += '</div></div>';
-    h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
-      '<button class="btn btn-primary" data-act="save-project" data-id="' + R.esc(p.id || '') + '">' + L('บันทึก') + '</button></div>';
-    return h;
-  }
-
   /* ======================================================================
    * ธ.ค. 2026 — สร้างโปรเจกต์แบบ Asana (+ สร้าง → โปรเจกต์) ดูจากวิดีโอ "How to create a project" ของศูนย์ช่วยเหลือ Asana
    *   1) แกลเลอรีเทมเพลตเต็มจอ: ชิปหมวด (สำหรับคุณ · ขององค์กร · ตั้งต้น) การ์ดมีภาพตัวอย่าง
@@ -11343,7 +11322,7 @@
       'adm-bulk-mgr', 'adm-bulk-role', 'adm-bulk-role-set', 'adm-bulk-team', 'adm-bulk-team-pick', 'perm-alert-revert', 'perm-alert-dismiss'
     ]);
     put('structure', [
-      'new-project', 'create-project', 'edit-project', 'save-project', 'dup-project', 'dup-project-go',
+      'new-project', 'create-project', 'dup-project', 'dup-project-go',
       'toggle-archive', 'update-status', 'save-status',
       'add-section', 'rename-section', 'delete-section', 'move-section',
       'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field', 'proj-use-prio',
@@ -11584,7 +11563,7 @@
     'save-project-details', 'set-depmode', 'set-depscope', 'set-workdays', 'import-csv', 'import-asana', 'field-format', 'do-field-format',
     'required-fields', 'save-required-fields', 'stale-days', 'project-settings', 'auto-open', 'types-open',
     /* M2 รอบสอง — ชื่อ สี ไอคอนของโปรเจกต์ store ตรวจด้วย canStructureProject แล้ว (updateProject) */
-    'edit-project', 'save-project', 'project-look', 'save-project-look'
+    'project-look', 'save-project-look'
   ].forEach(function (a) { PSTRUCT[a] = true; });
 
   /** ผ่านสิทธิ์ไหม ถ้าไม่ผ่านจะเตือนให้ผู้ใช้รู้ว่าทำไม ไม่เงียบหาย */
@@ -14821,18 +14800,6 @@
         break;
       }
 
-      case 'edit-project': openModal(projectModal(S.project(id))); break;
-      case 'save-project': {
-        var ep = S.project(id);
-        S.updateProject(id, {
-          name: document.getElementById('pName').value.trim() || ep.name,
-          description: document.getElementById('pDesc').value.trim(),
-          icon: document.getElementById('pIcon').value.trim() || '📁',
-          color: pickedColor(ep.color)
-        });
-        closeModal();
-        break;
-      }
       case 'view-menu':
         if (popIsOpenFor(el)) { closePops(); break; }
         var atPop = openPop(el, viewMenu(id || state.route.id));

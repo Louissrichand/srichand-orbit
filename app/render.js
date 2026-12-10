@@ -1992,7 +1992,7 @@
     h += p.description
       ? '<div class="ovw-desc">' + richText(p.description) + '</div>'
       : '<div class="ovw-empty">' + L('ยังไม่มีคำอธิบาย') +
-        (S.canStructureProject(p.id) ? ' <button class="as-link" data-act="edit-project" data-id="' +
+        (S.canStructureProject(p.id) ? ' <button class="as-link" data-act="project-settings" data-id="' +
           esc(p.id) + '">' + L('เพิ่มคำอธิบาย') + '</button>' : '') + '</div>';
     h += '</section>';
 
