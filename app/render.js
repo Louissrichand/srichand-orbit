@@ -868,7 +868,8 @@
     h += '<button class="vtb-btn' + (sortOn ? ' on' : '') +
       '" data-act="g-sort" title="' + L('เรียง') + '">' +
       I(view.sortDir === 'desc' ? 'arrowDown' : 'arrowUp', 14) +
-      '<span>' + L('เรียง') + (opts.sortLabel ? ': ' + esc(opts.sortLabel) : '') + '</span>' +
+      /* เรียงหลายชั้น = บอกจำนวนแบบ Asana ("เรียง: 2") ชั้นเดียว = บอกชื่อฟิลด์ */
+      '<span>' + L('เรียง') + (nSort > 1 ? ': ' + nSort : opts.sortLabel ? ': ' + esc(opts.sortLabel) : '') + '</span>' +
       (sortOn ? '<span class="vtb-x" data-act="clear-sort" title="' + L('เลิกเรียง') + '">' +
         I('close', 11) + '</span>' : '') + '</button>';
     /* บอร์ดจัดคอลัมน์ด้วย bGroup ส่วนมุมมองอื่นใช้ group — ปุ่มเดียวกันเปิดหน้าที่ตรงกับมุมมอง */
@@ -1495,14 +1496,12 @@
         groupMark(g) + '<span class="sec-nm" role="heading" aria-level="2">' + esc(groupLabel(g)) + '</span>' +
         '<span class="sec-n">' + g.items.length + '</span>' +
         (g.isSection ? secBolt(projectId, g.key, canStruct) : '');
+      /* หัวเซกชันแบบ Asana (ธ.ค. 2026) — ตอนชี้ขึ้น + (เพิ่มงานบนสุดของเซกชัน) กับ ⋯
+       * ย้ายขึ้น/ลงและเปลี่ยนชื่ออยู่ในเมนู ⋯ (ลากหัวเซกชันเพื่อเรียงได้ ดับเบิลคลิกชื่อเพื่อเปลี่ยนชื่อ) */
       h += '<span class="sec-acts">';
-      if (g.isSection && canStruct) {
-        h += '<button class="btn btn-sm btn-ghost" data-act="move-section" data-section="' +
-          esc(g.key) + '" data-delta="-1" title="' + L('ย้ายขึ้น') + '">' + I('arrowUp', 14) + '</button>' +
-          '<button class="btn btn-sm btn-ghost" data-act="move-section" data-section="' +
-          esc(g.key) + '" data-delta="1" title="' + L('ย้ายลง') + '">' + I('arrowDown', 14) + '</button>' +
-          '<button class="btn btn-sm btn-ghost" data-act="rename-section" data-section="' +
-          esc(g.key) + '" title="' + L('เปลี่ยนชื่อ') + '">' + I('pencil', 14) + '</button>';
+      if (g.isSection && canAddT && !collapsed) {
+        h += '<button class="btn btn-sm btn-ghost sec-plus" data-act="inline-add-top" data-section="' + esc(g.key) + '" title="' +
+          L('เพิ่มงานบนสุดของเซกชัน') + '" aria-label="' + L('เพิ่มงานใน {s}', { s: groupLabel(g) }) + '">' + I('plus', 14) + '</button>';
       }
       h += '<button class="btn btn-sm btn-ghost" data-act="sec-menu" data-key="' + esc(g.key || '_') + '"' +
         (g.isSection ? ' data-section="' + esc(g.key) + '"' : '') + ' title="' + L('ตัวเลือกเพิ่มเติม') + '">' +
@@ -1569,28 +1568,25 @@
    * แถว (swimlane) ตามผู้รับผิดชอบ ความสำคัญ หรือฟิลด์ (bSwim)
    * ลากการ์ดข้ามคอลัมน์/แถว = ตั้งค่าของกลุ่มนั้นให้งาน (ดู S.dropToGroups) ลากหลายใบพร้อมกันได้ถ้าเลือกไว้
    */
-  function boardHead(g, view, canStruct, collapsed, pid) {
+  function boardHead(g, view, canStruct, collapsed, pid, canAdd) {
     var cc = g.color ? ' has-cc" style="--cc:' + esc(g.color) : '';
     if (collapsed) {
       return '<button class="col-fold' + cc + '" data-act="bcol-toggle" data-key="' + esc(g.key || '_') +
         '" title="' + L('ขยายคอลัมน์') + '"><span class="n">' + g.items.length + '</span>' +
         '<span class="col-fold-nm">' + esc(groupLabel(g)) + '</span></button>';
     }
-    /* บอร์ดแบบ Asana — ชื่อ · จำนวน (ตัวอักษรเทา) · ปุ่มตอนชี้ · สายฟ้าอัตโนมัติชิดขวาสุด */
+    /* บอร์ดแบบ Asana — ชื่อ · จำนวน (ตัวอักษรเทา) · ⚡ + ⋯ ชิดขวา
+     * + = เพิ่มงานบนสุดของคอลัมน์ · ย้ายซ้าย/ขวา เปลี่ยนชื่อ อยู่ในเมนู ⋯ (ลากหัวคอลัมน์เพื่อเรียงได้) */
     var bolt = g.isSection && pid ? secBolt(pid, g.key, canStruct) : '';
     var h = '<div class="col-head' + cc + '">' + groupMark(g) + '<h3 title="' + esc(groupLabel(g)) + '">' + esc(groupLabel(g)) + '</h3>' +
-      '<span class="n">' + g.items.length.toLocaleString('en-US') + '</span><span class="acts">';
-    if (g.isSection && canStruct) {
-      h += '<button class="btn btn-sm btn-ghost" data-act="move-section" data-section="' +
-        esc(g.key) + '" data-delta="-1" title="' + L('ย้ายซ้าย') + '">‹</button>' +
-        '<button class="btn btn-sm btn-ghost" data-act="move-section" data-section="' +
-        esc(g.key) + '" data-delta="1" title="' + L('ย้ายขวา') + '">›</button>' +
-        '<button class="btn btn-sm btn-ghost" data-act="rename-section" data-section="' +
-        esc(g.key) + '" title="' + L('เปลี่ยนชื่อ') + '">' + I('pencil', 14) + '</button>';
+      '<span class="n">' + g.items.length.toLocaleString('en-US') + '</span>' + bolt + '<span class="acts">';
+    if (g.isSection && canAdd) {
+      h += '<button class="btn btn-sm btn-ghost" data-act="inline-add-top" data-section="' + esc(g.key) + '" title="' +
+        L('เพิ่มงานบนสุดของคอลัมน์') + '" aria-label="' + L('เพิ่มงานใน {s}', { s: groupLabel(g) }) + '">' + I('plus', 14) + '</button>';
     }
     h += '<button class="btn btn-sm btn-ghost" data-act="sec-menu" data-key="' + esc(g.key || '_') + '"' +
       (g.isSection ? ' data-section="' + esc(g.key) + '"' : '') + ' data-board="1" title="' +
-      L('ตัวเลือกเพิ่มเติม') + '">' + I('more', 14) + '</button></span>' + bolt + '</div>';
+      L('ตัวเลือกเพิ่มเติม') + '" aria-label="' + L('ตัวเลือกเพิ่มเติม') + '">' + I('more', 14) + '</button></span></div>';
     return h;
   }
 
@@ -1676,7 +1672,7 @@
         var collapsed = !!fold[g.key || '_'];
         h += '<div class="col' + (collapsed ? ' folded' : '') + '"' +
           (g.isSection ? ' data-section="' + esc(g.key) + '"' : '') + '>';
-        h += boardHead(g, view, canStruct, collapsed, projectId);
+        h += boardHead(g, view, canStruct, collapsed, projectId, canAdd);
         if (!collapsed) {
           h += boardCards(g.items, g, null, view, sel, more);
           if (g.isSection && canAdd) {

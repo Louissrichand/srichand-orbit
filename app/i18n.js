@@ -3454,6 +3454,22 @@
     'ดำเนินการต่อ': 'Continue', 'ใส่ชื่อโปรเจกต์ก่อน': 'Enter a project name first'
   };
   Object.keys(EN_NEWPROJ).forEach(function (k) { if (!(k in EN)) EN[k] = EN_NEWPROJ[k]; });
+  /* ธ.ค. 2026 — รายการ/บอร์ดแบบ Asana รอบ 2: แผงตัวกรอง/เรียง/จัดกลุ่ม · + เพิ่มงานบนสุด · เมนูเซกชัน */
+  var EN_LISTBOARD = {
+    'ตัวกรองทั้งหมด': 'All filters',
+    'ทิศทาง': 'Direction',
+    'ไม่ได้จัดกลุ่ม — งานเรียงเป็นรายการเดียว': 'Not grouped. Tasks show as one list.',
+    'กลุ่มย่อย (แถว)': 'Subgroup (rows)',
+    'เอากลุ่มย่อยออก': 'Remove subgroup',
+    'จัดกลุ่มตามเซกชัน': 'Group by section',
+    'เพิ่มกลุ่มย่อย': 'Add subgroup',
+    'ซ่อนกลุ่มที่ว่าง': 'Hide empty groups',
+    'เพิ่มกฎอัตโนมัติ': 'Add rule',
+    'เพิ่มงานบนสุดของเซกชัน': 'Add task to top of section',
+    'เพิ่มงานใน {s}': 'Add task to {s}',
+    'เพิ่มงานบนสุดของคอลัมน์': 'Add task to top of column'
+  };
+  Object.keys(EN_LISTBOARD).forEach(function (k) { if (!(k in EN)) EN[k] = EN_LISTBOARD[k]; });
 
 
   var lang = 'th';

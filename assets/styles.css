@@ -7696,3 +7696,52 @@ button.np-pic:hover { box-shadow: 0 0 0 3px var(--accent-bg); }
   .np-gal { padding: 14px 14px 40px; }
   .np-grid { grid-template-columns: 1fr; }
 }
+
+/* ======================================================================
+ * ธ.ค. 2026 — รายการและบอร์ดแบบ Asana รอบ 2
+ * ตัวกรอง/เรียง/จัดกลุ่มเป็นแผง (หัว + ล้าง · ชิปตัวกรองด่วน · แถวเงื่อนไข · + เพิ่ม) · หัวคอลัมน์ ⚡ + ⋯ · + เพิ่มงานบนสุด
+ * ====================================================================== */
+.pop.tb-pop.tbp { width: 440px; max-width: calc(100vw - 16px); padding: 12px 14px 10px; }
+.tbp-head { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; min-height: 28px; }
+.tbp-head b { font-size: 15px; font-weight: 600; color: var(--fg); }
+.pop .tbp-clear { width: auto; margin-left: auto; padding: 3px 8px; font-size: 13px; color: var(--fg-soft); }
+.pop .tbp-clear:hover { color: var(--fg); }
+.tbp-lbl { font-size: 12.5px; color: var(--fg-soft); margin: 10px 0 6px; }
+.tbp-lbl0 { margin: 4px 9px; }
+.tbp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pop .flt-chip { display: inline-flex; width: auto; padding: 4px 10px; font-size: 13px; gap: 5px; border-radius: 999px; }
+.pop .tbp-chip.on svg { color: var(--accent-dk); }
+.tbp-rows .flt-row { padding: 6px 0; }
+.tbp-rows .flt-row:first-child { padding-top: 0; }
+.tbp-line { margin: 0 0 6px; }
+.pop .flt-del { width: 28px; height: 28px; padding: 0; justify-content: center; flex: none; }
+.pop .tbp-add { width: auto; margin-top: 4px; padding: 6px 8px; font-size: 13.5px; color: var(--fg-soft); gap: 6px; }
+.pop .tbp-add:hover { color: var(--fg); }
+.tbp-note { margin: 2px 0 6px; font-size: 13px; color: var(--fg-soft); }
+.tbp-sep { height: 1px; background: var(--line); margin: 10px -14px 8px; }
+.tbp-tg { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--fg); }
+.pop .tbp-tg .switch { display: block; width: 38px; padding: 0; flex: none; }
+.pop .tbp-tg .switch:hover { background: var(--line-strong); }
+.pop .tbp-tg .switch.on:hover { background: var(--accent); }
+
+/* หัวคอลัมน์บอร์ด: ชื่อ · จำนวน · ⚡ + ⋯ ชิดขวา เห็นตลอดเหมือน Asana */
+.board .col-head .sec-bolt { margin-left: auto; }
+.board .col-head .sec-bolt + .acts { margin-left: 0; }
+.board .col-head .sec-bolt:not(.on) { opacity: 1; }
+.board .col-head .acts { opacity: 1; }
+.board .col-head .acts .btn { color: var(--fg-soft); padding: 0 6px; }
+.board .col-head .acts .btn:hover { color: var(--fg); }
+
+/* + เพิ่มงานบนสุด (หัวคอลัมน์/หัวเซกชัน) */
+.top-add { padding: 4px 12px 4px 40px; }
+.top-add .inp { width: 100%; height: 32px; border: 1px solid var(--accent); background: var(--bg); }
+.board .top-add.top-add-card { flex: none; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--bg); }
+.board .top-add.top-add-card .inp { height: 24px; padding: 0; border: 0; box-shadow: none; outline: none; background: transparent; font-size: 14px; }
+
+/* แถวรายการ: ชี้แล้วเห็นจุดจับลาก (⋮⋮) ซ้ายสุดแบบ Asana — แถวลากได้อยู่แล้ว จุดนี้บอกให้รู้ */
+.tr[draggable="true"] > .td-name::before {
+  content: ''; position: absolute; left: 2px; top: 50%; width: 7px; height: 12px; margin-top: -6px; opacity: 0; pointer-events: none;
+  background-image: radial-gradient(circle, var(--fg-faint) 1.1px, transparent 1.4px); background-size: 3.5px 4px;
+}
+.tr[draggable="true"]:hover > .td-name::before { opacity: 1; }
+@media (hover: none), (max-width: 860px) { .tr[draggable="true"] > .td-name::before { display: none; } }
