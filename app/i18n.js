@@ -3425,6 +3425,34 @@
     'คนและการสื่อสาร': 'People and communication'
   };
   Object.keys(EN_AUTOB).forEach(function (k) { if (!(k in EN)) EN[k] = EN_AUTOB[k]; });
+  /* ธ.ค. 2026 — สร้างโปรเจกต์แบบ Asana: แกลเลอรีเทมเพลต หน้าเทมเพลต โปรเจกต์ใหม่ แก้ไขเซกชัน */
+  var EN_NEWPROJ = {
+    'ของพอร์ตโฟลิโอนี้': 'This portfolio', 'สำหรับคุณ': 'For you', 'ขององค์กร': 'Your organization',
+    'แกลเลอรีเทมเพลต': 'Template gallery', 'นำเข้า': 'Import', 'หมวดเทมเพลต': 'Template categories',
+    'เทมเพลตของพอร์ตโฟลิโอนี้': 'This portfolio’s templates',
+    'พอร์ตโฟลิโอนี้ผูกเทมเพลตเหล่านี้ไว้ โปรเจกต์ที่สร้างจะเข้าพอร์ตนี้ให้': 'This portfolio is linked to these templates. New projects are added to the portfolio.',
+    'เทมเพลตที่คนในองค์กรบันทึกไว้และแชร์ให้คุณใช้': 'Templates people in your organization saved and shared with you',
+    'เทมเพลตพร้อมใช้ของ Orbit สำหรับงานของทีม': 'Ready-made Orbit templates for your team’s work',
+    'เทมเพลตของคุณ': 'Your templates', 'เทมเพลตที่คุณสร้างไว้': 'Templates you created',
+    'เริ่มทำงานได้ในไม่กี่วินาที': 'Get started in seconds',
+    'เทมเพลตยอดนิยมของ Orbit สำหรับงานประจำของทีม': 'Popular Orbit templates for everyday team work',
+    'กลับไปที่เทมเพลต': 'Back to templates', 'สร้างโดย Orbit': 'Created by Orbit', 'สร้างโดย {n}': 'Created by {n}',
+    'ใช้เทมเพลต': 'Use template', 'ตัวอย่างโปรเจกต์': 'Project preview', 'กดเพื่อเปลี่ยนสี': 'Click to change the color',
+    'เปลี่ยนสีโปรเจกต์': 'Change project color', 'อีก {n} งาน': '[n|1 more task|{n} more tasks]',
+    'แก้ไขเซกชัน': 'Edit sections',
+    'Orbit จะสร้างเซกชันเหล่านี้ในโปรเจกต์ เพิ่ม ลบ หรือเปลี่ยนชื่อเพื่อบอกว่าโปรเจกต์นี้ทำอะไร': 'Orbit will create these sections in your project. Add, remove or rename them to show what this project is about.',
+    'ชื่อเซกชันที่ {n}': 'Section {n} name', 'ลบเซกชัน “{s}”': 'Remove section “{s}”',
+    'สร้างโปรเจกต์แล้วเลือกไฟล์': 'Create project and choose a file', 'นำเข้าเป็นโปรเจกต์ใหม่': 'Import as a new project',
+    'ตั้งชื่อโปรเจกต์ก่อน แล้วเลือกไฟล์ CSV หรือ Excel ที่จะนำงานเข้า': 'Name the project first, then choose the CSV or Excel file to import tasks from.',
+    'การเข้าถึงโปรเจกต์': 'Project access', 'ส่วนตัว — เห็นเฉพาะคนที่เชิญ': 'Private — only people you invite',
+    'แชร์กับ (ไม่บังคับ)': 'Share with (optional)',
+    'เห็นเฉพาะคนที่คุณเชิญ และสมาชิกทีม “{t}” ซึ่งแก้ไขงานได้': 'Only people you invite and members of “{t}”, who can edit tasks',
+    'เห็นเฉพาะคนที่คุณเชิญ เชิญเพิ่มได้จากปุ่ม “แชร์” ของโปรเจกต์': 'Only people you invite. Invite more from the project’s “Share” button.',
+    'ทุกคนในองค์กรเห็นและเข้าร่วมได้ สมาชิกทีม “{t}” แก้ไขงานได้': 'Everyone in your organization can find and join. Members of “{t}” can edit tasks.',
+    'ทุกคนในองค์กรเห็นและเข้าร่วมโปรเจกต์นี้ได้': 'Everyone in your organization can find and join this project',
+    'ดำเนินการต่อ': 'Continue', 'ใส่ชื่อโปรเจกต์ก่อน': 'Enter a project name first'
+  };
+  Object.keys(EN_NEWPROJ).forEach(function (k) { if (!(k in EN)) EN[k] = EN_NEWPROJ[k]; });
 
 
   var lang = 'th';

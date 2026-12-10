@@ -56,7 +56,7 @@
     adv: { conds: [], mode: 'list', open: false, help: false, temp: false },   // temp = ตัวกรองจากการ์ดตัวเลข หายเมื่อออกจากหน้าค้นหา
     csv: null,               // ไฟล์ CSV ที่กำลังจับคู่คอลัมน์ { pid, file, text, enc, map }
     /* 3b — คำตอบที่กรอกค้างในหน้าส่งฟอร์ม ตัวแก้ฟอร์ม ตัวแก้ชนิดงาน ตัวแก้เทมเพลตงาน ตัวสร้างรายงานสถานะ */
-    ff: null, fe: null, te: null, tte: null, sb: null, npTab: 'blank', ttSec: null
+    ff: null, fe: null, te: null, tte: null, sb: null, np: null, ttSec: null
   };
 
   /* 4b — ที่เสียบของส่วนขยาย (ดู EXT_API ท้ายไฟล์) */
@@ -3171,8 +3171,8 @@
     if (el && el.classList && el.classList.contains('sh-q') && box) box.classList.add('open');
     else if (!box) Array.prototype.forEach.call(document.querySelectorAll('.sh-invite.open'), function (b) { b.classList.remove('open'); });
   });
-  /* ธ.ค. 2026 — ตัวสร้างอัตโนมัติแบบ Asana: ค้นในรายการทริกเกอร์/การกระทำ และตัวนับตัวอักษร
-   * (ไม่วาดใหม่ทั้งหน้าต่าง เคอร์เซอร์ไม่หลุด) */
+  /* ธ.ค. 2026 — ตัวสร้างอัตโนมัติ/สร้างโปรเจกต์แบบ Asana: ค้นในรายการทริกเกอร์/การกระทำ ตัวนับตัวอักษร
+   * และชื่อโปรเจกต์ในตัวอย่างด้านขวาเปลี่ยนตามที่พิมพ์ (ไม่วาดใหม่ทั้งหน้าต่าง เคอร์เซอร์ไม่หลุด) */
   document.addEventListener('input', function (e) {
     var el = e.target;
     if (!el || !el.classList || !$modal.contains(el)) return;
@@ -3197,11 +3197,32 @@
     if (da === 'ae-name' || da === 'ae-desc') {
       var cnt = el.nextElementSibling;
       if (cnt && cnt.classList.contains('ab-cnt')) cnt.textContent = el.value.length + '/' + el.maxLength;
+    } else if (da === 'np-name' && state.np) {
+      state.np.name = el.value;
+      if (el.value.trim()) el.removeAttribute('aria-invalid');
+      var pn = $modal.querySelector('.np-pname');
+      if (pn) { pn.textContent = el.value.trim() || L('ชื่อโปรเจกต์'); pn.classList.toggle('ph', !el.value.trim()); }
+    } else if (da === 'np-sec' && state.np) {                       // ชื่อเซกชันในตัวอย่างเปลี่ยนตามที่พิมพ์
+      state.np.secs[+el.dataset.i] = el.value;
+      var ps = $modal.querySelectorAll('.np-psec')[+el.dataset.i];
+      if (ps) { if (el.value.trim()) ps.textContent = el.value.trim(); else ps.innerHTML = '<i></i>'; }
     }
   });
   /* Enter ในช่องค้นทริกเกอร์/การกระทำ = เลือกตัวแรกที่เห็น · ลูกศรลง = ไปที่รายการ */
   document.addEventListener('keydown', function (e) {
     var el = e.target;
+    /* หน้าแก้ไขเซกชันของโปรเจกต์ใหม่ — Enter = เพิ่มเซกชันถัดไปใต้ช่องนี้ (แบบพิมพ์รายการ) */
+    if (el && el.dataset && el.dataset.act === 'np-sec' && e.key === 'Enter' && !e.isComposing && state.np) {
+      e.preventDefault();
+      if (state.np.secs.length >= 30) return;
+      var si = +el.dataset.i;
+      state.np.secs[si] = el.value;
+      state.np.secs.splice(si + 1, 0, '');
+      repaintModal(npHtml());
+      var sn = $modal.querySelectorAll('[data-act="np-sec"]')[si + 1];
+      if (sn) sn.focus();
+      return;
+    }
     if (!el || !el.classList || !el.classList.contains('ab-q')) return;
     var box = el.closest('.ab-sb');
     var vis = box ? Array.prototype.filter.call(box.querySelectorAll('.ab-item'), function (b) { return !b.hidden && !b.closest('.ab-pg').hidden; }) : [];
@@ -3236,38 +3257,15 @@
   }
 
   function projectModal(existing) {
+    /* ธ.ค. 2026 — สร้างโปรเจกต์ใหม่ย้ายไปหน้าเต็มจอแบบ Asana (npStart) หน้าต่างนี้เหลือไว้แก้โปรเจกต์ที่มีอยู่ */
     var p = existing || { name: '', icon: '📁', color: S.PALETTE[0], description: '' };
-    var h = '<h2>' + (existing ? L('แก้ไขโปรเจกต์') : L('สร้างโปรเจกต์ใหม่')) + '</h2>';
-    /* 3b — โปรเจกต์เปล่า หรือเลือกจากแกลเลอรีเทมเพลต */
-    if (!existing) {
-      h += '<div class="au-tabs"><button class="' + (state.npTab !== 'tpl' ? 'on' : '') + '" data-act="np-tab" data-v="blank">' +
-        L('โปรเจกต์เปล่า') + '</button><button class="' + (state.npTab === 'tpl' ? 'on' : '') + '" data-act="np-tab" data-v="tpl">' +
-        L('จากเทมเพลต') + ' <span>' + S.projectTemplates().length + '</span></button></div>';
-      if (state.npTab === 'tpl') return h + ptGalleryHtml();
-    }
+    var h = '<h2>' + L('แก้ไขโปรเจกต์') + '</h2>';
     h += '<div class="field"><label>' + L('ชื่อโปรเจกต์') + '</label><input id="pName" value="' +
       R.esc(p.name) + '" placeholder="' + L('เช่น เปิดตัวสินค้าใหม่') + ' 2026">' + '</div>';
     h += '<div class="field"><label>' + L('คำอธิบาย') + '</label><input id="pDesc" value="' +
       R.esc(p.description) + '"></div>';
     h += '<div class="field"><label>' + L('ไอคอน') + '</label><input id="pIcon" value="' +
       R.esc(p.icon) + '" maxlength="4" style="width:80px"></div>';
-    if (!existing) {
-      h += '<div class="field"><label>' + L('เซกชันเริ่มต้น (คั่นด้วยจุลภาค)') + '</label>' +
-        '<input id="pSections" value="' + L('ค้างอยู่, กำลังทำ, รอตรวจ, เสร็จแล้ว') + '"></div>';
-    }
-    /* Sprint 3 — เลือกความเป็นส่วนตัวตั้งแต่สร้าง (เดิมสร้างแล้วเปิดให้ทั้งองค์กรทันที ต้องตามไปปิดทีหลัง
-     * ซึ่งโปรเจกต์ที่ควรเป็นความลับเห็นกันได้ช่วงหนึ่ง) ค่าเริ่มต้นยังเป็นเปิดให้ทั้งองค์กรเหมือนเดิม */
-    if (!existing) {
-      h += '<div class="field"><label>' + L('ใครเห็นโปรเจกต์นี้') + '</label><select id="pVis">' +
-        '<option value="org">' + L('เปิดให้ทั้งองค์กร') + '</option>' +
-        '<option value="private"' + (S.db.settings && S.db.settings.orgPrivacy === 'private' ? ' selected' : '') + '>' + L('ปิด เห็นเฉพาะคนที่เชิญ') + '</option></select></div>';
-      /* Sprint 3 — แชร์ให้ทีมตั้งแต่สร้าง (ไม่บังคับ) ทีมได้สิทธิ์แก้ไขงาน เปลี่ยนทีหลังได้ในหน้าต่างสิทธิ์ของโปรเจกต์ */
-      var npTeams = S.teams();
-      if (npTeams.length) {
-        h += '<div class="field"><label>' + L('แชร์ให้ทีม (ไม่บังคับ)') + '</label><select id="pTeam"><option value="">' + L('ไม่แชร์ให้ทีม') + '</option>' +
-          npTeams.map(function (t) { return '<option value="' + R.esc(t.id) + '">' + R.esc(t.name) + '</option>'; }).join('') + '</select></div>';
-      }
-    }
     h += '<div class="field"><label>' + L('สี') + '</label><div class="swatch-pick" id="pColors">';
     S.PALETTE.forEach(function (c) {
       h += '<button type="button" data-color="' + c + '" class="' + (c === p.color ? 'on' : '') +
@@ -3275,9 +3273,197 @@
     });
     h += '</div></div>';
     h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
-      '<button class="btn btn-primary" data-act="' + (existing ? 'save-project' : 'create-project') +
-      '"' + (existing ? ' data-id="' + R.esc(existing.id) + '"' : '') + '>' +
-      (existing ? L('บันทึก') : L('สร้าง')) + '</button></div>';
+      '<button class="btn btn-primary" data-act="save-project" data-id="' + R.esc(p.id || '') + '">' + L('บันทึก') + '</button></div>';
+    return h;
+  }
+
+  /* ======================================================================
+   * ธ.ค. 2026 — สร้างโปรเจกต์แบบ Asana (+ สร้าง → โปรเจกต์) ดูจากวิดีโอ "How to create a project" ของศูนย์ช่วยเหลือ Asana
+   *   1) แกลเลอรีเทมเพลตเต็มจอ: ชิปหมวด (สำหรับคุณ · ขององค์กร · ตั้งต้น) การ์ดมีภาพตัวอย่าง
+   *      มุมขวาบน: นำเข้า · + โปรเจกต์เปล่า · ×
+   *   2) กดเทมเพลต: ← กลับไปที่เทมเพลต · ซ้าย = ข้อมูล + ช่องที่ต้องกรอกก่อนใช้ + "ใช้เทมเพลต" · ขวา = ตัวอย่างเซกชันและงาน
+   *   3) โปรเจกต์เปล่า "โปรเจกต์ใหม่": ชื่อโปรเจกต์ · การเข้าถึง · แชร์กับ (ไม่บังคับ) · ดำเนินการต่อ
+   *      ขวา = ตัวอย่างโปรเจกต์ที่ชื่อเปลี่ยนตามที่พิมพ์ (กดไอคอนเพื่อเปลี่ยนสี)
+   *      Asana มี "ตั้งค่าด้วย Asana AI" → หน้าแก้ไขเซกชัน — Orbit ไม่มี AI จึงเป็นปุ่ม "แก้ไขเซกชัน" ให้ตั้งเอง
+   * state.np = { step: gallery|tpl|form|secs, cat, tpl, name, vis, team, color, secs, imp }
+   * ====================================================================== */
+  function npStart(opts) {
+    opts = opts || {};
+    var defVis = S.db.settings && S.db.settings.orgPrivacy === 'private' ? 'private' : 'org';
+    state.np = { step: opts.step || 'gallery', cat: opts.cat || '', tpl: null, name: '', vis: defVis, team: '', imp: false,
+      color: S.PALETTE[(S.db.projects || []).length % S.PALETTE.length],
+      secs: L('ค้างอยู่, กำลังทำ, รอตรวจ, เสร็จแล้ว').split(',').map(function (x) { return x.trim(); }).filter(Boolean) };
+    npOpen();
+  }
+  function npOpen() { openModal(npHtml(), 'full'); }
+  /** กลับมาที่แกลเลอรีหลังหน้าต่างอื่น (เปลี่ยนชื่อ/ลบเทมเพลต) */
+  function npReopen() {
+    if (!state.np) { npStart(); return; }
+    state.np.step = 'gallery'; state.np.tpl = null;
+    npOpen();
+  }
+  function npHtml() {
+    var n = state.np;
+    if (!n) return '';
+    if (n.step === 'tpl' && n.tpl && S.projectTemplate(n.tpl)) return npTplHtml(n, S.projectTemplate(n.tpl));
+    if (n.step === 'form' || n.step === 'secs') return npFormHtml(n);
+    return npGalleryHtml(n);
+  }
+
+  function npCats() {
+    var cats = [];
+    if (state.npPf && S.portfolioTemplates(state.npPf).length) cats.push(['pf', L('ของพอร์ตโฟลิโอนี้')]);
+    return cats.concat([['foryou', L('สำหรับคุณ')], ['org', L('ขององค์กร')], ['builtin', L('เทมเพลตตั้งต้น')]]);
+  }
+
+  function npGalleryHtml(n) {
+    var cats = npCats();
+    if (!cats.some(function (c) { return c[0] === n.cat; })) n.cat = cats[0][0];
+    var all = S.projectTemplates(), me = S.db.currentUserId;
+    var builtin = all.filter(function (x) { return x.builtin; });
+    /* UX ธ.ค. ข้อ 21 — เทมเพลตพัฒนาสินค้าใหม่ (NPD) เป็นงานหลักของทีม BD ขึ้นก่อน */
+    builtin.sort(function (a, b) { return (b.id === 'bt_npd') - (a.id === 'bt_npd'); });
+    var orgT = all.filter(function (x) { return !x.builtin; });
+    var canImp = S.isAdmin() && S.canCreateProject();
+    var h = '<div class="np-top"><h2>' + L('แกลเลอรีเทมเพลต') + '</h2><div class="np-top-r">' +
+      (canImp ? '<button class="btn btn-sm" data-act="np-import">' + I('upload', 13) + ' ' + L('นำเข้า') + '</button>' : '') +
+      '<button class="btn btn-sm btn-primary" data-act="np-blank">' + I('plus', 13) + ' ' + L('โปรเจกต์เปล่า') + '</button>' +
+      '<button class="ab-ic" data-act="close-modal" title="' + esc(L('ปิด')) + '" aria-label="' + esc(L('ปิด')) + '">' + I('close', 16) + '</button></div></div>';
+    h += '<div class="np-gal"><div class="np-chips" role="tablist" aria-label="' + esc(L('หมวดเทมเพลต')) + '">' + cats.map(function (c) {
+      return '<button role="tab" aria-selected="' + (n.cat === c[0] ? 'true' : 'false') + '" class="' + (n.cat === c[0] ? 'on' : '') +
+        '" data-act="np-cat" data-v="' + c[0] + '">' + esc(c[1]) + '</button>';
+    }).join('') + '</div>';
+    var sec = function (title, sub, list, empty) {
+      var s = '<div class="np-sec"><h3>' + esc(title) + '</h3>' + (sub ? '<p>' + esc(sub) + '</p>' : '');
+      if (!list.length) return s + '<p class="au-empty">' + esc(empty) + '</p></div>';
+      return s + '<div class="np-grid">' + list.map(npCard).join('') + '</div></div>';
+    };
+    var noOrg = L('ยังไม่มี — เปิดโปรเจกต์ที่อยากใช้เป็นแบบ แล้วกดเมนู ⋯ → “บันทึกเป็นเทมเพลตโปรเจกต์…”');
+    if (n.cat === 'pf') {
+      h += sec(L('เทมเพลตของพอร์ตโฟลิโอนี้'), L('พอร์ตโฟลิโอนี้ผูกเทมเพลตเหล่านี้ไว้ โปรเจกต์ที่สร้างจะเข้าพอร์ตนี้ให้'), S.portfolioTemplates(state.npPf), '');
+    } else if (n.cat === 'org') {
+      h += sec(L('เทมเพลตขององค์กร'), L('เทมเพลตที่คนในองค์กรบันทึกไว้และแชร์ให้คุณใช้'), orgT, noOrg);
+    } else if (n.cat === 'builtin') {
+      h += sec(L('เทมเพลตตั้งต้น'), L('เทมเพลตพร้อมใช้ของ Orbit สำหรับงานของทีม'), builtin, '');
+    } else {
+      var mine = orgT.filter(function (x) { return x.by === me; });
+      if (mine.length) h += sec(L('เทมเพลตของคุณ'), L('เทมเพลตที่คุณสร้างไว้'), mine, '');
+      h += sec(L('เริ่มทำงานได้ในไม่กี่วินาที'), L('เทมเพลตยอดนิยมของ Orbit สำหรับงานประจำของทีม'), builtin, '');
+      var others = orgT.filter(function (x) { return x.by !== me; });
+      if (others.length) h += sec(L('เทมเพลตขององค์กร'), L('เทมเพลตที่คนในองค์กรบันทึกไว้และแชร์ให้คุณใช้'), others, '');
+    }
+    return h + '</div>';
+  }
+
+  /** การ์ดเทมเพลต — ภาพตัวอย่างเป็นรายการย่อส่วน (สีของเทมเพลต) แบบการ์ดในแกลเลอรีของ Asana */
+  function npCard(x) {
+    var d = ' data-id="' + esc(x.id) + '"', by = S.user(x.by), data = x.data || {};
+    var secs = (data.sections || []).slice(0, 2);
+    var th = '<span class="np-thumb" aria-hidden="true"><span class="np-th-h"><span class="np-th-ic" style="background:' + esc(x.color || '#9ca0a8') + '">' + esc(x.icon || '') + '</span><i></i></span>';
+    (secs.length ? secs : [{}]).forEach(function (s, i) {
+      th += '<span class="np-th-sec"></span>';
+      for (var r = 0; r < 3 - i; r++) th += '<span class="np-th-row"><i></i><span></span><b style="background:' + esc(x.color || '#9ca0a8') + (r % 2 ? '55' : '99') + '"></b></span>';
+    });
+    th += '</span>';
+    return '<div class="np-card"><button class="np-cmain" data-act="pt-pick"' + d + '>' + th +
+      '<span class="np-cname">' + esc(x.icon || '') + ' ' + esc(x.name) + '</span><span class="np-cdesc">' + esc(x.desc || '') + '</span>' +
+      '<span class="np-cfoot">' + esc(ptCounts(x)) + (!x.builtin && by ? ' · ' + esc(by.name) : x.builtin ? ' · Orbit' : '') + '</span></button>' +
+      (S.ptCanEdit(x) ? '<span class="pt-acts">' +
+        '<button class="btn btn-sm btn-ghost" data-act="pt-rename"' + d + ' title="' + esc(L('เปลี่ยนชื่อ')) + '" aria-label="' + esc(L('เปลี่ยนชื่อ')) + '">' + I('pencil', 12) + '</button>' +
+        '<button class="btn btn-sm btn-ghost" data-act="pt-share"' + d + ' title="' + esc(L('ใครใช้หรือแก้เทมเพลตนี้ได้')) + '" aria-label="' + esc(L('ใครใช้หรือแก้เทมเพลตนี้ได้')) + '">' + I('users', 12) + '</button>' +
+        '<button class="btn btn-sm btn-ghost btn-danger" data-act="pt-del"' + d + ' title="' + esc(L('ลบ')) + '" aria-label="' + esc(L('ลบ')) + '">' + I('trash', 12) + '</button></span>' : '') +
+      '</div>';
+  }
+
+  /** หน้าเทมเพลต: ซ้าย = ข้อมูล ช่องกรอก และ "ใช้เทมเพลต" · ขวา = ตัวอย่างเซกชัน/งาน/ฟิลด์ (id ช่องเดิมของ ptUseModal) */
+  function npTplHtml(n, x) {
+    var d = x.data || {}, by = S.user(x.by);
+    var h = '<div class="np-top np-top-back"><button class="as-link np-back" data-act="np-step" data-v="gallery">' + I('arrowLeft', 14) + ' ' + L('กลับไปที่เทมเพลต') + '</button>' +
+      '<button class="ab-ic" data-act="close-modal" title="' + esc(L('ปิด')) + '" aria-label="' + esc(L('ปิด')) + '">' + I('close', 16) + '</button></div>';
+    h += '<div class="np-split"><div class="np-left">';
+    h += '<div class="np-by">' + (x.builtin ? I('star', 12) + ' ' + L('สร้างโดย Orbit') : by ? R.avatar(by, 'sm') + ' ' + esc(L('สร้างโดย {n}', { n: by.name })) : '') + '</div>';
+    h += '<h2>' + esc(x.icon || '') + ' ' + esc(x.name) + '</h2>';
+    if (x.desc) h += '<p class="np-desc">' + esc(x.desc) + '</p>';
+    h += '<p class="np-meta">' + esc(ptCounts(x)) + ((d.fields || []).length ? ' · ' + esc(L('{n} ฟิลด์', { n: d.fields.length })) : '') + '</p>';
+    h += '<div class="field"><label for="ptuName">' + L('ชื่อโปรเจกต์') + '</label><input id="ptuName" maxlength="120" value="' + esc(x.name) + '"></div>';
+    /* UX ธ.ค. ข้อ 21 — ใช้ตัวเลือกวันที่ของ Orbit (พ.ศ. แบบเดียวกับทั้งแอป) แทนช่องวันที่ของเบราว์เซอร์ที่ขึ้น ค.ศ. 08/12/2026 */
+    h += '<div class="field"><label for="ptuStartBtn">' + L('วันเริ่มโปรเจกต์ (วันของงานนับจากวันนี้)') + '</label>' + dateFieldHtml('ptuStart', S.today()) + '</div>';
+    h += '<label class="chk"><input type="checkbox" id="ptuSkip"' + (x.skipWeekends ? ' checked' : '') + '> ' + L('ข้ามเสาร์-อาทิตย์ (นับเฉพาะวันทำงาน)') + '</label>';
+    if ((d.roles || []).length) {
+      h += '<label class="opt-lbl">' + L('มอบบทบาทให้คน') + '</label><div class="ptu-roles">';
+      d.roles.forEach(function (r) {
+        var def = r.user && S.user(r.user) && S.user(r.user).active !== false ? r.user : '';
+        h += '<div class="flt-line"><span class="ptu-role">' + esc(r.name) + '</span><select class="opt-select" id="ptuRole-' + esc(r.k) + '" aria-label="' + esc(r.name) + '">' +
+          '<option value="">' + L('ยังไม่มอบหมาย') + '</option>' + auUsers().map(function (u) {
+            return '<option value="' + esc(u[0]) + '"' + (u[0] === def ? ' selected' : '') + '>' + esc(u[1]) + '</option>';
+          }).join('') + '</select></div>';
+      });
+      h += '</div>';
+    }
+    h += '<div class="modal-acts np-acts"><button class="btn btn-primary" data-act="pt-use" data-id="' + esc(x.id) + '">' + L('ใช้เทมเพลต') + '</button></div>';
+    h += '</div><div class="np-right">' + npPreview(x.icon, x.color, x.name, (d.sections || []).map(function (s) {
+      return { name: s.name, tasks: (d.tasks || []).filter(function (t) { return t.sec === s.id; }).map(function (t) { return t.name; }) };
+    }), true) + '</div></div>';
+    return h;
+  }
+
+  /** ตัวอย่างโปรเจกต์ด้านขวา: ไอคอนสี + ชื่อ + แท็บมุมมอง + รายการตามเซกชัน (ไม่มีชื่องาน = แถบเทาแทน) */
+  function npPreview(icon, color, name, secs, label) {
+    var h = '<div class="np-prev">' + (label ? '<div class="np-prev-l">' + L('ตัวอย่างโปรเจกต์') + '</div>' : '') +
+      '<div class="np-ph">' + (label ? '<span class="np-pic" style="background:' + esc(color) + '">' + esc(icon || '') + '</span>'
+        : '<button class="np-pic" data-act="np-color" style="background:' + esc(color) + '" title="' + esc(L('กดเพื่อเปลี่ยนสี')) + '" aria-label="' + esc(L('เปลี่ยนสีโปรเจกต์')) + '">' + esc(icon || '') + '</button>') +
+      '<div><b class="np-pname' + (name ? '' : ' ph') + '">' + esc(name || L('ชื่อโปรเจกต์')) + '</b><div class="np-ptabs"><span class="on">' + L('รายการ') + '</span><span>' + L('บอร์ด') +
+      '</span><span>' + L('ไทม์ไลน์') + '</span><span>' + L('ปฏิทิน') + '</span></div></div></div>';
+    (secs.length ? secs : [{ name: '', tasks: [] }]).slice(0, 6).forEach(function (s, si) {
+      h += '<div class="np-psec">' + (s.name ? esc(s.name) : '<i></i>') + '</div>';
+      var rows = s.tasks && s.tasks.length ? s.tasks.slice(0, 3) : [null, null, null].slice(0, si ? 2 : 3);
+      rows.forEach(function (t, ri) {
+        h += '<div class="np-prow"><span class="np-pchk">' + I('check', 10) + '</span>' + (t ? '<span class="np-pt">' + esc(t) + '</span>' : '<span class="np-pbar" style="width:' + (52 + (ri * 17 + si * 11) % 30) + '%"></span>') +
+          '<span class="np-pav"></span><span class="np-pdate"></span><b style="background:' + esc(color) + (ri % 2 ? '55' : '99') + '"></b></div>';
+      });
+      if (s.tasks && s.tasks.length > 3) h += '<div class="np-pmore">' + L('อีก {n} งาน', { n: s.tasks.length - 3 }) + '</div>';
+    });
+    return h + '</div>';
+  }
+
+  /** โปรเจกต์ใหม่ (เปล่า) — ขั้น form: ชื่อ การเข้าถึง แชร์กับ · ขั้น secs: แก้ไขเซกชัน (แทน "ตั้งค่าด้วย Asana AI") */
+  function npFormHtml(n) {
+    var h = '<div class="np-top np-top-back"><button class="as-link np-back" data-act="np-step" data-v="' + (n.step === 'secs' ? 'form' : 'gallery') + '">' + I('arrowLeft', 14) + ' ' +
+      (n.step === 'secs' ? L('ย้อนกลับ') : L('กลับไปที่เทมเพลต')) + '</button>' +
+      '<button class="ab-ic" data-act="close-modal" title="' + esc(L('ปิด')) + '" aria-label="' + esc(L('ปิด')) + '">' + I('close', 16) + '</button></div>';
+    h += '<div class="np-split"><div class="np-left">';
+    if (n.step === 'secs') {
+      h += '<h2>' + L('แก้ไขเซกชัน') + '</h2><p class="np-desc">' + L('Orbit จะสร้างเซกชันเหล่านี้ในโปรเจกต์ เพิ่ม ลบ หรือเปลี่ยนชื่อเพื่อบอกว่าโปรเจกต์นี้ทำอะไร') + '</p>';
+      h += '<label class="opt-lbl">' + L('เซกชัน') + '</label><div class="np-secs">';
+      n.secs.forEach(function (s, i) {
+        h += '<div class="np-secrow"><input class="opt-select" data-act="np-sec" data-i="' + i + '" maxlength="80" value="' + esc(s) + '" aria-label="' + esc(L('ชื่อเซกชันที่ {n}', { n: i + 1 })) + '">' +
+          '<button class="ab-ic" data-act="np-sec-del" data-i="' + i + '" title="' + esc(L('ลบเซกชันนี้')) + '" aria-label="' + esc(L('ลบเซกชัน “{s}”', { s: s })) + '"' + (n.secs.length < 2 ? ' disabled' : '') + '>' + I('close', 14) + '</button></div>';
+      });
+      h += '</div>' + (n.secs.length < 30 ? '<button class="as-link np-addsec" data-act="np-sec-add">' + I('plus', 13) + ' ' + L('เพิ่มเซกชัน') + '</button>' : '');
+      h += '<div class="modal-acts np-acts"><button class="btn btn-primary" data-act="create-project">' + (n.imp ? L('สร้างโปรเจกต์แล้วเลือกไฟล์') : L('สร้างโปรเจกต์')) + '</button></div>';
+    } else {
+      h += '<h2>' + (n.imp ? L('นำเข้าเป็นโปรเจกต์ใหม่') : L('โปรเจกต์ใหม่')) + '</h2>';
+      if (n.imp) h += '<p class="np-desc">' + L('ตั้งชื่อโปรเจกต์ก่อน แล้วเลือกไฟล์ CSV หรือ Excel ที่จะนำงานเข้า') + '</p>';
+      h += '<div class="field"><label for="pName">' + L('ชื่อโปรเจกต์') + '</label><input id="pName" data-act="np-name" maxlength="120" autocomplete="off" value="' + esc(n.name || '') + '"></div>';
+      h += '<div class="field"><label for="pVis">' + L('การเข้าถึงโปรเจกต์') + '</label><select id="pVis" data-act="np-vis">' +
+        '<option value="org"' + (n.vis !== 'private' ? ' selected' : '') + '>' + L('ทั้งองค์กร') + '</option>' +
+        '<option value="private"' + (n.vis === 'private' ? ' selected' : '') + '>' + L('ส่วนตัว — เห็นเฉพาะคนที่เชิญ') + '</option></select></div>';
+      var teams = S.teams();
+      if (teams.length) {
+        h += '<div class="field"><label for="pTeam">' + L('แชร์กับ (ไม่บังคับ)') + '</label><select id="pTeam" data-act="np-team"><option value="">' + L('ไม่แชร์ให้ทีม') + '</option>' +
+          teams.map(function (t) {
+            var cnt = (t.members || []).length;
+            return '<option value="' + esc(t.id) + '"' + (n.team === t.id ? ' selected' : '') + '>' + esc(t.name) + (cnt ? ' · ' + esc(L('{n} คน', { n: cnt })) : '') + '</option>';
+          }).join('') + '</select></div>';
+      }
+      var tm = n.team && teams.filter(function (t) { return t.id === n.team; })[0];
+      h += '<p class="np-hint">' + I(n.vis === 'private' ? 'lock' : 'building', 13) + ' ' + esc(n.vis === 'private'
+        ? (tm ? L('เห็นเฉพาะคนที่คุณเชิญ และสมาชิกทีม “{t}” ซึ่งแก้ไขงานได้', { t: tm.name }) : L('เห็นเฉพาะคนที่คุณเชิญ เชิญเพิ่มได้จากปุ่ม “แชร์” ของโปรเจกต์'))
+        : (tm ? L('ทุกคนในองค์กรเห็นและเข้าร่วมได้ สมาชิกทีม “{t}” แก้ไขงานได้', { t: tm.name }) : L('ทุกคนในองค์กรเห็นและเข้าร่วมโปรเจกต์นี้ได้'))) + '</p>';
+      h += '<div class="modal-acts np-acts"><button class="btn" data-act="np-step" data-v="secs">' + I('rows', 13) + ' ' + L('แก้ไขเซกชัน') + '</button>' +
+        '<button class="btn btn-primary" data-act="create-project">' + L('ดำเนินการต่อ') + '</button></div>';
+    }
+    h += '</div><div class="np-right">' + npPreview('📁', n.color, n.name.trim(), n.step === 'secs' ? n.secs.map(function (s) { return { name: s, tasks: [] }; }) : [], false) + '</div></div>';
     return h;
   }
 
@@ -5410,68 +5596,6 @@
     return parts.join(' · ');
   }
 
-  function ptGalleryHtml() {
-    var all = S.projectTemplates();
-    /* Portfolios 2 — สร้างจากในพอร์ตที่ผูกเทมเพลตไว้ แสดงเฉพาะเทมเพลตของพอร์ตนั้น */
-    var npTpls = state.npPf ? S.portfolioTemplates(state.npPf) : [];
-    if (npTpls.length) all = npTpls;
-    var h = '';
-    [[true, L('เทมเพลตตั้งต้น')], [false, L('เทมเพลตขององค์กร')]].forEach(function (g) {
-      var list = all.filter(function (x) { return !!x.builtin === g[0]; });
-      /* UX ธ.ค. ข้อ 21 — เทมเพลตพัฒนาสินค้าใหม่ (NPD) เป็นงานหลักของทีม BD ขึ้นก่อน */
-      list.sort(function (a, b) { return (b.id === 'bt_npd') - (a.id === 'bt_npd'); });
-      h += '<label class="opt-lbl">' + esc(g[1]) + '</label>';
-      if (!list.length) {
-        h += '<p class="au-empty">' + L('ยังไม่มี — เปิดโปรเจกต์ที่อยากใช้เป็นแบบ แล้วกดเมนู ⋯ → “บันทึกเป็นเทมเพลตโปรเจกต์…”') + '</p>';
-        return;
-      }
-      h += '<div class="pt-grid">';
-      list.forEach(function (x) {
-        var d = ' data-id="' + esc(x.id) + '"', by = S.user(x.by);
-        h += '<div class="pt-card"><button class="pt-main" data-act="pt-pick"' + d + '><span class="pt-ic" style="background:' + esc(x.color) + '22">' +
-          esc(x.icon) + '</span><span class="grow"><b>' + esc(x.name) + '</b><em>' + esc(x.desc || '') + '</em><span class="pt-meta">' +
-          esc(ptCounts(x)) + (!x.builtin && by ? ' · ' + esc(by.name) : '') + '</span></span></button>' +
-          (S.ptCanEdit(x) ? '<span class="pt-acts">' +
-            '<button class="btn btn-sm btn-ghost" data-act="pt-rename"' + d + ' title="' + esc(L('เปลี่ยนชื่อ')) + '">' + I('pencil', 12) + '</button>' +
-            '<button class="btn btn-sm btn-ghost" data-act="pt-share"' + d + ' title="' + esc(L('ใครใช้หรือแก้เทมเพลตนี้ได้')) + '">' + I('users', 12) + '</button>' +
-            '<button class="btn btn-sm btn-ghost btn-danger" data-act="pt-del"' + d + ' title="' + esc(L('ลบ')) + '">' + I('trash', 12) + '</button></span>' : '') +
-          '</div>';
-      });
-      h += '</div>';
-    });
-    h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button></div>';
-    return h;
-  }
-
-  function ptUseModal(id) {
-    var x = S.projectTemplate(id);
-    if (!x) return '';
-    var d = x.data || {};
-    var h = '<h2>' + esc(x.icon) + ' ' + L('ใช้เทมเพลต “{t}”', { t: esc(x.name) }) + '</h2>';
-    if (x.desc) h += '<p class="opt-note" style="margin-top:0">' + esc(x.desc) + '</p>';
-    h += '<div class="field"><label>' + L('ชื่อโปรเจกต์') + '</label><input id="ptuName" value="' + esc(x.name) + '"></div>';
-    /* UX ธ.ค. ข้อ 21 — ใช้ตัวเลือกวันที่ของ Orbit (พ.ศ. แบบเดียวกับทั้งแอป) แทนช่องวันที่ของเบราว์เซอร์ที่ขึ้น ค.ศ. 08/12/2026 */
-    h += '<div class="field"><label for="ptuStartBtn">' + L('วันเริ่มโปรเจกต์ (วันของงานนับจากวันนี้)') + '</label>' + dateFieldHtml('ptuStart', S.today()) + '</div>';
-    h += '<label class="chk"><input type="checkbox" id="ptuSkip"' + (x.skipWeekends ? ' checked' : '') + '> ' +
-      L('ข้ามเสาร์-อาทิตย์ (นับเฉพาะวันทำงาน)') + '</label>';
-    if ((d.roles || []).length) {
-      h += '<label class="opt-lbl">' + L('มอบบทบาทให้คน') + '</label><div class="ptu-roles">';
-      d.roles.forEach(function (r) {
-        var def = r.user && S.user(r.user) && S.user(r.user).active !== false ? r.user : '';
-        h += '<div class="flt-line"><span class="ptu-role">' + esc(r.name) + '</span><select class="opt-select" id="ptuRole-' + esc(r.k) + '">' +
-          '<option value="">' + L('ยังไม่มอบหมาย') + '</option>' + auUsers().map(function (u) {
-            return '<option value="' + esc(u[0]) + '"' + (u[0] === def ? ' selected' : '') + '>' + esc(u[1]) + '</option>';
-          }).join('') + '</select></div>';
-      });
-      h += '</div>';
-    }
-    h += '<p class="opt-note">' + esc(L('จะได้: {c}', { c: ptCounts(x) })) +
-      ((d.fields || []).length ? ' · ' + esc(L('{n} ฟิลด์', { n: d.fields.length })) : '') + '</p>';
-    h += '<div class="modal-acts"><button class="btn" data-act="np-tab" data-v="tpl">' + L('กลับ') + '</button>' +
-      '<button class="btn btn-primary" data-act="pt-use" data-id="' + esc(x.id) + '">' + L('สร้างโปรเจกต์') + '</button></div>';
-    return h;
-  }
-
   function dateFull(iso) { var p = String(iso).split('-'); return (+p[2]) + ' ' + global.I18N.monthsShort()[+p[1] - 1] + ' ' + global.I18N.year(+p[0]); }
   /** ช่องวันที่ในหน้าต่าง: ปุ่มแสดงวันแบบของแอป (พ.ศ.) กดแล้วเปิดตัวเลือกวันที่ตัวเดียวกับงาน ค่าเก็บใน input ซ่อน id เดิม (YYYY-MM-DD) */
   function dateFieldHtml(id, iso) {
@@ -5524,7 +5648,7 @@
         '<select class="opt-select" id="ptsLevel"><option value="use">' + L('ใช้ได้') + '</option><option value="edit">' + L('แก้ได้') + '</option></select>' +
         '<button class="btn btn-sm btn-primary" data-act="pt-acc-add"' + d + '>' + L('เพิ่ม') + '</button></div>';
     }
-    h += '<div class="modal-acts"><button class="btn" data-act="np-tab" data-v="tpl">' + L('กลับไปแกลเลอรี') + '</button>' +
+    h += '<div class="modal-acts"><button class="btn" data-act="np-step" data-v="gallery">' + L('กลับไปแกลเลอรี') + '</button>' +
       '<button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
     return h;
   }
@@ -10257,8 +10381,7 @@
       case 'pf-newproj':
         /* Portfolios 2 — พอร์ตที่ผูกเทมเพลตไว้ เปิดมาที่แท็บเทมเพลต (แสดงเฉพาะที่ผูก) */
         state.npPf = el.dataset.pf;                   // ปุ่มสร้าง/เทมเพลตจะใส่เข้าพอร์ตนี้
-        state.npTab = S.portfolioTemplates(el.dataset.pf).length ? 'tpl' : 'blank';
-        openModal(projectModal(null));
+        npStart();
         return true;
       case 'pf-archive': case 'pf-restore': {
         closePops();
@@ -14154,7 +14277,7 @@
         break;
 
       /* --- projects --- */
-      case 'new-project': state.npTab = 'blank'; state.npPf = null; openModal(projectModal(null)); break;
+      case 'new-project': state.npPf = null; npStart(); break;   // ธ.ค. 2026 — แกลเลอรีเทมเพลตเต็มจอแบบ Asana
       /* หน้าโปรเจกต์ทั้งหมด — การ์ด/รายการ จำไว้กับผู้ใช้ */
       case 'pjx-sort': {      // เก็บตก 2 — ไม่เรียง → ด่วนก่อน → ด่วนทีหลัง → ไม่เรียง
         var psn = S.pref('projectsSort');
@@ -14164,23 +14287,80 @@
       }
       case 'pjx-layout': S.setPref('projectsLayout', el.dataset.v === 'list' ? 'list' : 'grid'); renderAll(); break;
       case 'create-project': {
-        var secInput = document.getElementById('pSections');
-        var secs = secInput ? secInput.value.split(',').map(function (x) { return x.trim(); })
-          .filter(function (x) { return x; }) : null;
-        var np = S.createProject({
-          name: document.getElementById('pName').value.trim() || L('โปรเจกต์ใหม่'),
-          description: document.getElementById('pDesc').value.trim(),
-          icon: document.getElementById('pIcon').value.trim() || '📁',
-          color: pickedColor(S.PALETTE[0]),
-          sections: (secs && secs.length) ? secs : null
-        });
-        var vSel = document.getElementById('pVis');
-        if (vSel && vSel.value === 'private') S.setProjectVisibility(np.id, 'private');   // Sprint 3 — คนสร้างเป็นผู้ดูแลอัตโนมัติ (อยู่ใน setProjectVisibility)
-        var tSel = document.getElementById('pTeam');
-        if (tSel && tSel.value) S.shareProjectWithTeam(np.id, tSel.value, 'edit');   // Sprint 3 — ถ้าไม่มีสิทธิ์แชร์ ฟังก์ชันคืน false เงียบ ๆ โปรเจกต์ยังถูกสร้าง
+        /* ธ.ค. 2026 — ค่าจากหน้า "โปรเจกต์ใหม่" (state.np) ชื่อต้องมี (Asana กด "ดำเนินการต่อ" ไม่ได้จนกว่าจะใส่ชื่อ) */
+        var cn = state.np;
+        if (!cn) break;
+        var cnIn = document.getElementById('pName');
+        if (cnIn) cn.name = cnIn.value;
+        var cnName = String(cn.name || '').trim();
+        if (!cnName) {
+          if (cn.step !== 'form') { cn.step = 'form'; repaintModal(npHtml()); }
+          var cnF = document.getElementById('pName');
+          if (cnF) { cnF.setAttribute('aria-invalid', 'true'); cnF.focus(); }
+          toast(L('ใส่ชื่อโปรเจกต์ก่อน'));
+          break;
+        }
+        var cnSecs = cn.secs.map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+        var np = S.createProject({ name: cnName, description: '', icon: '📁', color: cn.color, sections: cnSecs.length ? cnSecs : null });
+        if (!np) { denyToast(); break; }
+        if (cn.vis === 'private') S.setProjectVisibility(np.id, 'private');   // Sprint 3 — คนสร้างเป็นผู้ดูแลอัตโนมัติ (อยู่ใน setProjectVisibility)
+        if (cn.team) S.shareProjectWithTeam(np.id, cn.team, 'edit');         // Sprint 3 — ถ้าไม่มีสิทธิ์แชร์ ฟังก์ชันคืน false เงียบ ๆ โปรเจกต์ยังถูกสร้าง
+        var cnImp = cn.imp;
+        state.np = null;
         closeModal();
         npToPortfolio(np); goProject(np.id);
         toast(L('สร้างโปรเจกต์แล้ว'));
+        if (cnImp) pickCsvFile(np.id);                                         // "นำเข้า" ในแกลเลอรี — สร้างโปรเจกต์ก่อน แล้วเลือกไฟล์
+        break;
+      }
+      /* ---- ธ.ค. 2026 — ขั้นตอนสร้างโปรเจกต์แบบ Asana (state.np) ---- */
+      case 'np-cat': if (state.np) { state.np.cat = el.dataset.v; repaintModal(npHtml()); } break;
+      case 'np-blank': case 'np-import': {
+        if (!state.np) break;
+        state.np.step = 'form'; state.np.imp = act === 'np-import';
+        repaintModal(npHtml());
+        var nbF = document.getElementById('pName');
+        if (nbF) nbF.focus();
+        break;
+      }
+      case 'np-tab':      // ชื่อเดิม (ลิงก์เก่าในหน้าต่างอื่น) = กลับไปแกลเลอรี
+      case 'np-step': {
+        var nsV = act === 'np-tab' ? 'gallery' : el.dataset.v;
+        if (!state.np || !$mdBack.classList.contains('open') || !$modal.querySelector('.np-top')) {   // มาจากหน้าต่างอื่น (แชร์เทมเพลต) — เปิดแกลเลอรีใหม่
+          if (!state.np) npStart(); else { state.np.step = 'gallery'; npOpen(); }
+          break;
+        }
+        var nsIn = document.getElementById('pName');
+        if (nsIn) state.np.name = nsIn.value;
+        state.np.step = nsV === 'secs' || nsV === 'form' ? nsV : 'gallery';
+        if (state.np.step === 'gallery') state.np.tpl = null;
+        repaintModal(npHtml());
+        var nsF = $modal.querySelector(state.np.step === 'gallery' ? '.np-chips .on' : '.np-left input, .np-left select');
+        if (nsF) nsF.focus();
+        break;
+      }
+      case 'np-color': {
+        var ncL = S.PALETTE, ncI = ncL.indexOf(state.np.color);
+        state.np.color = ncL[(ncI + 1) % ncL.length];
+        repaintModal(npHtml());
+        break;
+      }
+      case 'np-sec-add': {
+        if (state.np.secs.length >= 30) break;
+        state.np.secs.push('');
+        repaintModal(npHtml());
+        var naIn = $modal.querySelectorAll('[data-act="np-sec"]');
+        if (naIn.length) naIn[naIn.length - 1].focus();
+        break;
+      }
+      case 'np-sec-del': {
+        if (state.np.secs.length < 2) break;
+        var ndI = +el.dataset.i;
+        state.np.secs.splice(ndI, 1);
+        repaintModal(npHtml());
+        var ndIn = $modal.querySelectorAll('[data-act="np-sec"]');
+        var ndF = ndIn[Math.min(ndI, ndIn.length - 1)];
+        if (ndF) ndF.focus();
         break;
       }
       case 'project-menu': {
@@ -15446,10 +15626,6 @@
       }
 
       /* --- 3b เทมเพลตโปรเจกต์ --- */
-      case 'np-tab':
-        state.npTab = el.dataset.v === 'tpl' ? 'tpl' : 'blank';
-        openModal(projectModal(null), state.npTab === 'tpl');
-        break;
       case 'pt-save': closePops(); openModal(ptSaveModal(id || state.route.id)); break;
       case 'do-pt-save': {
         var pts = S.saveProjectTemplate(projectId, {
@@ -15464,7 +15640,15 @@
         else denyToast();
         break;
       }
-      case 'pt-pick': openModal(ptUseModal(id)); break;
+      case 'pt-pick': {     // ธ.ค. 2026 — หน้าเทมเพลต (ข้อมูล + ตัวอย่าง) ในหน้าเต็มจอเดียวกับแกลเลอรี
+        if (!S.projectTemplate(id)) break;
+        if (!state.np) npStart();
+        state.np.step = 'tpl'; state.np.tpl = id;
+        repaintModal(npHtml());
+        var ppF = document.getElementById('ptuName');
+        if (ppF) ppF.focus();
+        break;
+      }
       case 'pt-use': {
         var ptx = S.projectTemplate(id);
         if (!ptx) break;
@@ -15481,7 +15665,7 @@
           roles: ptRoles
         });
         closeModal();
-        state.npTab = 'blank';
+        state.np = null;
         if (ptp) {
           npToPortfolio(ptp); goProject(ptp.id);
           toast(L('สร้างโปรเจกต์จากเทมเพลตแล้ว'), L('ย้อนกลับ'), 'undo');
@@ -15504,8 +15688,7 @@
         if (!prn) break;
         askText(L('ชื่อเทมเพลต'), prn.name, function (v) {
           if (v) S.updateProjectTemplate(prnId, { name: v });
-          state.npTab = 'tpl';
-          openModal(projectModal(null), true);
+          npReopen();
         });
         break;
       }
@@ -15514,8 +15697,7 @@
         if (!pdl) break;
         askConfirm(L('ลบเทมเพลต “{t}”?', { t: pdl.name }), L('โปรเจกต์ที่สร้างจากเทมเพลตนี้ไปแล้วยังอยู่ครบ'), function () {
           S.deleteProjectTemplate(pdlId);
-          state.npTab = 'tpl';
-          openModal(projectModal(null), true);
+          npReopen();
           toast(L('ลบเทมเพลตแล้ว'), L('ย้อนกลับ'), 'undo');
         }, { ok: L('ลบ') });
         break;
@@ -16370,6 +16552,15 @@
       return;
     }
     if (act === 'notepad') { clearTimeout(noteTimer); S.setNotepad(el.value); return; }
+    /* ธ.ค. 2026 — หน้า "โปรเจกต์ใหม่": การเข้าถึง/แชร์กับทีม เปลี่ยนข้อความอธิบายใต้ช่อง */
+    if ((act === 'np-vis' || act === 'np-team') && state.np) {
+      var nIn = document.getElementById('pName');
+      if (nIn) state.np.name = nIn.value;
+      state.np[act === 'np-vis' ? 'vis' : 'team'] = el.value;
+      repaintModal(npHtml());
+      return;
+    }
+    if (act === 'np-sec' && state.np) { state.np.secs[+el.dataset.i] = el.value; return; }
 
     /* วันของงานย่อย บันทึกทันทีที่เลือก แล้ววาดใหม่ทั้งหน้าให้แถวอัปเดตตาม
      * เมนูยังเปิดค้างไว้ เพื่อให้ตั้งอีกวันต่อได้โดยไม่ต้องกดเปิดใหม่ */
