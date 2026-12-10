@@ -84,7 +84,7 @@ test.describe('a11y', () => {
     const count = () => page.evaluate(() => window.Store.db.projects.length);
     const before = await count();
     await page.evaluate(() => document.querySelector('[data-act="new-project"]').click());
-    await page.locator('#modal [data-act="np-tab"][data-v="tpl"]').click();
+    /* ธ.ค. 2026 — สร้างโปรเจกต์เปิดที่แกลเลอรีเทมเพลตเต็มจอเลย (แบบ Asana) */
     await page.locator('#modal [data-act="pt-pick"]').first().click();
     const field = page.locator('#modal [data-act="dp-field"]');
     await expect(field).toBeVisible();

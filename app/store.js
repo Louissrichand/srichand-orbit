@@ -11687,8 +11687,14 @@
     var list = autoList(pid);
     var a = normalizeAuto(clone(input));
     a.name = String(a.name || '').trim().slice(0, 120);
+    /* ธ.ค. 2026 — ตัวสร้างแบบ Asana: คำอธิบายของอัตโนมัติ (200 ตัว) และชื่อเส้นทาง (60 ตัว) ไม่บังคับ ว่าง = ไม่เก็บ */
+    var desc = String(a.desc || '').trim().slice(0, 200);
+    if (desc) a.desc = desc; else delete a.desc;
     a.paths = a.paths.slice(0, AUTO_MAX_PATHS).map(function (pt) {
-      return { conds: pt.conds.slice(0, AUTO_MAX_CONDS), acts: pt.acts.slice(0, AUTO_MAX_ACTS) };
+      var o = { conds: pt.conds.slice(0, AUTO_MAX_CONDS), acts: pt.acts.slice(0, AUTO_MAX_ACTS) };
+      var pn = String(pt.name || '').trim().slice(0, 60);
+      if (pn) o.name = pn;
+      return o;
     });
     if (a.els) a.els = a.els.slice(0, AUTO_MAX_ACTS);
     var old = a.id ? list.filter(function (x) { return x.id === a.id; })[0] : null;

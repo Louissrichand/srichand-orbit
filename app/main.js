@@ -56,7 +56,7 @@
     adv: { conds: [], mode: 'list', open: false, help: false, temp: false },   // temp = ตัวกรองจากการ์ดตัวเลข หายเมื่อออกจากหน้าค้นหา
     csv: null,               // ไฟล์ CSV ที่กำลังจับคู่คอลัมน์ { pid, file, text, enc, map }
     /* 3b — คำตอบที่กรอกค้างในหน้าส่งฟอร์ม ตัวแก้ฟอร์ม ตัวแก้ชนิดงาน ตัวแก้เทมเพลตงาน ตัวสร้างรายงานสถานะ */
-    ff: null, fe: null, te: null, tte: null, sb: null, npTab: 'blank', ttSec: null
+    ff: null, fe: null, te: null, tte: null, sb: null, np: null, ttSec: null
   };
 
   /* 4b — ที่เสียบของส่วนขยาย (ดู EXT_API ท้ายไฟล์) */
@@ -2360,7 +2360,9 @@
      * เดิมแต่ละคำสั่งต้องจำเรียก closePops เอง ที่ลืมไว้เมนูจึงลอยค้างอยู่หลังหน้าต่าง — ปิดที่จุดเดียวตรงนี้ */
     closePops();
     askBack = null;           // หน้าต่างใหม่มาแทนหน้าต่างถาม — ทางกลับเดิมไม่ใช้แล้ว
-    $modal.className = 'modal' + (wide ? ' wide' : '');
+    /* ธ.ค. 2026 — wide = 'full' คือหน้าต่างเต็มจอแบบ Asana (ตัวสร้างอัตโนมัติ แกลเลอรี/สร้างโปรเจกต์) */
+    $modal.className = 'modal' + (wide === 'full' ? ' full' : wide ? ' wide' : '');
+    $mdBack.classList.toggle('full', wide === 'full');
     $modal.innerHTML = html;
     $mdBack.classList.add('open');
     /* UX ธ.ค. ข้อ 7 — หน้าต่างใหม่เริ่มที่บนสุดเสมอ (เดิมค้างตำแหน่งเลื่อนของหน้าต่างก่อน/เลื่อนลงไปหาช่องกรอก หัวเรื่องหายไป) */
@@ -2426,7 +2428,7 @@
     if (ok) ok.click();
   });
   function closeModal() {
-    $mdBack.classList.remove('open');
+    $mdBack.classList.remove('open', 'full');
     $modal.innerHTML = '';
     $modal.className = 'modal';         // UX ธ.ค. ข้อ 25 — ไม่ให้กล่องขาวเปล่าค้าง (คลาสกว้าง/พิเศษของหน้าต่างก่อนหน้าออกด้วย)
     $modal.scrollTop = 0;
@@ -3169,6 +3171,64 @@
     if (el && el.classList && el.classList.contains('sh-q') && box) box.classList.add('open');
     else if (!box) Array.prototype.forEach.call(document.querySelectorAll('.sh-invite.open'), function (b) { b.classList.remove('open'); });
   });
+  /* ธ.ค. 2026 — ตัวสร้างอัตโนมัติ/สร้างโปรเจกต์แบบ Asana: ค้นในรายการทริกเกอร์/การกระทำ ตัวนับตัวอักษร
+   * และชื่อโปรเจกต์ในตัวอย่างด้านขวาเปลี่ยนตามที่พิมพ์ (ไม่วาดใหม่ทั้งหน้าต่าง เคอร์เซอร์ไม่หลุด) */
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (!el || !el.classList || !$modal.contains(el)) return;
+    if (el.classList.contains('ab-q')) {
+      var q = el.value.trim().toLowerCase(), box = el.closest('.ab-sb'), any = false;
+      if (!box) return;
+      Array.prototype.forEach.call(box.querySelectorAll('.ab-pg'), function (g) {
+        var vis = 0;
+        Array.prototype.forEach.call(g.querySelectorAll('.ab-item'), function (b) {
+          var on = !q || (b.dataset.q || '').indexOf(q) >= 0;
+          b.hidden = !on;
+          if (on) vis++;
+        });
+        g.hidden = !vis;
+        if (vis) any = true;
+      });
+      var none = box.querySelector('.ab-none');
+      if (none) none.hidden = any;
+      return;
+    }
+    var da = el.dataset && el.dataset.act;
+    if (da === 'ae-name' || da === 'ae-desc') {
+      var cnt = el.nextElementSibling;
+      if (cnt && cnt.classList.contains('ab-cnt')) cnt.textContent = el.value.length + '/' + el.maxLength;
+    } else if (da === 'np-name' && state.np) {
+      state.np.name = el.value;
+      if (el.value.trim()) el.removeAttribute('aria-invalid');
+      var pn = $modal.querySelector('.np-pname');
+      if (pn) { pn.textContent = el.value.trim() || L('ชื่อโปรเจกต์'); pn.classList.toggle('ph', !el.value.trim()); }
+    } else if (da === 'np-sec' && state.np) {                       // ชื่อเซกชันในตัวอย่างเปลี่ยนตามที่พิมพ์
+      state.np.secs[+el.dataset.i] = el.value;
+      var ps = $modal.querySelectorAll('.np-psec')[+el.dataset.i];
+      if (ps) { if (el.value.trim()) ps.textContent = el.value.trim(); else ps.innerHTML = '<i></i>'; }
+    }
+  });
+  /* Enter ในช่องค้นทริกเกอร์/การกระทำ = เลือกตัวแรกที่เห็น · ลูกศรลง = ไปที่รายการ */
+  document.addEventListener('keydown', function (e) {
+    var el = e.target;
+    /* หน้าแก้ไขเซกชันของโปรเจกต์ใหม่ — Enter = เพิ่มเซกชันถัดไปใต้ช่องนี้ (แบบพิมพ์รายการ) */
+    if (el && el.dataset && el.dataset.act === 'np-sec' && e.key === 'Enter' && !e.isComposing && state.np) {
+      e.preventDefault();
+      if (state.np.secs.length >= 30) return;
+      var si = +el.dataset.i;
+      state.np.secs[si] = el.value;
+      state.np.secs.splice(si + 1, 0, '');
+      repaintModal(npHtml());
+      var sn = $modal.querySelectorAll('[data-act="np-sec"]')[si + 1];
+      if (sn) sn.focus();
+      return;
+    }
+    if (!el || !el.classList || !el.classList.contains('ab-q')) return;
+    var box = el.closest('.ab-sb');
+    var vis = box ? Array.prototype.filter.call(box.querySelectorAll('.ab-item'), function (b) { return !b.hidden && !b.closest('.ab-pg').hidden; }) : [];
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (vis[0] && el.value.trim()) vis[0].click(); }
+    else if (e.key === 'ArrowDown' && vis[0]) { e.preventDefault(); vis[0].focus(); }
+  });
   document.addEventListener('input', function (e) {
     var el = e.target;
     if (!el || !el.classList || !el.classList.contains('pop-filter')) return;
@@ -3197,38 +3257,15 @@
   }
 
   function projectModal(existing) {
+    /* ธ.ค. 2026 — สร้างโปรเจกต์ใหม่ย้ายไปหน้าเต็มจอแบบ Asana (npStart) หน้าต่างนี้เหลือไว้แก้โปรเจกต์ที่มีอยู่ */
     var p = existing || { name: '', icon: '📁', color: S.PALETTE[0], description: '' };
-    var h = '<h2>' + (existing ? L('แก้ไขโปรเจกต์') : L('สร้างโปรเจกต์ใหม่')) + '</h2>';
-    /* 3b — โปรเจกต์เปล่า หรือเลือกจากแกลเลอรีเทมเพลต */
-    if (!existing) {
-      h += '<div class="au-tabs"><button class="' + (state.npTab !== 'tpl' ? 'on' : '') + '" data-act="np-tab" data-v="blank">' +
-        L('โปรเจกต์เปล่า') + '</button><button class="' + (state.npTab === 'tpl' ? 'on' : '') + '" data-act="np-tab" data-v="tpl">' +
-        L('จากเทมเพลต') + ' <span>' + S.projectTemplates().length + '</span></button></div>';
-      if (state.npTab === 'tpl') return h + ptGalleryHtml();
-    }
+    var h = '<h2>' + L('แก้ไขโปรเจกต์') + '</h2>';
     h += '<div class="field"><label>' + L('ชื่อโปรเจกต์') + '</label><input id="pName" value="' +
       R.esc(p.name) + '" placeholder="' + L('เช่น เปิดตัวสินค้าใหม่') + ' 2026">' + '</div>';
     h += '<div class="field"><label>' + L('คำอธิบาย') + '</label><input id="pDesc" value="' +
       R.esc(p.description) + '"></div>';
     h += '<div class="field"><label>' + L('ไอคอน') + '</label><input id="pIcon" value="' +
       R.esc(p.icon) + '" maxlength="4" style="width:80px"></div>';
-    if (!existing) {
-      h += '<div class="field"><label>' + L('เซกชันเริ่มต้น (คั่นด้วยจุลภาค)') + '</label>' +
-        '<input id="pSections" value="' + L('ค้างอยู่, กำลังทำ, รอตรวจ, เสร็จแล้ว') + '"></div>';
-    }
-    /* Sprint 3 — เลือกความเป็นส่วนตัวตั้งแต่สร้าง (เดิมสร้างแล้วเปิดให้ทั้งองค์กรทันที ต้องตามไปปิดทีหลัง
-     * ซึ่งโปรเจกต์ที่ควรเป็นความลับเห็นกันได้ช่วงหนึ่ง) ค่าเริ่มต้นยังเป็นเปิดให้ทั้งองค์กรเหมือนเดิม */
-    if (!existing) {
-      h += '<div class="field"><label>' + L('ใครเห็นโปรเจกต์นี้') + '</label><select id="pVis">' +
-        '<option value="org">' + L('เปิดให้ทั้งองค์กร') + '</option>' +
-        '<option value="private"' + (S.db.settings && S.db.settings.orgPrivacy === 'private' ? ' selected' : '') + '>' + L('ปิด เห็นเฉพาะคนที่เชิญ') + '</option></select></div>';
-      /* Sprint 3 — แชร์ให้ทีมตั้งแต่สร้าง (ไม่บังคับ) ทีมได้สิทธิ์แก้ไขงาน เปลี่ยนทีหลังได้ในหน้าต่างสิทธิ์ของโปรเจกต์ */
-      var npTeams = S.teams();
-      if (npTeams.length) {
-        h += '<div class="field"><label>' + L('แชร์ให้ทีม (ไม่บังคับ)') + '</label><select id="pTeam"><option value="">' + L('ไม่แชร์ให้ทีม') + '</option>' +
-          npTeams.map(function (t) { return '<option value="' + R.esc(t.id) + '">' + R.esc(t.name) + '</option>'; }).join('') + '</select></div>';
-      }
-    }
     h += '<div class="field"><label>' + L('สี') + '</label><div class="swatch-pick" id="pColors">';
     S.PALETTE.forEach(function (c) {
       h += '<button type="button" data-color="' + c + '" class="' + (c === p.color ? 'on' : '') +
@@ -3236,9 +3273,197 @@
     });
     h += '</div></div>';
     h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
-      '<button class="btn btn-primary" data-act="' + (existing ? 'save-project' : 'create-project') +
-      '"' + (existing ? ' data-id="' + R.esc(existing.id) + '"' : '') + '>' +
-      (existing ? L('บันทึก') : L('สร้าง')) + '</button></div>';
+      '<button class="btn btn-primary" data-act="save-project" data-id="' + R.esc(p.id || '') + '">' + L('บันทึก') + '</button></div>';
+    return h;
+  }
+
+  /* ======================================================================
+   * ธ.ค. 2026 — สร้างโปรเจกต์แบบ Asana (+ สร้าง → โปรเจกต์) ดูจากวิดีโอ "How to create a project" ของศูนย์ช่วยเหลือ Asana
+   *   1) แกลเลอรีเทมเพลตเต็มจอ: ชิปหมวด (สำหรับคุณ · ขององค์กร · ตั้งต้น) การ์ดมีภาพตัวอย่าง
+   *      มุมขวาบน: นำเข้า · + โปรเจกต์เปล่า · ×
+   *   2) กดเทมเพลต: ← กลับไปที่เทมเพลต · ซ้าย = ข้อมูล + ช่องที่ต้องกรอกก่อนใช้ + "ใช้เทมเพลต" · ขวา = ตัวอย่างเซกชันและงาน
+   *   3) โปรเจกต์เปล่า "โปรเจกต์ใหม่": ชื่อโปรเจกต์ · การเข้าถึง · แชร์กับ (ไม่บังคับ) · ดำเนินการต่อ
+   *      ขวา = ตัวอย่างโปรเจกต์ที่ชื่อเปลี่ยนตามที่พิมพ์ (กดไอคอนเพื่อเปลี่ยนสี)
+   *      Asana มี "ตั้งค่าด้วย Asana AI" → หน้าแก้ไขเซกชัน — Orbit ไม่มี AI จึงเป็นปุ่ม "แก้ไขเซกชัน" ให้ตั้งเอง
+   * state.np = { step: gallery|tpl|form|secs, cat, tpl, name, vis, team, color, secs, imp }
+   * ====================================================================== */
+  function npStart(opts) {
+    opts = opts || {};
+    var defVis = S.db.settings && S.db.settings.orgPrivacy === 'private' ? 'private' : 'org';
+    state.np = { step: opts.step || 'gallery', cat: opts.cat || '', tpl: null, name: '', vis: defVis, team: '', imp: false,
+      color: S.PALETTE[(S.db.projects || []).length % S.PALETTE.length],
+      secs: L('ค้างอยู่, กำลังทำ, รอตรวจ, เสร็จแล้ว').split(',').map(function (x) { return x.trim(); }).filter(Boolean) };
+    npOpen();
+  }
+  function npOpen() { openModal(npHtml(), 'full'); }
+  /** กลับมาที่แกลเลอรีหลังหน้าต่างอื่น (เปลี่ยนชื่อ/ลบเทมเพลต) */
+  function npReopen() {
+    if (!state.np) { npStart(); return; }
+    state.np.step = 'gallery'; state.np.tpl = null;
+    npOpen();
+  }
+  function npHtml() {
+    var n = state.np;
+    if (!n) return '';
+    if (n.step === 'tpl' && n.tpl && S.projectTemplate(n.tpl)) return npTplHtml(n, S.projectTemplate(n.tpl));
+    if (n.step === 'form' || n.step === 'secs') return npFormHtml(n);
+    return npGalleryHtml(n);
+  }
+
+  function npCats() {
+    var cats = [];
+    if (state.npPf && S.portfolioTemplates(state.npPf).length) cats.push(['pf', L('ของพอร์ตโฟลิโอนี้')]);
+    return cats.concat([['foryou', L('สำหรับคุณ')], ['org', L('ขององค์กร')], ['builtin', L('เทมเพลตตั้งต้น')]]);
+  }
+
+  function npGalleryHtml(n) {
+    var cats = npCats();
+    if (!cats.some(function (c) { return c[0] === n.cat; })) n.cat = cats[0][0];
+    var all = S.projectTemplates(), me = S.db.currentUserId;
+    var builtin = all.filter(function (x) { return x.builtin; });
+    /* UX ธ.ค. ข้อ 21 — เทมเพลตพัฒนาสินค้าใหม่ (NPD) เป็นงานหลักของทีม BD ขึ้นก่อน */
+    builtin.sort(function (a, b) { return (b.id === 'bt_npd') - (a.id === 'bt_npd'); });
+    var orgT = all.filter(function (x) { return !x.builtin; });
+    var canImp = S.isAdmin() && S.canCreateProject();
+    var h = '<div class="np-top"><h2>' + L('แกลเลอรีเทมเพลต') + '</h2><div class="np-top-r">' +
+      (canImp ? '<button class="btn btn-sm" data-act="np-import">' + I('upload', 13) + ' ' + L('นำเข้า') + '</button>' : '') +
+      '<button class="btn btn-sm btn-primary" data-act="np-blank">' + I('plus', 13) + ' ' + L('โปรเจกต์เปล่า') + '</button>' +
+      '<button class="ab-ic" data-act="close-modal" title="' + esc(L('ปิด')) + '" aria-label="' + esc(L('ปิด')) + '">' + I('close', 16) + '</button></div></div>';
+    h += '<div class="np-gal"><div class="np-chips" role="tablist" aria-label="' + esc(L('หมวดเทมเพลต')) + '">' + cats.map(function (c) {
+      return '<button role="tab" aria-selected="' + (n.cat === c[0] ? 'true' : 'false') + '" class="' + (n.cat === c[0] ? 'on' : '') +
+        '" data-act="np-cat" data-v="' + c[0] + '">' + esc(c[1]) + '</button>';
+    }).join('') + '</div>';
+    var sec = function (title, sub, list, empty) {
+      var s = '<div class="np-sec"><h3>' + esc(title) + '</h3>' + (sub ? '<p>' + esc(sub) + '</p>' : '');
+      if (!list.length) return s + '<p class="au-empty">' + esc(empty) + '</p></div>';
+      return s + '<div class="np-grid">' + list.map(npCard).join('') + '</div></div>';
+    };
+    var noOrg = L('ยังไม่มี — เปิดโปรเจกต์ที่อยากใช้เป็นแบบ แล้วกดเมนู ⋯ → “บันทึกเป็นเทมเพลตโปรเจกต์…”');
+    if (n.cat === 'pf') {
+      h += sec(L('เทมเพลตของพอร์ตโฟลิโอนี้'), L('พอร์ตโฟลิโอนี้ผูกเทมเพลตเหล่านี้ไว้ โปรเจกต์ที่สร้างจะเข้าพอร์ตนี้ให้'), S.portfolioTemplates(state.npPf), '');
+    } else if (n.cat === 'org') {
+      h += sec(L('เทมเพลตขององค์กร'), L('เทมเพลตที่คนในองค์กรบันทึกไว้และแชร์ให้คุณใช้'), orgT, noOrg);
+    } else if (n.cat === 'builtin') {
+      h += sec(L('เทมเพลตตั้งต้น'), L('เทมเพลตพร้อมใช้ของ Orbit สำหรับงานของทีม'), builtin, '');
+    } else {
+      var mine = orgT.filter(function (x) { return x.by === me; });
+      if (mine.length) h += sec(L('เทมเพลตของคุณ'), L('เทมเพลตที่คุณสร้างไว้'), mine, '');
+      h += sec(L('เริ่มทำงานได้ในไม่กี่วินาที'), L('เทมเพลตยอดนิยมของ Orbit สำหรับงานประจำของทีม'), builtin, '');
+      var others = orgT.filter(function (x) { return x.by !== me; });
+      if (others.length) h += sec(L('เทมเพลตขององค์กร'), L('เทมเพลตที่คนในองค์กรบันทึกไว้และแชร์ให้คุณใช้'), others, '');
+    }
+    return h + '</div>';
+  }
+
+  /** การ์ดเทมเพลต — ภาพตัวอย่างเป็นรายการย่อส่วน (สีของเทมเพลต) แบบการ์ดในแกลเลอรีของ Asana */
+  function npCard(x) {
+    var d = ' data-id="' + esc(x.id) + '"', by = S.user(x.by), data = x.data || {};
+    var secs = (data.sections || []).slice(0, 2);
+    var th = '<span class="np-thumb" aria-hidden="true"><span class="np-th-h"><span class="np-th-ic" style="background:' + esc(x.color || '#9ca0a8') + '">' + esc(x.icon || '') + '</span><i></i></span>';
+    (secs.length ? secs : [{}]).forEach(function (s, i) {
+      th += '<span class="np-th-sec"></span>';
+      for (var r = 0; r < 3 - i; r++) th += '<span class="np-th-row"><i></i><span></span><b style="background:' + esc(x.color || '#9ca0a8') + (r % 2 ? '55' : '99') + '"></b></span>';
+    });
+    th += '</span>';
+    return '<div class="np-card"><button class="np-cmain" data-act="pt-pick"' + d + '>' + th +
+      '<span class="np-cname">' + esc(x.icon || '') + ' ' + esc(x.name) + '</span><span class="np-cdesc">' + esc(x.desc || '') + '</span>' +
+      '<span class="np-cfoot">' + esc(ptCounts(x)) + (!x.builtin && by ? ' · ' + esc(by.name) : x.builtin ? ' · Orbit' : '') + '</span></button>' +
+      (S.ptCanEdit(x) ? '<span class="pt-acts">' +
+        '<button class="btn btn-sm btn-ghost" data-act="pt-rename"' + d + ' title="' + esc(L('เปลี่ยนชื่อ')) + '" aria-label="' + esc(L('เปลี่ยนชื่อ')) + '">' + I('pencil', 12) + '</button>' +
+        '<button class="btn btn-sm btn-ghost" data-act="pt-share"' + d + ' title="' + esc(L('ใครใช้หรือแก้เทมเพลตนี้ได้')) + '" aria-label="' + esc(L('ใครใช้หรือแก้เทมเพลตนี้ได้')) + '">' + I('users', 12) + '</button>' +
+        '<button class="btn btn-sm btn-ghost btn-danger" data-act="pt-del"' + d + ' title="' + esc(L('ลบ')) + '" aria-label="' + esc(L('ลบ')) + '">' + I('trash', 12) + '</button></span>' : '') +
+      '</div>';
+  }
+
+  /** หน้าเทมเพลต: ซ้าย = ข้อมูล ช่องกรอก และ "ใช้เทมเพลต" · ขวา = ตัวอย่างเซกชัน/งาน/ฟิลด์ (id ช่องเดิมของ ptUseModal) */
+  function npTplHtml(n, x) {
+    var d = x.data || {}, by = S.user(x.by);
+    var h = '<div class="np-top np-top-back"><button class="as-link np-back" data-act="np-step" data-v="gallery">' + I('arrowLeft', 14) + ' ' + L('กลับไปที่เทมเพลต') + '</button>' +
+      '<button class="ab-ic" data-act="close-modal" title="' + esc(L('ปิด')) + '" aria-label="' + esc(L('ปิด')) + '">' + I('close', 16) + '</button></div>';
+    h += '<div class="np-split"><div class="np-left">';
+    h += '<div class="np-by">' + (x.builtin ? I('star', 12) + ' ' + L('สร้างโดย Orbit') : by ? R.avatar(by, 'sm') + ' ' + esc(L('สร้างโดย {n}', { n: by.name })) : '') + '</div>';
+    h += '<h2>' + esc(x.icon || '') + ' ' + esc(x.name) + '</h2>';
+    if (x.desc) h += '<p class="np-desc">' + esc(x.desc) + '</p>';
+    h += '<p class="np-meta">' + esc(ptCounts(x)) + ((d.fields || []).length ? ' · ' + esc(L('{n} ฟิลด์', { n: d.fields.length })) : '') + '</p>';
+    h += '<div class="field"><label for="ptuName">' + L('ชื่อโปรเจกต์') + '</label><input id="ptuName" maxlength="120" value="' + esc(x.name) + '"></div>';
+    /* UX ธ.ค. ข้อ 21 — ใช้ตัวเลือกวันที่ของ Orbit (พ.ศ. แบบเดียวกับทั้งแอป) แทนช่องวันที่ของเบราว์เซอร์ที่ขึ้น ค.ศ. 08/12/2026 */
+    h += '<div class="field"><label for="ptuStartBtn">' + L('วันเริ่มโปรเจกต์ (วันของงานนับจากวันนี้)') + '</label>' + dateFieldHtml('ptuStart', S.today()) + '</div>';
+    h += '<label class="chk"><input type="checkbox" id="ptuSkip"' + (x.skipWeekends ? ' checked' : '') + '> ' + L('ข้ามเสาร์-อาทิตย์ (นับเฉพาะวันทำงาน)') + '</label>';
+    if ((d.roles || []).length) {
+      h += '<label class="opt-lbl">' + L('มอบบทบาทให้คน') + '</label><div class="ptu-roles">';
+      d.roles.forEach(function (r) {
+        var def = r.user && S.user(r.user) && S.user(r.user).active !== false ? r.user : '';
+        h += '<div class="flt-line"><span class="ptu-role">' + esc(r.name) + '</span><select class="opt-select" id="ptuRole-' + esc(r.k) + '" aria-label="' + esc(r.name) + '">' +
+          '<option value="">' + L('ยังไม่มอบหมาย') + '</option>' + auUsers().map(function (u) {
+            return '<option value="' + esc(u[0]) + '"' + (u[0] === def ? ' selected' : '') + '>' + esc(u[1]) + '</option>';
+          }).join('') + '</select></div>';
+      });
+      h += '</div>';
+    }
+    h += '<div class="modal-acts np-acts"><button class="btn btn-primary" data-act="pt-use" data-id="' + esc(x.id) + '">' + L('ใช้เทมเพลต') + '</button></div>';
+    h += '</div><div class="np-right">' + npPreview(x.icon, x.color, x.name, (d.sections || []).map(function (s) {
+      return { name: s.name, tasks: (d.tasks || []).filter(function (t) { return t.sec === s.id; }).map(function (t) { return t.name; }) };
+    }), true) + '</div></div>';
+    return h;
+  }
+
+  /** ตัวอย่างโปรเจกต์ด้านขวา: ไอคอนสี + ชื่อ + แท็บมุมมอง + รายการตามเซกชัน (ไม่มีชื่องาน = แถบเทาแทน) */
+  function npPreview(icon, color, name, secs, label) {
+    var h = '<div class="np-prev">' + (label ? '<div class="np-prev-l">' + L('ตัวอย่างโปรเจกต์') + '</div>' : '') +
+      '<div class="np-ph">' + (label ? '<span class="np-pic" style="background:' + esc(color) + '">' + esc(icon || '') + '</span>'
+        : '<button class="np-pic" data-act="np-color" style="background:' + esc(color) + '" title="' + esc(L('กดเพื่อเปลี่ยนสี')) + '" aria-label="' + esc(L('เปลี่ยนสีโปรเจกต์')) + '">' + esc(icon || '') + '</button>') +
+      '<div><b class="np-pname' + (name ? '' : ' ph') + '">' + esc(name || L('ชื่อโปรเจกต์')) + '</b><div class="np-ptabs"><span class="on">' + L('รายการ') + '</span><span>' + L('บอร์ด') +
+      '</span><span>' + L('ไทม์ไลน์') + '</span><span>' + L('ปฏิทิน') + '</span></div></div></div>';
+    (secs.length ? secs : [{ name: '', tasks: [] }]).slice(0, 6).forEach(function (s, si) {
+      h += '<div class="np-psec">' + (s.name ? esc(s.name) : '<i></i>') + '</div>';
+      var rows = s.tasks && s.tasks.length ? s.tasks.slice(0, 3) : [null, null, null].slice(0, si ? 2 : 3);
+      rows.forEach(function (t, ri) {
+        h += '<div class="np-prow"><span class="np-pchk">' + I('check', 10) + '</span>' + (t ? '<span class="np-pt">' + esc(t) + '</span>' : '<span class="np-pbar" style="width:' + (52 + (ri * 17 + si * 11) % 30) + '%"></span>') +
+          '<span class="np-pav"></span><span class="np-pdate"></span><b style="background:' + esc(color) + (ri % 2 ? '55' : '99') + '"></b></div>';
+      });
+      if (s.tasks && s.tasks.length > 3) h += '<div class="np-pmore">' + L('อีก {n} งาน', { n: s.tasks.length - 3 }) + '</div>';
+    });
+    return h + '</div>';
+  }
+
+  /** โปรเจกต์ใหม่ (เปล่า) — ขั้น form: ชื่อ การเข้าถึง แชร์กับ · ขั้น secs: แก้ไขเซกชัน (แทน "ตั้งค่าด้วย Asana AI") */
+  function npFormHtml(n) {
+    var h = '<div class="np-top np-top-back"><button class="as-link np-back" data-act="np-step" data-v="' + (n.step === 'secs' ? 'form' : 'gallery') + '">' + I('arrowLeft', 14) + ' ' +
+      (n.step === 'secs' ? L('ย้อนกลับ') : L('กลับไปที่เทมเพลต')) + '</button>' +
+      '<button class="ab-ic" data-act="close-modal" title="' + esc(L('ปิด')) + '" aria-label="' + esc(L('ปิด')) + '">' + I('close', 16) + '</button></div>';
+    h += '<div class="np-split"><div class="np-left">';
+    if (n.step === 'secs') {
+      h += '<h2>' + L('แก้ไขเซกชัน') + '</h2><p class="np-desc">' + L('Orbit จะสร้างเซกชันเหล่านี้ในโปรเจกต์ เพิ่ม ลบ หรือเปลี่ยนชื่อเพื่อบอกว่าโปรเจกต์นี้ทำอะไร') + '</p>';
+      h += '<label class="opt-lbl">' + L('เซกชัน') + '</label><div class="np-secs">';
+      n.secs.forEach(function (s, i) {
+        h += '<div class="np-secrow"><input class="opt-select" data-act="np-sec" data-i="' + i + '" maxlength="80" value="' + esc(s) + '" aria-label="' + esc(L('ชื่อเซกชันที่ {n}', { n: i + 1 })) + '">' +
+          '<button class="ab-ic" data-act="np-sec-del" data-i="' + i + '" title="' + esc(L('ลบเซกชันนี้')) + '" aria-label="' + esc(L('ลบเซกชัน “{s}”', { s: s })) + '"' + (n.secs.length < 2 ? ' disabled' : '') + '>' + I('close', 14) + '</button></div>';
+      });
+      h += '</div>' + (n.secs.length < 30 ? '<button class="as-link np-addsec" data-act="np-sec-add">' + I('plus', 13) + ' ' + L('เพิ่มเซกชัน') + '</button>' : '');
+      h += '<div class="modal-acts np-acts"><button class="btn btn-primary" data-act="create-project">' + (n.imp ? L('สร้างโปรเจกต์แล้วเลือกไฟล์') : L('สร้างโปรเจกต์')) + '</button></div>';
+    } else {
+      h += '<h2>' + (n.imp ? L('นำเข้าเป็นโปรเจกต์ใหม่') : L('โปรเจกต์ใหม่')) + '</h2>';
+      if (n.imp) h += '<p class="np-desc">' + L('ตั้งชื่อโปรเจกต์ก่อน แล้วเลือกไฟล์ CSV หรือ Excel ที่จะนำงานเข้า') + '</p>';
+      h += '<div class="field"><label for="pName">' + L('ชื่อโปรเจกต์') + '</label><input id="pName" data-act="np-name" maxlength="120" autocomplete="off" value="' + esc(n.name || '') + '"></div>';
+      h += '<div class="field"><label for="pVis">' + L('การเข้าถึงโปรเจกต์') + '</label><select id="pVis" data-act="np-vis">' +
+        '<option value="org"' + (n.vis !== 'private' ? ' selected' : '') + '>' + L('ทั้งองค์กร') + '</option>' +
+        '<option value="private"' + (n.vis === 'private' ? ' selected' : '') + '>' + L('ส่วนตัว — เห็นเฉพาะคนที่เชิญ') + '</option></select></div>';
+      var teams = S.teams();
+      if (teams.length) {
+        h += '<div class="field"><label for="pTeam">' + L('แชร์กับ (ไม่บังคับ)') + '</label><select id="pTeam" data-act="np-team"><option value="">' + L('ไม่แชร์ให้ทีม') + '</option>' +
+          teams.map(function (t) {
+            var cnt = (t.members || []).length;
+            return '<option value="' + esc(t.id) + '"' + (n.team === t.id ? ' selected' : '') + '>' + esc(t.name) + (cnt ? ' · ' + esc(L('{n} คน', { n: cnt })) : '') + '</option>';
+          }).join('') + '</select></div>';
+      }
+      var tm = n.team && teams.filter(function (t) { return t.id === n.team; })[0];
+      h += '<p class="np-hint">' + I(n.vis === 'private' ? 'lock' : 'building', 13) + ' ' + esc(n.vis === 'private'
+        ? (tm ? L('เห็นเฉพาะคนที่คุณเชิญ และสมาชิกทีม “{t}” ซึ่งแก้ไขงานได้', { t: tm.name }) : L('เห็นเฉพาะคนที่คุณเชิญ เชิญเพิ่มได้จากปุ่ม “แชร์” ของโปรเจกต์'))
+        : (tm ? L('ทุกคนในองค์กรเห็นและเข้าร่วมได้ สมาชิกทีม “{t}” แก้ไขงานได้', { t: tm.name }) : L('ทุกคนในองค์กรเห็นและเข้าร่วมโปรเจกต์นี้ได้'))) + '</p>';
+      h += '<div class="modal-acts np-acts"><button class="btn" data-act="np-step" data-v="secs">' + I('rows', 13) + ' ' + L('แก้ไขเซกชัน') + '</button>' +
+        '<button class="btn btn-primary" data-act="create-project">' + L('ดำเนินการต่อ') + '</button></div>';
+    }
+    h += '</div><div class="np-right">' + npPreview('📁', n.color, n.name.trim(), n.step === 'secs' ? n.secs.map(function (s) { return { name: s, tasks: [] }; }) : [], false) + '</div></div>';
     return h;
   }
 
@@ -5371,68 +5596,6 @@
     return parts.join(' · ');
   }
 
-  function ptGalleryHtml() {
-    var all = S.projectTemplates();
-    /* Portfolios 2 — สร้างจากในพอร์ตที่ผูกเทมเพลตไว้ แสดงเฉพาะเทมเพลตของพอร์ตนั้น */
-    var npTpls = state.npPf ? S.portfolioTemplates(state.npPf) : [];
-    if (npTpls.length) all = npTpls;
-    var h = '';
-    [[true, L('เทมเพลตตั้งต้น')], [false, L('เทมเพลตขององค์กร')]].forEach(function (g) {
-      var list = all.filter(function (x) { return !!x.builtin === g[0]; });
-      /* UX ธ.ค. ข้อ 21 — เทมเพลตพัฒนาสินค้าใหม่ (NPD) เป็นงานหลักของทีม BD ขึ้นก่อน */
-      list.sort(function (a, b) { return (b.id === 'bt_npd') - (a.id === 'bt_npd'); });
-      h += '<label class="opt-lbl">' + esc(g[1]) + '</label>';
-      if (!list.length) {
-        h += '<p class="au-empty">' + L('ยังไม่มี — เปิดโปรเจกต์ที่อยากใช้เป็นแบบ แล้วกดเมนู ⋯ → “บันทึกเป็นเทมเพลตโปรเจกต์…”') + '</p>';
-        return;
-      }
-      h += '<div class="pt-grid">';
-      list.forEach(function (x) {
-        var d = ' data-id="' + esc(x.id) + '"', by = S.user(x.by);
-        h += '<div class="pt-card"><button class="pt-main" data-act="pt-pick"' + d + '><span class="pt-ic" style="background:' + esc(x.color) + '22">' +
-          esc(x.icon) + '</span><span class="grow"><b>' + esc(x.name) + '</b><em>' + esc(x.desc || '') + '</em><span class="pt-meta">' +
-          esc(ptCounts(x)) + (!x.builtin && by ? ' · ' + esc(by.name) : '') + '</span></span></button>' +
-          (S.ptCanEdit(x) ? '<span class="pt-acts">' +
-            '<button class="btn btn-sm btn-ghost" data-act="pt-rename"' + d + ' title="' + esc(L('เปลี่ยนชื่อ')) + '">' + I('pencil', 12) + '</button>' +
-            '<button class="btn btn-sm btn-ghost" data-act="pt-share"' + d + ' title="' + esc(L('ใครใช้หรือแก้เทมเพลตนี้ได้')) + '">' + I('users', 12) + '</button>' +
-            '<button class="btn btn-sm btn-ghost btn-danger" data-act="pt-del"' + d + ' title="' + esc(L('ลบ')) + '">' + I('trash', 12) + '</button></span>' : '') +
-          '</div>';
-      });
-      h += '</div>';
-    });
-    h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button></div>';
-    return h;
-  }
-
-  function ptUseModal(id) {
-    var x = S.projectTemplate(id);
-    if (!x) return '';
-    var d = x.data || {};
-    var h = '<h2>' + esc(x.icon) + ' ' + L('ใช้เทมเพลต “{t}”', { t: esc(x.name) }) + '</h2>';
-    if (x.desc) h += '<p class="opt-note" style="margin-top:0">' + esc(x.desc) + '</p>';
-    h += '<div class="field"><label>' + L('ชื่อโปรเจกต์') + '</label><input id="ptuName" value="' + esc(x.name) + '"></div>';
-    /* UX ธ.ค. ข้อ 21 — ใช้ตัวเลือกวันที่ของ Orbit (พ.ศ. แบบเดียวกับทั้งแอป) แทนช่องวันที่ของเบราว์เซอร์ที่ขึ้น ค.ศ. 08/12/2026 */
-    h += '<div class="field"><label for="ptuStartBtn">' + L('วันเริ่มโปรเจกต์ (วันของงานนับจากวันนี้)') + '</label>' + dateFieldHtml('ptuStart', S.today()) + '</div>';
-    h += '<label class="chk"><input type="checkbox" id="ptuSkip"' + (x.skipWeekends ? ' checked' : '') + '> ' +
-      L('ข้ามเสาร์-อาทิตย์ (นับเฉพาะวันทำงาน)') + '</label>';
-    if ((d.roles || []).length) {
-      h += '<label class="opt-lbl">' + L('มอบบทบาทให้คน') + '</label><div class="ptu-roles">';
-      d.roles.forEach(function (r) {
-        var def = r.user && S.user(r.user) && S.user(r.user).active !== false ? r.user : '';
-        h += '<div class="flt-line"><span class="ptu-role">' + esc(r.name) + '</span><select class="opt-select" id="ptuRole-' + esc(r.k) + '">' +
-          '<option value="">' + L('ยังไม่มอบหมาย') + '</option>' + auUsers().map(function (u) {
-            return '<option value="' + esc(u[0]) + '"' + (u[0] === def ? ' selected' : '') + '>' + esc(u[1]) + '</option>';
-          }).join('') + '</select></div>';
-      });
-      h += '</div>';
-    }
-    h += '<p class="opt-note">' + esc(L('จะได้: {c}', { c: ptCounts(x) })) +
-      ((d.fields || []).length ? ' · ' + esc(L('{n} ฟิลด์', { n: d.fields.length })) : '') + '</p>';
-    h += '<div class="modal-acts"><button class="btn" data-act="np-tab" data-v="tpl">' + L('กลับ') + '</button>' +
-      '<button class="btn btn-primary" data-act="pt-use" data-id="' + esc(x.id) + '">' + L('สร้างโปรเจกต์') + '</button></div>';
-    return h;
-  }
-
   function dateFull(iso) { var p = String(iso).split('-'); return (+p[2]) + ' ' + global.I18N.monthsShort()[+p[1] - 1] + ' ' + global.I18N.year(+p[0]); }
   /** ช่องวันที่ในหน้าต่าง: ปุ่มแสดงวันแบบของแอป (พ.ศ.) กดแล้วเปิดตัวเลือกวันที่ตัวเดียวกับงาน ค่าเก็บใน input ซ่อน id เดิม (YYYY-MM-DD) */
   function dateFieldHtml(id, iso) {
@@ -5485,7 +5648,7 @@
         '<select class="opt-select" id="ptsLevel"><option value="use">' + L('ใช้ได้') + '</option><option value="edit">' + L('แก้ได้') + '</option></select>' +
         '<button class="btn btn-sm btn-primary" data-act="pt-acc-add"' + d + '>' + L('เพิ่ม') + '</button></div>';
     }
-    h += '<div class="modal-acts"><button class="btn" data-act="np-tab" data-v="tpl">' + L('กลับไปแกลเลอรี') + '</button>' +
+    h += '<div class="modal-acts"><button class="btn" data-act="np-step" data-v="gallery">' + L('กลับไปแกลเลอรี') + '</button>' +
       '<button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
     return h;
   }
@@ -5786,7 +5949,7 @@
     if (flagOff('automations')) return;
     opts = opts || {};
     state.auto = { pid: pid, tab: opts.tab || (S.automations(pid).length ? 'list' : 'gallery'),   /* UX#13 — ยังไม่มีกฎ = เปิดที่เทมเพลตก่อน */ sec: opts.sec || null, edit: null };
-    openModal(autoModalHtml(), true);
+    autoOpenModal();
   }
 
   function autoModalHtml() {
@@ -5832,7 +5995,18 @@
   /** วาดหน้าต่างอัตโนมัติใหม่โดยไม่เลื่อนกลับขึ้นบน — โฟกัสอยู่ที่ปุ่มเดิม (ดู repaintModal) */
   function refreshAuto() {
     if (!state.auto || !$mdBack.classList.contains('open')) return;
+    setModalFull(!!state.auto.edit && state.auto.pid !== '@me');
     repaintModal(autoModalHtml());
+  }
+  /** สลับหน้าต่างที่เปิดอยู่ระหว่างเต็มจอ (ตัวสร้าง) กับกว้างปกติ (รายการ) โดยไม่ต้องเปิดใหม่ */
+  function setModalFull(on) {
+    $modal.classList.toggle('full', on);
+    $modal.classList.toggle('wide', !on);
+    $mdBack.classList.toggle('full', on);
+  }
+  /** เปิดหน้าต่างอัตโนมัติใหม่ทั้งบาน — ตัวสร้างเต็มจอ รายการกว้างปกติ */
+  function autoOpenModal() {
+    openModal(autoModalHtml(), state.auto && state.auto.edit && state.auto.pid !== '@me' ? 'full' : true);
   }
 
   /* Sprint 1A — เขียนเป็นภาษาคนใช้ (เดิม "ไม่มีเซิร์ฟเวอร์คอยปลุก") */
@@ -5843,15 +6017,20 @@
     if (!p) return '';
     var canEdit = S.canEditAutos(pid);
     var all = S.automations(pid);
-    var h = '<h2 class="au-h">' + I('bolt', 17) + ' ' + L('ระบบอัตโนมัติ') + ' — ' + esc(p.name) + '</h2>';
-    /* UX#13 — แท็บเทมเพลตมาก่อน (แบบ Asana) */
+    /* ธ.ค. 2026 — แบบ Asana (Customize → Automations): หัวมีปุ่ม "+ เพิ่ม" ไปแกลเลอรี ซึ่งมี "เริ่มจากศูนย์" เป็นการ์ดแรก */
+    var h = '<div class="au-head"><h2 class="au-h">' + I('bolt', 17) + ' ' + L('ระบบอัตโนมัติ') + ' — ' + esc(p.name) + '</h2>' +
+      (canEdit && st.tab !== 'gallery' ? '<button class="btn btn-sm btn-primary" data-act="auto-tab" data-v="gallery">' + I('plus', 13) + ' ' + L('เพิ่ม') + '</button>' : '') + '</div>';
     h += '<div class="au-tabs">' +
-      '<button class="' + (st.tab === 'gallery' ? 'on' : '') + '" data-act="auto-tab" data-v="gallery">' + L('เทมเพลต') + '</button>' +
       '<button class="' + (st.tab === 'list' ? 'on' : '') + '" data-act="auto-tab" data-v="list">' +
-        L('กฎของโปรเจกต์') + ' <span>' + all.length + '</span></button>' +
+        L('ในโปรเจกต์นี้') + ' <span>' + all.length + '</span></button>' +
+      '<button class="' + (st.tab === 'gallery' ? 'on' : '') + '" data-act="auto-tab" data-v="gallery">' + L('แกลเลอรี') + '</button>' +
       '<button class="' + (st.tab === 'runs' ? 'on' : '') + '" data-act="auto-tab" data-v="runs">' +
         L('ประวัติการรัน') + ' <span>' + S.autoRuns(pid).length + '</span></button></div>';
     if (st.tab === 'gallery') {
+      if (canEdit) {
+        h += '<button class="au-scratch" data-act="auto-new"><span class="au-scratch-ic">' + I('plus', 18) + '</span><span class="grow"><b>' +
+          L('เริ่มจากศูนย์') + '</b><em>' + L('สร้างอัตโนมัติของคุณเอง เลือกตัวเริ่ม เงื่อนไข และสิ่งที่ให้ทำทีละขั้น') + '</em></span>' + I('chevronRight', 14) + '</button>';
+      }
       h += global.Auto2.galleryHtml(pid, canEdit);
     } else if (st.tab === 'runs') {
       h += autoRunsHtml(pid);
@@ -5861,11 +6040,13 @@
         h += '<div class="au-filter">' + I('filter', 12) + ' ' + L('เฉพาะที่ทำงานเมื่อย้ายเข้า “{s}”', { s: esc(auSecName(pid, st.sec)) }) +
           ' <button class="as-link" data-act="auto-sec-clear">' + L('ดูทั้งหมด') + '</button></div>';
       }
+      h += '<div class="au-sub-h"><b>' + L('ในโปรเจกต์นี้') + '</b><span>' + L('ทำงานเมื่อมีความเคลื่อนไหวในโปรเจกต์นี้') + '</span></div>';
       if (!list.length) {
         h += '<p class="au-empty">' + (canEdit
-          ? L('ยังไม่มีอัตโนมัติ กด “สร้างอัตโนมัติ” แล้วเลือกว่าเมื่อเกิดอะไรขึ้น ให้ทำอะไรต่อ เช่น ย้ายเข้า “เสร็จแล้ว” → ทำเครื่องหมายเสร็จ')
+          ? L('ยังไม่มีอัตโนมัติ กด “+ เพิ่ม” แล้วเลือกจากแกลเลอรี หรือเริ่มจากศูนย์ เช่น ย้ายเข้า “เสร็จแล้ว” → ทำเครื่องหมายเสร็จ')
           : L('ยังไม่มีอัตโนมัติในโปรเจกต์นี้')) + '</p>';
       }
+      var runs = S.autoRuns(pid);
       h += '<div class="au-list">';
       list.forEach(function (a) {
         var td = trigDefOf(a.trigger.type) || {};
@@ -5877,10 +6058,17 @@
         meta.push(L('{n} การกระทำ', { n: nActs }));
         if (a.chain) meta.push(L('รับต่อจากอัตโนมัติอื่น'));
         if (td.time) meta.push(L('ตามเวลา'));
+        /* สถานะแบบ Asana: "เปิดใช้งาน · ยังไม่เคยรัน" / "รันล่าสุด …" */
+        var last = runs.filter(function (r) { return r.a === a.id; })[0];
+        var stTxt = (a.on ? L('เปิดใช้งาน') : L('ปิดอยู่')) + ' · ' + (last ? L('รันล่าสุด {t}', { t: R.fmtExact(last.at) }) : L('ยังไม่เคยรัน'));
+        var ttl = esc(autoTitle(pid, a));
         h += '<div class="au-row' + (a.on ? '' : ' off') + '">' +
           '<button class="switch' + (a.on ? ' on' : '') + '" data-act="auto-toggle" data-auto="' + esc(a.id) + '" role="switch" aria-checked="' +
             (a.on ? 'true' : 'false') + '" title="' + esc(a.on ? L('ปิดอัตโนมัตินี้') : L('เปิดอัตโนมัตินี้')) + '"' + (canEdit ? '' : ' disabled') + '><i></i></button>' +
-          '<div class="grow"><b>' + esc(autoTitle(pid, a)) + '</b><div class="sub">' + esc(meta.join(' · ')) + '</div>' + (a.autoOff && !a.on ? '<div class="au-off-badge">' + esc(L(a.autoOff)) + '</div>' : '') + (autoBad(pid, a) ? '<div class="au-warn">' + I('alert', 12) + ' ' + esc(L('ต้องแก้: {m}', { m: L(autoBad(pid, a)) })) + '</div>' : '') + '</div>' +
+          '<div class="grow">' + (canEdit ? '<button class="au-open" data-act="auto-edit" data-auto="' + esc(a.id) + '"><b>' + ttl + '</b></button>' : '<b>' + ttl + '</b>') +
+          '<div class="au-st' + (a.on ? ' on' : '') + '">' + esc(stTxt) + '</div>' +
+          (a.desc ? '<div class="sub">' + esc(a.desc) + '</div>' : '') +
+          '<div class="sub">' + esc(meta.join(' · ')) + '</div>' + (a.autoOff && !a.on ? '<div class="au-off-badge">' + esc(L(a.autoOff)) + '</div>' : '') + (autoBad(pid, a) ? '<div class="au-warn">' + I('alert', 12) + ' ' + esc(L('ต้องแก้: {m}', { m: L(autoBad(pid, a)) })) + '</div>' : '') + '</div>' +
           '<span class="au-row-acts">' +
           (canEdit ? '<button class="btn btn-sm btn-ghost" data-act="auto-edit" data-auto="' + esc(a.id) + '" title="' + esc(L('แก้ไข')) + '">' + I('pencil', 13) + '</button>' +
             '<button class="btn btn-sm btn-ghost" data-act="auto-lib-save" data-auto="' + esc(a.id) + '" title="' + esc(L('บันทึกเป็นกฎของทีม')) + '">' + I('star', 13) + '</button>' +
@@ -5889,10 +6077,7 @@
             : '') + '</span></div>';
       });
       h += '</div>';
-      if (canEdit) {
-        h += '<div class="opt-acts"><button class="btn btn-sm btn-primary" data-act="auto-new"' +
-          (st.sec ? ' data-section="' + esc(st.sec) + '"' : '') + '>' + I('plus', 13) + ' ' + L('สร้างอัตโนมัติ') + '</button></div>';
-      } else {
+      if (!canEdit) {
         h += '<p class="opt-note">' + L('คุณดูได้อย่างเดียว คนที่แก้โปรเจกต์ได้เป็นคนสร้างและแก้อัตโนมัติ แต่สิ่งที่คุณทำกับงาน (เช่น แสดงความเห็น) ยังปลุกอัตโนมัติได้ และกดรันอัตโนมัติแบบ “กดรันเอง” ได้จากเมนูของงาน') + '</p>';
       }
     }
@@ -5902,8 +6087,8 @@
     return h;
   }
 
-  function autoRunsHtml(pid, limit) {
-    var runs = S.autoRuns(pid).slice(0, limit || 200);
+  function autoRunsHtml(pid, limit, only) {
+    var runs = S.autoRuns(pid).filter(function (r) { return !only || r.a === only; }).slice(0, limit || 200);
     if (!runs.length) return '<p class="au-empty">' + L('ยังไม่มีการรัน') + '</p>';
     var LBL = { ok: ['สำเร็จ', 'ok'], err: ['ผิดพลาด', 'err'], loop: ['หยุดกันวน', 'warn'] };
     var h = '<div class="au-runs">';
@@ -5980,8 +6165,11 @@
     return tr;
   }
 
+  /* ธ.ค. 2026 — ตัวสร้างแบบ Asana: sel = การ์ดที่เลือก (แผงขวา) · next = เมนู "อะไรเกิดขึ้นต่อ?" ที่กางอยู่
+   * br = แสดงเป็นทางแยก (มีเงื่อนไข/หลายเส้นทาง/อื่น ๆ) · tab = สร้าง | ความเคลื่อนไหว · zoom = ย่อขยายผัง */
   function autoEditStart(pid, a, isNew) {
-    state.auto.edit = { pid: pid, a: S.clone(a), isNew: !!isNew };
+    var c = S.clone(a);
+    state.auto.edit = { pid: pid, a: c, isNew: !!isNew, sel: null, next: null, br: abBranchy(c), tab: 'build', zoom: 1 };
     refreshAuto();
   }
 
@@ -6252,65 +6440,354 @@
     return h;
   }
 
+  /* ======================================================================
+   * ธ.ค. 2026 — ตัวสร้างอัตโนมัติแบบ Asana (Customize → Automations → + Add → Start from scratch)
+   * ดูจากศูนย์ช่วยเหลือของ Asana (บทความ Automations / Conditions and branching อัปเดต พ.ย. 2026):
+   *   แถบบน: ชื่อ "อัตโนมัติไม่มีชื่อ" · ฉบับร่าง/เปิดใช้งาน · สร้าง | ความเคลื่อนไหว · ยกเลิก · เผยแพร่ · ⋯ (ตั้งค่า ลบ …)
+   *   กลาง: ผังขั้นตอนบนพื้นจุด — การ์ดทริกเกอร์ "งานใน [โปรเจกต์]" → การ์ดการกระทำเรียงลงมา → "+ อะไรเกิดขึ้นต่อ?"
+   *         เลือก "เส้นทาง" = แยกเป็นการ์ด "ตรวจว่า" หลายคอลัมน์ + "เพิ่มทางแยก" + เส้นทาง "อื่น ๆ"
+   *   ขวา: แผงตั้งค่าของการ์ดที่กด (รายการทริกเกอร์/การกระทำแบ่งกลุ่ม มีช่องค้นหา · ตั้งค่าขั้นตอน · ตั้งค่าเส้นทาง)
+   * ข้อมูลเป็นสำเนา (state.auto.edit.a) จนกดเผยแพร่/บันทึก — ช่องตั้งค่าใช้ตัวเดิมทั้งหมด (autoTrigParams/autoActParams/fltValueHtml)
+   * ====================================================================== */
+  var AB_TRIG_GROUPS = [
+    ['งานถูกย้าย', ['added', 'moved', 'movedout']],
+    ['ค่าในงานเปลี่ยน', ['assignee', 'field', 'tagadd', 'tagdel', 'follower']],
+    ['กำหนดส่ง', ['due', 'approaching', 'overdue']],
+    ['วันเริ่ม', ['start']],
+    ['สถานะเปลี่ยน', ['completed', 'subsdone', 'unblocked', 'approval', 'cstatus']],
+    ['ความเห็นและไฟล์', ['comment', 'attachment', 'timelog']],
+    ['ฟอร์มและเวลา', ['form', 'scheduled', 'manual']]
+  ];
+  var AB_ACT_GROUPS = [
+    ['เปลี่ยนงาน', ['section', 'complete', 'assign', 'due', 'start', 'priority', 'field', 'setstatus']],
+    ['คนและการสื่อสาร', ['comment', 'followers', 'notify', 'approvers']],
+    ['แท็ก', ['tag', 'untag']],
+    ['สร้างงาน', ['create', 'subtasks', 'followup', 'addproj']]
+  ];
+  var AB_ICON = { added: 'plus', moved: 'arrowRight', movedout: 'arrowLeft', assignee: 'users', field: 'hash', tagadd: 'bookmark',
+    tagdel: 'bookmark', follower: 'userPlus', due: 'calendar', approaching: 'clock', overdue: 'alert', start: 'calendar',
+    completed: 'checkCircle', subsdone: 'subtask', unblocked: 'blocked', approval: 'shield', cstatus: 'flag', comment: 'comment',
+    attachment: 'paperclip', timelog: 'clock', form: 'note', scheduled: 'repeat', manual: 'bolt',
+    section: 'arrowRight', complete: 'checkCircle', assign: 'users', priority: 'flag', setstatus: 'flag', followers: 'userPlus',
+    notify: 'bell', approvers: 'shield', tag: 'bookmark', untag: 'bookmark', create: 'plus', subtasks: 'subtask',
+    followup: 'repeat', addproj: 'copy' };
+
+  function abIcon(id) { return AB_ICON[id] || 'bolt'; }
+  /** แยกทริกเกอร์/การกระทำเป็นกลุ่มตามลำดับใน groups ที่ไม่อยู่กลุ่มไหนตกไป "อื่น ๆ" */
+  function abGrouped(all, groups) {
+    var seen = {}, out = [];
+    groups.forEach(function (g) {
+      var xs = all.filter(function (x) { return g[1].indexOf(x.id) >= 0; });
+      xs.sort(function (a, b) { return g[1].indexOf(a.id) - g[1].indexOf(b.id); });
+      xs.forEach(function (x) { seen[x.id] = 1; });
+      if (xs.length) out.push([g[0], xs]);
+    });
+    var rest = all.filter(function (x) { return !seen[x.id]; });
+    if (rest.length) out.push(['อื่น ๆ', rest]);
+    return out;
+  }
+  function abBranchy(a) {
+    return (a.paths || []).length > 1 || !!a.els || (a.paths || []).some(function (pt) { return (pt.conds || []).length; });
+  }
+  function abProjActs() { return S.AUTO_ACTIONS.filter(function (x) { return !x.personal; }); }
+  function abTrigReady(a) { return !!(a.trigger && a.trigger.type); }
+
   function autoEditModal() {
     var e = state.auto.edit, pid = e.pid, a = e.a;
-    var td = trigDefOf(a.trigger.type) || {};
-    var noTask = a.trigger.type === 'scheduled' && a.trigger.scope !== 'tasks';
-    var h = '<h2 class="au-h">' + I('bolt', 17) + ' ' + (e.isNew ? L('สร้างอัตโนมัติ') : L('แก้อัตโนมัติ')) + '</h2>';
-    h += '<div class="field"><label>' + L('ชื่อ (ไม่บังคับ)') + '</label><input class="opt-select" data-act="ae-name" maxlength="120" value="' +
-      esc(a.name || '') + '" placeholder="' + esc(autoTitle(pid, { trigger: a.trigger, paths: a.paths })) + '"></div>';
-    if (global.Auto2) h += global.Auto2.previewHtml(pid, a);   // QA-B — สรุปเป็นประโยค
+    var seg = function (v, t) {
+      return '<button role="tab" aria-selected="' + (e.tab === v ? 'true' : 'false') + '" class="' + (e.tab === v ? 'on' : '') +
+        '" data-act="ae-tab" data-v="' + v + '">' + L(t) + '</button>';
+    };
+    var h = '<h2 class="sr-only">' + (e.isNew ? L('สร้างอัตโนมัติ') : L('แก้อัตโนมัติ')) + '</h2>';
+    h += '<div class="ab-top"><div class="ab-tl"><span class="ab-bolt">' + I('bolt', 15) + '</span>' +
+      '<input class="ab-name" data-act="ae-name" maxlength="100" aria-label="' + esc(L('ชื่ออัตโนมัติ')) + '" value="' + esc(a.name || '') +
+      '" placeholder="' + esc(L('อัตโนมัติไม่มีชื่อ')) + '">';
+    if (e.isNew) {
+      h += '<span class="ab-state"><button class="switch" disabled aria-label="' + esc(L('ฉบับร่าง')) + '" role="switch" aria-checked="false"><i></i></button>' +
+        L('ฉบับร่าง') + '</span>';
+    } else {
+      h += '<span class="ab-state' + (a.on ? ' on' : '') + '"><button class="switch' + (a.on ? ' on' : '') + '" data-act="ae-on" role="switch" aria-checked="' +
+        (a.on ? 'true' : 'false') + '" aria-label="' + esc(L('เปิดใช้งาน')) + '"><i></i></button>' + (a.on ? L('เปิดใช้งาน') : L('ปิดอยู่')) + '</span>';
+    }
+    h += '</div><div class="ab-seg" role="tablist" aria-label="' + esc(L('มุมมองของตัวสร้าง')) + '">' + seg('build', 'สร้าง') + seg('activity', 'ความเคลื่อนไหว') + '</div>' +
+      '<div class="ab-tr">' +
+      (abTrigReady(a) && a.trigger.type !== 'scheduled' && global.Auto2
+        ? '<button class="btn btn-sm btn-ghost" data-act="ae-pane" data-v="test">' + I('eye', 13) + ' ' + L('ทดลอง') + '</button>' : '') +
+      '<button class="btn btn-sm" data-act="auto-back">' + L('ยกเลิก') + '</button>' +
+      '<button class="btn btn-sm btn-primary" data-act="ae-save">' + (e.isNew ? L('เผยแพร่') : L('บันทึก')) + '</button>' +
+      '<button class="ab-ic" data-act="ae-more" title="' + esc(L('การกระทำเพิ่มเติม')) + '" aria-label="' + esc(L('การกระทำเพิ่มเติม')) + '">' + I('more', 16) + '</button>' +
+      '</div></div>';
+    h += '<div class="ab-body">';
+    if (e.tab === 'activity') {
+      h += '<div class="ab-activity">' + abActivity(pid, a, e) + '</div>';
+    } else {
+      h += '<div class="ab-canvas"><div class="ab-zoom" role="group" aria-label="' + esc(L('ย่อขยายผัง')) + '">' +
+        '<button class="ab-ic" data-act="ae-zoom" data-v="fit" title="' + esc(L('พอดีจอ')) + '" aria-label="' + esc(L('พอดีจอ')) + '">' + I('expand', 14) + '</button>' +
+        '<button class="ab-ic" data-act="ae-zoom" data-v="in" title="' + esc(L('ขยาย')) + '" aria-label="' + esc(L('ขยาย')) + '">' + I('plus', 14) + '</button>' +
+        '<button class="ab-ic" data-act="ae-zoom" data-v="out" title="' + esc(L('ย่อ')) + '" aria-label="' + esc(L('ย่อ')) + '"><span class="ab-minus">−</span></button></div>' +
+        '<div class="ab-flow" style="zoom:' + (+e.zoom || 1) + '">' + abFlow(pid, a, e) + '</div></div>';
+      if (e.sel) h += '<aside class="ab-side" aria-label="' + esc(L('ตั้งค่าขั้นตอน')) + '">' + abSide(pid, a, e) + '</aside>';
+    }
+    return h + '</div>';
+  }
 
-    h += '<div class="au-block"><div class="au-bh">' + L('เมื่อ') + '</div><div class="flt-line">' +
-      trigSelect(a.trigger.type) + '</div>' +
-      '<div class="au-params">' + autoTrigParams(pid, a.trigger) + (global.Auto2 ? global.Auto2.trigParams(pid, a.trigger) : '') + '</div>' +
-      (td.time ? '<p class="opt-note au-hint">' + I('alert', 12) + ' ' + L(AU_TIME_NOTE) + '</p>' : '') +
-      (a.trigger.type === 'manual' ? '<p class="opt-note au-hint">' + L('กดรันได้จากเมนู ⋯ ของงาน หรือเลือกได้ถึง 50 งานแล้วกด “เพิ่มเติม → รันอัตโนมัติ”') + '</p>' : '') +
-      '</div>';
+  /** เมนูของการ์ดเริ่มต้น "อะไรเป็นตัวเริ่มเวิร์กโฟลว์นี้?" (Asana: Asana · Apps · Manual · Scheduled · Webhook) */
+  function abStartMenu() {
+    var mi = function (act, extra, ic, cls, t, d) {
+      return '<button class="ab-mi" role="menuitem" data-act="' + act + '"' + extra + '><span class="ab-mic ' + cls + '">' + I(ic, 14) + '</span>' +
+        '<span><b>' + esc(t) + '</b><em>' + esc(d) + '</em></span></button>';
+    };
+    var h = '<div class="ab-menu" role="menu">' + mi('ae-sel', ' data-k="trig-pick"', 'bolt', 'o', 'Orbit', L('มีบางอย่างเกิดขึ้นใน Orbit'));
+    if (trigDefOf('manual')) h += mi('ae-pick-trig', ' data-v="manual"', 'bolt', 'g', L('กดรันเอง'), L('เริ่มเมื่อมีคนกดรันจากงาน'));
+    if (trigDefOf('scheduled')) h += mi('ae-pick-trig', ' data-v="scheduled"', 'repeat', 'b', L('ตามกำหนดเวลา'), L('ถึงเวลาที่ตั้งไว้'));
+    if (trigDefOf('form')) h += mi('ae-pick-trig', ' data-v="form"', 'note', 'p', L('ฟอร์ม'), L('มีคนส่งฟอร์มของโปรเจกต์นี้'));
+    return h + '</div>';
+  }
 
-    var ffs = S.filterFields('a:' + pid);
+  function abFlow(pid, a, e) {
+    var p = S.project(pid) || {}, sel = e.sel || {}, cnt = { n: 1 };
+    if (!abTrigReady(a)) {
+      var so = e.next === 'start';
+      return '<div class="ab-col"><div class="ab-nextwrap"><button class="ab-card ab-add ab-start' + (so ? ' open' : '') + '" data-act="ae-next" data-v="start" aria-expanded="' +
+        (so ? 'true' : 'false') + '">' + I('plus', 14) + '<span>' + L('อะไรเป็นตัวเริ่มเวิร์กโฟลว์นี้?') + '</span></button>' + (so ? abStartMenu() : '') + '</div></div>';
+    }
+    var h = '<div class="ab-col"><div class="ab-card ab-trig' + (sel.k === 'trig' ? ' sel' : '') + '">' +
+      '<div class="ab-ch">' + L('งานใน') + ' <span class="ab-pchip"><i style="background:' + esc(p.color || '#9ca0a8') + '"></i>' + esc(p.name || '') + '</span></div>' +
+      '<button class="ab-cb" data-act="ae-sel" data-k="trig"><span class="ab-ico">' + I(abIcon(a.trigger.type), 15) + '</span><span class="ab-cbody">' +
+      '<span class="ab-badge">' + I('bolt', 11) + ' ' + L('ทริกเกอร์') + '</span><b>' + (cnt.n++) + '. ' + esc(trigText(pid, a.trigger)) + '</b></span></button></div>';
+    if (!e.br) {
+      h += abActs(pid, a.paths[0].acts, 0, sel, cnt) + abNext(e, 0, a.paths[0].acts.length, true);
+      return h + '</div>';
+    }
+    h += '<div class="ab-line"></div></div><div class="ab-branches">';
     a.paths.forEach(function (pt, pi) {
-      var multi = a.paths.length > 1 || a.els;
-      h += '<div class="au-block au-path"><div class="au-bh">' +
-        (multi ? L('เส้นทาง {n}', { n: pi + 1 }) + ' — ' : '') + L('ถ้า') +
-        (a.paths.length > 1 ? '<button class="flt-del" data-act="ae-path-del" data-p="' + pi + '" title="' + esc(L('ลบเส้นทางนี้')) + '">' + I('trash', 13) + '</button>' : '') + '</div>';
-      if (noTask && pt.conds.length) h += '<p class="opt-note au-hint">' + L('อัตโนมัติแบบทำครั้งเดียวไม่มีงานให้ตรวจเงื่อนไข เส้นทางที่มีเงื่อนไขจะถูกข้าม') + '</p>';
-      if (!pt.conds.length) h += '<p class="au-always">' + L('ทุกครั้ง (ไม่มีเงื่อนไข)') + '</p>';
-      pt.conds.forEach(function (c, ci) {
-        var def = S.filterField('a:' + pid, c.f);
-        var ops = def ? S.FILTER_OPS[def.kind] || [] : [];
-        var di = ' data-i="' + pi + '.' + ci + '"';
-        h += '<div class="flt-row">' + (ci ? '<span class="flt-and">' + L('และ') + '</span>' : '') +
-          '<div class="flt-line">' +
-          optSelect('aec-field', ffs.map(function (x) { return [x.id, x.custom ? x.label : (x.id === 'project' ? L('อยู่ในโปรเจกต์') : L(x.label))]; })
-            .concat(def ? [] : [[c.f, L('(ฟิลด์ถูกลบแล้ว)')]]), c.f, di) +
-          optSelect('aec-op', ops.map(function (o) { return [o[0], L(o[1])]; }), c.op, di) +
-          '<button class="flt-del" data-act="aec-del"' + di + ' title="' + esc(L('เอาเงื่อนไขนี้ออก')) + '">' + I('close', 13) + '</button></div>' +
-          fltValueHtml('a:' + pid, c, pi + '.' + ci, 'aec') + '</div>';
-      });
-      if (pt.conds.length < S.AUTO_MAX_CONDS) {
-        h += '<div class="opt-acts"><button class="btn btn-sm btn-ghost" data-act="aec-add" data-p="' + pi + '">' + I('plus', 13) + ' ' + L('เพิ่มเงื่อนไข') + '</button></div>';
-      }
-      h += '<div class="au-bh au-then">' + L('ให้ทำ') + '</div>' + autoActsHtml(pid, pt.acts, pi) + '</div>';
+      h += '<div class="ab-bcol">' + abPathCard(pid, pt, pi, sel) + abActs(pid, pt.acts, pi, sel, cnt) + abNext(e, pi, pt.acts.length, false) + '</div>';
     });
-    h += '<div class="opt-acts">';
-    if (a.paths.length < S.AUTO_MAX_PATHS) {
-      h += '<button class="btn btn-sm" data-act="ae-path-add">' + I('plus', 13) + ' ' + L('เพิ่มเส้นทาง') + '</button>';
-    }
-    h += '<button class="btn btn-sm' + (a.els ? ' btn-ghost' : '') + '" data-act="ae-els">' +
-      (a.els ? L('เอาเส้นทาง “อื่น ๆ” ออก') : '+ ' + L('เส้นทาง “อื่น ๆ”')) + '</button></div>';
     if (a.els) {
-      h += '<div class="au-block au-path au-else"><div class="au-bh">' + L('อื่น ๆ — เมื่อไม่ตรงเส้นทางไหนเลย') + '</div>' +
-        autoActsHtml(pid, a.els, -1) + '</div>';
+      h += '<div class="ab-bcol"><div class="ab-card ab-path ab-elsec' + (sel.k === 'else' ? ' sel' : '') + '">' +
+        '<button class="ab-cb ab-pcb" data-act="ae-sel" data-k="else"><span class="ab-pn"><span class="ab-elsetag">' + L('อื่น ๆ') + '</span></span>' +
+        '<span class="ab-conds"><em>' + L('เมื่อไม่ตรงเส้นทางไหนเลย') + '</em></span></button>' +
+        '<button class="ab-more" data-act="ae-node" data-k="else" title="' + esc(L('ตัวเลือก')) + '" aria-label="' + esc(L('ตัวเลือกของเส้นทาง “อื่น ๆ”')) + '">' + I('more', 14) + '</button></div>' +
+        abActs(pid, a.els, -1, sel, cnt) + abNext(e, -1, a.els.length, false) + '</div>';
     }
-    h += optToggle('ae-chain', L('ให้อัตโนมัติอื่นปลุกตัวนี้ได้'), a.chain,
-      L('ปิดไว้ = ทำงานเฉพาะเมื่อคนทำ ถ้าเปิด การกระทำของอัตโนมัติอื่นก็ปลุกได้ ลึกได้ไม่เกิน {n} ชั้น และตัวเดิมรันกับงานเดิมได้ครั้งเดียวต่อหนึ่งการกด', { n: S.AUTO_MAX_DEPTH }));
-    h += '<p class="opt-note">' + L('ทำได้สูงสุด {a} การกระทำต่อเส้นทาง {p} เส้นทาง เส้นทางแรกที่ตรงเงื่อนไขครบได้ทำ การกระทำใช้ไม่ได้ (เช่น เซกชันถูกลบ) จะลงประวัติการรันเป็นผิดพลาด',
-      { a: S.AUTO_MAX_ACTS, p: S.AUTO_MAX_PATHS }) + '</p>';
-    if (global.Auto2 && a.trigger.type !== 'scheduled') h += global.Auto2.dryBlock(pid, e);   // QA-B — ทดลองกับงานนี้
-    h += '<div class="modal-acts"><button class="btn" data-act="auto-back">' + L('ยกเลิก') + '</button>' +
-      '<button class="btn btn-primary" data-act="ae-save">' + L('บันทึก') + '</button></div>';
-    return h;
+    if (a.paths.length < S.AUTO_MAX_PATHS || !a.els) {
+      h += '<div class="ab-bcol ab-addbr"><button class="btn btn-sm" data-act="ae-path-add">' + I('plus', 13) + ' ' + L('เพิ่มทางแยก') + '</button></div>';
+    }
+    return h + '</div>';
+  }
+
+  function abPathCard(pid, pt, pi, sel) {
+    var cs = pt.conds.map(function (cd) {
+      var cp = global.Auto2 && global.Auto2.condParts ? global.Auto2.condParts(pid, cd) : [cd.f, cd.op, ''];
+      return '<span class="ab-cond"><span class="ab-cf">' + esc(cp[0]) + '</span> ' + esc(cp[1]) + (cp[2] ? ' <span class="ab-cv">' + esc(cp[2]) + '</span>' : '') + '</span>';
+    }).join('<span class="ab-and">' + L('และ') + '</span>');
+    return '<div class="ab-card ab-path' + (sel.k === 'path' && sel.p === pi ? ' sel' : '') + '">' +
+      '<button class="ab-cb ab-pcb" data-act="ae-sel" data-k="path" data-p="' + pi + '"><span class="ab-pn">' + I('filter', 11) + ' ' +
+      esc(pt.name || L('เส้นทาง {n}', { n: pi + 1 })) + '</span><span class="ab-conds">' + (cs || '<em>' + L('ทุกครั้ง (ยังไม่มีเงื่อนไข)') + '</em>') + '</span></button>' +
+      '<button class="ab-more" data-act="ae-node" data-k="path" data-p="' + pi + '" title="' + esc(L('ตัวเลือก')) + '" aria-label="' +
+      esc(L('ตัวเลือกของ{p}', { p: pt.name || L('เส้นทาง {n}', { n: pi + 1 }) })) + '">' + I('more', 14) + '</button></div>';
+  }
+
+  function abActs(pid, acts, pi, sel, cnt) {
+    return acts.map(function (x, ai) {
+      var on = sel.k === 'act' && sel.p === pi && sel.i === ai;
+      var d = ' data-p="' + pi + '" data-i="' + ai + '"';
+      var bad = (x.type === 'section' && !x.sec) || (x.type === 'addproj' && !x.pid);
+      var no = cnt.n++;
+      return '<div class="ab-line"></div><div class="ab-card ab-actc' + (on ? ' sel' : '') + (bad ? ' bad' : '') + '">' +
+        '<div class="ab-ch"><span class="ab-tag">' + I('checkCircle', 11) + ' ' + L('งาน') + '</span>' +
+        (bad ? '<span class="ab-warn">' + I('alert', 11) + ' ' + L('ยังตั้งค่าไม่ครบ') + '</span>' : '') + '</div>' +
+        '<button class="ab-cb" data-act="ae-sel" data-k="act"' + d + '><span class="ab-ico">' + I(abIcon(x.type), 15) + '</span>' +
+        '<span class="ab-cbody"><b>' + no + '. ' + esc(actText(pid, x)) + '</b></span></button>' +
+        '<button class="ab-more" data-act="ae-node" data-k="act"' + d + ' title="' + esc(L('ตัวเลือก')) + '" aria-label="' +
+        esc(L('ตัวเลือกของขั้นตอนที่ {n}', { n: no })) + '">' + I('more', 14) + '</button></div>';
+    }).join('');
+  }
+
+  /** "+ อะไรเกิดขึ้นต่อ?" (ผังเส้นตรง) / "+ เพิ่มขั้นตอน" (ในทางแยก) พร้อมเมนู การกระทำ · ตัวควบคุมลำดับ */
+  function abNext(e, pi, n, linear) {
+    if (n >= S.AUTO_MAX_ACTS) return '<div class="ab-line"></div><p class="ab-full">' + L('ครบ {n} ขั้นตอนแล้ว', { n: S.AUTO_MAX_ACTS }) + '</p>';
+    var open = e.next === String(pi);
+    var h = '<div class="ab-line"></div><div class="ab-nextwrap"><button class="ab-card ab-add' + (open ? ' open' : '') + '" data-act="ae-next" data-v="' + pi +
+      '" aria-expanded="' + (open ? 'true' : 'false') + '">' + I('plus', 14) + '<span>' + (linear ? L('อะไรเกิดขึ้นต่อ?') : L('เพิ่มขั้นตอน')) + '</span></button>';
+    if (open) {
+      h += '<div class="ab-menu" role="menu"><div class="ab-mh">' + L('การกระทำ') + '</div>' +
+        '<button class="ab-mi" role="menuitem" data-act="ae-sel" data-k="act-pick" data-p="' + pi + '"><span class="ab-mic o">' + I('bolt', 14) + '</span>' +
+        '<span><b>Orbit</b><em>' + L('ทำบางอย่างใน Orbit') + '</em></span></button>';
+      if (linear) {
+        h += '<div class="ab-mh">' + L('ตัวควบคุมลำดับ') + '</div><button class="ab-mi" role="menuitem" data-act="ae-branch"><span class="ab-mic y">' + I('filter', 14) + '</span>' +
+          '<span><b>' + L('เส้นทาง') + '</b><em>' + L('แยกทางตามเงื่อนไข') + '</em></span></button>';
+      }
+      h += '</div>';
+    }
+    return h + '</div>';
+  }
+
+  function abSearch(ph) {
+    return '<div class="ab-qbox">' + I('search', 14) + '<input class="ab-q" type="search" autocomplete="off" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '"></div>';
+  }
+  function abPickList(groups, act, extra, cur) {
+    return '<div class="ab-plist">' + groups.map(function (g) {
+      return '<div class="ab-pg"><div class="ab-gh">' + esc(L(g[0])) + '</div>' + g[1].map(function (x) {
+        var lab = L(x.label);
+        return '<button class="ab-item' + (x.id === cur ? ' on' : '') + '" data-act="' + act + '" data-v="' + esc(x.id) + '"' + extra +
+          ' data-q="' + esc((lab + ' ' + x.label).toLowerCase()) + '"><span class="ab-iic">' + I(abIcon(x.id), 14) + '</span><span>' + esc(lab) + '</span></button>';
+      }).join('') + '</div>';
+    }).join('') + '<p class="ab-none" hidden>' + L('ไม่พบที่ตรงกับคำค้น') + '</p></div>';
+  }
+
+  function abSide(pid, a, e) {
+    var s = e.sel;
+    var head = function (ic, title, extra) {
+      return '<div class="ab-sh"><span class="ab-sic">' + I(ic, 15) + '</span><b>' + esc(title) + '</b>' + (extra || '') +
+        '<button class="ab-ic" data-act="ae-sel" data-k="" title="' + esc(L('ปิดแผง')) + '" aria-label="' + esc(L('ปิดแผง')) + '">' + I('panelClose', 16) + '</button></div>';
+    };
+    switch (s.k) {
+      case 'trig-pick':
+        return head('bolt', 'Orbit') + '<div class="ab-sb">' + abSearch(L('ค้นหาทริกเกอร์')) +
+          abPickList(abGrouped(S.AUTO_TRIGGERS, AB_TRIG_GROUPS), 'ae-pick-trig', '', a.trigger && a.trigger.type) + '</div>';
+      case 'act-pick':
+        return head('bolt', 'Orbit') + '<div class="ab-sb">' + abSearch(L('ค้นหาการกระทำ')) +
+          abPickList(abGrouped(abProjActs(), AB_ACT_GROUPS), 'ae-pick-act', ' data-p="' + s.p + '"', '') + '</div>';
+      case 'trig': {
+        if (!abTrigReady(a)) return '';
+        var td = trigDefOf(a.trigger.type) || {};
+        return head(abIcon(a.trigger.type), trigText(pid, a.trigger)) + '<div class="ab-sb">' +
+          '<label class="ab-lbl">' + L('เลือกทริกเกอร์') + '</label><div class="flt-line">' + trigSelect(a.trigger.type) + '</div>' +
+          '<button class="as-link ab-swap" data-act="ae-sel" data-k="trig-pick">' + L('ดูทริกเกอร์ทั้งหมด') + '</button>' +
+          '<label class="ab-lbl">' + L('ตั้งค่า') + '</label><div class="au-params">' + autoTrigParams(pid, a.trigger) +
+          (global.Auto2 ? global.Auto2.trigParams(pid, a.trigger) : '') + '</div>' +
+          (td.time ? '<p class="opt-note au-hint">' + I('alert', 12) + ' ' + L(AU_TIME_NOTE) + '</p>' : '') +
+          (a.trigger.type === 'manual' ? '<p class="opt-note au-hint">' + L('กดรันได้จากเมนู ⋯ ของงาน หรือเลือกได้ถึง 50 งานแล้วกด “เพิ่มเติม → รันอัตโนมัติ”') + '</p>' : '') +
+          '</div>';
+      }
+      case 'act': {
+        var list = s.p === -1 ? (a.els || []) : ((a.paths[s.p] || {}).acts || []), x = list[s.i];
+        if (!x) return '';
+        var d = ' data-p="' + s.p + '" data-i="' + s.i + '"';
+        return head(abIcon(x.type), actText(pid, x)) + '<div class="ab-sb">' +
+          '<label class="ab-lbl">' + L('เลือกการกระทำ') + '</label>' +
+          auSel('ae-act-type', abProjActs().map(function (y) { return [y.id, L(y.label)]; }), x.type, d + ' aria-label="' + esc(L('เลือกการกระทำ')) + '"') +
+          '<label class="ab-lbl">' + L('ตั้งค่า') + '</label><div class="au-params">' + autoActParams(pid, x, d) + '</div>' +
+          '<div class="ab-sfoot">' + (s.i > 0 ? '<button class="btn btn-sm btn-ghost" data-act="ae-act-up"' + d + '>' + I('arrowUp', 13) + ' ' + L('ย้ายขึ้น') + '</button>' : '') +
+          '<button class="btn btn-sm btn-ghost btn-danger" data-act="ae-act-del"' + d + '>' + I('trash', 13) + ' ' + L('ลบขั้นตอนนี้') + '</button></div></div>';
+      }
+      case 'path': return abPathSide(pid, a, s.p, head);
+      case 'else': {
+        var wh = [['else', L('ไม่มีเส้นทางอื่นตรง')]];
+        if (a.paths.length < S.AUTO_MAX_PATHS) wh.push(['all', L('ตรงเงื่อนไขทั้งหมดที่ตั้ง')]);
+        return head('filter', L('อื่น ๆ')) + '<div class="ab-sb">' +
+          '<label class="ab-lbl">' + L('ขอบเขต') + '</label><div class="ab-scope">' + I('checkCircle', 12) + ' ' + L('งาน') + '</div>' +
+          '<label class="ab-lbl">' + L('ทำเส้นทางนี้เมื่อ') + '</label>' + auSel('ae-pwhen', wh, 'else', ' data-p="-1" aria-label="' + esc(L('ทำเส้นทางนี้เมื่อ')) + '"') +
+          '<p class="ab-hint">' + L('เส้นทางนี้ทำเฉพาะเมื่อไม่มีเส้นทางอื่นตรงเงื่อนไข') + '</p></div>';
+      }
+      case 'settings': {
+        var by = S.user(a.by || S.db.currentUserId);
+        return head('settings', L('ตั้งค่า')) + '<div class="ab-sb"><div class="ab-stabs"><span class="on">' + L('ทั่วไป') + '</span></div>' +
+          '<label class="ab-lbl">' + L('เจ้าของอัตโนมัติ') + '</label><div class="ab-owner">' + (by ? R.avatar(by, 'sm') + '<span>' + esc(by.name) + '</span>' : '—') + '</div>' +
+          '<label class="ab-lbl" for="abNm">' + L('ชื่อ') + '</label><input id="abNm" class="opt-select" data-act="ae-name" maxlength="100" value="' + esc(a.name || '') +
+          '" placeholder="' + esc(L('อัตโนมัติไม่มีชื่อ')) + '"><div class="ab-cnt">' + String(a.name || '').length + '/100</div>' +
+          '<label class="ab-lbl" for="abDs">' + L('คำอธิบาย') + '</label><textarea id="abDs" class="opt-select au-text" rows="3" data-act="ae-desc" maxlength="200" placeholder="' +
+          esc(L('อัตโนมัตินี้ทำอะไร (ไม่บังคับ)')) + '">' + esc(a.desc || '') + '</textarea><div class="ab-cnt">' + String(a.desc || '').length + '/200</div>' +
+          '<div class="ab-sec-h">' + L('การควบคุม') + '</div>' +
+          optToggle('ae-chain', L('ให้อัตโนมัติอื่นปลุกตัวนี้ได้'), a.chain,
+            L('ปิดไว้ = ทำงานเฉพาะเมื่อคนทำ ถ้าเปิด การกระทำของอัตโนมัติอื่นก็ปลุกได้ ลึกได้ไม่เกิน {n} ชั้น และตัวเดิมรันกับงานเดิมได้ครั้งเดียวต่อหนึ่งการกด', { n: S.AUTO_MAX_DEPTH })) +
+          '<p class="opt-note">' + L('ทำได้สูงสุด {a} การกระทำต่อเส้นทาง {p} เส้นทาง เส้นทางแรกที่ตรงเงื่อนไขครบได้ทำ การกระทำใช้ไม่ได้ (เช่น เซกชันถูกลบ) จะลงประวัติการรันเป็นผิดพลาด',
+            { a: S.AUTO_MAX_ACTS, p: S.AUTO_MAX_PATHS }) + '</p>' +
+          '<details class="au-limits"><summary>' + L('ข้อจำกัดของระบบอัตโนมัติ') + '</summary><p class="opt-note au-note">' + L(AU_TIME_NOTE) + '</p></details></div>';
+      }
+      case 'test':
+        return head('eye', L('ทดลองกับงาน')) + '<div class="ab-sb">' +
+          (global.Auto2 ? global.Auto2.previewHtml(pid, a) + (abTrigReady(a) && a.trigger.type !== 'scheduled' ? global.Auto2.dryBlock(pid, e) : '') : '') + '</div>';
+    }
+    return '';
+  }
+
+  /** แผงตั้งค่าเส้นทาง (Asana: Path name · Scope · Conditions · + Add condition · Follow this path when) */
+  function abPathSide(pid, a, pi, head) {
+    var pt = a.paths[pi];
+    if (!pt) return '';
+    var noTask = a.trigger.type === 'scheduled' && a.trigger.scope !== 'tasks';
+    var ffs = S.filterFields('a:' + pid);
+    var h = head('filter', pt.name || L('เส้นทาง {n}', { n: pi + 1 })) + '<div class="ab-sb">';
+    h += '<label class="ab-lbl" for="abPn">' + L('ชื่อเส้นทาง') + '</label><input id="abPn" class="opt-select" data-act="ae-pname" data-p="' + pi +
+      '" maxlength="60" value="' + esc(pt.name || '') + '" placeholder="' + esc(L('เส้นทาง {n}', { n: pi + 1 })) + '">';
+    h += '<label class="ab-lbl">' + L('ขอบเขต') + '</label><div class="ab-scope">' + I('checkCircle', 12) + ' ' + L('งาน') + '</div>';
+    if (!a.els && a.paths.length > 1) {
+      h += '<label class="ab-lbl">' + L('ทำเส้นทางนี้เมื่อ') + '</label>' + auSel('ae-pwhen', [['all', L('ตรงเงื่อนไขทั้งหมดที่ตั้ง')], ['else', L('ไม่มีเส้นทางอื่นตรง')]], 'all',
+        ' data-p="' + pi + '" aria-label="' + esc(L('ทำเส้นทางนี้เมื่อ')) + '"');
+    }
+    h += '<div class="ab-sec-h">' + L('เงื่อนไข') + '</div><p class="ab-hint">' + L('เพิ่มเงื่อนไขที่ต้องเป็นจริงทั้งหมด เส้นทางนี้จึงจะทำงาน') + '</p>';
+    if (noTask && pt.conds.length) h += '<p class="opt-note au-hint">' + L('อัตโนมัติแบบทำครั้งเดียวไม่มีงานให้ตรวจเงื่อนไข เส้นทางที่มีเงื่อนไขจะถูกข้าม') + '</p>';
+    if (!pt.conds.length) h += '<p class="au-always">' + L('ทุกครั้ง (ไม่มีเงื่อนไข)') + '</p>';
+    pt.conds.forEach(function (c, ci) {
+      var def = S.filterField('a:' + pid, c.f);
+      var ops = def ? S.FILTER_OPS[def.kind] || [] : [];
+      var di = ' data-i="' + pi + '.' + ci + '"';
+      h += '<div class="flt-row">' + (ci ? '<span class="flt-and">' + L('และ') + '</span>' : '') +
+        '<div class="flt-line">' +
+        optSelect('aec-field', ffs.map(function (x) { return [x.id, x.custom ? x.label : (x.id === 'project' ? L('อยู่ในโปรเจกต์') : L(x.label))]; })
+          .concat(def ? [] : [[c.f, L('(ฟิลด์ถูกลบแล้ว)')]]), c.f, di) +
+        optSelect('aec-op', ops.map(function (o) { return [o[0], L(o[1])]; }), c.op, di) +
+        '<button class="flt-del" data-act="aec-del"' + di + ' title="' + esc(L('เอาเงื่อนไขนี้ออก')) + '">' + I('trash', 13) + '</button></div>' +
+        fltValueHtml('a:' + pid, c, pi + '.' + ci, 'aec') + '</div>';
+    });
+    if (pt.conds.length < S.AUTO_MAX_CONDS) {
+      h += '<div class="opt-acts ab-left"><button class="btn btn-sm btn-ghost" data-act="aec-add" data-p="' + pi + '">' + I('plus', 13) + ' ' + L('เพิ่มเงื่อนไข') + '</button></div>';
+    }
+    return h + '</div>';
+  }
+
+  function abActivity(pid, a, e) {
+    if (e.isNew || !a.id) return '<p class="au-empty">' + L('ยังไม่มีความเคลื่อนไหว เผยแพร่อัตโนมัตินี้ก่อน แล้วประวัติการรันจะขึ้นที่นี่') + '</p>';
+    return '<h3 class="ab-h3">' + L('ประวัติการรันของอัตโนมัตินี้') + '</h3>' + autoRunsHtml(pid, 200, a.id);
+  }
+
+  /** เมนู ⋯ บนการ์ด (Asana: Rename · Move left · Move right · Duplicate branch · Delete) */
+  function abNodeMenu(k, p, i) {
+    var a = state.auto.edit.a, h = '<div class="ab-pop">';
+    var b = function (act, extra, ic, t, cls) {
+      return '<button data-act="' + act + '"' + extra + (cls ? ' class="' + cls + '"' : '') + '>' + I(ic, 14) + ' ' + esc(t) + '</button>';
+    };
+    if (k === 'act') {
+      var list = p === -1 ? (a.els || []) : a.paths[p].acts, d = ' data-p="' + p + '" data-i="' + i + '"';
+      h += b('ae-sel', ' data-k="act"' + d, 'pencil', L('แก้ไข'));
+      if (i > 0) h += b('ae-act-up', d, 'arrowUp', L('ย้ายขึ้น'));
+      if (i < list.length - 1) h += b('ae-act-down', d, 'arrowDown', L('ย้ายลง'));
+      h += '<div class="pop-sep"></div>' + b('ae-act-del', d, 'trash', L('ลบ'), 'danger');
+    } else if (k === 'path') {
+      var dp = ' data-p="' + p + '"';
+      h += b('ae-sel', ' data-k="path"' + dp, 'pencil', L('เปลี่ยนชื่อ'));
+      if (p > 0) h += b('ae-path-mv', dp + ' data-v="-1"', 'arrowLeft', L('ย้ายไปซ้าย'));
+      if (p < a.paths.length - 1) h += b('ae-path-mv', dp + ' data-v="1"', 'arrowRight', L('ย้ายไปขวา'));
+      if (a.paths.length < S.AUTO_MAX_PATHS) h += b('ae-path-dup', dp, 'copy', L('ทำสำเนาทางแยก'));
+      h += '<div class="pop-sep"></div>' + b('ae-path-del', dp, 'trash', a.paths.length > 1 ? L('ลบ') : L('เอาทางแยกออก'), 'danger');
+    } else {
+      h += b('ae-sel', ' data-k="else"', 'pencil', L('แก้ไข')) + '<div class="pop-sep"></div>' + b('ae-els', '', 'trash', L('ลบ'), 'danger');
+    }
+    return h + '</div>';
+  }
+
+  /** เมนู ⋯ ที่แถบบน (Asana: Settings · Copy automation link · Copy to project · Delete) */
+  function abMoreMenu() {
+    var e = state.auto.edit, a = e.a, h = '<div class="ab-pop">';
+    h += '<button data-act="ae-pane" data-v="settings">' + I('settings', 14) + ' ' + L('ตั้งค่า') + '</button>';
+    if (abTrigReady(a) && a.trigger.type !== 'scheduled' && global.Auto2) h += '<button data-act="ae-pane" data-v="test">' + I('eye', 14) + ' ' + L('ทดลองกับงาน') + '</button>';
+    if (!e.isNew && a.id) {
+      h += '<button data-act="ae-dup">' + I('copy', 14) + ' ' + L('ทำสำเนา') + '</button>' +
+        '<button data-act="auto-lib-save" data-auto="' + esc(a.id) + '">' + I('star', 14) + ' ' + L('บันทึกเป็นกฎของทีม') + '</button>' +
+        '<div class="pop-sep"></div><button class="danger" data-act="auto-del" data-auto="' + esc(a.id) + '">' + I('trash', 14) + ' ' + L('ลบ') + '</button>';
+    }
+    return h + '</div>';
+  }
+
+  /** Esc ในตัวสร้าง: ปิดเมนู "อะไรเกิดขึ้นต่อ?" ก่อน แล้วแผงขวา แล้วค่อยปิดหน้าต่าง */
+  function abEsc() {
+    var e = state.auto && state.auto.edit;
+    if (!e || !$modal.classList.contains('full') || !$modal.querySelector('.ab-top')) return false;
+    if (e.next) { e.next = null; refreshAuto(); return true; }
+    if (e.sel) { e.sel = null; refreshAuto(); return true; }
+    return false;
   }
 
   /** ตั้งค่าลึกด้วยคีย์แบบ 'assign.mode' */
@@ -9904,8 +10381,7 @@
       case 'pf-newproj':
         /* Portfolios 2 — พอร์ตที่ผูกเทมเพลตไว้ เปิดมาที่แท็บเทมเพลต (แสดงเฉพาะที่ผูก) */
         state.npPf = el.dataset.pf;                   // ปุ่มสร้าง/เทมเพลตจะใส่เข้าพอร์ตนี้
-        state.npTab = S.portfolioTemplates(el.dataset.pf).length ? 'tpl' : 'blank';
-        openModal(projectModal(null));
+        npStart();
         return true;
       case 'pf-archive': case 'pf-restore': {
         closePops();
@@ -13801,7 +14277,7 @@
         break;
 
       /* --- projects --- */
-      case 'new-project': state.npTab = 'blank'; state.npPf = null; openModal(projectModal(null)); break;
+      case 'new-project': state.npPf = null; npStart(); break;   // ธ.ค. 2026 — แกลเลอรีเทมเพลตเต็มจอแบบ Asana
       /* หน้าโปรเจกต์ทั้งหมด — การ์ด/รายการ จำไว้กับผู้ใช้ */
       case 'pjx-sort': {      // เก็บตก 2 — ไม่เรียง → ด่วนก่อน → ด่วนทีหลัง → ไม่เรียง
         var psn = S.pref('projectsSort');
@@ -13811,23 +14287,80 @@
       }
       case 'pjx-layout': S.setPref('projectsLayout', el.dataset.v === 'list' ? 'list' : 'grid'); renderAll(); break;
       case 'create-project': {
-        var secInput = document.getElementById('pSections');
-        var secs = secInput ? secInput.value.split(',').map(function (x) { return x.trim(); })
-          .filter(function (x) { return x; }) : null;
-        var np = S.createProject({
-          name: document.getElementById('pName').value.trim() || L('โปรเจกต์ใหม่'),
-          description: document.getElementById('pDesc').value.trim(),
-          icon: document.getElementById('pIcon').value.trim() || '📁',
-          color: pickedColor(S.PALETTE[0]),
-          sections: (secs && secs.length) ? secs : null
-        });
-        var vSel = document.getElementById('pVis');
-        if (vSel && vSel.value === 'private') S.setProjectVisibility(np.id, 'private');   // Sprint 3 — คนสร้างเป็นผู้ดูแลอัตโนมัติ (อยู่ใน setProjectVisibility)
-        var tSel = document.getElementById('pTeam');
-        if (tSel && tSel.value) S.shareProjectWithTeam(np.id, tSel.value, 'edit');   // Sprint 3 — ถ้าไม่มีสิทธิ์แชร์ ฟังก์ชันคืน false เงียบ ๆ โปรเจกต์ยังถูกสร้าง
+        /* ธ.ค. 2026 — ค่าจากหน้า "โปรเจกต์ใหม่" (state.np) ชื่อต้องมี (Asana กด "ดำเนินการต่อ" ไม่ได้จนกว่าจะใส่ชื่อ) */
+        var cn = state.np;
+        if (!cn) break;
+        var cnIn = document.getElementById('pName');
+        if (cnIn) cn.name = cnIn.value;
+        var cnName = String(cn.name || '').trim();
+        if (!cnName) {
+          if (cn.step !== 'form') { cn.step = 'form'; repaintModal(npHtml()); }
+          var cnF = document.getElementById('pName');
+          if (cnF) { cnF.setAttribute('aria-invalid', 'true'); cnF.focus(); }
+          toast(L('ใส่ชื่อโปรเจกต์ก่อน'));
+          break;
+        }
+        var cnSecs = cn.secs.map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+        var np = S.createProject({ name: cnName, description: '', icon: '📁', color: cn.color, sections: cnSecs.length ? cnSecs : null });
+        if (!np) { denyToast(); break; }
+        if (cn.vis === 'private') S.setProjectVisibility(np.id, 'private');   // Sprint 3 — คนสร้างเป็นผู้ดูแลอัตโนมัติ (อยู่ใน setProjectVisibility)
+        if (cn.team) S.shareProjectWithTeam(np.id, cn.team, 'edit');         // Sprint 3 — ถ้าไม่มีสิทธิ์แชร์ ฟังก์ชันคืน false เงียบ ๆ โปรเจกต์ยังถูกสร้าง
+        var cnImp = cn.imp;
+        state.np = null;
         closeModal();
         npToPortfolio(np); goProject(np.id);
         toast(L('สร้างโปรเจกต์แล้ว'));
+        if (cnImp) pickCsvFile(np.id);                                         // "นำเข้า" ในแกลเลอรี — สร้างโปรเจกต์ก่อน แล้วเลือกไฟล์
+        break;
+      }
+      /* ---- ธ.ค. 2026 — ขั้นตอนสร้างโปรเจกต์แบบ Asana (state.np) ---- */
+      case 'np-cat': if (state.np) { state.np.cat = el.dataset.v; repaintModal(npHtml()); } break;
+      case 'np-blank': case 'np-import': {
+        if (!state.np) break;
+        state.np.step = 'form'; state.np.imp = act === 'np-import';
+        repaintModal(npHtml());
+        var nbF = document.getElementById('pName');
+        if (nbF) nbF.focus();
+        break;
+      }
+      case 'np-tab':      // ชื่อเดิม (ลิงก์เก่าในหน้าต่างอื่น) = กลับไปแกลเลอรี
+      case 'np-step': {
+        var nsV = act === 'np-tab' ? 'gallery' : el.dataset.v;
+        if (!state.np || !$mdBack.classList.contains('open') || !$modal.querySelector('.np-top')) {   // มาจากหน้าต่างอื่น (แชร์เทมเพลต) — เปิดแกลเลอรีใหม่
+          if (!state.np) npStart(); else { state.np.step = 'gallery'; npOpen(); }
+          break;
+        }
+        var nsIn = document.getElementById('pName');
+        if (nsIn) state.np.name = nsIn.value;
+        state.np.step = nsV === 'secs' || nsV === 'form' ? nsV : 'gallery';
+        if (state.np.step === 'gallery') state.np.tpl = null;
+        repaintModal(npHtml());
+        var nsF = $modal.querySelector(state.np.step === 'gallery' ? '.np-chips .on' : '.np-left input, .np-left select');
+        if (nsF) nsF.focus();
+        break;
+      }
+      case 'np-color': {
+        var ncL = S.PALETTE, ncI = ncL.indexOf(state.np.color);
+        state.np.color = ncL[(ncI + 1) % ncL.length];
+        repaintModal(npHtml());
+        break;
+      }
+      case 'np-sec-add': {
+        if (state.np.secs.length >= 30) break;
+        state.np.secs.push('');
+        repaintModal(npHtml());
+        var naIn = $modal.querySelectorAll('[data-act="np-sec"]');
+        if (naIn.length) naIn[naIn.length - 1].focus();
+        break;
+      }
+      case 'np-sec-del': {
+        if (state.np.secs.length < 2) break;
+        var ndI = +el.dataset.i;
+        state.np.secs.splice(ndI, 1);
+        repaintModal(npHtml());
+        var ndIn = $modal.querySelectorAll('[data-act="np-sec"]');
+        var ndF = ndIn[Math.min(ndI, ndIn.length - 1)];
+        if (ndF) ndF.focus();
         break;
       }
       case 'project-menu': {
@@ -14406,9 +14939,11 @@
         break;
       }
       case 'auto-new': {
+        /* ธ.ค. 2026 — "เริ่มจากศูนย์" แบบ Asana: ยังไม่มีทริกเกอร์ ผังขึ้นการ์ด "อะไรเป็นตัวเริ่มเวิร์กโฟลว์นี้?"
+         * (ปุ่ม ⚡ ของเซกชันยังเริ่มที่ "ย้ายเข้าเซกชันนี้" เหมือนเดิม) */
         var anPid = state.auto.pid;
         autoEditStart(anPid, { name: '', on: true, chain: false,
-          trigger: autoNewTrig(anPid, sectionId ? 'moved' : 'added', sectionId),
+          trigger: sectionId ? autoNewTrig(anPid, 'moved', sectionId) : { type: '' },
           paths: [{ conds: [], acts: [] }], els: null }, true);
         break;
       }
@@ -14426,6 +14961,18 @@
         } else denyToast();
         break;
       }
+      case 'ae-dup': {          // ⋯ ในตัวสร้าง → ทำสำเนา (ออกจากตัวสร้างไปที่รายการ เหมือนกด "ทำสำเนา" ในรายการ)
+        closePops();
+        var dupId = state.auto && state.auto.edit && state.auto.edit.a.id;
+        if (!dupId) break;
+        state.auto.edit = null;
+        state.auto.tab = 'list';
+        var dupA = S.automation(state.auto.pid, dupId);
+        var dupOk = S.duplicateAutomation(state.auto.pid, dupId, dupA && !dupA.name ? autoTitle(state.auto.pid, dupA) : '');
+        refreshAuto();
+        toast(dupOk ? L('ทำสำเนาแล้ว (ปิดไว้ก่อน)') : L('ทำสำเนาไม่ได้ (สูงสุด 50 รายการต่อโปรเจกต์)'), dupOk ? L('ย้อนกลับ') : undefined, dupOk ? 'undo' : undefined);
+        break;
+      }
       case 'auto-dup':
         if (S.duplicateAutomation(state.auto.pid, el.dataset.auto, (function (da) { return da && !da.name ? autoTitle(state.auto.pid, da) : ''; })(S.automation(state.auto.pid, el.dataset.auto)))) {
           refreshAuto();
@@ -14433,51 +14980,78 @@
         } else toast(L('ทำสำเนาไม่ได้ (สูงสุด 50 รายการต่อโปรเจกต์)'));
         break;
       case 'auto-del': {
+        closePops();
         var adPid = state.auto.pid, adId = el.dataset.auto, adA = S.automation(adPid, adId);
         if (!adA) break;
-        askConfirm(L('ลบอัตโนมัตินี้?'), autoTitle(adPid, adA), function () {
+        var adGo = function () {
           S.deleteAutomation(adPid, adId);
-          openModal(autoModalHtml(), true);
+          if (state.auto.edit && state.auto.edit.a.id === adId) { state.auto.edit = null; state.auto.tab = 'list'; }   // ลบจากเมนู ⋯ ของตัวสร้าง
+          autoOpenModal();
           toast(L('ลบอัตโนมัติแล้ว'), L('ย้อนกลับ'), 'undo');
-        }, { ok: L('ลบ') });
+        };
+        /* ลบจากในตัวสร้าง — ยกเลิกแล้วต้องกลับไปที่ตัวสร้างเดิม ไม่ใช่หายไปทั้งบาน */
+        if (state.auto.edit) askChoice(L('ลบอัตโนมัตินี้?'), autoTitle(adPid, adA), [{ label: L('ลบ'), primary: true, run: adGo }], { back: autoOpenModal });
+        else askConfirm(L('ลบอัตโนมัตินี้?'), autoTitle(adPid, adA), adGo, { ok: L('ลบ') });
         break;
       }
       case 'ae-save': {
         var es = state.auto.edit;
         if (!es) break;
+        /* ธ.ค. 2026 — ปัญหาที่ต้องแก้ก่อนเผยแพร่: เปิดการ์ด/แผงที่เกี่ยวให้เห็น แล้วโฟกัสช่องนั้น */
+        var aeShow = function (sel, q) {
+          es.sel = sel; es.next = null; es.tab = 'build';
+          refreshAuto();
+          var f = q && $modal.querySelector(q);
+          if (f) f.focus();
+        };
+        if (!abTrigReady(es.a)) {
+          toast(L('เลือกก่อนว่าอะไรเป็นตัวเริ่มอัตโนมัตินี้'));
+          es.sel = null; es.next = 'start'; es.tab = 'build';
+          refreshAuto();
+          var stB = $modal.querySelector('.ab-menu .ab-mi');
+          if (stB) stB.focus();
+          break;
+        }
         var hasAct = es.a.paths.some(function (pt) { return pt.acts.length; }) || (es.a.els && es.a.els.length);
-        if (!hasAct) { toast(L('ใส่การกระทำอย่างน้อยหนึ่งอย่าง')); break; }
-        if (es.a.trigger.type === 'field' && !es.a.trigger.field) { toast(L('เลือกฟิลด์ของทริกเกอร์ก่อน')); break; }
+        if (!hasAct) {
+          toast(L('ใส่การกระทำอย่างน้อยหนึ่งอย่าง'));
+          es.sel = null; es.next = '0'; es.tab = 'build';
+          refreshAuto();
+          var naB = $modal.querySelector('.ab-menu .ab-mi');
+          if (naB) naB.focus();
+          break;
+        }
+        if (es.a.trigger.type === 'field' && !es.a.trigger.field) { toast(L('เลือกฟิลด์ของทริกเกอร์ก่อน')); aeShow({ k: 'trig' }, '[data-act="ae-tp"][data-k="field"]'); break; }
         /* UX ธ.ค. ข้อ 2 — ค่าที่ต้องเลือกเอง (จากเทมเพลต) และเซกชันปลายทางที่ยังว่าง ต้องเลือกก่อนบันทึก */
         if (es.a._needVal && es.a.trigger.type === 'field' && !es.a.trigger.val) {
           toast(L('เลือกค่าของฟิลด์ที่ทำให้กฎทำงานก่อนบันทึก'));
-          var nvSel = document.querySelector('.modal [data-act="ae-tp"][data-k="val"]');
-          if (nvSel) nvSel.focus();
+          aeShow({ k: 'trig' }, '[data-act="ae-tp"][data-k="val"]');
           break;
         }
-        var noSec = es.a.paths.concat([{ acts: es.a.els || [] }]).some(function (pt) {
-          return pt.acts.some(function (x) { return x.type === 'section' && !x.sec; });
+        var noSec = null;
+        es.a.paths.map(function (pt, i) { return [i, pt.acts]; }).concat([[-1, es.a.els || []]]).forEach(function (pa) {
+          pa[1].forEach(function (x, i) { if (!noSec && x.type === 'section' && !x.sec) noSec = { k: 'act', p: pa[0], i: i }; });
         });
         if (noSec) {
           toast(L('เลือกเซกชันปลายทางของ “ย้ายไปเซกชัน” ก่อนบันทึก'));
-          var nsSel = document.querySelector('.modal [data-act="ae-ap"][aria-invalid="true"]');
-          if (nsSel) nsSel.focus();
+          aeShow(noSec, '.ab-side [data-act="ae-ap"][aria-invalid="true"]');
           break;
         }
         delete es.a._needVal;
+        if (es.isNew) es.a.on = true;          // เผยแพร่ = เปิดใช้งาน (ฉบับร่างอยู่ในหน้าจอเท่านั้น)
         var aeSave = function () {
           var saved = S.saveAutomation(es.pid, es.a);
-          if (!saved) { denyToast(); if (!$mdBack.classList.contains('open')) openModal(autoModalHtml(), true); return; }
+          if (!saved) { denyToast(); if (!$mdBack.classList.contains('open')) autoOpenModal(); return; }
           state.auto.edit = null;
           state.auto.tab = 'list';
-          if (!$mdBack.classList.contains('open')) openModal(autoModalHtml(), true);
+          if (!$mdBack.classList.contains('open')) autoOpenModal();
           else refreshAuto();
-          toast(es.isNew ? L('สร้างอัตโนมัติแล้ว') : L('บันทึกอัตโนมัติแล้ว'), L('ย้อนกลับ'), 'undo');
+          toast(es.isNew ? L('เผยแพร่อัตโนมัติแล้ว') : L('บันทึกอัตโนมัติแล้ว'), L('ย้อนกลับ'), 'undo');
         };
         /* อัตโนมัติที่มอบงาน/เพิ่มผู้ติดตาม/สร้างงานให้คนที่ระบุชื่อไว้ ในโปรเจกต์ปิดที่คนนั้นไม่ได้เป็นสมาชิก
          * = เขาจะเห็นทุกงานที่อัตโนมัติไปแตะ เตือนตอนบันทึก (ยกเลิก = กลับไปหน้าแก้อัตโนมัติ ไม่บันทึก)
          * คนจากตัวแปร (คนสร้างงาน คนที่ทำให้ทำงาน) รู้ตอนรันเท่านั้น ตรวจล่วงหน้าไม่ได้ */
-        var aeBack = function () { if (state.auto.edit === es) openModal(autoModalHtml(), true); };
+        var aeBack = function () { if (state.auto.edit === es) autoOpenModal(); };
         var aePeople = function () { confirmFutureReveal(es.pid, autoPeople(es.a), L('อัตโนมัตินี้'), aeSave, aeBack); };
         /* กฎในโปรเจกต์ปิดที่ "เพิ่มเข้าโปรเจกต์อื่น" ซึ่งเปิดให้ทั้งองค์กร = งาน (และความเห็นทุกอัน) ในโปรเจกต์ปิด
          * จะโผล่ให้ทุกคนเห็น เตือนก่อนบันทึก ยกเลิก = กลับไปหน้าแก้กฎ */
@@ -14490,22 +15064,157 @@
         } else aePeople();
         break;
       }
-      case 'ae-path-add':
-        state.auto.edit.a.paths.push({ conds: [{ f: 'assignee', op: 'is', v: [] }], acts: [] });
+
+      /* ---- ธ.ค. 2026 — ตัวสร้างแบบ Asana: เลือกการ์ด เมนู "อะไรเกิดขึ้นต่อ?" รายการทริกเกอร์/การกระทำ ทางแยก ---- */
+      case 'ae-sel': {
+        var sE = state.auto && state.auto.edit;
+        if (!sE) break;
+        closePops();
+        var sK = el.dataset.k;
+        sE.next = null;
+        sE.sel = sK ? { k: sK, p: el.dataset.p != null ? +el.dataset.p : undefined, i: el.dataset.i != null ? +el.dataset.i : undefined } : null;
+        if (sK === 'trig-pick' && !abTrigReady(sE.a)) sE.sel.fresh = true;
+        refreshAuto();
+        /* รายการให้เลือก = โฟกัสช่องค้นหา (แบบ Asana) · คีย์บอร์ดกดการ์ด = เข้าแผงตั้งค่า */
+        var sF = sK === 'trig-pick' || sK === 'act-pick' ? $modal.querySelector('.ab-side .ab-q')
+          : sK && e.detail === 0 ? $modal.querySelector('.ab-side .ab-sb select, .ab-side .ab-sb input, .ab-side .ab-sb button') : null;
+        if (sF) sF.focus();
+        break;
+      }
+      case 'ae-next': {
+        var nE = state.auto && state.auto.edit;
+        if (!nE) break;
+        nE.next = nE.next === el.dataset.v ? null : el.dataset.v;
+        refreshAuto();
+        if (nE.next) { var nF = $modal.querySelector('.ab-menu .ab-mi'); if (nF && e.detail === 0) nF.focus(); }
+        break;
+      }
+      case 'ae-pick-trig': {
+        var ptE = state.auto && state.auto.edit;
+        if (!ptE) break;
+        ptE.a.trigger = autoNewTrig(ptE.pid, el.dataset.v, ptE.a.trigger && ptE.a.trigger.sec);
+        if (ptE.dry) ptE.dry.stale = true;
+        ptE.next = null;
+        ptE.sel = { k: 'trig' };
         refreshAuto();
         break;
-      case 'ae-path-del': state.auto.edit.a.paths.splice(+el.dataset.p, 1); refreshAuto(); break;
+      }
+      case 'ae-pick-act': {
+        var paE = state.auto && state.auto.edit;
+        if (!paE) break;
+        var paL = auActs(el.dataset.p);
+        if (paL.length >= S.AUTO_MAX_ACTS) { toast(L('ครบ {n} ขั้นตอนแล้ว', { n: S.AUTO_MAX_ACTS })); break; }
+        paL.push(autoNewAct(paE.pid, el.dataset.v));
+        if (paE.dry) paE.dry.stale = true;
+        paE.next = null;
+        paE.sel = { k: 'act', p: +el.dataset.p, i: paL.length - 1 };
+        refreshAuto();
+        break;
+      }
+      case 'ae-branch': {          // "เส้นทาง — แยกทางตามเงื่อนไข" — การกระทำที่มีอยู่ไปอยู่ในเส้นทางแรก
+        var bE = state.auto.edit;
+        bE.br = true; bE.next = null;
+        bE.sel = { k: 'path', p: 0 };
+        refreshAuto();
+        break;
+      }
+      case 'ae-node':              // ⋯ บนการ์ด
+        if (popIsOpenFor(el)) { closePops(); break; }
+        openPop(el, abNodeMenu(el.dataset.k, el.dataset.p != null ? +el.dataset.p : 0, el.dataset.i != null ? +el.dataset.i : 0));
+        break;
+      case 'ae-more':
+        if (popIsOpenFor(el)) { closePops(); break; }
+        openPop(el, abMoreMenu());
+        break;
+      case 'ae-pane': {
+        closePops();
+        var pnE = state.auto && state.auto.edit;
+        if (!pnE) break;
+        pnE.tab = 'build'; pnE.next = null;
+        pnE.sel = { k: el.dataset.v === 'test' ? 'test' : 'settings' };
+        refreshAuto();
+        break;
+      }
+      case 'ae-tab': {
+        var tbE = state.auto.edit;
+        tbE.tab = el.dataset.v === 'activity' ? 'activity' : 'build';
+        tbE.next = null;
+        refreshAuto();
+        break;
+      }
+      case 'ae-on': state.auto.edit.a.on = !state.auto.edit.a.on; refreshAuto(); break;
+      case 'ae-zoom': {
+        var zE = state.auto.edit, zv = el.dataset.v;
+        zE.zoom = zv === 'fit' ? 1 : Math.round(Math.max(0.5, Math.min(1.5, (+zE.zoom || 1) + (zv === 'in' ? 0.1 : -0.1))) * 10) / 10;
+        refreshAuto();
+        break;
+      }
+      case 'ae-path-mv': {
+        closePops();
+        var mvL = state.auto.edit.a.paths, mvI = +el.dataset.p, mvJ = mvI + (+el.dataset.v);
+        if (mvJ < 0 || mvJ >= mvL.length) break;
+        var mvT = mvL[mvI]; mvL[mvI] = mvL[mvJ]; mvL[mvJ] = mvT;
+        state.auto.edit.sel = null;
+        refreshAuto();
+        break;
+      }
+      case 'ae-path-dup': {
+        closePops();
+        var dpE = state.auto.edit, dpL = dpE.a.paths;
+        if (dpL.length >= S.AUTO_MAX_PATHS) break;
+        var dpC = S.clone(dpL[+el.dataset.p]);
+        if (dpC.name) dpC.name = (dpC.name + ' ' + L('(สำเนา)')).slice(0, 60);
+        dpL.splice(+el.dataset.p + 1, 0, dpC);
+        dpE.sel = { k: 'path', p: +el.dataset.p + 1 };
+        refreshAuto();
+        break;
+      }
+      case 'ae-path-add': {
+        var paddE = state.auto.edit;
+        if (paddE.a.paths.length >= S.AUTO_MAX_PATHS) {   // ครบจำนวนเส้นทางแล้ว — เหลือเพิ่ม "อื่น ๆ" ได้อย่างเดียว
+          if (!paddE.a.els) { paddE.a.els = []; paddE.sel = { k: 'else' }; refreshAuto(); }
+          break;
+        }
+        paddE.a.paths.push({ conds: [{ f: 'assignee', op: 'is', v: [] }], acts: [] });
+        paddE.br = true; paddE.next = null;
+        paddE.sel = { k: 'path', p: paddE.a.paths.length - 1 };
+        refreshAuto();
+        break;
+      }
+      case 'ae-path-del': {
+        closePops();
+        var pdE = state.auto.edit, pdI = +el.dataset.p;
+        if (pdE.a.paths.length > 1) pdE.a.paths.splice(pdI, 1);
+        else { pdE.a.paths[0].conds = []; delete pdE.a.paths[0].name; pdE.a.els = null; pdE.br = false; }   // ทางแยกสุดท้าย = กลับเป็นผังเส้นตรง (การกระทำยังอยู่)
+        pdE.sel = null;
+        refreshAuto();
+        break;
+      }
       case 'ae-els': {
+        closePops();
         var eA = state.auto.edit.a;
         eA.els = eA.els ? null : [];
+        state.auto.edit.sel = eA.els ? { k: 'else' } : null;
+        if (eA.els) state.auto.edit.br = true;
         refreshAuto();
         break;
       }
       case 'ae-chain': state.auto.edit.a.chain = !state.auto.edit.a.chain; refreshAuto(); break;
-      case 'ae-act-del': auActs(el.dataset.p).splice(+el.dataset.i, 1); refreshAuto(); break;
-      case 'ae-act-up': {
-        var upL = auActs(el.dataset.p), upI = +el.dataset.i;
-        if (upI > 0) { var upT = upL[upI - 1]; upL[upI - 1] = upL[upI]; upL[upI] = upT; }
+      case 'ae-act-del': {
+        closePops();
+        auActs(el.dataset.p).splice(+el.dataset.i, 1);
+        state.auto.edit.sel = null;
+        refreshAuto();
+        break;
+      }
+      case 'ae-act-up': case 'ae-act-down': {
+        closePops();
+        var upL = auActs(el.dataset.p), upI = +el.dataset.i, upJ = upI + (act === 'ae-act-up' ? -1 : 1);
+        if (upJ >= 0 && upJ < upL.length) {
+          var upT = upL[upJ]; upL[upJ] = upL[upI]; upL[upI] = upT;
+          var upS = state.auto.edit.sel;
+          if (upS && upS.k === 'act' && upS.p === +el.dataset.p && upS.i === upI) upS.i = upJ;   // แผงขวาตามขั้นตอนที่ย้าย
+        }
         refreshAuto();
         break;
       }
@@ -14917,10 +15626,6 @@
       }
 
       /* --- 3b เทมเพลตโปรเจกต์ --- */
-      case 'np-tab':
-        state.npTab = el.dataset.v === 'tpl' ? 'tpl' : 'blank';
-        openModal(projectModal(null), state.npTab === 'tpl');
-        break;
       case 'pt-save': closePops(); openModal(ptSaveModal(id || state.route.id)); break;
       case 'do-pt-save': {
         var pts = S.saveProjectTemplate(projectId, {
@@ -14935,7 +15640,15 @@
         else denyToast();
         break;
       }
-      case 'pt-pick': openModal(ptUseModal(id)); break;
+      case 'pt-pick': {     // ธ.ค. 2026 — หน้าเทมเพลต (ข้อมูล + ตัวอย่าง) ในหน้าเต็มจอเดียวกับแกลเลอรี
+        if (!S.projectTemplate(id)) break;
+        if (!state.np) npStart();
+        state.np.step = 'tpl'; state.np.tpl = id;
+        repaintModal(npHtml());
+        var ppF = document.getElementById('ptuName');
+        if (ppF) ppF.focus();
+        break;
+      }
       case 'pt-use': {
         var ptx = S.projectTemplate(id);
         if (!ptx) break;
@@ -14952,7 +15665,7 @@
           roles: ptRoles
         });
         closeModal();
-        state.npTab = 'blank';
+        state.np = null;
         if (ptp) {
           npToPortfolio(ptp); goProject(ptp.id);
           toast(L('สร้างโปรเจกต์จากเทมเพลตแล้ว'), L('ย้อนกลับ'), 'undo');
@@ -14975,8 +15688,7 @@
         if (!prn) break;
         askText(L('ชื่อเทมเพลต'), prn.name, function (v) {
           if (v) S.updateProjectTemplate(prnId, { name: v });
-          state.npTab = 'tpl';
-          openModal(projectModal(null), true);
+          npReopen();
         });
         break;
       }
@@ -14985,8 +15697,7 @@
         if (!pdl) break;
         askConfirm(L('ลบเทมเพลต “{t}”?', { t: pdl.name }), L('โปรเจกต์ที่สร้างจากเทมเพลตนี้ไปแล้วยังอยู่ครบ'), function () {
           S.deleteProjectTemplate(pdlId);
-          state.npTab = 'tpl';
-          openModal(projectModal(null), true);
+          npReopen();
           toast(L('ลบเทมเพลตแล้ว'), L('ย้อนกลับ'), 'undo');
         }, { ok: L('ลบ') });
         break;
@@ -15841,6 +16552,15 @@
       return;
     }
     if (act === 'notepad') { clearTimeout(noteTimer); S.setNotepad(el.value); return; }
+    /* ธ.ค. 2026 — หน้า "โปรเจกต์ใหม่": การเข้าถึง/แชร์กับทีม เปลี่ยนข้อความอธิบายใต้ช่อง */
+    if ((act === 'np-vis' || act === 'np-team') && state.np) {
+      var nIn = document.getElementById('pName');
+      if (nIn) state.np.name = nIn.value;
+      state.np[act === 'np-vis' ? 'vis' : 'team'] = el.value;
+      repaintModal(npHtml());
+      return;
+    }
+    if (act === 'np-sec' && state.np) { state.np.secs[+el.dataset.i] = el.value; return; }
 
     /* วันของงานย่อย บันทึกทันทีที่เลือก แล้ววาดใหม่ทั้งหน้าให้แถวอัปเดตตาม
      * เมนูยังเปิดค้างไว้ เพื่อให้ตั้งอีกวันต่อได้โดยไม่ต้องกดเปิดใหม่ */
@@ -15855,7 +16575,30 @@
     /* 3a — ตัวแก้ไขอัตโนมัติ (สำเนาในหน้าจอ บันทึกจริงตอนกด "บันทึก") */
     if (/^(ae-|aec-)/.test(act) && state.auto && state.auto.edit) {
       var ea = state.auto.edit.a, epid = state.auto.edit.pid;
-      if (act === 'ae-name') { ea.name = el.value; return; }        // ไม่ต้องวาดใหม่
+      if (act === 'ae-name') {                                      // ไม่ต้องวาดใหม่ — ชื่อมีสองช่อง (แถบบน + ตั้งค่า) ให้ตรงกัน
+        ea.name = el.value;
+        Array.prototype.forEach.call($modal.querySelectorAll('[data-act="ae-name"]'), function (x) { if (x !== el) x.value = el.value; });
+        return;
+      }
+      if (act === 'ae-desc') { ea.desc = el.value; return; }
+      if (act === 'ae-pname') {                                     // ชื่อเส้นทาง — วาดใหม่ให้การ์ดบนผังเปลี่ยนตาม
+        if (ea.paths[+el.dataset.p]) ea.paths[+el.dataset.p].name = el.value.trim().slice(0, 60);
+        refreshAuto();
+        return;
+      }
+      if (act === 'ae-pwhen') {                                     // "ทำเส้นทางนี้เมื่อ" — ตรงเงื่อนไข ↔ ไม่มีเส้นทางอื่นตรง (อื่น ๆ)
+        var pwP = +el.dataset.p;
+        if (pwP === -1 && el.value === 'all' && ea.els && ea.paths.length < S.AUTO_MAX_PATHS) {
+          ea.paths.push({ conds: [], acts: ea.els });
+          ea.els = null;
+          state.auto.edit.sel = { k: 'path', p: ea.paths.length - 1 };
+        } else if (pwP >= 0 && el.value === 'else' && !ea.els && ea.paths.length > 1) {
+          ea.els = ea.paths.splice(pwP, 1)[0].acts;
+          state.auto.edit.sel = { k: 'else' };
+        }
+        refreshAuto();
+        return;
+      }
       if (act === 'ae-dry') {                                       // QA-B — ทดลองกับงานที่เลือก
         global.Auto2.runDry(epid, state.auto.edit, el.value);
         refreshAuto();
@@ -16631,6 +17374,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     if (e.key === 'Escape') {
       /* เมนูลอยที่เปิดจากในหน้าต่างอยู่บนหน้าต่าง (openModal ปิดเมนูเก่าหมดแล้ว) — Esc ปิดเมนูก่อน ไม่ปิดทั้งหน้าต่างทิ้งเมนูค้าง */
       if ($mdBack.classList.contains('open') && document.querySelector('.pop')) { closePops(); return; }
+      if ($mdBack.classList.contains('open') && abEsc()) return;      // ธ.ค. 2026 — ตัวสร้างอัตโนมัติ: เมนู → แผงขวา → หน้าต่าง
       if ($mdBack.classList.contains('open')) { if (!psGuardClose()) closeModal(); return; }     // Sprint 1C
       if (document.querySelector('.pop')) { closePops(); return; }
       if (optOpen()) { closeOpts(); return; }
