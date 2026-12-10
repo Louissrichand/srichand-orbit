@@ -1042,19 +1042,7 @@
       if (!v.filters.length) {
         h += '<p class="opt-note">' + L('ยังไม่มีเงื่อนไข กด “+ เพิ่มตัวกรอง” แล้วเลือกฟิลด์ใดก็ได้ รวมถึงฟิลด์ที่สร้างเอง') + '</p>';
       }
-      var ffs = S.filterFields(id);
-      v.filters.forEach(function (c, i) {
-        var def = S.filterField(id, c.f);
-        var ops = def ? S.FILTER_OPS[def.kind] || [] : [];
-        h += '<div class="flt-row">' + (i ? '<span class="flt-and">' + L('และ') + '</span>' : '') +
-          '<div class="flt-line">' +
-          optSelect('flt-field', ffs.map(function (x) {
-            return [x.id, x.custom ? x.label : L(x.label)];
-          }).concat(def ? [] : [[c.f, L('(ฟิลด์ถูกลบแล้ว)')]]), c.f, ' data-i="' + i + '"') +
-          optSelect('flt-op', ops.map(function (o) { return [o[0], L(o[1])]; }), c.op, ' data-i="' + i + '"') +
-          '<button class="flt-del" data-act="flt-del" data-i="' + i + '" title="' + L('เอาเงื่อนไขนี้ออก') + '">' +
-          I('close', 13) + '</button></div>' + fltValueHtml(id, c, i) + '</div>';
-      });
+      h += fltRowsHtml(id, v);
       h += '<div class="opt-acts"><button class="btn btn-sm" data-act="flt-add">' + I('plus', 13) + ' ' +
         L('เพิ่มตัวกรอง') + '</button>' +
         (S.filterCount(v) ? '<button class="btn btn-sm btn-ghost" data-act="flt-clear">' + L('ล้างตัวกรอง') + '</button>' : '') +
@@ -1266,6 +1254,24 @@
 
   function isMeFilter(c) {
     return c.f === 'assignee' && c.op === 'is' && Array.isArray(c.v) && c.v.length === 1 && c.v[0] === S.ME;
+  }
+
+  /** แถวเงื่อนไขทั้งหมดของมุมมอง [ฟิลด์][ตัวดำเนินการ] × + ช่องค่า — ใช้ทั้งในแผงตัวเลือกและป๊อปโอเวอร์ "ตัวกรอง" แบบ Asana */
+  function fltRowsHtml(id, v) {
+    var ffs = S.filterFields(id), h = '';
+    v.filters.forEach(function (c, i) {
+      var def = S.filterField(id, c.f);
+      var ops = def ? S.FILTER_OPS[def.kind] || [] : [];
+      h += '<div class="flt-row">' + (i ? '<span class="flt-and">' + L('และ') + '</span>' : '') +
+        '<div class="flt-line">' +
+        optSelect('flt-field', ffs.map(function (x) {
+          return [x.id, x.custom ? x.label : L(x.label)];
+        }).concat(def ? [] : [[c.f, L('(ฟิลด์ถูกลบแล้ว)')]]), c.f, ' data-i="' + i + '" aria-label="' + L('ฟิลด์') + '"') +
+        optSelect('flt-op', ops.map(function (o) { return [o[0], L(o[1])]; }), c.op, ' data-i="' + i + '" aria-label="' + L('เงื่อนไข') + '"') +
+        '<button class="flt-del" data-act="flt-del" data-i="' + i + '" title="' + L('เอาเงื่อนไขนี้ออก') + '" aria-label="' + L('เอาเงื่อนไขนี้ออก') + '">' +
+        I('close', 13) + '</button></div>' + fltValueHtml(id, c, i) + '</div>';
+    });
+    return h;
   }
 
   /** ช่องค่าของเงื่อนไขหนึ่งแถว ตามชนิดฟิลด์และตัวดำเนินการ */
@@ -3044,7 +3050,64 @@
     input.addEventListener('blur', done);
   }
 
+  /* ธ.ค. 2026 — ปุ่ม + บนหัวคอลัมน์บอร์ด/หัวเซกชันรายการ (แบบ Asana) = ช่องพิมพ์งานใหม่บนสุดของเซกชัน
+   * Enter = สร้างงานไว้บนสุด แล้วช่องเปิดค้างให้พิมพ์งานถัดไป (งานถัดไปอยู่ใต้งานที่เพิ่งสร้าง) · Esc/ออกจากช่อง = ปิด */
+  function inlineAddTop(btn, sectionId) {
+    var projectId = state.route.id;
+    var col = btn.closest('.col'), sec = btn.closest('.tbl-sec');
+    var host = col ? col.querySelector(':scope > .col-body') : sec && sec.nextElementSibling && sec.nextElementSibling.classList.contains('sec-body') ? sec.nextElementSibling : null;
+    if (!host) { inlineAdd(btn, sectionId); return; }
+    var old = host.querySelector(':scope > .top-add');
+    if (old) { var oi = old.querySelector('input'); if (oi) oi.focus(); return; }
+    var box = document.createElement('div');
+    box.className = col ? 'top-add top-add-card' : 'top-add';
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'inp inline-add-input';
+    input.dataset.project = projectId;
+    input.dataset.section = sectionId;
+    input.placeholder = L('ชื่องาน แล้วกด Enter');
+    input.setAttribute('aria-label', L('ชื่องานใหม่'));
+    box.appendChild(input);
+    host.insertBefore(box, host.firstChild);
+    if (col) host.scrollTop = 0;
+    input.focus();
+    var closed = false;
+    function close() { if (closed) return; closed = true; box.remove(); state.topAddLast = null; }
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        var v = input.value.trim();
+        if (!v) { close(); if (btn.isConnected) btn.focus(); return; }
+        input.value = '';
+        /* งานแรกขึ้นบนสุด งานถัดไปต่อใต้งานที่เพิ่งสร้าง (ลำดับเดียวกับที่พิมพ์ เหมือน Asana)
+         * การวาดใหม่เกิดทันทีตอนสร้างงาน — ตั้งให้ช่องเปิดค้างไว้ก่อนสร้าง แล้วจำงานล่าสุดไว้ใช้กับ Enter ครั้งถัดไป */
+        var last = state.topAddLast && state.topAddLast.sec === sectionId && S.task(state.topAddLast.id) ? state.topAddLast.id : null;
+        var q = S.quickAdd(v, projectId), t;
+        state.reopenAddTop = sectionId;
+        if (q.sectionId && q.sectionId !== sectionId) t = S.createTask(q, projectId, q.sectionId);
+        else {
+          var ref = last || ((S.tasksInSection(projectId, sectionId)[0] || {}).task || {}).id;
+          t = ref ? S.createTaskNear(q, projectId, ref, !last) : S.createTask(q, projectId, sectionId);
+        }
+        state.reopenAddTop = null;
+        state.topAddLast = t && t.id ? { sec: sectionId, id: t.id } : null;
+      } else if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        close(); if (btn.isConnected) btn.focus();
+      }
+    });
+    input.addEventListener('blur', function () { if (!input.value.trim()) close(); });
+  }
+
   function resumeInlineAdd() {
+    if (state.reopenAddTop) {
+      var tsec = state.reopenAddTop;
+      state.reopenAddTop = null;
+      var tb = $view.querySelector('[data-act="inline-add-top"][data-section="' + (global.CSS && CSS.escape ? CSS.escape(tsec) : tsec) + '"]');
+      if (tb) { inlineAddTop(tb, tsec); return; }
+      state.topAddLast = null;
+    }
     if (state.reopenMtAdd) {
       var msec = state.reopenMtAdd;
       state.reopenMtAdd = null;
@@ -5164,44 +5227,102 @@
 
   function tbRepop() {
     var pp = document.querySelector('.pop.tb-pop');
-    if (pp && pp.dataset.tb) pp.innerHTML = tbPop(pp.dataset.tb);
+    if (!pp || !pp.dataset.tb) return;
+    pp.innerHTML = tbPop(pp.dataset.tb);
+    tbPopFit(pp);
+  }
+  /** แผงกว้างขึ้นเมื่อมีแถวเงื่อนไข — จัดตำแหน่งใหม่ให้อยู่ในจอ */
+  function tbPopFit(pp) {
+    pp.classList.toggle('tbp', !!pp.querySelector('.tbp-head'));
+    if (popAnchor && document.body.contains(popAnchor)) {
+      var ar = popAnchor.getBoundingClientRect();
+      pp.style.top = (ar.bottom + 5) + 'px';
+      pp.style.left = ar.left + 'px';
+      pp.style.maxHeight = '';
+      keepInView(pp, ar);
+    }
+  }
+  /* ธ.ค. 2026 — แผงแบบ Asana: หัว "ชื่อ · ล้าง" ตัวกรองด่วนเป็นชิป แถวเงื่อนไขแก้ในแผงได้เลย */
+  function tbpHead(title, clearAct, extra) {
+    return '<div class="tbp-head"><b>' + esc(title) + '</b>' +
+      (clearAct ? '<button class="tbp-clear" data-act="' + clearAct + '"' + (extra || '') + '>' + L('ล้าง') + '</button>' : '') + '</div>';
+  }
+  function tbpChip(act, label, on, extra, icon) {
+    return '<button class="flt-chip tbp-chip' + (on ? ' on' : '') + '" data-act="' + act + '"' + (extra || '') +
+      ' aria-pressed="' + (on ? 'true' : 'false') + '">' + I(on ? 'check' : icon, 12) + '<span>' + esc(label) + '</span></button>';
+  }
+  function tbpAdd(act, label) {
+    return '<button class="tbp-add" data-act="' + act + '">' + I('plus', 13) + '<span>' + esc(label) + '</span></button>';
   }
 
   function tbPop(kind) {
     var id = state.route.id, p = S.project(id);
     if (!p) return '';
     var v = viewFor(id), h = '';
+    var noPrio = function (x) { return x[0] !== 'priority' || S.projectUsesPriority(p); };
     if (kind === 'filter') {
+      /* Asana: หัว "ตัวกรอง · ล้าง" → ตัวกรองด่วน (ชิป กดซ้ำ = เอาออก) → ตัวกรองทั้งหมด (แถว) → + เพิ่มตัวกรอง */
       var cf = function (op, f) { return v.filters.some(function (c) { return c.f === (f || 'due') && c.op === op; }); };
-      var doneOn = cf('yes', 'completed');
-      var st = !v.showCompleted ? 'open' : doneOn ? 'done' : 'all';
-      h += tbItem('tb-flt-status', L('งานที่ยังไม่เสร็จ'), st === 'open', ' data-v="open"', 'clock');
-      h += tbItem('tb-flt-status', L('งานที่เสร็จแล้ว'), st === 'done', ' data-v="done"', 'checkCircle');
-      h += tbItem('tb-flt-status', L('งานทั้งหมด'), st === 'all', ' data-v="all"', 'menu');
-      h += '<div class="pop-sep"></div>';
-      h += tbItem('flt-me', L('งานของฉัน'), v.filters.some(isMeFilter), '', 'users');
-      h += tbItem('tb-flt-due', L('ครบกำหนดสัปดาห์นี้'), cf('thisweek'), ' data-v="thisweek"', 'calendar');
-      h += tbItem('tb-flt-due', L('ครบกำหนดสัปดาห์หน้า'), cf('nextweek'), ' data-v="nextweek"', 'calendar');
-      h += '<div class="pop-sep"></div>';
-      h += '<button data-act="tb-flt-more">' + I('plus', 14) + '<span class="grow">' + L('เพิ่มตัวกรอง') + '</span>' +
-        (S.filterCount(v) ? '<span class="tb-cnt">' + S.filterCount(v) + '</span>' : '') + '</button>';
-      if (S.filterCount(v)) h += '<button data-act="flt-clear">' + I('close', 14) + '<span class="grow">' + L('ล้างตัวกรอง') + '</span></button>';
+      var st = !v.showCompleted ? 'open' : cf('yes', 'completed') ? 'done' : 'all';
+      h += tbpHead(L('ตัวกรอง'), S.filterCount(v) ? 'flt-clear' : '');
+      h += '<div class="tbp-lbl">' + L('ตัวกรองด่วน') + '</div><div class="tbp-chips">' +
+        tbpChip('tb-flt-status', L('งานที่ยังไม่เสร็จ'), st === 'open', ' data-v="open"', 'clock') +
+        tbpChip('tb-flt-status', L('งานที่เสร็จแล้ว'), st === 'done', ' data-v="done"', 'checkCircle') +
+        tbpChip('flt-me', L('งานของฉัน'), v.filters.some(isMeFilter), '', 'users') +
+        tbpChip('tb-flt-due', L('ครบกำหนดสัปดาห์นี้'), cf('thisweek'), ' data-v="thisweek"', 'calendar') +
+        tbpChip('tb-flt-due', L('ครบกำหนดสัปดาห์หน้า'), cf('nextweek'), ' data-v="nextweek"', 'calendar') + '</div>';
+      if (v.filters.length) h += '<div class="tbp-lbl">' + L('ตัวกรองทั้งหมด') + '</div><div class="tbp-rows">' + fltRowsHtml(id, v) + '</div>';
+      h += tbpAdd('flt-add', L('เพิ่มตัวกรอง'));
     } else if (kind === 'sort') {
-      var cur = v.sorts[0] || null;
-      var keys = sortKeys(p).filter(function (x) { return x[0] !== 'priority' || S.projectUsesPriority(p); });
-      h += tbItem('tb-sort-set', L('ไม่เรียง (ลำดับที่จัดเอง)'), !cur, ' data-k="manual"');
-      keys.forEach(function (x) { h += tbItem('tb-sort-set', x[1], !!cur && cur.k === x[0], ' data-k="' + esc(x[0]) + '"'); });
-      if (cur) {
-        h += '<div class="pop-sep"></div><div class="tb-seg">' +
-          '<button data-act="tb-sort-dir" data-d="asc" class="' + (cur.d !== 'desc' ? 'on' : '') + '">' + I('arrowUp', 13) + ' ' + L('น้อยไปมาก') + '</button>' +
-          '<button data-act="tb-sort-dir" data-d="desc" class="' + (cur.d === 'desc' ? 'on' : '') + '">' + I('arrowDown', 13) + ' ' + L('มากไปน้อย') + '</button></div>';
+      var keys = sortKeys(p).filter(noPrio);
+      if (!v.sorts.length) {
+        /* ยังไม่ได้เรียง — Asana ขึ้นรายชื่อฟิลด์ให้กดเลือกเลย */
+        h += '<div class="tbp-lbl tbp-lbl0">' + L('เรียงตาม') + '</div>';
+        keys.forEach(function (x) { h += tbItem('tb-sort-set', x[1], false, ' data-k="' + esc(x[0]) + '"'); });
+      } else {
+        /* เรียงอยู่แล้ว — แผง "เรียงลำดับ · ล้าง" แถวละชั้น [ฟิลด์][น้อยไปมาก/มากไปน้อย] × และ + เพิ่มการเรียง */
+        h += tbpHead(L('เรียงลำดับ'), 'tb-sort-set', ' data-k="manual"') + '<div class="tbp-rows">';
+        v.sorts.forEach(function (s, i) {
+          var sk = keys.some(function (x) { return x[0] === s.k; }) ? keys : keys.concat([[s.k, sortLabel(p, s.k)]]);
+          h += '<div class="flt-line tbp-line">' +
+            optSelect('srt-key', sk, s.k, ' data-i="' + i + '" aria-label="' + L('เรียงตาม') + '"') +
+            optSelect('srt-dirsel', [['asc', L('น้อยไปมาก')], ['desc', L('มากไปน้อย')]], s.d === 'desc' ? 'desc' : 'asc',
+              ' data-i="' + i + '" aria-label="' + L('ทิศทาง') + '"') +
+            '<button class="flt-del" data-act="srt-del" data-i="' + i + '" title="' + L('เอาออก') + '" aria-label="' + L('เอาออก') + '">' +
+            I('close', 13) + '</button></div>';
+        });
+        h += '</div>';
+        if (v.sorts.length < 5) h += tbpAdd('srt-add', L('เพิ่มการเรียง'));
       }
     } else if (kind === 'group') {
+      /* Asana: "จัดกลุ่ม · ล้าง" แถว [ฟิลด์] × · บอร์ด + เพิ่มกลุ่มย่อย (= แถว swimlane) · ซ่อนกลุ่มที่ว่าง */
       var board = state.route.view === 'board';
-      var gc = (board ? boardGroupChoices(p, false) : listGroupChoices(p))
-        .filter(function (x) { return x[0] !== 'priority' || S.projectUsesPriority(p); });
+      var gc = (board ? boardGroupChoices(p, false) : listGroupChoices(p).filter(function (x) { return x[0] !== 'none'; })).filter(noPrio);
       var gcur = board ? v.bGroup : v.group;
-      gc.forEach(function (x) { h += tbItem('tb-group-set', x[1], x[0] === gcur, ' data-v="' + esc(x[0]) + '"'); });
+      var lane = board && v.bSwim && v.bSwim !== 'none' ? v.bSwim : '';
+      h += tbpHead(L('จัดกลุ่ม'), gcur !== 'section' || lane ? 'tb-group-reset' : '');
+      h += '<div class="tbp-rows">';
+      if (!board && gcur === 'none') {
+        h += '<p class="tbp-note">' + L('ไม่ได้จัดกลุ่ม — งานเรียงเป็นรายการเดียว') + '</p>';
+      } else {
+        h += '<div class="flt-line tbp-line">' + optSelect(board ? 'b-group' : 'f-group', gc, gcur,
+          ' aria-label="' + (board ? L('คอลัมน์ตาม') : L('จัดกลุ่มตาม')) + '"') +
+          (board ? '' : '<button class="flt-del" data-act="tb-group-set" data-v="none" title="' + L('ไม่จัดกลุ่ม') +
+            '" aria-label="' + L('ไม่จัดกลุ่ม') + '">' + I('close', 13) + '</button>') + '</div>';
+      }
+      if (lane) {
+        h += '<div class="tbp-lbl">' + L('กลุ่มย่อย (แถว)') + '</div><div class="flt-line tbp-line">' +
+          optSelect('b-swim', boardGroupChoices(p, true).filter(function (x) { return x[0] !== 'none' && x[0] !== v.bGroup; }).filter(noPrio), lane,
+            ' aria-label="' + L('แถว (swimlane) ตาม') + '"') +
+          '<button class="flt-del" data-act="tb-swim-off" title="' + L('เอากลุ่มย่อยออก') + '" aria-label="' + L('เอากลุ่มย่อยออก') + '">' +
+          I('close', 13) + '</button></div>';
+      }
+      h += '</div>';
+      if (!board && gcur === 'none') h += tbpAdd('tb-group-reset', L('จัดกลุ่มตามเซกชัน'));
+      if (board && !lane) h += tbpAdd('tb-swim-add', L('เพิ่มกลุ่มย่อย'));
+      h += '<div class="tbp-sep"></div><div class="tbp-tg"><span class="grow">' + L('ซ่อนกลุ่มที่ว่าง') + '</span>' +
+        '<button class="switch' + (!v.showEmpty ? ' on' : '') + '" data-act="f-showempty" role="switch" aria-checked="' +
+        (!v.showEmpty ? 'true' : 'false') + '" aria-label="' + L('ซ่อนกลุ่มที่ว่าง') + '"><i></i></button></div>';
     }
     return h;
   }
@@ -11302,7 +11423,7 @@
       /* ถังขยะ — store ตรวจซ้ำว่าเป็นของที่ตัวเองลบ (ผู้ดูแลกู้ได้ทุกอย่าง) */
       'trash-restore', 'trash-purge'
     ]);
-    put('create', ['quick-add', 'inline-add']);
+    put('create', ['quick-add', 'inline-add', 'inline-add-top']);
     put('write:task', [
       'toggle', 'add-subtask',
       'edit-title', 'edit-notes', 'edit-due', 'edit-start', 'edit-duetime', 'edit-starttime',
@@ -11356,7 +11477,7 @@
     put('create', ['tl-new', 'tb-add-type']);
     put('self', [
       'flt-add', 'flt-del', 'flt-opt', 'flt-me', 'flt-week', 'flt-clear', 'flt-field', 'flt-op', 'flt-val', 'flt-val2',
-      'srt-add', 'srt-del', 'srt-dir', 'srt-key', 'tb-flt-status', 'tb-flt-due', 'tb-sort-set', 'tb-sort-dir', 'tb-group-set', 'sort-col', 'clear-sort', 'f-completed', 'f-showempty', 'reset-view',
+      'srt-add', 'srt-del', 'srt-dir', 'srt-key', 'tb-flt-status', 'tb-flt-due', 'tb-sort-set', 'tb-sort-dir', 'tb-group-set', 'tb-group-reset', 'tb-swim-add', 'tb-swim-off', 'srt-dirsel', 'sort-col', 'clear-sort', 'f-completed', 'f-showempty', 'reset-view',
       'lcol-toggle', 'lcol-move', 'foot-set', 'sec-collapse', 'sec-collapse-all', 'sec-expand-all',
       'bcol-toggle', 'bcol-all', 'bcard', 'bsize', 'b-group', 'b-swim',
       'cal-weekends', 'cal-colorby', 'tl-colorby', 'sv-discard'
@@ -12046,15 +12167,17 @@
         if (popIsOpenFor(el)) { closePops(); break; }
         var tbk = act.slice(2);
         var tbp = openPop(el, tbPop(tbk));
-        if (tbp) { tbp.dataset.tb = tbk; tbp.classList.add('tb-pop'); }
+        if (tbp) { tbp.dataset.tb = tbk; tbp.classList.add('tb-pop'); tbPopFit(tbp); }
         break;
       }
       case 'tb-flt-more': closePops(); openOpts('filters'); break;
       case 'tb-flt-status': {
         var vts = viewFor(state.route.id);
+        var tsCur = !vts.showCompleted ? 'open' : vts.filters.some(function (c) { return c.f === 'completed' && c.op === 'yes'; }) ? 'done' : 'all';
+        var tsV = el.dataset.v === tsCur ? 'all' : el.dataset.v;          // ชิปที่เปิดอยู่ กดซ้ำ = เอาออก (แบบ Asana)
         vts.filters = vts.filters.filter(function (c) { return !(c.f === 'completed'); });
-        vts.showCompleted = el.dataset.v !== 'open';
-        if (el.dataset.v === 'done') vts.filters.push({ f: 'completed', op: 'yes', v: null });
+        vts.showCompleted = tsV !== 'open';
+        if (tsV === 'done') vts.filters.push({ f: 'completed', op: 'yes', v: null });
         refreshView(); tbRepop();
         break;
       }
@@ -12088,6 +12211,23 @@
         refreshView(); tbRepop();
         break;
       }
+      case 'tb-group-reset': {
+        var vgr = viewFor(state.route.id);
+        if (state.route.view === 'board') { vgr.bGroup = 'section'; vgr.bSwim = 'none'; vgr.bCollapsed = {}; }
+        else vgr.group = 'section';
+        refreshView();
+        break;
+      }
+      case 'tb-swim-add': {
+        var vsw = viewFor(state.route.id), swp = S.project(state.route.id);
+        var swc = boardGroupChoices(swp, true).filter(function (x) {
+          return x[0] !== 'none' && x[0] !== vsw.bGroup && (x[0] !== 'priority' || S.projectUsesPriority(swp));
+        })[0];
+        if (swc) vsw.bSwim = swc[0];
+        refreshView();
+        break;
+      }
+      case 'tb-swim-off': viewFor(state.route.id).bSwim = 'none'; refreshView(); break;
       case 'tb-add-type': {
         var tap = S.project(id || state.route.id);
         if (!tap) break;
@@ -12463,9 +12603,10 @@
         }
         if (smSec && canSt) {
           smh += '<div class="pop-sep"></div>' +
-            '<button data-act="rename-section" data-section="' + esc(smSec) + '">' + I('pencil', 14) + ' ' + L('เปลี่ยนชื่อ') + '</button>' +
-            '<button data-act="move-section" data-delta="-1" data-section="' + esc(smSec) + '">' + I('arrowUp', 14) + ' ' + L('เลื่อนขึ้น') + '</button>' +
-            '<button data-act="move-section" data-delta="1" data-section="' + esc(smSec) + '">' + I('arrowDown', 14) + ' ' + L('เลื่อนลง') + '</button>' +
+            '<button data-act="auto-sec" data-section="' + esc(smSec) + '">' + I('bolt', 14) + ' ' + L('เพิ่มกฎอัตโนมัติ') + '</button>' +
+            '<button data-act="rename-section" data-section="' + esc(smSec) + '">' + I('pencil', 14) + ' ' + L('เปลี่ยนชื่อเซกชัน') + '</button>' +
+            '<button data-act="move-section" data-delta="-1" data-section="' + esc(smSec) + '">' + I(smBoard ? 'arrowLeft' : 'arrowUp', 14) + ' ' + (smBoard ? L('ย้ายไปซ้าย') : L('เลื่อนขึ้น')) + '</button>' +
+            '<button data-act="move-section" data-delta="1" data-section="' + esc(smSec) + '">' + I(smBoard ? 'arrowRight' : 'arrowDown', 14) + ' ' + (smBoard ? L('ย้ายไปขวา') : L('เลื่อนลง')) + '</button>' +
             '<button data-act="s4b-bulk-sec">' + I('plus', 14) + ' ' + L('เพิ่มหลายเซกชัน…') + '</button>' +
             '<button data-act="dup-section" data-section="' + esc(smSec) + '">' + I('copy', 14) + ' ' + L('ทำสำเนาเซกชัน…') + '</button>' +
             '<button data-act="delete-section" data-section="' + esc(smSec) + '">' + I('trash', 14) + ' ' + (smBoard ? L('ลบคอลัมน์') : L('ลบเซกชัน')) + '</button>';
@@ -13139,6 +13280,7 @@
         break;
       }
       case 'inline-add': inlineAdd(el, sectionId); break;
+      case 'inline-add-top': inlineAddTop(el, sectionId); break;
       case 'sub-add-row': subAddRow(el); break;
       case 'sub-edit': {
         /* คลิกชื่องานย่อยแล้วแก้ในที่ — Enter/ออกจากช่อง = บันทึก, Esc = ยกเลิก, ว่าง = คงชื่อเดิม */
@@ -16903,7 +17045,7 @@
 
     /* 2b — ตัวสร้างตัวกรอง การเรียงหลายชั้น บอร์ด สี — ทุกอย่างอยู่ในมุมมอง ไม่แตะงาน */
     if (act === 'cal-colorby' && state.route.type === 'calendar') { S.setCalPrefs({ colorBy: el.value }); return; }
-    if (state.route.type === 'project' && /^(flt-|srt-key$|b-group$|b-swim$|cal-colorby$|tl-colorby$)/.test(act)) {
+    if (state.route.type === 'project' && /^(flt-|srt-key$|srt-dirsel$|b-group$|b-swim$|cal-colorby$|tl-colorby$)/.test(act)) {
       var vv = viewFor(state.route.id);
       var fi = +el.dataset.i;
       var cnd = vv.filters[fi];
@@ -16923,9 +17065,9 @@
         else cnd.v = el.value;
       } else if (act === 'flt-val2' && cnd) {
         cnd.v = [(cnd.v && cnd.v[0]) || '', el.value || ''];
-      } else if (act === 'srt-key') {
+      } else if (act === 'srt-key' || act === 'srt-dirsel') {
         var sl = vv.sorts.map(function (s) { return { k: s.k, d: s.d }; });
-        if (sl[fi]) sl[fi].k = el.value;
+        if (sl[fi]) sl[fi][act === 'srt-key' ? 'k' : 'd'] = el.value;
         S.setSorts(vv, sl);
       } else if (act === 'b-group') {
         vv.bGroup = el.value;
@@ -16950,6 +17092,7 @@
       if (act === 'f-group') v.group = el.value;
       renderAll();
       refreshOpts();
+      tbRepop();
       return;
     }
 
@@ -17262,6 +17405,17 @@
       Array.prototype.forEach.call(document.querySelectorAll('.tb-tab.tb-drop-l, .tb-tab.tb-drop-r, .tb-tab.tb-dragging'),
         function (x) { x.classList.remove('tb-drop-l', 'tb-drop-r', 'tb-dragging'); });
     };
+    /* ธ.ค. 2026 — คลิกขวาที่งานในรายการ/บอร์ด = เมนูงาน (แบบ Asana) · คลิกขวาในช่องพิมพ์/ลิงก์ ยังเป็นเมนูของเบราว์เซอร์ */
+    document.addEventListener('contextmenu', function (e) {
+      var tg = e.target;
+      if (!tg || !tg.closest || state.route.type !== 'project' || tg.closest('input, textarea, a[href], [contenteditable="true"]')) return;
+      var row = tg.closest('#view .tr[data-id][data-act="open-task"], #view .card[data-id][data-act="open-task"]');
+      if (!row || !S.task(row.dataset.id)) return;
+      e.preventDefault();
+      closePops();
+      setCursor(row.dataset.id);
+      openTaskMenu(row.querySelector('.nm') || row, row.dataset.id);
+    });
     document.addEventListener('contextmenu', function (e) {
       var t = tabOf(e.target);
       if (!t || !t.closest('.tb-edit') || state.route.type !== 'project') return;
