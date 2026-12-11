@@ -555,7 +555,7 @@
       h += '<div style="min-width:0"><div class="tb-title"><span class="emoji">' + esc(p.icon) +
            '</span><span class="nm">' + esc(p.name) + '</span>' +
            '<button class="tb-star' + (starOn ? ' on' : '') + '" data-act="toggle-star" data-id="' +
-           esc(p.id) + '" title="' + (starOn ? L('เอาหมุดออก') : L('ปักหมุดไว้บนสุด')) + '">' +
+           esc(p.id) + '" title="' + (starOn ? L('เอาหมุดออก') : L('ปักหมุดไว้บนสุด', { _ctx: 'star' })) + '">' +
            (starOn ? global.Icons.iconFilled('star', 16) : I('star', 16)) + '</button>';
       /* ป้ายสถานะเป็นปุ่ม ไม่ใช่ป้ายอ่านอย่างเดียว
        * ที่เดียวกับที่คนอ่านสถานะ คือที่ที่คนอยากแก้สถานะ ไม่ควรบังคับให้ไปหาในเมนู
@@ -2350,7 +2350,7 @@
       L('เรียง') + (ns ? ' <b class="vtb-n">' + ns + '</b>' : '') + '</button>';
     h += '<button class="vtb-btn' + (grp ? ' on' : '') + '" data-act="pfv-opts" data-page="group">' + I('grid', 14) + ' ' +
       L('จัดกลุ่ม') + '</button>';
-    h += '<button class="vtb-btn" data-act="pfv-opts" data-page="cols">' + I('menu', 14) + ' ' + L('เซกชัน') + '</button>';
+    h += '<button class="vtb-btn" data-act="pfv-opts" data-page="cols">' + I('menu', 14) + ' ' + L('เซกชัน', { _ctx: 'plural' }) + '</button>';
     if (S.pfCan()) h += '<button class="vtb-btn" data-act="pff-manage" data-id="' + esc(f.id) + '">' + I('hash', 14) + ' ' + L('ฟิลด์') + '</button>';
     h += '<span class="grow"></span>';
     cs = S.pfCan();
@@ -3340,7 +3340,7 @@
       '" title="' + esc(L('แสดงภาพรวมผู้บริหารไว้บนสุด ซ่อนงานส่วนตัวชั่วคราว (กดอีกครั้งเพื่อกลับ)')) + '">' +
       I('gauge', 14) + esc(L('มุมมองผู้บริหาร')) + '</button>';
     h += '<button class="hstat hstat-btn' + (edit ? ' on' : '') + '" data-act="home-edit">' +
-      I(edit ? 'check' : 'settings', 14) + esc(edit ? L('เสร็จแล้ว') : L('ปรับแต่งหน้าแรก')) + '</button>';
+      I(edit ? 'check' : 'settings', 14) + esc(edit ? L('เสร็จแล้ว', { _ctx: 'done' }) : L('ปรับแต่งหน้าแรก')) + '</button>';
     h += '</div></div>';
 
     if (edit) {
@@ -3575,7 +3575,7 @@
     pb += '</div>';
     if (projs.length > 7) {
       pb += '<button class="hlink" data-act="home-more-projects">' +
-        (showAll ? L('ย่อกลับ') : L('ดูเพิ่ม')) + '</button>';
+        (showAll ? L('ย่อกลับ', { _ctx: 'more' }) : L('ดูเพิ่ม')) + '</button>';
     }
     return pb;
   }

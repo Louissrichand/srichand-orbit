@@ -3847,7 +3847,7 @@
     /* ---- แถบปุ่มติดล่าง ---- */
     h += '<div class="modal-acts sh-acts"><button class="btn btn-ghost" data-act="copy-project-link"' + d + '>' + I('link', 14) + ' ' +
       esc(L('คัดลอกลิงก์โปรเจกต์')) + '</button><span class="grow"></span>' +
-      '<button class="btn btn-primary" data-act="close-modal">' + esc(L('เสร็จแล้ว')) + '</button></div>';
+      '<button class="btn btn-primary" data-act="close-modal">' + esc(L('เสร็จแล้ว', { _ctx: 'done' })) + '</button></div>';
     return h + '</div>';
   }
 
@@ -4081,7 +4081,7 @@
       h += '</div>';
     }
     h += '<div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' +
-      L('เสร็จแล้ว') + '</button></div>';
+      L('เสร็จแล้ว', { _ctx: 'done' }) + '</button></div>';
     return h;
   }
 
@@ -4107,7 +4107,7 @@
       h += '</div>';
     }
     h += '<div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' +
-      L('เสร็จแล้ว') + '</button></div>';
+      L('เสร็จแล้ว', { _ctx: 'done' }) + '</button></div>';
     return h;
   }
 
@@ -4605,7 +4605,7 @@
     if (kind === 'filter') {
       h += '<div class="pop-note strong">' + R.esc(L('สถานะงาน')) + '</div>';
       h += opt('show', 'open', L('งานที่ยังไม่เสร็จ')) + opt('show', 'done', L('งานที่เสร็จแล้ว')) +
-        opt('show', 'all', L('งานทั้งหมด'));
+        opt('show', 'all', L('งานทั้งหมด', { _ctx: 'filter' }));
       /* Sprint 2B — งานขออนุมัติที่รอฉันตัดสิน (กดซ้ำเพื่อเอาออก) */
       if (feat('approvals')) {
         var nApv = S.approvalsWaiting().length;
@@ -5067,7 +5067,7 @@
       h += setToggle('proj-notify', L(k.label), cur[k.id], L(k.desc),
         ' data-id="' + R.esc(projectId) + '" data-k="' + k.id + '"');
     });
-    h += '<div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + L('เสร็จแล้ว') + '</button></div>';
+    h += '<div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + L('เสร็จแล้ว', { _ctx: 'done' }) + '</button></div>';
     return h;
   }
 
@@ -6088,7 +6088,7 @@
     var x2 = global.Auto2 && global.Auto2.trigText(pid, tr);   // QA-B
     if (x2) return x2;
     switch (tr.type) {
-      case 'moved': return tr.sec ? L('ย้ายเข้า “{s}”', { s: auSecName(pid, tr.sec) }) : L('ย้ายเซกชัน');
+      case 'moved': return tr.sec ? L('ย้ายเข้า “{s}”', { s: auSecName(pid, tr.sec) }) : L('ย้ายเซกชัน', { _ctx: 'rule' });
       case 'completed': return tr.v === false ? L('งานถูกเปิดใหม่') : L('งานทำเสร็จ');
       case 'assignee':
         return !tr.user ? L('ผู้รับผิดชอบเปลี่ยน') : tr.user === '@none' ? L('เอาผู้รับผิดชอบออก')
@@ -6339,7 +6339,7 @@
       var lb = LBL[r.s] || LBL.ok;
       var by = S.user(r.by);
       var tk = r.t && S.task(r.t);
-      h += '<div class="au-run"><span class="au-pill ' + lb[1] + '">' + L(lb[0]) + '</span><div class="grow">' +
+      h += '<div class="au-run"><span class="au-pill ' + lb[1] + '">' + L(lb[0], { _ctx: 'run' }) + '</span><div class="grow">' +
         '<div class="au-run-t"><b>' + esc(nm) + '</b>' +
         (r.t ? ' · ' + (tk ? '<button class="as-link" data-act="open-task" data-id="' + esc(r.t) + '">' + esc(tk.name) + '</button>'
           : '<span class="au-gone">' + esc(r.tn || '') + ' ' + L('(ลบแล้ว)') + '</span>') : '') + '</div>' +
@@ -10190,7 +10190,7 @@
     var id = state.route.id, f = S.portfolio(id);
     if (!f) return '';
     var v = pfViewFor(id), page = state.pfOptPage || 'filters', key = 'pf:' + id;
-    var tabs = [['filters', L('ตัวกรอง')], ['sorts', L('เรียง')], ['group', L('จัดกลุ่ม')], ['cols', L('เซกชัน')]];
+    var tabs = [['filters', L('ตัวกรอง')], ['sorts', L('เรียง')], ['group', L('จัดกลุ่ม')], ['cols', L('เซกชัน', { _ctx: 'plural' })]];
     var h = '<h2>' + L('ตัวเลือกมุมมองพอร์ตโฟลิโอ') + '</h2><div class="hcard-tabs pfo-tabs">';
     tabs.forEach(function (t) {
       h += '<button class="tb-tab' + (page === t[0] ? ' active' : '') + '" data-act="pfv-opts" data-page="' + t[0] + '">' + esc(t[1]) + '</button>';
@@ -10236,7 +10236,7 @@
         h += '<label class="pfo-col"><input type="checkbox" data-act="pfc-toggle" data-v="' + esc(c[0]) + '"' + (on ? ' checked' : '') + '> ' + esc(c[1]) + '</label>';
       });
     }
-    h += '</div><div class="modal-acts"><button class="btn btn-primary" data-act="pfo-close">' + L('เสร็จแล้ว') + '</button></div>';
+    h += '</div><div class="modal-acts"><button class="btn btn-primary" data-act="pfo-close">' + L('เสร็จแล้ว', { _ctx: 'done' }) + '</button></div>';
     return h;
   }
 
@@ -10255,7 +10255,7 @@
         '<button class="icon-btn" data-act="pff-del" data-id="' + esc(pfId) + '" data-f="' + esc(fd.id) + '" title="' + L('ลบ') + '">' + I('trash', 13) + '</button></div>';
     });
     h += '<div class="modal-acts"><button class="btn" data-act="pff-new" data-id="' + esc(pfId) + '">' + I('plus', 13) + ' ' + L('เพิ่มฟิลด์') + '</button>' +
-      '<button class="btn btn-primary" data-act="close-modal">' + L('เสร็จแล้ว') + '</button></div>';
+      '<button class="btn btn-primary" data-act="close-modal">' + L('เสร็จแล้ว', { _ctx: 'done' }) + '</button></div>';
     return h;
   }
   function pffEditHtml() {
@@ -10343,7 +10343,7 @@
       h += '<button class="pf-pick-row" data-act="team-add-pick" data-id="' + esc(tid) + '" data-u="' + esc(u.id) + '">' + R.avatar(u, 'sm') +
         '<span class="grow"><b>' + esc(u.name) + '</b><em>' + esc(u.email || '') + '</em></span>' + I('plus', 15) + '</button>';
     });
-    return h + '</div><div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + L('เสร็จแล้ว') + '</button></div>';
+    return h + '</div><div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + L('เสร็จแล้ว', { _ctx: 'done' }) + '</button></div>';
   }
   function teamPinHtml(tid) {
     var t = S.team(tid);
@@ -10355,7 +10355,7 @@
           '<span class="hproj-ic" style="background:' + esc(x.o.color) + '22">' + esc(x.o.icon) + '</span><span class="grow"><b>' + esc(x.o.name) +
           '</b><em>' + esc(x.k === 'portfolio' ? L('พอร์ตโฟลิโอ') : L('โปรเจกต์')) + '</em></span>' + (on ? R.ICON.check : I('plus', 15)) + '</button>';
       });
-    return h + '</div><div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + L('เสร็จแล้ว') + '</button></div>';
+    return h + '</div><div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + L('เสร็จแล้ว', { _ctx: 'done' }) + '</button></div>';
   }
   function pfUpdateHtml(pfId) {
     var f = S.portfolio(pfId);
@@ -10969,7 +10969,7 @@
     var e = state.gm, g = S.goal(e.id), m = e.m;
     var h = '<h2>' + L('ตั้งค่าความคืบหน้า') + '</h2><div class="flt-chips">';
     S.GOAL_SRCS.forEach(function (s) {
-      h += '<button class="flt-chip' + (m.src === s[0] ? ' on' : '') + '" data-act="gm-src" data-v="' + s[0] + '">' + esc(L(s[1])) + '</button>';
+      h += '<button class="flt-chip' + (m.src === s[0] ? ' on' : '') + '" data-act="gm-src" data-v="' + s[0] + '">' + esc(L(s[1], { _ctx: 'goal' })) + '</button>';
     });
     h += '</div><div class="g-grid">';
     h += '<div class="field"><label>' + L('หน่วย') + '</label><select id="gmUnit" class="inp">' + [['percent', L('เปอร์เซ็นต์')], ['number', L('ตัวเลข')], ['currency', L('เงิน')]]
@@ -11062,7 +11062,7 @@
     var h = '<h2>' + L('เชื่อมงานกับเป้าหมาย') + '</h2><input id="grq" class="inp" placeholder="' + esc(L('ค้นหาโปรเจกต์ พอร์ตโฟลิโอ หรืองาน…')) + '" value="' + esc(q) + '">' +
       '<div class="pf-pick" id="grList">' + goalRelList(id, q) + '</div>';
     void g;
-    return h + '<div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + L('เสร็จแล้ว') + '</button></div>';
+    return h + '<div class="modal-acts"><button class="btn btn-primary" data-act="close-modal">' + L('เสร็จแล้ว', { _ctx: 'done' }) + '</button></div>';
   }
   function goalRelList(id, q) {
     var g = S.goal(id);

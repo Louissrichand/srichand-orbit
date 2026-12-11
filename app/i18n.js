@@ -137,23 +137,23 @@
     'ตั้งหัวหน้า {n} คน': 'Manager set for {n}', 'ไม่พบอีเมลหัวหน้า {n} รายการ': 'Manager email not found: {n}',
     'ไม่ได้ตั้งหัวหน้า {n} รายการ — ผู้ชม บุคคลภายนอก หรือบัญชีที่ปิดเป็นหัวหน้าไม่ได้': 'Manager not set for {n} — viewers, guests and deactivated accounts can’t be managers',
     // Customize
-    'ปรับแต่งโปรเจกต์': 'Customize project', 'ฟิลด์': 'Fields', 'เซกชัน': 'Sections', 'กฎอัตโนมัติ': 'Rules', 'แบบฟอร์ม': 'Forms', 'เทมเพลตงาน': 'Task templates', 'การแจ้งเตือนของโปรเจกต์': 'Project notifications',
+    'ปรับแต่งโปรเจกต์': 'Customize project', 'ฟิลด์::plural': 'Fields', 'เซกชัน::plural': 'Sections', 'กฎอัตโนมัติ': 'Rules', 'แบบฟอร์ม': 'Forms', 'เทมเพลตงาน': 'Task templates', 'การแจ้งเตือนของโปรเจกต์': 'Project notifications',
     'ดูได้อย่างเดียว — เฉพาะเจ้าของ/ผู้ดูแลโปรเจกต์ที่แก้โครงสร้างได้': 'View only — only project owners/admins can change the structure',
     'ใช้ฟิลด์ความสำคัญ': 'Use the Priority field', 'โผล่ในแผงงาน คอลัมน์รายการ และตัวกรองของโปรเจกต์นี้': 'Shows in the task pane, list column and filters of this project',
-    'เปิด': 'On', 'ปิด': 'Off', 'จากคลัง': 'From library', 'ลากเพื่อเรียงลำดับ': 'Drag to reorder',
+    'เปิด': 'On', 'ปิด::state': 'Off', 'จากคลัง': 'From library', 'ลากเพื่อเรียงลำดับ': 'Drag to reorder',
     'ซ่อนคอลัมน์นี้ในรายการ': 'Hide this column in the list', 'แสดงคอลัมน์นี้ในรายการ': 'Show this column in the list',
     'คอลัมน์ในตัว ({n})': 'Built-in columns ({n})',
     'ลำดับฟิลด์เป็นของโปรเจกต์ (ทุกคนเห็นตรงกัน) ส่วนตา = แสดง/ซ่อนคอลัมน์ในมุมมองรายการของคุณเอง': 'Field order belongs to the project (everyone sees the same). The eye shows/hides the column in your own list view',
     'ตา = แสดง/ซ่อนคอลัมน์ในมุมมองรายการของคุณเอง การแก้ฟิลด์ทำได้เฉพาะเจ้าของ/ผู้ดูแลโปรเจกต์': 'The eye shows/hides the column in your own list view. Only project owners/admins can edit fields',
-    'เพิ่มฟิลด์': 'Add field', '{n} ฟิลด์': '{n} fields', 'เพิ่มเซกชัน': 'Add section',
+    'เพิ่มฟิลด์': 'Add field', '{n} ฟิลด์': '{n} [n|field|fields]', 'เพิ่มเซกชัน': 'Add section',
     'จัดการกฎและเทมเพลต': 'Manage rules and templates', 'เลือกเทมเพลตกฎ': 'Pick a rule template', 'เปิดอยู่ {n}/{t}': '{n}/{t} on', 'กฎที่เปิดอยู่': 'Active rules',
-    'จัดการแบบฟอร์ม': 'Manage forms', 'ดูแบบฟอร์ม': 'View forms', '{n} ฟอร์ม': '{n} forms', 'ไม่มี': 'None',
-    'เตือนงานไม่มีความเคลื่อนไหว': 'Stale-task reminders',
-    'ย้ายลำดับฟิลด์แล้ว': 'Field moved', 'ย้ายลำดับเซกชันแล้ว': 'Section moved', 'เปิดฟิลด์ความสำคัญแล้ว': 'Priority field on', 'ปิดฟิลด์ความสำคัญแล้ว': 'Priority field off',
+    'จัดการแบบฟอร์ม': 'Manage forms', 'ดูแบบฟอร์ม': 'View forms', '{n} ฟอร์ม': '{n} [n|form|forms]', 'ไม่มี': 'None',
+    'เตือนงานไม่มีความเคลื่อนไหว': 'Quiet-task reminders',
+    'ย้ายลำดับฟิลด์แล้ว': 'Field moved', 'ย้ายลำดับเซกชันแล้ว': 'Section order changed', 'เปิดฟิลด์ความสำคัญแล้ว': 'Priority field on', 'ปิดฟิลด์ความสำคัญแล้ว': 'Priority field off',
     // UX review (Nov 2026)
     'ไม่พบ “{n}” งานนี้จะเป็นของคุณ': 'No one named “{n}” — this task will be yours',
     'พิมพ์ @ชื่อ หรือวันที่ (พรุ่งนี้ ศุกร์ 5 ธ.ค.) ต่อท้ายชื่องานได้': 'Add @name or a date (tomorrow, Fri, 5 Dec) after the task name',
-    'เลิกทำ': 'Undo', 'จันทร์': 'Mon', 'ลากเพื่อปรับความกว้าง': 'Drag to resize', 'มีแล้ว': 'Added', 'บันทึกให้ทุกคนในโปรเจกต์': 'Save for everyone in the project', 'บันทึกเป็นแท็บใหม่': 'Save as new tab', 'ตั้งตัวกรอง เรียง จัดกลุ่มให้ถูกใจ แล้วกด “บันทึกมุมมอง ▾” → “บันทึกเป็นแท็บใหม่” แท็บจะขึ้นต่อท้ายแท็บของโปรเจกต์ให้ทุกคนใช้': 'Set filters, sort and grouping, then use “Save view ▾” → “Save as new tab”. The tab is added to the project for everyone', 'ล้างการเปลี่ยนแปลง': 'Clear changes', 'แสดงทุกช่อง ({n})': 'Show all fields ({n})', 'รอ {n} งาน': 'Waiting on {n} tasks', 'รอ:': 'Waiting on:', 'ความสำคัญ: {p}': 'Priority: {p}', 'ไฟล์แนบ {n} ไฟล์': '{n} attachments', 'รอเริ่ม': 'Not started', 'สัปดาห์นี้ยังไม่มีงานเสร็จ': 'No tasks completed this week yet', 'กำลังใช้งาน': 'You', 'ข้อจำกัดของระบบอัตโนมัติ': 'Automation limits', 'วันที่': 'Dates', 'คน': 'People', 'อนุมัติ': 'Approvals', 'ฟอร์ม/เวลา': 'Forms & time', 'ปรับแต่ง': 'Customize', 'กฎของโปรเจกต์': 'Project rules', 'ขอรายงานสถานะ': 'Request status', 'แจ้งเจ้าของโปรเจกต์ที่ยังไม่รายงานสถานะใน 7 วัน': 'Notify owners who haven’t posted a status in 7 days', 'ส่งคำขอรายงานสถานะถึง {n} คนแล้ว': 'Status request sent to {n} people', 'ไม่มีใครต้องขอ — ทุกโปรเจกต์รายงานแล้วใน 7 วัน หรือคุณเป็นเจ้าของเอง': 'No one to ask — every project posted a status in the last 7 days, or you own it', '{who} ขอรายงานสถานะโปรเจกต์ {p}': '{who} asked for a status update on {p}', 'BD ไตรมาสนี้': 'BD this quarter', 'มุมมองนี้มีการเปลี่ยนแปลง': 'This view has unsaved changes', 'ภาพรวม': 'Overview', 'ค้นหาชื่อหรืออีเมล': 'Search name or email', 'เลิกมอบหมาย': 'Unassign', 'วิธีตั้งสิทธิ์อ่านอย่างเดียวบน SharePoint': 'How to set read-only access in SharePoint', 'เพิ่มรายละเอียด ลิงก์ หรือไฟล์…': 'Add details, links or files…', 'เขียนความเห็น… พิมพ์ @ชื่อ เพื่อแจ้งเพื่อน': 'Write a comment… type @name to notify someone', 'บันทึกแล้ว ทุกคนในโปรเจกต์จะเห็นแบบนี้': 'Saved — everyone in the project will see this', 'เปลี่ยนแล้วแสดงผลทันที · กด “บันทึกมุมมอง” บนแถบเครื่องมือเพื่อเก็บไว้ให้ทุกคน': 'Changes apply right away · use “Save view” in the toolbar to keep them for everyone',
+    'เลิกทำ': 'Undo', 'จันทร์': 'Monday', 'ลากเพื่อปรับความกว้าง': 'Drag to resize', 'มีแล้ว': 'Added', 'บันทึกให้ทุกคนในโปรเจกต์': 'Save for everyone in the project', 'บันทึกเป็นแท็บใหม่': 'Save as new tab', 'ตั้งตัวกรอง เรียง จัดกลุ่มให้ถูกใจ แล้วกด “บันทึกมุมมอง ▾” → “บันทึกเป็นแท็บใหม่” แท็บจะขึ้นต่อท้ายแท็บของโปรเจกต์ให้ทุกคนใช้': 'Set filters, sort and grouping, then use “Save view ▾” → “Save as new tab”. The tab is added to the project for everyone', 'ล้างการเปลี่ยนแปลง': 'Clear changes', 'แสดงทุกช่อง ({n})': 'Show all fields ({n})', 'รอ {n} งาน': 'Waiting on {n} tasks', 'รอ:': 'Waiting on:', 'ความสำคัญ: {p}': 'Priority: {p}', 'ไฟล์แนบ {n} ไฟล์': '{n} attachments', 'รอเริ่ม': 'Not started', 'สัปดาห์นี้ยังไม่มีงานเสร็จ': 'No tasks completed this week yet', 'กำลังใช้งาน': 'You', 'ข้อจำกัดของระบบอัตโนมัติ': 'Automation limits', 'วันที่': 'Date', 'คน': 'People', 'อนุมัติ': 'Approvals', 'ฟอร์ม/เวลา': 'Forms & time', 'ปรับแต่ง': 'Customize', 'กฎของโปรเจกต์': 'Project rules', 'ขอรายงานสถานะ': 'Request status', 'แจ้งเจ้าของโปรเจกต์ที่ยังไม่รายงานสถานะใน 7 วัน': 'Notify owners who haven’t posted a status in 7 days', 'ส่งคำขอรายงานสถานะถึง {n} คนแล้ว': 'Status request sent to {n} people', 'ไม่มีใครต้องขอ — ทุกโปรเจกต์รายงานแล้วใน 7 วัน หรือคุณเป็นเจ้าของเอง': 'No one to ask — every project posted a status in the last 7 days, or you own it', '{who} ขอรายงานสถานะโปรเจกต์ {p}': '{who} asked for a status update on {p}', 'BD ไตรมาสนี้': 'BD this quarter', 'มุมมองนี้มีการเปลี่ยนแปลง': 'This view has unsaved changes', 'ภาพรวม': 'Overview', 'ค้นหาชื่อหรืออีเมล': 'Search name or email', 'เลิกมอบหมาย': 'Unassign', 'วิธีตั้งสิทธิ์อ่านอย่างเดียวบน SharePoint': 'How to set read-only access in SharePoint', 'เพิ่มรายละเอียด ลิงก์ หรือไฟล์…': 'Add details, links or files…', 'เขียนความเห็น… พิมพ์ @ชื่อ เพื่อแจ้งเพื่อน': 'Write a comment… type @name to notify someone', 'บันทึกแล้ว ทุกคนในโปรเจกต์จะเห็นแบบนี้': 'Saved — everyone in the project will see this', 'เปลี่ยนแล้วแสดงผลทันที · กด “บันทึกมุมมอง” บนแถบเครื่องมือเพื่อเก็บไว้ให้ทุกคน': 'Changes apply right away · use “Save view” in the toolbar to keep them for everyone',
     // 38 leftovers
     'ในโปรเจกต์:': 'In project:', 'เซกชัน:': 'Section:', 'ไม่มีโปรเจกต์ (งานส่วนตัว)': 'No project (private task)',
     // Leftovers 2
@@ -164,7 +164,7 @@
     'เพิ่มงานขออนุมัติ': 'Add approval', 'เพิ่มจากเทมเพลตงาน': 'Add from task template',
     'นำเข้า CSV/Excel': 'Import CSV/Excel',
     'ชื่อหมุดหมายใหม่': 'New milestone name', 'ชื่องานขออนุมัติใหม่': 'New approval name',
-    'งานที่ยังไม่เสร็จ': 'Incomplete tasks', 'งานที่เสร็จแล้ว': 'Completed tasks', 'งานทั้งหมด': 'All tasks',
+    'งานที่ยังไม่เสร็จ': 'Incomplete tasks', 'งานที่เสร็จแล้ว': 'Completed tasks', 'งานทั้งหมด::filter': 'All tasks',
     'งานของฉัน': 'My tasks', 'ครบกำหนดสัปดาห์นี้': 'Due this week', 'ครบกำหนดสัปดาห์หน้า': 'Due next week',
     'เพิ่มตัวกรอง': 'Add filter', 'ล้างตัวกรอง': 'Clear filters',
     'สัปดาห์นี้': 'This week', 'สัปดาห์หน้า': 'Next week',
@@ -172,14 +172,14 @@
     'บันทึกแผนเดิม': 'Save baseline', 'พิมพ์ / PDF': 'Print / PDF',
     /* Sprint 2A */
     'ตัวเลือกของงาน': 'Task options', 'ค้นหางาน': 'Search tasks', 'ปิดช่องค้นหา': 'Close search',
-    'เมนูงานของฉัน': 'My Tasks menu', 'เมนูกล่องแจ้งเตือน': 'Inbox menu', 'เมนูหลัก': 'Main menu',
+    'เมนูงานของฉัน': 'My tasks menu', 'เมนูกล่องแจ้งเตือน': 'Inbox menu', 'เมนูหลัก': 'Main menu',
     'เลิกเลือก': 'Done', 'เลือกหลายงาน': 'Select tasks', 'สัปดาห์หน้า': 'Next week',
     'ย้ายไปเซกชัน': 'Move to section', 'ย้ายไปเซกชัน…': 'Move to section…', 'ย้ายเซกชันในโปรเจกต์…': 'Move within the project…',
     'ย้ายไป {s} แล้ว': 'Moved to {s}', 'ย้าย {n} งานไปเซกชัน': 'Move [n|1 task|{n} tasks] to section',
     'ไม่มีงานที่ย้ายได้': 'None of these tasks can be moved',
     'เพิ่มในโปรเจกต์ {p}': 'Adds to {p}',
     'เพิ่มในงานของฉัน — เป็นงานส่วนตัว เห็นเฉพาะคุณจนกว่าจะเพิ่มเข้าโปรเจกต์':
-      'Adds to My Tasks — private, only you can see it until it’s added to a project',
+      'Adds to My tasks — private, only you can see it until it’s added to a project',
     'แตะงานเพื่อเลือก แล้วใช้แถบด้านล่างแก้พร้อมกัน': 'Tap tasks to select them, then use the bar below to change them together',
     'ดูบนคอมพิวเตอร์จะสะดวกกว่า': 'Easier to use on a computer', 'ดูแบบรายการ': 'Show as list',
     'ส่งออกไปปฏิทิน (.ics)': 'Export to calendar (.ics)',
@@ -284,7 +284,7 @@
       'Sections, fields, saved views, visible columns, rules, forms and task types are always copied. Comments and history are not.',
     'สร้างงานจากหน้าเอกสาร': 'Create tasks from page',
     'หนึ่งบรรทัดเป็นหนึ่งงาน · {n} งาน': 'One task per line · [n|1 task|{n} tasks]',
-    'สร้างไว้ที่': 'Create in', 'งานของฉัน (ส่วนตัว)': 'My Tasks (private)',
+    'สร้างไว้ที่': 'Create in', 'งานของฉัน (ส่วนตัว)': 'My tasks (private)',
     'แทนแต่ละบรรทัดในหน้าด้วยลิงก์ไปงานที่สร้าง': 'Replace each line on the page with a link to its new task',
     'ใกล้ครบกำหนด {n}': '{n} due soon',
     'โปรเจกต์ที่สถานะเสี่ยง/ไม่ตามแผน หรือมีงานเลยกำหนด': 'Projects that are at risk or off track, or have overdue tasks',
@@ -304,7 +304,7 @@
     '{n} นาทีที่แล้ว': '{n} min ago', '{n} ชม.ที่แล้ว': '{n} hr ago',
 
     /* --- แถบซ้าย --- */
-    'งานของฉัน': 'My Tasks', 'กล่องแจ้งเตือน': 'Inbox', 'ปฏิทินรวม': 'All calendars',
+    'งานของฉัน': 'My tasks', 'กล่องแจ้งเตือน': 'Inbox', 'ปฏิทินรวม': 'All calendars',
     'โปรเจกต์': 'Projects', 'เก็บเข้าคลัง': 'Archived', 'คีย์ลัด': 'Shortcuts',
     'สมาชิกทีม': 'Team members', 'ตั้งค่า / สำรองข้อมูล': 'Settings / Backup',
 
@@ -325,7 +325,7 @@
     'ลบมุมมอง': 'Delete view', 'ตั้งชื่อมุมมองนี้': 'Name this view',
     'บันทึกมุมมองแล้ว': 'View saved',
     '☑ แสดงงานที่เสร็จ': '☑ Showing completed', '☐ ซ่อนงานที่เสร็จ': '☐ Hiding completed',
-    'ไม่มีงานที่ตรงกับตัวกรอง': 'No tasks match these filters',
+    'ไม่มีงานที่ตรงกับตัวกรอง': 'No tasks match the filters',
 
     'ทุกกำหนด': 'Any due date', 'เลยกำหนด': 'Overdue', 'ครบวันนี้': 'Due today',
     'ภายใน 7 วัน': 'Next 7 days', 'ไม่มีกำหนด': 'No due date',
@@ -377,7 +377,7 @@
     'ไม่ทำซ้ำ': 'Does not repeat', 'ทุกกี่รอบ': 'Every N',
     'รายละเอียด': 'Description', 'เพิ่มรายละเอียด…': 'Add a description…',
     'ลำดับก่อนหลัง': 'Dependencies', 'ไฟล์แนบ': 'Attachments',
-    'ผู้ติดตาม': 'Followers', 'งานย่อย': 'Subtasks',
+    'ผู้ติดตาม': 'Collaborators', 'งานย่อย': 'Subtasks',
     'ความเคลื่อนไหว': 'Activity', 'เพิ่มงานย่อย': 'Add subtask',
     '+ เพิ่มงานย่อย': '+ Add subtask', '+ เพิ่ม': '+ Add', '+ แท็ก': '+ Tag',
     '+ เพิ่มโปรเจกต์': '+ Add to project',
@@ -413,7 +413,7 @@
     'ลบลำดับแล้ว': 'Dependency removed',
     'งานนี้ต้องรออะไรให้เสร็จก่อน': 'What must finish before this task?',
     'พิมพ์เพื่อค้นหางาน': 'Type to search tasks',
-    'เสร็จแล้ว': 'Completed', 'ยังไม่เสร็จ': 'Not done',
+    'เสร็จแล้ว::done': 'Done', 'ยังไม่เสร็จ': 'Incomplete',
     'เลื่อนวันแล้ว': 'Dates moved',
 
     /* --- สรุปผล --- */
@@ -448,7 +448,7 @@
     'ลบกำหนดส่ง': 'removed the due date',
     'เปลี่ยนสถานะอนุมัติเป็น “{state}”': 'set approval to “{state}”',
     'ย้ายไปเซกชัน {name}': 'moved it to {name}',
-    'ถูกทำเครื่องหมายเสร็จโดยกฎอัตโนมัติ': 'was completed by an automation rule',
+    'ถูกทำเครื่องหมายเสร็จโดยกฎอัตโนมัติ': 'was completed by a rule',
     'เพิ่มเข้าโปรเจกต์ {name}': 'added it to {name}',
     'รอ “{name}” ให้เสร็จก่อน': 'now waits for “{name}”',
     'แนบ “{name}”': 'attached “{name}”',
@@ -461,7 +461,7 @@
     'เช่น เปิดตัวสินค้าใหม่ 2026': 'e.g. Product launch 2026',
     '✎ แก้ไขชื่อ / สี / ไอคอน': '✎ Edit name / color / icon',
     '◆ อัปเดตสถานะโปรเจกต์': '◆ Update project status',
-    '⊞ จัดการฟิลด์': '⊞ Manage fields', '⚡ กฎอัตโนมัติ': '⚡ Automation rules',
+    '⊞ จัดการฟิลด์': '⊞ Manage fields', '⚡ กฎอัตโนมัติ': '⚡ Rules',
     '⧉ คัดลอกเป็นเทมเพลต': '⧉ Duplicate as template',
     '📦 เก็บเข้าคลัง': '📦 Archive', '↩ เอากลับจากคลัง': '↩ Restore from archive',
     '🗑 ลบโปรเจกต์': '🗑 Delete project',
@@ -477,7 +477,7 @@
     /* --- งาน (เมนู) --- */
     '⧉ คัดลอกงาน': '⧉ Duplicate task',
     '☆ บันทึกเป็นเทมเพลต': '☆ Save as template',
-    '🔗 คัดลอกลิงก์ของงานนี้': '🔗 Copy link to this task',
+    '🔗 คัดลอกลิงก์ของงานนี้': '🔗 Copy task link',
     '🗑 ลบงาน': '🗑 Delete task',
     'ลบงาน “{name}” ?': 'Delete task “{name}”?',
     'ลบงานแล้ว': 'Task deleted', 'คัดลอกงานแล้ว': 'Task duplicated',
@@ -511,7 +511,7 @@
     'วันที่': 'Date', 'บุคคล': 'Person',
 
     /* --- กฎอัตโนมัติ --- */
-    'กฎอัตโนมัติ — {name}': 'Automation rules — {name}',
+    'กฎอัตโนมัติ — {name}': 'Rules — {name}',
     'เมื่อลากงานเข้าเซกชันที่กำหนด ให้ทำสิ่งเหล่านี้อัตโนมัติ':
       'When a task is dragged into a section, do this automatically',
     'ยังไม่มีกฎ': 'No rules yet', 'เมื่อย้ายเข้า “{name}”': 'When moved into “{name}”',
@@ -598,7 +598,7 @@
     'ปิดหน้าต่าง / ยกเลิกการเลือก': 'Close dialog / clear selection',
     'ส่งความเห็น': 'Post comment', 'เปิดหน้าคีย์ลัดนี้': 'Open this shortcut list',
     'ไปหน้าแรก': 'Go to Home',
-    'ไปงานของฉัน': 'Go to My Tasks', 'ไปกล่องแจ้งเตือน': 'Go to Inbox',
+    'ไปงานของฉัน': 'Go to My tasks', 'ไปกล่องแจ้งเตือน': 'Go to Inbox',
     'เพิ่มงานด่วน': 'Quick add task',
     'มอบหมายงานที่เปิดอยู่ให้ตัวเอง': 'Assign the open task to me',
     'ไปที่ช่องความเห็น': 'Jump to the comment box',
@@ -650,10 +650,10 @@
     /* --- ชิ้นส่วนจากการต่อสตริง --- */
     'เพิ่มงาน': 'Add task', 'เพิ่มโปรเจกต์': 'Add to project',
     'โปรเจกต์ใหม่': 'New project', 'ลบโปรเจกต์': 'Delete project',
-    'จัดการฟิลด์': 'Manage fields', 'กฎอัตโนมัติ': 'Automation rules',
-    'กฎอัตโนมัติ —': 'Automation rules —',
+    'จัดการฟิลด์': 'Manage fields', 'กฎอัตโนมัติ': 'Rules',
+    'กฎอัตโนมัติ —': 'Rules —',
     'คัดลอกงาน': 'Duplicate task', 'คัดลอกเป็นเทมเพลต': 'Duplicate as template',
-    'คัดลอกลิงก์ของงานนี้': 'Copy link to this task',
+    'คัดลอกลิงก์ของงานนี้': 'Copy task link',
     'บันทึกเป็นเทมเพลต': 'Save as template',
     'แก้ไขชื่อ / สี / ไอคอน': 'Edit name / color / icon',
     'อัปเดตสถานะโปรเจกต์': 'Update project status', 'สถานะ': 'Status',
@@ -677,7 +677,7 @@
     'ปิดหน้าต่าง / แผงรายละเอียด': 'Close dialog / detail panel',
     'ย้อนกลับการกระทำล่าสุด': 'Undo the last action',
     '◆ หมุดหมาย': '◆ Milestone', '⛔ ถูกบล็อก': '⛔ Blocked',
-    '⛔ รออยู่:': '⛔ Waiting on:', '✓ งานของฉัน': '✓ My Tasks',
+    '⛔ รออยู่:': '⛔ Waiting on:', '✓ งานของฉัน': '✓ My tasks',
     '📅 ปฏิทินรวม': '📅 All calendars', '🔔 กล่องแจ้งเตือน': '🔔 Inbox',
     '— ลากเพื่อเลื่อนวัน': '— drag to move',
     '— ลากเพื่อเลื่อน ลากขอบเพื่อยืด/หด': '— drag to move, drag edges to resize',
@@ -712,7 +712,7 @@
 
     'ดาวน์โหลดสำรอง': 'Download backup', 'กู้คืนจากไฟล์': 'Restore from file',
     'คัดลอกข้อมูล': 'Copy data', 'รออยู่:': 'Waiting on:',
-    'ลากเพื่อปรับความกว้าง': 'Drag to resize', 'มีแล้ว': 'Added', 'บันทึกให้ทุกคนในโปรเจกต์': 'Save for everyone in the project', 'บันทึกเป็นแท็บใหม่': 'Save as new tab', 'ตั้งตัวกรอง เรียง จัดกลุ่มให้ถูกใจ แล้วกด “บันทึกมุมมอง ▾” → “บันทึกเป็นแท็บใหม่” แท็บจะขึ้นต่อท้ายแท็บของโปรเจกต์ให้ทุกคนใช้': 'Set filters, sort and grouping, then use “Save view ▾” → “Save as new tab”. The tab is added to the project for everyone', 'ล้างการเปลี่ยนแปลง': 'Clear changes', 'แสดงทุกช่อง ({n})': 'Show all fields ({n})', 'รอ {n} งาน': 'Waiting on {n} tasks', 'รอ:': 'Waiting on:', 'ความสำคัญ: {p}': 'Priority: {p}', 'ไฟล์แนบ {n} ไฟล์': '{n} attachments', 'รอเริ่ม': 'Not started', 'สัปดาห์นี้ยังไม่มีงานเสร็จ': 'No tasks completed this week yet', 'กำลังใช้งาน': 'You', 'ข้อจำกัดของระบบอัตโนมัติ': 'Automation limits', 'วันที่': 'Dates', 'คน': 'People', 'อนุมัติ': 'Approvals', 'ฟอร์ม/เวลา': 'Forms & time', 'ปรับแต่ง': 'Customize', 'กฎของโปรเจกต์': 'Project rules', 'ขอรายงานสถานะ': 'Request status', 'แจ้งเจ้าของโปรเจกต์ที่ยังไม่รายงานสถานะใน 7 วัน': 'Notify owners who haven’t posted a status in 7 days', 'ส่งคำขอรายงานสถานะถึง {n} คนแล้ว': 'Status request sent to {n} people', 'ไม่มีใครต้องขอ — ทุกโปรเจกต์รายงานแล้วใน 7 วัน หรือคุณเป็นเจ้าของเอง': 'No one to ask — every project posted a status in the last 7 days, or you own it', '{who} ขอรายงานสถานะโปรเจกต์ {p}': '{who} asked for a status update on {p}', 'BD ไตรมาสนี้': 'BD this quarter', 'มุมมองนี้มีการเปลี่ยนแปลง': 'This view has unsaved changes', 'ภาพรวม': 'Overview', 'ค้นหาชื่อหรืออีเมล': 'Search name or email', 'เลิกมอบหมาย': 'Unassign', 'วิธีตั้งสิทธิ์อ่านอย่างเดียวบน SharePoint': 'How to set read-only access in SharePoint', 'เพิ่มรายละเอียด ลิงก์ หรือไฟล์…': 'Add details, links or files…', 'เขียนความเห็น… พิมพ์ @ชื่อ เพื่อแจ้งเพื่อน': 'Write a comment… type @name to notify someone', 'บันทึกแล้ว ทุกคนในโปรเจกต์จะเห็นแบบนี้': 'Saved — everyone in the project will see this', 'เปลี่ยนแล้วแสดงผลทันที · กด “บันทึกมุมมอง” บนแถบเครื่องมือเพื่อเก็บไว้ให้ทุกคน': 'Changes apply right away · use “Save view” in the toolbar to keep them for everyone', 'หน้า': 'Pages',
+    'ลากเพื่อปรับความกว้าง': 'Drag to resize', 'มีแล้ว': 'Added', 'บันทึกให้ทุกคนในโปรเจกต์': 'Save for everyone in the project', 'บันทึกเป็นแท็บใหม่': 'Save as new tab', 'ตั้งตัวกรอง เรียง จัดกลุ่มให้ถูกใจ แล้วกด “บันทึกมุมมอง ▾” → “บันทึกเป็นแท็บใหม่” แท็บจะขึ้นต่อท้ายแท็บของโปรเจกต์ให้ทุกคนใช้': 'Set filters, sort and grouping, then use “Save view ▾” → “Save as new tab”. The tab is added to the project for everyone', 'ล้างการเปลี่ยนแปลง': 'Clear changes', 'แสดงทุกช่อง ({n})': 'Show all fields ({n})', 'รอ {n} งาน': 'Waiting on {n} tasks', 'รอ:': 'Waiting on:', 'ความสำคัญ: {p}': 'Priority: {p}', 'ไฟล์แนบ {n} ไฟล์': '{n} attachments', 'รอเริ่ม': 'Not started', 'สัปดาห์นี้ยังไม่มีงานเสร็จ': 'No tasks completed this week yet', 'กำลังใช้งาน': 'You', 'ข้อจำกัดของระบบอัตโนมัติ': 'Automation limits', 'วันที่': 'Date', 'คน': 'People', 'อนุมัติ': 'Approvals', 'ฟอร์ม/เวลา': 'Forms & time', 'ปรับแต่ง': 'Customize', 'กฎของโปรเจกต์': 'Project rules', 'ขอรายงานสถานะ': 'Request status', 'แจ้งเจ้าของโปรเจกต์ที่ยังไม่รายงานสถานะใน 7 วัน': 'Notify owners who haven’t posted a status in 7 days', 'ส่งคำขอรายงานสถานะถึง {n} คนแล้ว': 'Status request sent to {n} people', 'ไม่มีใครต้องขอ — ทุกโปรเจกต์รายงานแล้วใน 7 วัน หรือคุณเป็นเจ้าของเอง': 'No one to ask — every project posted a status in the last 7 days, or you own it', '{who} ขอรายงานสถานะโปรเจกต์ {p}': '{who} asked for a status update on {p}', 'BD ไตรมาสนี้': 'BD this quarter', 'มุมมองนี้มีการเปลี่ยนแปลง': 'This view has unsaved changes', 'ภาพรวม': 'Overview', 'ค้นหาชื่อหรืออีเมล': 'Search name or email', 'เลิกมอบหมาย': 'Unassign', 'วิธีตั้งสิทธิ์อ่านอย่างเดียวบน SharePoint': 'How to set read-only access in SharePoint', 'เพิ่มรายละเอียด ลิงก์ หรือไฟล์…': 'Add details, links or files…', 'เขียนความเห็น… พิมพ์ @ชื่อ เพื่อแจ้งเพื่อน': 'Write a comment… type @name to notify someone', 'บันทึกแล้ว ทุกคนในโปรเจกต์จะเห็นแบบนี้': 'Saved — everyone in the project will see this', 'เปลี่ยนแล้วแสดงผลทันที · กด “บันทึกมุมมอง” บนแถบเครื่องมือเพื่อเก็บไว้ให้ทุกคน': 'Changes apply right away · use “Save view” in the toolbar to keep them for everyone', 'หน้า': 'Pages',
     'คืนความกว้างคอลัมน์เดิม': 'Reset column widths',
     'คืนความกว้างคอลัมน์เดิมแล้ว': 'Column widths reset',
     'สลับทิศการเรียง': 'Flip sort direction',
@@ -771,7 +771,7 @@
 
     /* --- หน้าผู้ดูแลระบบ --- */
     'ผู้ดูแลระบบ': 'Admin', 'ผู้ดูแล': 'Admin', 'สมาชิก': 'Member',
-    'สมาชิกและสิทธิ์': 'Members & permissions', 'คน': 'people',
+    'สมาชิกและสิทธิ์': 'Members & permissions', 'คน': 'People',
     'ใครเข้าถึงโปรเจกต์นี้ได้': 'Who can access this project',
     'เปิดให้ทั้งองค์กร': 'Open to everyone',
     'พนักงานทุกคนเห็นและเข้าทำงานได้': 'All staff can see it and work in it',
@@ -804,7 +804,7 @@
     'ล็อกโปรเจกต์': 'locked project', 'ปลดล็อกโปรเจกต์': 'unlocked project',
     'ตั้งสิทธิ์ในโปรเจกต์': 'Set project access',
     'ถอดสมาชิกออกจากโปรเจกต์': 'Remove project member',
-    'บันทึกการทำงาน': 'Activity log',
+    'บันทึกการทำงาน': 'Audit log',
     '{n} รายการ': '{n} [n|entry|entries]', 'พบ {n} รายการ': 'Found {n}',
     'ส่งออก CSV': 'Export CSV', 'ทั้งหมด': 'All',
     'ค้นหาในบันทึก…': 'Search the log…',
@@ -934,10 +934,10 @@
     'กำลังจะถึง': 'Upcoming', 'เลยกำหนด ({n})': 'Overdue ({n})',
     'สัปดาห์นี้ ({n})': 'This week ({n})',
     'งานที่ฉันมอบหมาย': 'Tasks I’ve assigned',
-    'ดูทั้งหมด': 'See all', 'ดูโปรเจกต์ทั้งหมด': 'Browse projects',
+    'ดูทั้งหมด': 'See all', 'ดูโปรเจกต์ทั้งหมด': 'See all projects',
     'งานใกล้ครบกำหนด {n} งาน': '{n} due soon',
     'ไม่มีงานใกล้ครบกำหนด': 'Nothing due soon',
-    'ดูเพิ่ม': 'Show more', 'ย่อกลับ': 'Show less',
+    'ดูเพิ่ม': 'Show more', 'ย่อกลับ::more': 'Show less',
     'ไม่มีงานในช่วงนี้': 'Nothing here',
     'ยังไม่ได้มอบหมายงานให้ใคร': 'You have not assigned any tasks yet',
     'ยังไม่มีโปรเจกต์': 'No projects yet',
@@ -957,7 +957,7 @@
     'ความคืบหน้า': 'Progress',
     'สีช่วยให้กวาดตาแล้วเห็นภาพรวมทันที เช่น เลือก “ความคืบหน้า” แล้วแท่งแดงคืองานที่เลยกำหนด':
       'Color makes the whole plan readable at a glance — pick “Progress” and every red bar is a task past its due date.',
-    'การจัดตารางและแผนเดิม': 'Scheduling and baseline',
+    'การจัดตารางและแผนเดิม': 'Dependency settings',
     'เลื่อนงานที่รออยู่ให้อัตโนมัติ': 'Auto-schedule dependent tasks',
     'เมื่อเลื่อนงานหนึ่ง งานที่รอต่อจากมันจะถูกดันตามให้ลำดับยังถูกต้อง ไม่ดึงงานที่เว้นระยะไว้กลับมาชิด และไม่แตะงานที่ทำเสร็จแล้ว':
       'When you move a task, everything waiting on it shifts along so the sequence still holds. Gaps you left on purpose are kept, and completed tasks are never moved.',
@@ -1041,7 +1041,7 @@
 
     /* --- สถานะโปรเจกต์ --- */
     'ตั้งสถานะ': 'Set status',
-    'พักไว้ก่อน': 'On hold', 'เสร็จแล้ว': 'Complete', 'ยกเลิกแล้ว': 'Dropped',
+    'พักไว้ก่อน': 'On hold', 'เสร็จแล้ว': 'Completed', 'ยกเลิกแล้ว': 'Dropped',
     'เขียนรายงานสถานะ': 'Write a status update', 'ล้างสถานะ': 'Clear status',
     'รายงานสถานะ': 'Status update', 'รายงานก่อนหน้า': 'Previous updates',
     'ตั้งสถานะเป็น “{s}” แล้ว': 'Status set to “{s}”',
@@ -1129,7 +1129,7 @@
     'โอนงาน {n} งาน และปิดบัญชีแล้ว': 'Handed over {n} [n|task|tasks] and disabled the account',
 
     /* --- พอร์ตโฟลิโอ --- */
-    'พอร์ตโฟลิโอ': 'Portfolios', 'สร้างพอร์ตโฟลิโอ': 'New portfolio',
+    'พอร์ตโฟลิโอ': 'Portfolios', 'สร้างพอร์ตโฟลิโอ': 'Create portfolio',
     'ชื่อพอร์ตโฟลิโอ': 'Portfolio name', 'พอร์ตโฟลิโอใหม่': 'New portfolio',
     'สร้างพอร์ตโฟลิโอแล้ว': 'Portfolio created',
     'คำอธิบายพอร์ตโฟลิโอ': 'Portfolio description',
@@ -1140,7 +1140,7 @@
     'ไม่พบพอร์ตโฟลิโอนี้': 'Portfolio not found',
     'เพิ่มเข้าพอร์ตโฟลิโอ': 'Add to portfolio',
     'เพิ่มโปรเจกต์เข้าพอร์ต': 'Add projects', '+ เพิ่มโปรเจกต์เข้าพอร์ต': '+ Add projects',
-    'เพิ่มโปรเจกต์เข้าพอร์ตโฟลิโอ': 'Add projects to this portfolio',
+    'เพิ่มโปรเจกต์เข้าพอร์ตโฟลิโอ': 'Add project to portfolio',
     'เพิ่มโปรเจกต์เข้า': 'Add projects to',
     'ถอดออกจากพอร์ตโฟลิโอ': 'Remove from portfolio', 'ถอดออก': 'Remove',
     'ถอดออกจากพอร์ตโฟลิโอแล้ว': 'Removed from portfolio',
@@ -1250,7 +1250,7 @@
     'ลบไฟล์แนบ': 'Delete attachment',
     'เพิ่มลำดับก่อนหลัง': 'Add dependency',
     'ลบลำดับก่อนหลัง': 'Remove dependency',
-    'บันทึกแผนเดิม': 'Set baseline',
+    'บันทึกแผนเดิม': 'Save baseline',
     'อัปเดตสถานะพอร์ตโฟลิโอ': 'Update portfolio status',
     'เก็บการแจ้งเตือนทั้งหมด': 'Archive all notifications',
     'กู้คืนข้อมูล': 'Restore data',
@@ -1288,7 +1288,7 @@
       'Up to {n} MB per file. Files are stored in full and can be downloaded back.',
     'ไฟล์นี้ {mb} MB เกิน {n} MB ที่แนบได้': 'That file is {mb} MB — the limit is {n} MB.',
     'แนบไฟล์แล้ว': 'File attached',
-    'อ่านไฟล์ไม่สำเร็จ': 'That file could not be read',
+    'อ่านไฟล์ไม่สำเร็จ': 'Couldn\'t read the file',
 
     /* --- หน้าต่างถามและยืนยันของแอปเอง --- */
     'ตกลง': 'OK',
@@ -1395,7 +1395,7 @@
 
     /* --- ปักหมุดโปรเจกต์ --- */
     'ปักหมุดไว้': 'Starred',
-    'ปักหมุดไว้บนสุด': 'Star this project',
+    'ปักหมุดไว้บนสุด::star': 'Add to starred',
     'เอาหมุดออก': 'Remove from starred',
     'ปักหมุดไว้บนสุดแล้ว': 'Starred',
     'เอาหมุดออกแล้ว': 'Removed from starred',
@@ -1460,7 +1460,7 @@
     'เอางานออกจากโปรเจกต์นี้': 'Remove this task from the project',
     'เอาแท็กออก': 'Remove tag',
     'เอาลำดับก่อนหลังนี้ออก': 'Remove this dependency',
-    'เอาผู้ติดตามคนนี้ออก': 'Remove this follower',
+    'เอาผู้ติดตามคนนี้ออก': 'Remove this collaborator',
     'ลบงานย่อยนี้': 'Delete this subtask',
     'เอาไฟล์แนบนี้ออก': 'Remove this attachment',
 
@@ -1588,7 +1588,7 @@
     'รวมเป็นงานซ้ำของ…': 'Mark as duplicate of…', 'รวม': 'Merge',
     'รวม “{t}” เป็นงานซ้ำของงานไหน': 'Which task is “{t}” a duplicate of?',
     'งานนี้จะถูกติ๊กเสร็จและเติม [ซ้ำ] หน้าชื่อ แท็ก ผู้ติดตาม และคนที่ถูกใจย้ายไปที่งานที่เลือก':
-      'This task will be completed and prefixed with [Duplicate]. Its tags, followers and likes move to the task you pick.',
+      'This task will be completed and prefixed with [Duplicate]. Its tags, collaborators and likes move to the task you pick.',
     'รวมงานซ้ำ': 'Merge duplicate', 'รวมงานซ้ำแล้ว': 'Merged as duplicate',
     'รวมไม่ได้ — งานที่เลือกเป็นงานย่อยของงานนี้': 'Can’t merge — the picked task is inside this one',
     'ปิดเป็นงานซ้ำของ “{t}”': 'closed this as a duplicate of “{t}”',
@@ -1682,18 +1682,18 @@
     'เปลี่ยนชื่อเซกชัน': 'Rename section', 'ลบเซกชัน “{s}”?': 'Delete section “{s}”?',
     'งานในเซกชันนี้จะกลับไปอยู่ “{r}” ไม่มีงานไหนถูกลบ':
       'Tasks in this section go back to “{r}”. No task is deleted.',
-    'ลบเซกชันแล้ว': 'Section deleted', 'เพิ่มเซกชันในงานของฉัน': 'add a My Tasks section',
-    'ย้ายเซกชัน': 'move section', 'ลบเซกชันในงานของฉัน': 'delete a My Tasks section',
-    'ย้ายงานในงานของฉัน': 'move a task in My Tasks', 'ย้ายไป “{s}” แล้ว': 'Moved to “{s}”',
+    'ลบเซกชันแล้ว': 'Section deleted', 'เพิ่มเซกชันในงานของฉัน': 'add a My tasks section',
+    'ย้ายเซกชัน': 'move section', 'ลบเซกชันในงานของฉัน': 'delete a My tasks section',
+    'ย้ายงานในงานของฉัน': 'move a task in My tasks', 'ย้ายไป “{s}” แล้ว': 'Moved to “{s}”',
     'งานที่สร้างจากงานของฉันเป็นงานส่วนตัว เห็นเฉพาะคุณจนกว่าจะเพิ่มเข้าโปรเจกต์':
-      'Tasks created in My Tasks are private — only you can see them until you add them to a project.',
+      'Tasks created in My tasks are private — only you can see them until you add them to a project.',
     'งานที่มีคนมอบหมายให้คุณจะมาอยู่ที่นี่ก่อน': 'Tasks someone assigns to you land here first',
     'ลากงานมาวางที่นี่': 'Drag tasks here', 'กาง': 'Expand', 'ยุบ': 'Collapse',
     'สถานะงาน': 'Completion', 'งานที่ยังไม่เสร็จ': 'Incomplete tasks', 'งานที่เสร็จแล้ว': 'Completed tasks',
     'ทุกโปรเจกต์': 'All projects', 'งานส่วนตัว (ไม่อยู่ในโปรเจกต์)': 'Private tasks (no project)',
     'กดซ้ำเพื่อสลับมากไปน้อย · เรียงอยู่จะลากจัดลำดับในเซกชันไม่ได้':
       'Click again to reverse · while sorted, drag only moves between sections',
-    'จัดกลุ่มตามวันครบกำหนด = มุมมองงานของฉันแบบเดิม': 'Group by due date = the classic My Tasks layout',
+    'จัดกลุ่มตามวันครบกำหนด = มุมมองงานของฉันแบบเดิม': 'Group by due date = the classic My tasks layout',
     'ไฟล์ในงานของฉัน': 'Files in my tasks', 'ยังไม่มีไฟล์แนบในงานที่มอบหมายให้คุณ': 'No attachments on tasks assigned to you yet',
     'เพิ่งได้รับมอบหมาย ยังไม่ได้เปิดดู': 'Newly assigned — not opened yet',
     /* 2a — ปฏิทินสัปดาห์/เดือน */
@@ -1896,7 +1896,7 @@
     'ซ่อน/แสดงแถบซ้าย': 'Hide / show the sidebar', 'เปิดรายละเอียดของงานที่เลือก': 'Open the selected task',
     'เลือกงานก่อนหน้า / ถัดไป': 'Select previous / next task',
     'ทำเครื่องหมายว่าเสร็จ (งานที่เลือก) / ส่งความเห็น': 'Mark the selected task complete / send comment',
-    'มอบหมายงาน': 'Assign task', 'เพิ่มแท็ก': 'Add tag', 'เพิ่มผู้ติดตาม': 'Add followers',
+    'มอบหมายงาน': 'Assign task', 'เพิ่มแท็ก': 'Add tag', 'เพิ่มผู้ติดตาม': 'Add collaborators',
     'ติดตาม / เลิกติดตามงาน': 'Follow / unfollow task', 'ถูกใจงาน': 'Like task', 'แก้รายละเอียด': 'Edit description',
     'ลบงานที่เลือก': 'Delete the selected task',
     'กล่องแจ้งเตือน: รายการถัดไป / ก่อนหน้า': 'Inbox: next / previous item',
@@ -1913,7 +1913,7 @@
     /* 2c — แก้หลายงาน */
     'เพิ่มเติม': 'More', 'ผลรวมของงานที่เลือก': 'Sum of the selected tasks',
     'ย้ายไปเซกชัน…': 'Move to section…', 'เพิ่มเข้าโปรเจกต์…': 'Add to project…',
-    'ตั้งค่าฟิลด์…': 'Set field…', 'เพิ่มผู้ติดตาม…': 'Add followers…', 'เพิ่มแท็ก…': 'Add tag…',
+    'ตั้งค่าฟิลด์…': 'Set field…', 'เพิ่มผู้ติดตาม…': 'Add collaborators…', 'เพิ่มแท็ก…': 'Add tag…',
     'ทำเป็นหมุดหมาย': 'Mark as milestone', 'ทำเป็นงานขออนุมัติ': 'Mark as approval', 'ทำเป็นงานธรรมดา': 'Mark as task',
     'ให้รองานอื่น…': 'Make dependent on…', 'รวมเป็นงานซ้ำ…': 'Merge duplicates…', 'คัดลอกลิงก์': 'Copy links',
     'เพิ่ม {n} งานเข้าโปรเจกต์': 'Add {n} [n|task|tasks] to a project',
@@ -1924,7 +1924,7 @@
     'งานที่เลือกไม่ได้อยู่ในโปรเจกต์ที่มีฟิลด์': 'The selected tasks aren\'t in a project with fields',
     'เว้นว่าง = ล้างค่า': 'Leave empty to clear the value',
     'ตั้ง {f} ให้ {n} งานแล้ว': 'Set {f} on {n} [n|task|tasks]', 'ตั้ง {f} ให้ {n} งาน': 'Set {f} on {n} [n|task|tasks]',
-    'เพิ่มผู้ติดตามให้ {n} งาน': 'Add followers to {n} [n|task|tasks]', 'เพิ่มผู้ติดตามแล้ว': 'Followers added',
+    'เพิ่มผู้ติดตามให้ {n} งาน': 'Add collaborators to {n} [n|task|tasks]', 'เพิ่มผู้ติดตามแล้ว': 'Collaborators added',
     'เลือกอย่างน้อย 1 คน': 'Pick at least one person',
     'เพิ่มแท็กให้ {n} งาน': 'Add a tag to {n} [n|task|tasks]', 'เพิ่มแท็กแล้ว': 'Tag added',
     'เปลี่ยนชนิดงานแล้ว': 'Task type changed',
@@ -1935,7 +1935,7 @@
     'ผูกไม่ได้ — จะทำให้รอกันเป็นวง': 'Not linked — it would create a dependency loop',
     'เลือกอย่างน้อย 2 งาน': 'Select at least two tasks',
     'รวม {n} งานเป็นงานเดียว': 'Merge {n} tasks into one',
-    'เลือกงานหลักที่จะเก็บไว้ งานที่เหลือจะถูกติ๊กเสร็จและเติม [ซ้ำ] หน้าชื่อ แท็ก ผู้ติดตาม และคนที่ถูกใจย้ายไปที่งานหลัก': 'Pick the task to keep. The others are completed and prefixed [Duplicate]; tags, followers and likes move to the kept task.',
+    'เลือกงานหลักที่จะเก็บไว้ งานที่เหลือจะถูกติ๊กเสร็จและเติม [ซ้ำ] หน้าชื่อ แท็ก ผู้ติดตาม และคนที่ถูกใจย้ายไปที่งานหลัก': 'Pick the task to keep. The others are completed and prefixed [Duplicate]; tags, collaborators and likes move to the kept task.',
     'เก็บงานนี้': 'Keep this one', 'รวม {n} งานเข้ากับงานหลักแล้ว': 'Merged {n} [n|task|tasks] into the main task',
     'คัดลอกลิงก์ {n} งานแล้ว': 'Copied links to {n} [n|task|tasks]',
 
@@ -1946,7 +1946,7 @@
     'ตัวอักษรอังกฤษหรือตัวเลข เช่น REQ → REQ-12 เลขถัดไปคือ {n}': 'Letters or digits, e.g. REQ → REQ-12. Next number: {n}',
     'คำอธิบาย': 'Description', 'บอกทีมว่าฟิลด์นี้ใช้กรอกอะไร': 'Tell your team what goes in this field',
     'บอกทีมว่าฟิลด์นี้ใช้กรอกอะไร (ไม่บังคับ)': 'Tell your team what goes in this field (optional)',
-    'แจ้งผู้ติดตามงานเมื่อค่าในฟิลด์นี้เปลี่ยน': 'Notify task followers when this field changes',
+    'แจ้งผู้ติดตามงานเมื่อค่าในฟิลด์นี้เปลี่ยน': 'Notify task collaborators when this field changes',
     'แจ้งเมื่อค่าเปลี่ยน': 'notifies on change',
     'บันทึกลงคลังฟิลด์ขององค์กรด้วย (โปรเจกต์อื่นใช้ได้)': 'Also add to the organization field library (other projects can use it)',
     'คลังฟิลด์ขององค์กร': 'Organization field library', 'ฟิลด์จากคลังขององค์กร': 'Field from the organization library',
@@ -2021,7 +2021,7 @@
     'ได้ขอสิทธิ์เข้าโปรเจกต์': 'requested access to', 'ได้กู้คืนโปรเจกต์': 'restored project', 'ได้ลบโปรเจกต์ถาวร': 'permanently deleted project',
     'แปลงเป็นโปรเจกต์…': 'Convert to project…', 'แปลงเป็นโปรเจกต์': 'Converted to project', 'แปลงมาจากงาน': 'Converted from task',
     'แปลง “{t}” เป็นโปรเจกต์?': 'Convert “{t}” to a project?',
-    'ผู้รับผิดชอบเป็นเจ้าของ ผู้ติดตามเป็นสมาชิก งานย่อย {n} งานย้ายไปเป็นงานในโปรเจกต์ งานเดิมยังอยู่และลิงก์ไปหาโปรเจกต์ใหม่': 'The assignee becomes the owner, followers become members, and {n} [n|subtask becomes a task|subtasks become tasks] in the project. The original task stays and links to the new project.',
+    'ผู้รับผิดชอบเป็นเจ้าของ ผู้ติดตามเป็นสมาชิก งานย่อย {n} งานย้ายไปเป็นงานในโปรเจกต์ งานเดิมยังอยู่และลิงก์ไปหาโปรเจกต์ใหม่': 'The assignee becomes the owner, collaborators become members, and {n} [n|subtask becomes a task|subtasks become tasks] in the project. The original task stays and links to the new project.',
     'สร้างโปรเจกต์ “{p}” แล้ว': 'Created project “{p}”', 'แปลงงานเป็นโปรเจกต์': 'Convert task to project',
     'แปลงเป็นโปรเจกต์ {p}': 'converted this task to project {p}', 'ย้ายมาอยู่ในโปรเจกต์ {p}': 'moved into project {p}',
     'แปลงจากงาน “{t}”': 'converted from task “{t}”',
@@ -2029,18 +2029,18 @@
 
     /* --- 3a อัตโนมัติ --- */
     'ระบบอัตโนมัติ': 'Automations', 'โดยอัตโนมัติ': 'Automation', 'เขียนโดยอัตโนมัติ': 'Written by an automation',
-    'ทำโดยอัตโนมัติ': 'Done by an automation', 'ผ่าน Claude': 'via Claude', 'ทำผ่าน Claude ด้วยบัญชีของคนนี้': 'Done through Claude with this person’s account', 'เพิ่มความเห็น': 'Add comment', 'เปลี่ยนผู้ติดตาม': 'Change followers',
+    'ทำโดยอัตโนมัติ': 'Done by an automation', 'ผ่าน Claude': 'via Claude', 'ทำผ่าน Claude ด้วยบัญชีของคนนี้': 'Done through Claude with this person’s account', 'เพิ่มความเห็น': 'Add comment', 'เปลี่ยนผู้ติดตาม': 'Change collaborators',
     'แก้ค่าฟิลด์': 'Edit field value',
     'งานถูกเพิ่มเข้าโปรเจกต์': 'Task added to project', 'งานถูกย้ายเข้าเซกชัน': 'Task moved to a section',
     'งานทำเสร็จ / เปิดใหม่': 'Task completed / reopened', 'ผู้รับผิดชอบเปลี่ยน': 'Assignee changed',
     'กำหนดส่งเปลี่ยน': 'Due date changed', 'วันเริ่มเปลี่ยน': 'Start date changed', 'ค่าฟิลด์เปลี่ยน': 'Field changed',
-    'มีความเห็นใหม่': 'Comment added', 'มีไฟล์แนบใหม่': 'Attachment added', 'มีผู้ติดตามเพิ่ม': 'Follower added',
+    'มีความเห็นใหม่': 'Comment added', 'มีไฟล์แนบใหม่': 'Attachment added', 'มีผู้ติดตามเพิ่ม': 'Collaborator added',
     'งานไม่ถูกบล็อกแล้ว': 'Task is no longer blocked', 'สถานะอนุมัติเปลี่ยน': 'Approval status changed',
     'ใกล้ครบกำหนด': 'Due date approaching', 'กดรันเอง': 'Run manually', 'ตามกำหนดเวลา': 'On a schedule',
     'ย้ายไปเซกชัน': 'Move to section', 'ทำเครื่องหมายเสร็จ / เปิดใหม่': 'Mark complete / reopen',
     'ตั้งวันเริ่ม': 'Set start date', 'ตั้งค่าฟิลด์': 'Set field', 'เพิ่มเข้าโปรเจกต์อื่น': 'Add to another project',
     'สร้างงาน / งานย่อย / ขออนุมัติ': 'Create task / subtask / approval', 'ย้ายไปเซกชันในงานของฉัน': 'Move to my section',
-    'ย้ายเข้า “{s}”': 'Moved to “{s}”', 'ย้ายเซกชัน': 'Moved to any section', 'งานถูกเปิดใหม่': 'Task reopened',
+    'ย้ายเข้า “{s}”': 'Moved to “{s}”', 'ย้ายเซกชัน::rule': 'Moved to any section', 'งานถูกเปิดใหม่': 'Task reopened',
     'งานทำเสร็จ': 'Task completed', 'เอาผู้รับผิดชอบออก': 'Assignee removed', 'มอบหมายให้ {u}': 'Assigned to {u}',
     '{f} เป็น “{v}”': '{f} is “{v}”', '{f} เปลี่ยน': '{f} changed', '(ฟิลด์ถูกลบ)': '(field deleted)',
     'สถานะอนุมัติเป็น “{s}”': 'Approval status is “{s}”', 'อีก {n} วันครบกำหนด': 'Due in {n} [n|day|days]',
@@ -2063,7 +2063,7 @@
     'ปิดอัตโนมัตินี้': 'Turn this automation off', 'เปิดอัตโนมัตินี้': 'Turn this automation on', 'สร้างอัตโนมัติ': 'Create automation',
     'คุณดูได้อย่างเดียว คนที่แก้โปรเจกต์ได้เป็นคนสร้างและแก้อัตโนมัติ แต่สิ่งที่คุณทำกับงาน (เช่น แสดงความเห็น) ยังปลุกอัตโนมัติได้ และกดรันอัตโนมัติแบบ “กดรันเอง” ได้จากเมนูของงาน':
       'You can only view these. People who can edit the project create and edit automations, but what you do to tasks (like commenting) still triggers them, and you can run “Run manually” automations from a task menu.',
-    'ยังไม่มีการรัน': 'No runs yet', 'สำเร็จ': 'Done', 'ผิดพลาด': 'Failed', 'หยุดกันวน': 'Loop stopped',
+    'ยังไม่มีการรัน': 'No runs yet', 'สำเร็จ::run': 'Done', 'ผิดพลาด': 'Failed', 'หยุดกันวน': 'Loop stopped',
     '(อัตโนมัติถูกลบ)': '(automation deleted)', '(ลบแล้ว)': '(deleted)', 'เส้นทาง “อื่น ๆ”': '“Otherwise” path', 'เส้นทาง {n}': 'Path {n}',
     'เซกชันใดก็ได้': 'Any section', 'เปลี่ยนเป็นใครก็ได้': 'Changed to anyone', 'เปลี่ยนแบบใดก็ได้': 'Any change',
     'ถูกตั้งหรือเลื่อน': 'Set or moved', 'ถูกลบ': 'Removed', 'โปรเจกต์นี้ยังไม่มีฟิลด์': 'This project has no fields yet',
@@ -2092,7 +2092,7 @@
     'ทำได้สูงสุด {a} การกระทำต่อเส้นทาง {p} เส้นทาง เส้นทางแรกที่ตรงเงื่อนไขครบได้ทำ การกระทำใช้ไม่ได้ (เช่น เซกชันถูกลบ) จะลงประวัติการรันเป็นผิดพลาด':
       'Up to {a} actions per path and {p} paths. The first path whose conditions all match runs. Actions that cannot run (e.g. deleted section) are logged as failed in the run history.',
     'ใกล้ครบกำหนด → ย้ายไปเซกชัน': 'Due date approaching → move to section', 'เลยกำหนด → ย้ายไปเซกชัน': 'Overdue → move to section',
-    'ทำเสร็จ → ย้ายไปเซกชัน': 'Completed → move to section', 'อัตโนมัติของงานของฉัน': 'My Tasks automations',
+    'ทำเสร็จ → ย้ายไปเซกชัน': 'Completed → move to section', 'อัตโนมัติของงานของฉัน': 'My tasks automations',
     'จัดงานที่มอบหมายให้คุณเข้าเซกชันของคุณเองโดยอัตโนมัติ เห็นและแก้ได้แค่คุณ': 'Sorts tasks assigned to you into your own sections automatically. Only you can see and edit these.',
     'ยังไม่มี เลือกจากแบบสำเร็จรูปด้านล่าง': 'None yet. Pick a preset below.', 'เพิ่มจากแบบสำเร็จรูป': 'Add from a preset',
     'อีก': 'In', 'เลยไป': 'Overdue by', 'ประวัติการรันล่าสุด': 'Recent runs',
@@ -2119,7 +2119,7 @@
     'ไม่มีโปรเจกต์ให้สร้างงาน': 'No project to create the task in', 'โปรเจกต์ปลายทางถูกลบหรือเก็บเข้าคลังแล้ว': 'The target project was deleted or archived',
     'งานย่อยเพิ่มเข้าโปรเจกต์ไม่ได้': 'Subtasks cannot be added to a project', 'งานนี้ไม่ได้มอบหมายให้คุณแล้ว': 'This task is no longer assigned to you',
     'เซกชันปลายทางถูกลบไปแล้ว': 'The target section was deleted', 'การกระทำนี้ใช้ไม่ได้แล้ว': 'This action is no longer available',
-    'การกระทำนี้ใช้ในงานของฉันไม่ได้': 'This action is not available in My Tasks', 'ทำไม่สำเร็จ: {m}': 'Failed: {m}',
+    'การกระทำนี้ใช้ในงานของฉันไม่ได้': 'This action is not available in My tasks', 'ทำไม่สำเร็จ: {m}': 'Failed: {m}',
     'หยุดไว้เพื่อกันการวนไม่รู้จบ': 'Stopped to prevent an endless loop',
 
     /* --- 3b ฟอร์ม ชนิดงาน เทมเพลต รายงานสถานะ --- */
@@ -2164,7 +2164,7 @@
     'เสมอ': 'always', 'เมื่อ “{q}” ตอบ…': 'when “{q}” is…', 'เพิ่มคำถาม…': 'Add question…', 'งานใหม่ไปลงเซกชัน': 'New tasks go to section',
     'ชื่องานมาจากคำถาม': 'Task name comes from', 'คำถามที่ผูกกับ “ชื่องาน” (หรือชื่อฟอร์ม + คนส่ง)': 'The question mapped to “Task name” (or form name + submitter)',
     'ผู้รับผิดชอบเริ่มต้น': 'Default assignee', 'คัดลอกคำตอบลงรายละเอียดงาน': 'Copy answers into the task description',
-    'ให้คนส่งเป็นผู้ติดตามงาน': 'Add the submitter as a follower', 'แสดงปุ่ม “ส่งอีกครั้ง” หลังส่ง': 'Show a “Submit another” button',
+    'ให้คนส่งเป็นผู้ติดตามงาน': 'Add the submitter as a collaborator', 'แสดงปุ่ม “ส่งอีกครั้ง” หลังส่ง': 'Show a “Submit another” button',
     'ข้อความหลังส่ง': 'Confirmation message', 'ส่งเรียบร้อยแล้ว ขอบคุณ': 'Submitted — thank you', 'แชร์': 'Share',
     'แตกแขนงได้ลึกสุด {n} ชั้น คำถามที่ซ่อนอยู่ไม่ต้องตอบแม้ตั้งว่าต้องตอบ': 'Branching can nest up to {n} levels. Hidden questions are never required.',
     'ชนิดงานกำหนดเองมีสถานะของตัวเอง (เช่น ใหม่ → กำลังทำ → เสร็จ) สถานะที่ “นับว่าเสร็จ” จะติ๊กงานเสร็จให้ จัดกลุ่ม กรอง และทำคอลัมน์บอร์ดตามสถานะได้': 'Custom task types have their own statuses (e.g. New → In progress → Done). A status that “counts as complete” completes the task. Group, filter and build board columns by status.',
@@ -2188,7 +2188,7 @@
     'แก้ได้': 'Can edit', 'ใช้ได้': 'Can use', 'กลับไปแกลเลอรี': 'Back to gallery', 'เพิ่มลงเซกชัน “{s}”': 'Adds to section “{s}”',
     'เฉพาะโปรเจกต์นี้': 'This project only', 'ใช้ได้ทุกโปรเจกต์': 'All projects', 'ครบกำหนด': 'due', 'มอบให้คนสร้าง': 'assigned to creator',
     'แก้': 'Edit', 'บันทึกเป็นเทมเพลตงาน': 'Save as task template', 'ใช้ได้ที่': 'Available in', 'เฉพาะโปรเจกต์ “{p}”': 'Only project “{p}”',
-    'เก็บชื่อ รายละเอียด ชนิด ผู้รับผิดชอบ ผู้ติดตาม แท็ก ค่าฟิลด์ งานย่อย และลำดับก่อนหลังระหว่างงานย่อย วันเก็บเป็น “N วันหลังสร้างงาน” แก้ได้ในหน้าถัดไป': 'Keeps the name, description, type, assignee, followers, tags, field values, subtasks and subtask dependencies. Dates are stored as “N days after creation” — adjust them on the next screen.',
+    'เก็บชื่อ รายละเอียด ชนิด ผู้รับผิดชอบ ผู้ติดตาม แท็ก ค่าฟิลด์ งานย่อย และลำดับก่อนหลังระหว่างงานย่อย วันเก็บเป็น “N วันหลังสร้างงาน” แก้ได้ในหน้าถัดไป': 'Keeps the name, description, type, assignee, collaborators, tags, field values, subtasks and subtask dependencies. Dates are stored as “N days after creation” — adjust them on the next screen.',
     'บันทึกแล้วแก้ต่อ': 'Save and edit', 'หลังสร้างงาน': 'after creation', 'ไม่ตั้ง': 'not set', 'คนที่ใช้เทมเพลต': 'Whoever uses the template',
     'แท็ก (คั่นด้วยจุลภาค)': 'Tags (comma-separated)', 'ค่าฟิลด์': 'Field values', 'ครบกำหนด N วันหลังสร้าง (เว้นว่าง = ไม่ตั้ง)': 'Due N days after creation (blank = none)',
     'ไม่ต้องรองานอื่น': 'No dependency', 'รอ “{t}”': 'Waits for “{t}”', '(ฟอร์มถูกลบ)': '(form deleted)', 'สถานะเป็น “{s}”': 'Status is “{s}”',
@@ -2445,7 +2445,7 @@
     'ค้นหา': 'Search', 'ค้นหางาน…': 'Search tasks…', 'ค้นหาโปรเจกต์ พอร์ตโฟลิโอ หรืองาน…': 'Search projects, portfolios or tasks…',
     'งานที่เกี่ยวข้อง': 'Related work', 'งานที่เสร็จ': 'Completed tasks', 'จาก{x}ที่เสร็จใน {n} โปรเจกต์ ({d}/{t})': 'From completed {x} in [n|{n} project|{n} projects] ({d}/{t})',
     'จากงาน {d}/{t} ที่เสร็จ': 'From tasks: {d}/{t} complete', 'จากเป้าหมายย่อย': 'From sub-goals', 'จากเป้าหมายย่อย {n} ข้อ ({a})': 'From [n|{n} sub-goal|{n} sub-goals] ({a})',
-    'จากโปรเจกต์': 'From projects', 'จากงาน': 'From tasks', 'ชนิดฟิลด์': 'Field type', 'ชื่อฟิลด์ของเป้าหมาย': 'Goal field name', 'ชื่อเป้าหมาย': 'Goal name',
+    'จากโปรเจกต์': 'From projects', 'จากงาน::goal': 'From tasks', 'ชนิดฟิลด์': 'Field type', 'ชื่อฟิลด์ของเป้าหมาย': 'Goal field name', 'ชื่อเป้าหมาย': 'Goal name',
     'ซูมออก': 'Zoom out', 'ซูมเข้า': 'Zoom in', 'ตั้งค่าความคืบหน้า': 'Progress settings', 'ตั้งค่าเป้าหมาย': 'Goal settings',
     'ตั้งวันเริ่มและวันสิ้นสุดให้ถูกต้อง': 'Set a valid start and end date', 'ตั้งเดือนเริ่มปีงบแล้ว': 'Fiscal year start updated',
     'ตั้งให้คุณเป็นเจ้าของเป้าหมาย “{t}”': 'made you owner of goal “{t}”', 'ถ่วงน้ำหนัก': 'weighted', 'ทั้งปีงบ': 'Full fiscal year',
@@ -2483,7 +2483,7 @@
     'ไม่สำเร็จ': 'Missed', 'เอางานที่เกี่ยวข้องออก': 'Remove related work', 'เพิ่มงานที่เกี่ยวข้อง': 'Add related work',
 
     /* --- 4b ส่วนที่ 1: ภาระงาน ช่วงไม่อยู่ ความจุ ไทม์ชีต รายงานรวม --- */
-    'ไทม์ชีตของฉัน': 'My timesheets', '%/วัน': '%/day', '(งานที่คุณไม่มีสิทธิ์เห็น)': '(a task you can’t see)', '+ สร้างรายงาน': '+ New report', '+ เพิ่มผู้ตรวจ…': '+ Add reviewer…',
+    'ไทม์ชีตของฉัน': 'My timesheet', '%/วัน': '%/day', '(งานที่คุณไม่มีสิทธิ์เห็น)': '(a task you can’t see)', '+ สร้างรายงาน': '+ New report', '+ เพิ่มผู้ตรวจ…': '+ Add reviewer…',
     '{h} ชม./วัน · {c} งาน/วัน': '{h} h/day · {c} tasks/day', '{n} งานในช่วงนี้': '[n|{n} task|{n} tasks] in this range', '{n} ช่วง': '[n|{n} range|{n} ranges]',
     '{n} รายการเวลา': '[n|{n} time entry|{n} time entries]', '{n} รายงาน': '[n|{n} report|{n} reports]', '{n} วิดเจ็ต': '[n|{n} widget|{n} widgets]',
     '{v} จาก {c} {u}': '{v} of {c} {u}', 'กลับไปรายการ': 'Back to list', 'กำลังไม่อยู่': 'Away now', 'ก่อนหน้า': 'Previous',
@@ -2650,9 +2650,9 @@
     'โอนและเพิ่มเป็นสมาชิกโปรเจกต์ (แก้ไขได้)': 'Hand over and add as project member (can edit)',
     'โอนโดยให้เห็นเฉพาะงานที่โอน': 'Hand over — share only these tasks',
     'ข้ามการมอบงาน: {who} ไม่ได้เป็นสมาชิกของ “{p}” จึงไม่เปิดให้เห็นงานนี้': 'Skipped assigning: {who} isn’t a member of “{p}”, so the task wasn’t shared with them',
-    'ไม่ได้เพิ่ม {who} เป็นผู้ติดตาม: ไม่ได้เป็นสมาชิกของ “{p}”': 'Didn’t add {who} as a follower: not a member of “{p}”',
+    'ไม่ได้เพิ่ม {who} เป็นผู้ติดตาม: ไม่ได้เป็นสมาชิกของ “{p}”': 'Didn’t add {who} as a collaborator: not a member of “{p}”',
     'สร้างงานแล้วแต่ไม่ได้มอบให้ {who}: ไม่ได้เป็นสมาชิกของ “{p}”': 'Created the task but didn’t assign {who}: not a member of “{p}”',
-    'ไม่ได้เพิ่มเข้า “{p}”: {who} (ผู้รับผิดชอบ/ผู้ติดตามของงาน) ไม่ได้เป็นสมาชิกของโปรเจกต์นี้': 'Didn’t add to “{p}”: {who} (assignee/follower of the task) isn’t a member of that project',
+    'ไม่ได้เพิ่มเข้า “{p}”: {who} (ผู้รับผิดชอบ/ผู้ติดตามของงาน) ไม่ได้เป็นสมาชิกของโปรเจกต์นี้': 'Didn’t add to “{p}”: {who} (assignee/collaborator of the task) isn’t a member of that project',
     /* ผลตรวจรอบ main — แถบแก้หลายงาน หน้าต่างลงเวลา สลับผู้ใช้ โอนงาน บทบาท ย้อนกลับ ช่องวันที่ กฎ addproj */
     'เลือกแล้ว {n} งาน': '{n} selected',
     'มีงานที่คุณแก้ไม่ได้อยู่ในที่เลือก': 'Some selected tasks can’t be edited by you',
@@ -2905,7 +2905,7 @@
       'Off = embed tabs accept only Google, Figma, Miro, Loom, YouTube, Canva and Microsoft 365 · On = other websites can be added, but they open in a new tab instead of being embedded',
     'หัวหน้าของ {n}': 'Manager of {n}', 'ใช้เลือกผู้รับโอนงานให้อัตโนมัติตอนปิดบัญชี': 'Used to pre-select who takes over their tasks when the account is closed',
     'เงียบมา {n} วันแล้ว — ขอให้ผู้รับผิดชอบอัปเดตสถานะ': 'Quiet for {n} days — asking the assignee for a status update',
-    'เงียบนานกว่า {n} วัน — เพิ่มเจ้าของโปรเจกต์เป็นผู้ติดตาม': 'Quiet for over {n} days — added the project owner as a follower',
+    'เงียบนานกว่า {n} วัน — เพิ่มเจ้าของโปรเจกต์เป็นผู้ติดตาม': 'Quiet for over {n} days — added the project owner as a collaborator',
     'งาน “{t}” เงียบมา {n} วันแล้ว อัปเดตสถานะหน่อย': 'The task “{t}” has been quiet for {n} days — please post a status update',
     'เตือนงานไม่มีความเคลื่อนไหว…': 'Quiet-task reminders…', 'เตือนงานไม่มีความเคลื่อนไหว': 'Quiet-task reminders',
     'แจ้งผู้รับผิดชอบเมื่องานไม่มีความเคลื่อนไหวเกินจำนวนวันที่ตั้ง (ตรวจตอนมีคนเปิด Orbit) ปัจจุบัน: {d}': 'Notifies the assignee when a task has no activity past the set days (checked while someone has Orbit open). Current: {d}',
@@ -3373,8 +3373,8 @@
     'ไม่มีใครให้เลือก — หัวหน้าต้องเป็นสมาชิกหรือผู้ดูแลที่ยังใช้งานอยู่': 'No one to choose — the manager must be an active member or admin',
     'somchai@example.com, สมชาย ใจดี, ฝ่ายขาย, สมาชิก, boss@example.com': 'somchai@example.com, Somchai Jaidee, Sales, member, boss@example.com',
     'somying@example.com, สมหญิง, ฝ่ายออกแบบ': 'somying@example.com, Somying, Design',
-    'เลือกไฟล์': 'Choose file', 'ยังไม่ได้เลือกไฟล์': 'No file chosen', 'ข้าม': 'Skipped', 'ซ้ำในรายการ': 'duplicate in the list',
-    'อีเมลไม่ถูกต้อง': 'invalid email', 'มีอยู่แล้ว': 'already exists',
+    'เลือกไฟล์': 'Choose files', 'ยังไม่ได้เลือกไฟล์': 'No file chosen', 'ข้าม': 'Skipped', 'ซ้ำในรายการ': 'duplicate in the list',
+    'อีเมลไม่ถูกต้อง': 'invalid email', 'มีอยู่แล้ว': 'Already added',
     'เป็นหัวหน้าตัวเองไม่ได้': 'can’t be their own manager', 'เป็นหัวหน้าไม่ได้': 'can’t be a manager', 'ไม่พบอีเมลนี้': 'email not found',
     'อีเมลหัวหน้าใช้ไม่ได้ {n} บรรทัด จะเพิ่มคนแต่ไม่ตั้งหัวหน้าให้': '[n|1 line has|{n} lines have] an unusable manager email — the person is added without a manager',
     'บันทึกการทำงาน {n} รายการที่ถูกลบ': '[n|1 deleted audit entry|{n} deleted audit entries]', '{k} ({n} รายการ)': '{k} ({n})',
@@ -3397,7 +3397,7 @@
     'คัดลอกบันทึกข้อผิดพลาดแล้ว': 'Error log copied', 'ล้างบันทึกข้อผิดพลาดแล้ว': 'Error log cleared',
     'คืนค่า': 'Restore', 'เลือกเทมเพลต': 'Choose a template',
     'ตัวอย่างพอร์ตโฟลิโอ รวมโปรเจกต์ของทีม BD ไว้ดูสถานะในที่เดียว': 'Sample portfolio — the BD team’s projects in one place to check their status',
-    'เลือกวันที่': 'Pick a date', 'แกนต์': 'Gantt',
+    'เลือกวันที่': 'Choose a date', 'แกนต์': 'Gantt',
     'ค้นหาโปรเจกต์หรือเซกชัน': 'Search projects or sections', 'ปลายทาง': 'Destination', 'ไม่มีโปรเจกต์ให้เลือก': 'No projects to choose from',
     'ไม่พบโปรเจกต์หรือเซกชันที่ตรง': 'No matching project or section', 'เลือกโปรเจกต์และเซกชัน': 'Choose a project and section',
     'เลือกโปรเจกต์และเซกชันก่อน': 'Choose a project and section first'
@@ -3532,14 +3532,19 @@
     });
   }
 
+  /* ธ.ค. 2026 — คำไทยคำเดียวกันแต่ภาษาอังกฤษต่างกันตามที่ใช้ เช่น "ปิด" ที่ปุ่มคือ Close แต่สถานะคือ Off
+   * พจนานุกรมมีคีย์ "ปิด" ได้ค่าเดียว เลยให้ที่ที่ความหมายต่างส่งบริบทมา  L('ปิด', { _ctx: 'state' })
+   * แล้วเขียนคำแปลไว้ที่คีย์ 'ปิด::state' ถ้าไม่มีคีย์บริบทก็ใช้คำแปลปกติ ภาษาไทยไม่เปลี่ยน */
+  var HAS = Object.prototype.hasOwnProperty;
   function t(s, p) {
     var out = s;
-    if (lang === 'en' && Object.prototype.hasOwnProperty.call(EN, s)) {
-      out = pickPlural(EN[s], p);
+    if (lang === 'en') {
+      var k = p && p._ctx && HAS.call(EN, s + '::' + p._ctx) ? s + '::' + p._ctx : s;
+      if (HAS.call(EN, k)) out = pickPlural(EN[k], p);
     }
     if (p) {
       Object.keys(p).forEach(function (k) {
-        out = out.split('{' + k + '}').join(p[k]);
+        if (k !== '_ctx') out = out.split('{' + k + '}').join(p[k]);
       });
     }
     return out;

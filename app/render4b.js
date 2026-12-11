@@ -230,7 +230,7 @@
       '<div class="field"><label>' + L('ถึง') + ' *</label><input id="awTo" type="date" value=""></div></div>' +
       '<div class="field"><label>' + L('ข้อความสั้น ๆ (ไม่บังคับ)') + '</label><input id="awNote2" maxlength="140" placeholder="' + esc(L('เช่น ลาพักร้อน ติดต่อคุณมานีแทน')) + '"></div>' +
       '<button class="btn btn-primary" data-act="away-add" data-uid="' + esc(uid) + '">' + I('plus', 13) + ' ' + L('เพิ่มช่วงไม่อยู่') + '</button></div>';
-    h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('เสร็จแล้ว') + '</button></div>';
+    h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('เสร็จแล้ว', { _ctx: 'done' }) + '</button></div>';
     return h;
   }
 
