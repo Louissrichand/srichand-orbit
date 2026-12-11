@@ -414,7 +414,7 @@ a { color: var(--accent); }
 .row .sub-n { font-size: 12px; color: var(--fg-faint); }
 
 .selbox {
-  width: 15px; height: 15px; flex: 0 0 15px; border-radius: 3px;
+  width: 15px; height: 15px; flex: 0 0 15px; border-radius: 3px; padding: 0;   /* ปุ่มมี padding 6px ติดมา เครื่องหมายเลยเยื้องขวา */
   border: 1.5px solid var(--line-strong); display: grid; place-items: center;
   color: transparent; font-size: 10px;
 }
@@ -422,10 +422,15 @@ a { color: var(--accent); }
 .selbox.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 .check {
-  width: 18px; height: 18px; flex: 0 0 18px; border-radius: 50%;
+  width: 18px; height: 18px; flex: 0 0 18px; border-radius: 50%; padding: 0;
   border: 1.5px solid var(--line-strong); display: grid; place-items: center;
   color: transparent; font-size: 11px;
 }
+/* ธ.ค. 2026 — เครื่องหมายถูกอยู่กลางวงแบบ Asana: เดิมปุ่มมี padding 6px ติดมา + span เป็น inline
+ * เครื่องหมายเลยเยื้องขวา 2–4px และขึ้นบน 2px จนหลุดขอบวง (การ์ดบอร์ดวง 16px) — ให้ span เต็มวงแล้วจัดกลาง
+ * ขนาดเครื่องหมายตามขนาดวง (วงเล็กในการ์ด วงใหญ่บนจอสัมผัส สัดส่วนเท่ากันทุกที่) */
+.check > span { display: grid; place-items: center; width: 100%; height: 100%; }
+.check svg { display: block; width: 80%; height: 80%; }
 .check:hover { border-color: var(--ok); color: var(--ok); }
 .check.on { background: var(--ok); border-color: var(--ok); color: #fff; }
 .check.milestone { border-radius: 3px; transform: rotate(45deg); }
