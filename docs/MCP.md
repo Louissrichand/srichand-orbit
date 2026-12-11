@@ -5,6 +5,9 @@
 
 > เฟส 1 (เอกสารนี้): ส่วนขยายที่ติดตั้งในเครื่องของแต่ละคน **ไม่มีเซิร์ฟเวอร์กลาง** ไม่ต้องขอ Azure
 > ใช้กับ claude.ai บนเว็บยังไม่ได้ — นั่นคือ connector แบบรีโมตในเฟส 5 (ดูท้ายเอกสาร)
+>
+> รุ่นแรก **`mcp-v0.1.0`** ออกแล้ว (11 ธ.ค. 2026) ที่หน้า [GitHub Release](https://github.com/Louissrichand/srichand-orbit/releases/tag/mcp-v0.1.0)
+> บริษัทที่ใช้ **Claude Team** ให้ Owner ของบัญชี Claude บริษัทอัปโหลดให้ทั้งองค์กรครั้งเดียว ทุกคนติดตั้งจากใน Claude Desktop ได้เลย (ข้อ 3.1)
 
 ---
 
@@ -89,6 +92,63 @@ Authentication → Advanced settings → **Allow public client flows** = **Yes**
 
 ## 3. ติดตั้งใน Claude Desktop
 
+มีสองทาง เลือกทางเดียว:
+
+- **ทาง ก — Owner อัปโหลดให้ทั้งองค์กร (แนะนำ สำหรับบริษัทที่ใช้ Claude Team / Enterprise)**: Owner ทำข้อ 3.1 ครั้งเดียว แล้วแต่ละคนทำข้อ 3.2
+- **ทาง ข — ติดตั้งเองจากไฟล์** (ข้อ 3.4): ใช้เมื่อ Owner ยังไม่ได้อัปโหลดให้ หรือใช้ Claude แบบบัญชีส่วนตัว
+
+ถ้าบริษัทจะใช้ทาง ก **อย่าติดตั้งเองจากไฟล์ไว้ก่อน** — พอ Owner เปิด allowlist ส่วนขยายที่ติดตั้งจากไฟล์จะถูกปิดใช้ (ไม่ถูกลบ) และต้องติดตั้งใหม่จากรายการขององค์กรอยู่ดี
+(อัปโหลดไฟล์เดียวกันให้องค์กรก็ไม่ได้ทำให้ตัวที่ติดตั้งจากไฟล์กลับมาใช้ได้)
+
+> ชื่อเมนูของ Claude อาจต่างกันเล็กน้อยตามรุ่นของแอป — คู่มือของ Anthropic:
+> [Desktop extensions สำหรับผู้ดูแล](https://claude.com/docs/connectors/custom/desktop-extensions-admin) ·
+> [Desktop extension allowlist](https://support.claude.com/en/articles/12592343-enabling-and-using-the-desktop-extension-allowlist) ·
+> [ติดตั้งส่วนขยายที่องค์กรอัปโหลด](https://claude.com/docs/connectors/custom/add-unlisted)
+
+### 3.1 Owner: อัปโหลดให้ทั้งองค์กร (ครั้งเดียว)
+
+ทำได้เฉพาะ **Owner** (หรือ Primary Owner) ของบัญชี Claude บริษัท — แผน Enterprise ให้คนที่มีบทบาทที่ตั้ง Libraries เป็น Can manage ทำได้ด้วย
+
+1. ดาวน์โหลด `orbit-<รุ่น>.mcpb` และ `.mcpb.sha256` จาก [หน้า Release](https://github.com/Louissrichand/srichand-orbit/releases) แล้ว
+   **ตรวจ SHA-256 และ attestation ก่อนอัปโหลดทุกครั้ง** (หัวข้อ "ตรวจไฟล์ `.mcpb` ก่อนติดตั้ง" ด้านล่าง) — อัปโหลดแล้วคือแจกไฟล์นี้ให้ทุกคนในบริษัท
+2. claude.ai → **Organization settings** → **Connectors** (`https://claude.ai/admin-settings/connectors`)
+3. แถว **Allowed extensions** → **Upload desktop extension** (หรือ **Add** → **Custom** → **Desktop**) → เลือกไฟล์ `.mcpb` → ขึ้น "Extension uploaded"
+   (บางรุ่นเป็นแท็บ **Desktop** → **Add custom extension** แล้วไฟล์อยู่ใต้ **Custom team extensions**) · ไฟล์ที่อัปโหลดใช้ได้เฉพาะองค์กรนี้
+4. (แนะนำ) ให้ทีมติดตั้งได้เฉพาะส่วนขยายที่อนุญาต: **Add desktop extensions** → เลือก Orbit → **Add to your team**
+   ทำซ้ำกับส่วนขยายอื่นที่ทีมใช้อยู่ **ให้ครบก่อน** แล้วจึงเปิดสวิตช์ **Limit the desktop extensions that your team can install on their desktop** → ขึ้น "Allowlist enabled"
+   - เปิดสวิตช์แล้ว ส่วนขยายที่ไม่อยู่ในรายการ และทุกตัวที่ติดตั้งเองจากไฟล์ จะถูก **ปิดใช้** (ไม่ถูกลบ) ขึ้น "Not allowed in your current organization"
+   - allowlist ไม่ได้กันการแก้ไฟล์ส่วนขยายในเครื่องหลังติดตั้ง · ปิดสวิตช์ = ทีมติดตั้งส่วนขยายอะไรก็ได้อีกครั้ง
+5. แจ้งทีมให้ติดตั้งตามข้อ 3.2 — **ไม่ต้องส่งไฟล์ `.mcpb` ให้ใคร**
+
+### 3.2 สมาชิก: ติดตั้งจากรายการขององค์กร
+
+1. เปิด Claude Desktop และเข้าสู่ระบบด้วยบัญชี Claude ของบริษัท
+2. **Settings** → **Desktop app** → **Manage** (ข้างหัวข้อ Extensions) → **Browse extensions**
+   (ถ้าใน Settings มีแถว **Extensions** ให้กดตรงนั้นแทน) → เลือก **Orbit (Srichand)** → **Install** → ยืนยัน
+3. ถ้ามีหน้าตั้งค่า ปล่อยค่าเริ่มต้นทั้งหมด (เข้าสู่ระบบแบบ `browser` · ปิดจำการเข้าสู่ระบบ · โดเมน/ไซต์/ไฟล์ว่าง) — ความหมายแต่ละช่องอยู่ในข้อ 3.4 ข้อ 3
+4. เปิดส่วนขยายให้เป็น Enabled แล้วพิมพ์ในแชตว่า "เข้าสู่ระบบ Orbit" → เข้าด้วยบัญชี Microsoft ของบริษัทของตัวเอง (ข้อ 4)
+
+แต่ละคนยังเข้าสู่ระบบ Orbit ด้วยบัญชีของตัวเอง Claude จึงเห็นและแก้ได้เท่าที่คนนั้นทำได้ในแอป — Owner อัปโหลดไฟล์ให้ แต่ไม่ได้ให้สิทธิ์อะไรเพิ่ม
+
+### 3.3 Owner: ออกรุ่นใหม่
+
+1. ผู้ดูแลโค้ดขึ้นรุ่น (`version` ใน `mcp/manifest.json` และ `VERSION` ใน `mcp/server.js` ให้ตรงกัน) แล้ว push tag `mcp-v<รุ่นใหม่>` → GitHub Actions สร้าง Release ให้ (ข้อ 8)
+   **ห้ามเปลี่ยน `name` ใน manifest** (`orbit`) — เปลี่ยนแล้ว Claude นับเป็นส่วนขยายใหม่ คนที่ติดตั้งไว้ไม่ได้อัปเดต
+2. Owner ดาวน์โหลดจาก Release และตรวจ SHA-256 + attestation เหมือนข้อ 3.1
+3. Organization settings → Connectors → เมนู **⋯** ที่แถวของ Orbit → **Upload new version** → เลือกไฟล์ใหม่ (ไม่ต้องลบตัวเดิม)
+4. คนที่ติดตั้งจากรายการขององค์กร: Claude Desktop ดาวน์โหลดรุ่นใหม่และถามให้อัปเดตเมื่อเปิดแอปครั้งถัดไป
+   คนที่ติดตั้งเองจากไฟล์: ไม่ได้อัปเดตอัตโนมัติ — ติดตั้งไฟล์รุ่นใหม่เอง หรือย้ายมาติดตั้งตามข้อ 3.2
+
+### สำหรับ IT: นโยบายเครื่อง (ถ้าบริษัทคุม Claude Desktop ด้วย MDM / registry)
+
+ค่าที่ตั้งที่เครื่อง (Windows: registry ใต้ `HKEY_LOCAL_MACHINE` · macOS: configuration profile) มีผลเหนือการตั้งค่าในหน้า Organization settings และใช้กับทุกบัญชีบนเครื่องนั้น
+
+- อย่าตั้ง `isDesktopExtensionEnabled` หรือ `isDesktopExtensionDirectoryEnabled` เป็น `false` — ไม่งั้นทีมติดตั้ง Orbit จากรายการขององค์กรไม่ได้ และตัวที่ติดตั้งไว้ไม่ได้รับอัปเดต
+- ถ้าตั้ง `isDesktopExtensionSignatureRequired` = `true` ส่วนขยายที่ไม่ได้ลงนามจะถูกบล็อก — ไฟล์ใน Release **ยังไม่ได้ลงนาม** ต้องลงนามด้วย `mcpb sign` ก่อนอัปโหลด
+  (ย่อหน้า "การลงนามไฟล์ด้วย `mcpb sign`" ในหัวข้อตรวจไฟล์ด้านล่าง)
+
+### 3.4 ติดตั้งเองจากไฟล์ (เมื่อ Owner ยังไม่ได้อัปโหลดให้)
+
 1. ดาวน์โหลดไฟล์ `orbit-<รุ่น>.mcpb` และ `orbit-<รุ่น>.mcpb.sha256` **จากหน้า GitHub Release เท่านั้น**
    (`https://github.com/Louissrichand/srichand-orbit/releases` → รุ่นล่าสุด → Assets) แล้ว **ตรวจไฟล์ก่อนติดตั้ง** (ดูหัวข้อถัดไป)
    อย่าติดตั้งไฟล์ `.mcpb` ที่ได้จากแชต อีเมล ไดรฟ์ หรือ artifact ของ GitHub Actions — ไฟล์ส่วนขยายรันโค้ดในเครื่องด้วยสิทธิ์ของคุณ
@@ -103,6 +163,8 @@ Authentication → Advanced settings → **Allow public client flows** = **Yes**
      ตัวหนึ่งเริ่มหรือออกจากระบบไม่ลบการเข้าสู่ระบบที่จำไว้ของอีกตัว (แต่ละตัวเข้าสู่ระบบของตัวเอง) · ย้ายโฟลเดอร์ที่ติดตั้ง = ต้องเข้าสู่ระบบใหม่ (ลบไฟล์เดิมในโฟลเดอร์ OrbitMCP ได้เอง)
    - โดเมน/ไซต์/ไฟล์: ปล่อยว่าง (ใช้ค่าเดียวกับแอป) เว้นแต่ผู้ดูแลบอกให้เปลี่ยน
 4. เปิดส่วนขยายให้เป็น Enabled
+
+ถ้าภายหลัง Owner อัปโหลดให้ทั้งองค์กรและเปิด allowlist ตัวที่ติดตั้งแบบนี้จะขึ้น "Not allowed in your current organization" — ถอนออกแล้วติดตั้งใหม่ตามข้อ 3.2
 
 ไม่ต้องติดตั้ง Node.js — Claude Desktop รันส่วนขยายด้วย Node ที่มากับตัวโปรแกรม
 
@@ -260,6 +322,8 @@ claude mcp add orbit -- node <ที่อยู่ที่ clone>/mcp/server.j
 
 | อาการ | สาเหตุ / ทางแก้ |
 | --- | --- |
+| ส่วนขยายขึ้น "Disabled" / "Not allowed in your current organization" | Owner เปิด allowlist แล้ว และ Orbit ที่ติดตั้งเองจากไฟล์ไม่นับเป็นตัวที่อนุญาต — ถอนออกแล้วติดตั้งจาก **Browse extensions** (ข้อ 3.2) ถ้าในรายการยังไม่มี Orbit ให้ Owner อัปโหลดและเพิ่มใน allowlist (ข้อ 3.1) |
+| หา Orbit ใน **Browse extensions** ไม่เจอ | Owner ยังไม่ได้อัปโหลด (ข้อ 3.1) · ไม่ได้เข้าสู่ระบบ Claude ด้วยบัญชีบริษัท · หรือ IT ตั้ง `isDesktopExtensionDirectoryEnabled` = `false` ที่เครื่อง (ข้อ 3 สำหรับ IT) |
 | "ยังไม่ได้เข้าสู่ระบบ — เรียก orbit_sign_in" | ปกติหลังเปิด Claude ใหม่ (โทเคนอยู่ในหน่วยความจำ) ให้ Claude เข้าสู่ระบบใหม่ |
 | `AADSTS50011` / `AADSTS9002327` | IT ยังไม่ได้เพิ่ม redirect `http://localhost` แบบ Mobile and desktop (ข้อ 2.1) |
 | `AADSTS7000218` | ใช้วิธีรหัสอุปกรณ์แต่ IT ยังไม่เปิด Allow public client flows (ข้อ 2.2) — หรือเปลี่ยนเป็นวิธี browser |
