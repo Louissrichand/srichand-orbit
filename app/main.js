@@ -947,7 +947,7 @@
   function optHead(title, back) {
     return '<div class="opt-head">' +
       (back ? '<button class="opt-back" data-act="g-opt-page" data-page="root" title="' +
-        L('ย้อนกลับ') + '">' + I('arrowLeft', 16) + '</button>' : '') +
+        L('ย้อนกลับ', { _ctx: 'back' }) + '">' + I('arrowLeft', 16) + '</button>' : '') +
       '<h2>' + esc(title) + '</h2>' +
       (back ? '' : '<button class="opt-close" data-act="g-opt-close" title="' + L('ปิด') +
         '">' + I('close', 16) + '</button>') + '</div>';
@@ -3603,7 +3603,7 @@
       '<div class="np-ph">' + (label ? '<span class="np-pic" style="background:' + esc(color) + '">' + esc(icon || '') + '</span>'
         : '<button class="np-pic" data-act="np-color" style="background:' + esc(color) + '" title="' + esc(L('กดเพื่อเปลี่ยนสี')) + '" aria-label="' + esc(L('เปลี่ยนสีโปรเจกต์')) + '">' + esc(icon || '') + '</button>') +
       '<div><b class="np-pname' + (name ? '' : ' ph') + '">' + esc(name || L('ชื่อโปรเจกต์')) + '</b><div class="np-ptabs"><span class="on">' + L('รายการ') + '</span><span>' + L('บอร์ด') +
-      '</span><span>' + L('ไทม์ไลน์') + '</span><span>' + L('ปฏิทิน') + '</span></div></div></div>';
+      '</span><span>' + L('แกนต์') + '</span><span>' + L('ปฏิทิน') + '</span></div></div></div>';
     (secs.length ? secs : [{ name: '', tasks: [] }]).slice(0, 6).forEach(function (s, si) {
       h += '<div class="np-psec">' + (s.name ? esc(s.name) : '<i></i>') + '</div>';
       var rows = s.tasks && s.tasks.length ? s.tasks.slice(0, 3) : [null, null, null].slice(0, si ? 2 : 3);
@@ -3619,7 +3619,7 @@
   /** โปรเจกต์ใหม่ (เปล่า) — ขั้น form: ชื่อ การเข้าถึง แชร์กับ · ขั้น secs: แก้ไขเซกชัน (แทน "ตั้งค่าด้วย Asana AI") */
   function npFormHtml(n) {
     var h = n.step === 'secs'
-      ? '<div class="np-top np-top-back"><button class="as-link np-back" data-act="np-step" data-v="form">' + I('arrowLeft', 14) + ' ' + L('ย้อนกลับ') + '</button>' + npClose() + '</div>'
+      ? '<div class="np-top np-top-back"><button class="as-link np-back" data-act="np-step" data-v="form">' + I('arrowLeft', 14) + ' ' + L('ย้อนกลับ', { _ctx: 'back' }) + '</button>' + npClose() + '</div>'
       : '<div class="np-top">' + npModes(n) + npClose() + '</div>';
     h += '<div class="np-split"><div class="np-left">';
     if (n.step === 'secs') {
@@ -7790,7 +7790,7 @@
         '" data-field="' + R.esc(f.id) + '">' + L('ใช้') + '</button></div>';
     });
     h += '<div class="modal-acts"><button class="btn" data-act="manage-fields" data-id="' + R.esc(projectId) + '">' +
-      L('ย้อนกลับ') + '</button></div>';
+      L('ย้อนกลับ', { _ctx: 'back' }) + '</button></div>';
     return h;
   }
 
@@ -7810,7 +7810,7 @@
         L('เอาออกจากคลัง') + '</button></div>';
     });
     var back = state.route.type === 'project'
-      ? '<button class="btn" data-act="manage-fields" data-id="' + R.esc(state.route.id) + '">' + L('ย้อนกลับ') + '</button>'
+      ? '<button class="btn" data-act="manage-fields" data-id="' + R.esc(state.route.id) + '">' + L('ย้อนกลับ', { _ctx: 'back' }) + '</button>'
       : '<button class="btn" data-act="close-modal">' + L('ปิด') + '</button>';
     h += '<div class="modal-acts">' + back + '<span class="grow"></span>' +
       '<button class="btn btn-primary" data-act="lib-new">' + L('+ สร้างฟิลด์ในคลัง') + '</button></div>';

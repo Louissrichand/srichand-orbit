@@ -297,7 +297,7 @@
     'เลยกำหนด {d} ยังไม่เสร็จ': 'Overdue since {d}, not done',
     'ฉัน': 'Me', 'บันทึก': 'Save', 'ยกเลิก': 'Cancel', 'ปิด': 'Close',
     'ลบ': 'Delete', 'เพิ่ม': 'Add', 'ใช้': 'Use', 'ส่ง': 'Send',
-    'สร้าง': 'Create', 'ย้อนกลับ': 'Undo', 'ทั้งหมด': 'All', 'ทุกคน': 'Everyone',
+    'สร้าง': 'Create', 'ย้อนกลับ': 'Undo', 'ย้อนกลับ::back': 'Back', 'ทั้งหมด': 'All', 'ทุกคน': 'Everyone',
     'เลือก': 'Select', 'ไม่พบงาน': 'No tasks found', 'ยังไม่มี': 'None yet',
     'เมื่อครู่': 'just now', 'วันนี้': 'Today', 'พรุ่งนี้': 'Tomorrow',
     'เมื่อวาน': 'Yesterday', 'ไปวันนี้': 'Go to today',
