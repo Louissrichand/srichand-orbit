@@ -6739,7 +6739,7 @@
     var h = '<div class="ab-menu" role="menu">' + mi('ae-sel', ' data-k="trig-pick"', 'bolt', 'o', 'Orbit', L('มีบางอย่างเกิดขึ้นใน Orbit'));
     if (trigDefOf('manual')) h += mi('ae-pick-trig', ' data-v="manual"', 'bolt', 'g', L('กดรันเอง'), L('เริ่มเมื่อมีคนกดรันจากงาน'));
     if (trigDefOf('scheduled')) h += mi('ae-pick-trig', ' data-v="scheduled"', 'repeat', 'b', L('ตามกำหนดเวลา'), L('ถึงเวลาที่ตั้งไว้'));
-    if (trigDefOf('form')) h += mi('ae-pick-trig', ' data-v="form"', 'note', 'p', L('ฟอร์ม'), L('มีคนส่งฟอร์มของโปรเจกต์นี้'));
+    if (trigDefOf('form') && feat('forms')) h += mi('ae-pick-trig', ' data-v="form"', 'note', 'p', L('ฟอร์ม'), L('มีคนส่งฟอร์มของโปรเจกต์นี้'));
     return h + '</div>';
   }
 
