@@ -224,6 +224,7 @@ test.describe('a11y', () => {
     await expect(page.locator('#toast')).toHaveAttribute('aria-live', /polite|assertive/);
     await page.keyboard.press('Escape');
     await expect(page.locator('#drawer.open')).toHaveCount(0);
-    expect(await page.evaluate(() => document.activeElement.classList.contains('nm-btn'))).toBe(true);
+    /* closeDrawer คืนโฟกัสให้แถวใน setTimeout(0) — ต้องรอ ไม่ใช่เช็กครั้งเดียว (เดิมเช็กทันทีแล้วพังสุ่ม ~2 ใน 5 รอบ) */
+    await expect.poll(() => page.evaluate(() => document.activeElement.classList.contains('nm-btn'))).toBe(true);
   });
 });
