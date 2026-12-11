@@ -146,6 +146,56 @@ test.describe('smoke', () => {
     await expect(page.locator('.pop [data-act="tab-add"][data-kind="timeline"]')).toHaveCount(0);
   });
 
+  test('สร้างโปรเจกต์: ปุ่ม + เปิดโปรเจกต์เปล่าเป็นค่าเริ่มต้น (ไม่บังคับเทมเพลต) Enter แล้วได้โปรเจกต์เปล่า · เทมเพลต/นำเข้าอยู่แถบบน', async ({ page }) => {
+    const name = 'โปรเจกต์เปล่าทดสอบ ' + Date.now();
+    const modal = page.locator('#modal');
+    const modes = modal.locator('.np-modes');
+    await page.locator('#sidebar [data-act="new-project"]').click();
+    /* เปิดที่ฟอร์มโปรเจกต์เปล่า ไม่ใช่แกลเลอรี — ช่องชื่อได้โฟกัส ตัวเลือก "โปรเจกต์เปล่า" ถูกเลือกไว้และอยู่ก่อน */
+    await expect(page.locator('#pName')).toBeFocused();
+    await expect(modal.locator('.np-card')).toHaveCount(0);
+    await expect(modes.locator('button').first()).toHaveAttribute('data-act', 'np-blank');
+    await expect(modes.locator('[data-act="np-blank"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(modes.locator('[data-act="np-step"][data-v="gallery"]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(modes.locator('[data-act="np-import"]')).toBeVisible();          // ผู้ใช้สาธิตเป็นผู้ดูแลระบบ
+    /* เทมเพลตอยู่ห่างคลิกเดียว และกลับมาโปรเจกต์เปล่าได้โดยชื่อที่พิมพ์ไว้ไม่หาย */
+    await page.locator('#pName').fill(name);
+    await modes.locator('[data-act="np-step"][data-v="gallery"]').click();
+    await expect(modal.locator('.np-card').first()).toBeVisible();
+    await expect(modes.locator('[data-act="np-step"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(modal).toHaveAccessibleName('แกลเลอรีเทมเพลต');                  // ชื่อหน้าต่างตามขั้นที่เปิดอยู่
+    await modes.locator('[data-act="np-blank"]').click();
+    await expect(page.locator('#pName')).toHaveValue(name);
+    await expect(page.locator('#pName')).toBeFocused();
+    await expect(modal).toHaveAccessibleName('โปรเจกต์ใหม่');
+    /* Enter = ดำเนินการต่อ → โปรเจกต์เปล่า: ไม่มีงาน ไม่มีฟิลด์ เปิดโปรเจกต์ใหม่ให้เลย */
+    const before = await page.evaluate(() => window.Store.db.projects.length);
+    await page.locator('#pName').press('Enter');
+    await expect(page.locator('#modalBackdrop.open')).toHaveCount(0);
+    const made = await page.evaluate((n) => {
+      const S = window.Store, p = S.db.projects.filter((x) => x.name === n)[0];
+      return p && { count: S.db.projects.length, tasks: S.tasksInProject(p.id).length, fields: p.fields.length,
+        sections: p.sections.length, opened: window.location.hash.indexOf('#/project/' + p.id) === 0 };
+    }, name);
+    expect(made).toEqual({ count: before + 1, tasks: 0, fields: 0, sections: 4, opened: true });
+  });
+
+  test('สร้างโปรเจกต์ที่จอ 375px: แถบเริ่มจากไม่ล้นจอ ปุ่มสูงพอแตะ', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.evaluate(() => document.querySelector('[data-act="new-project"]').click());
+    await expect(page.locator('#pName')).toBeFocused();
+    const box = await page.evaluate(() => {
+      const t = document.querySelector('#modal .np-top');
+      const m = t.querySelector('.np-modes').getBoundingClientRect(), c = t.querySelector('[data-act="close-modal"]').getBoundingClientRect();
+      const hs = Array.prototype.map.call(t.querySelectorAll('.np-modes button, [data-act="close-modal"]'), (b) => b.getBoundingClientRect().height);
+      return { over: t.scrollWidth - t.clientWidth, gap: c.left - m.right, right: c.right, minH: Math.min.apply(null, hs) };
+    });
+    expect(box.over).toBeLessThanOrEqual(0);
+    expect(box.gap).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(375);
+    expect(box.minH).toBeGreaterThanOrEqual(44);
+  });
+
   test('เพิ่มงานในแถวเพิ่ม -> เปิดแผงงาน -> ติ๊กเสร็จ -> ย้อนกลับ', async ({ page }) => {
     const title = 'งานทดสอบ smoke ' + Date.now();
     await page.locator('#view .add-row[data-act="inline-add"]').first().click();

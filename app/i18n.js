@@ -2210,7 +2210,7 @@
     'ลบชนิดงานแล้ว': 'Task type deleted', 'ตั้งชื่อชนิดงานก่อน': 'Name the task type first', 'ต้องมีอย่างน้อยหนึ่งสถานะ': 'Add at least one status',
     'บันทึกไม่ได้ (สิทธิ์ไม่พอ หรือครบ {n} ชนิดแล้ว)': 'Couldn’t save (no permission, or the {n}-type limit is reached)',
     'สร้างชนิดงานแล้ว': 'Task type created', 'บันทึกชนิดงานแล้ว': 'Task type saved',
-    'บันทึกเทมเพลต “{t}” แล้ว ใช้ได้จาก “สร้างโปรเจกต์ใหม่ → จากเทมเพลต”': 'Template “{t}” saved — use it from “New project → From template”',
+    'บันทึกเทมเพลต “{t}” แล้ว ใช้ได้จาก “สร้างโปรเจกต์ใหม่ → ใช้เทมเพลต”': 'Template “{t}” saved — use it from “New project → Use template”',
     'สร้างโปรเจกต์จากเทมเพลตแล้ว': 'Project created from template', 'ลบเทมเพลต “{t}”?': 'Delete template “{t}”?',
     'โปรเจกต์ที่สร้างจากเทมเพลตนี้ไปแล้วยังอยู่ครบ': 'Projects already created from it stay.', 'ตั้งชนิดเริ่มต้นแล้ว': 'Default type set',
     'ต้องมีคนแก้เทมเพลตได้อย่างน้อยหนึ่งคน': 'At least one person must be able to edit the template',
@@ -3430,6 +3430,7 @@
   var EN_NEWPROJ = {
     'ของพอร์ตโฟลิโอนี้': 'This portfolio', 'สำหรับคุณ': 'For you', 'ขององค์กร': 'Your organization',
     'แกลเลอรีเทมเพลต': 'Template gallery', 'นำเข้า': 'Import', 'หมวดเทมเพลต': 'Template categories',
+    'เริ่มโปรเจกต์จาก': 'Start the project from',
     'เทมเพลตของพอร์ตโฟลิโอนี้': 'This portfolio’s templates',
     'พอร์ตโฟลิโอนี้ผูกเทมเพลตเหล่านี้ไว้ โปรเจกต์ที่สร้างจะเข้าพอร์ตนี้ให้': 'This portfolio is linked to these templates. New projects are added to the portfolio.',
     'เทมเพลตที่คนในองค์กรบันทึกไว้และแชร์ให้คุณใช้': 'Templates people in your organization saved and shared with you',
