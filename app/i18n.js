@@ -1110,8 +1110,8 @@
     'วันแรกของสัปดาห์': 'First day of the week',
     'อัตโนมัติ': 'Automatic', 'อาทิตย์': 'Sunday', 'จันทร์': 'Monday',
     'โหมดแน่น': 'Compact mode',
-    'ลดระยะห่างของแถว เห็นงานได้มากขึ้นต่อหนึ่งหน้าจอ':
-      'Tighter rows, so more tasks fit on one screen',
+    'ลดระยะห่างของแถวในรายการ บอร์ด และแกนต์ เห็นงานได้มากขึ้นต่อหนึ่งหน้าจอ':
+      'Tighter rows in list, board and Gantt, so more tasks fit on one screen',
     'แสดงเลขบรรทัด': 'Show row numbers',
     'ใส่เลขลำดับหน้าแถวในมุมมองรายการ ใช้อ้างอิงตอนคุยกันได้':
       'Numbers each row in list views, handy for pointing at one in a conversation',

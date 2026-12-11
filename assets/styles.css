@@ -7454,3 +7454,25 @@ button.np-pic:hover { box-shadow: 0 0 0 3px var(--accent-bg); }
   opacity: 0; pointer-events: none; transition: opacity .1s;
 }
 .g-sched:hover::after { opacity: 1; }
+
+/* ===== ธ.ค. 2026 — โหมดแน่นในแกนต์ (แบบ compact mode ของ Asana) =====
+ * เปิดที่ ตั้งค่า → การแสดงผล → โหมดแน่น (ของแต่ละคน) หรือทางลัดในตัวเลือกของแกนต์
+ * แถวซ้าย (.g-lrow) แถวขวา (.g-rrow) และแถวคลิกใส่วัน (.g-sched) ต้องสูงเท่ากัน = row ของ compact ใน gantt.js
+ * ไม่งั้นแท่งเลื่อนห่างจากชื่องานทีละแถว */
+body.compact .g-lrow, body.compact .g-rrow, body.compact .g-sched { height: 28px; }
+body.compact .g-lrow { font-size: 13px; }
+body.compact .g-lrow.g-task > :nth-child(n+3) { line-height: 25px; }
+body.compact .g-lrow.g-task > .g-c-dep { line-height: 1.3; }
+body.compact .g-lrow.g-sec .g-sec-nm, body.compact .g-lrow.g-sec b { font-size: 13px; }
+body.compact .g-c-name { gap: 6px; }
+body.compact .g-caret { height: 18px; }
+body.compact .g-lrow .avatar, body.compact .g-lrow .avatar.sm { width: 18px; height: 18px; flex-basis: 18px; font-size: 9px; }
+body.compact .g-depchip { font-size: 11.5px; padding: 0 7px; line-height: 18px; }
+body.compact .g-dep-add { width: 18px; height: 18px; }
+body.compact .g-sec-btn { width: 20px; height: 20px; }
+body.compact .g-addbtn { font-size: 12.5px; padding: 2px 0; }
+body.compact .g-c-due { font-size: 12.5px; }
+body.compact .g-bar { height: 18px; }
+body.compact .g-barlabel { font-size: 10.5px; line-height: 19px; }
+body.compact .g-base { height: 4px; }
+body.compact .g-sched::after { top: 5px; }
