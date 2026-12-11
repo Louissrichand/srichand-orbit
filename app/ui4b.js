@@ -347,7 +347,7 @@
           f('จำนวนช่วง', '<input type="number" min="2" max="36" class="opt-select" data-act="rpe-f" data-k="n" value="' + w.n + '">') + '</div>';
         if (w.x === 'period' && !timeKind) h += f('นับตามวันที่', R.wlSel('rpe-f', [['completedOn', L('วันที่ทำเสร็จ')], ['created', L('วันที่สร้าง')], ['due', L('กำหนดส่ง')]], w.date, ' data-k="date"'));
       }
-      if (w.src === 'tasks') h += f('ตัวกรองด่วน', R.wlSel('rpe-f', [['all', L('งานทั้งหมด')], ['open', L('ยังไม่เสร็จ')], ['done', L('เสร็จแล้ว')], ['overdue', L('เลยกำหนด')]], w.q, ' data-k="q"'));
+      if (w.src === 'tasks') h += f('ตัวกรองด่วน', R.wlSel('rpe-f', [['all', L('งานทั้งหมด', { _ctx: 'filter' })], ['open', L('ยังไม่เสร็จ')], ['done', L('เสร็จแล้ว')], ['overdue', L('เลยกำหนด')]], w.q, ' data-k="q"'));
       h += '<label class="rp-org"><input type="checkbox" data-act="rpe-f" data-k="full"' + (w.full ? ' checked' : '') + '> ' + L('เต็มความกว้าง') + '</label>';
       h += '</div><div class="rpe-prev">' + global.Charts.svg(R.rpSpec(r, w, { act: 'rpe-noop' })) + '</div></div>' +
         '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
