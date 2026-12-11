@@ -4,7 +4,7 @@
  * - ช่องตั้งค่าของทริกเกอร์/การกระทำที่เพิ่ม (แท็ก ย้ายออกเซกชัน งานย่อยครบ จากค่า→เป็นค่า ข้อความในความเห็น
  *   แจ้งเตือนคนที่ระบุ เช็กลิสต์งานย่อย งานติดตามผลจากเทมเพลต ตั้งผู้อนุมัติ)
  * - ประโยคสรุปกฎ "เมื่อ … ถ้า … ให้ …"  · "ทดลองกับงานนี้" (รันจริงแล้วคืนข้อมูล)
- * - แกลเลอรีเทมเพลตกฎภาษาไทยสำหรับงาน BD / NPD  · รายละเอียดในประวัติการรัน
+ * - แกลเลอรี "เพิ่มอัตโนมัติ" แบบ Asana (หมวด + การ์ด) สำหรับงาน BD / NPD  · รายละเอียดในประวัติการรัน
  *
  * เอนจินอยู่ใน store.js (AUTO_TRIGGERS / AUTO_ACTIONS) ไฟล์นี้เป็นฝั่งหน้าจอ main.js เรียก Auto2.init(ctx) หลังนิยามตัวช่วย
  * ====================================================================== */
@@ -253,15 +253,43 @@
   }
   function actDate(n, unit, from) { return { n: n, unit: unit || 'workdays', dir: 'after', from: from || 'trigger' }; }
 
+  /** เซกชันที่ชื่อตรง ไม่เจอ = ว่าง (ให้เลือกเองก่อนเผยแพร่ ไม่เดาเซกชันแรก) */
+  function secNamed(p, re) {
+    var s = (p.sections || []).filter(function (x) { return re.test(x.name); })[0];
+    return s ? s.id : '';
+  }
+  var DONE_RE = /เสร็จ|done|complete/i;
+  function onMove(sec, acts) { return { name: '', trigger: { type: 'moved', sec: sec || '' }, paths: [{ conds: [], acts: acts }], els: null }; }
+
+  /* ธ.ค. 2026 — แกลเลอรีแบบ Asana: การ์ด "ทริกเกอร์ → การกระทำ" แบ่งหมวด ชื่อกฎว่าง = ใช้ประโยคสรุปที่ตามเซกชันจริง */
+  var CATS = [['rec', 'แนะนำ'], ['route', 'ย้ายและมอบหมายงาน'], ['notify', 'แจ้งเตือนและกำหนดส่ง'], ['work', 'สร้างงานและเช็กลิสต์']];
+
   var TEMPLATES = [
-    { id: 'appr', t: 'ย้ายไป “รออนุมัติ” → สร้างงานขออนุมัติให้หัวหน้า',
+    { id: 'done', cat: 'route', ic: ['checkCircle', 'arrowRight'], rec: true, t: 'งานทำเสร็จ → ย้ายไปเซกชัน',
+      d: 'ติ๊กงานเสร็จแล้วย้ายงานไปเซกชันที่เลือก เช่น “เสร็จแล้ว”',
+      build: function (pid, p, sec) {
+        return { name: '', trigger: { type: 'completed', v: true }, paths: [{ conds: [], acts: [{ type: 'section', sec: sec || secNamed(p, DONE_RE) }] }], els: null };
+      } },
+    { id: 'movedone', cat: 'route', ic: ['arrowRight', 'checkCircle'], rec: true, t: 'ย้ายเข้าเซกชัน → ทำเครื่องหมายเสร็จ',
+      d: 'ลากงานเข้าเซกชันที่เลือกแล้วงานเสร็จเอง',
+      build: function (pid, p, sec) { return onMove(sec || secNamed(p, DONE_RE), [{ type: 'complete', v: true }]); } },
+    { id: 'moveassign', cat: 'route', ic: ['arrowRight', 'users'], t: 'ย้ายเข้าเซกชัน → มอบหมายให้',
+      d: 'งานเข้าเซกชันที่เลือกแล้วมอบหมายให้คนที่กำหนด',
+      build: function (pid, p, sec) { return onMove(sec, [{ type: 'assign', mode: 'user', user: S.db.currentUserId }]); } },
+    { id: 'movedue', cat: 'notify', ic: ['arrowRight', 'calendar'], t: 'ย้ายเข้าเซกชัน → ตั้งกำหนดส่ง',
+      d: 'งานเข้าเซกชันที่เลือกแล้วตั้งกำหนดส่ง 3 วันทำการนับจากวันนั้น',
+      build: function (pid, p, sec) { return onMove(sec, [{ type: 'due', mode: 'rel', n: 3, unit: 'workdays', dir: 'after', from: 'trigger' }]); } },
+    { id: 'movenotify', cat: 'notify', ic: ['arrowRight', 'bell'], t: 'ย้ายเข้าเซกชัน → แจ้งเจ้าของโปรเจกต์',
+      d: 'งานเข้าเซกชันที่เลือกแล้วแจ้งเจ้าของโปรเจกต์',
+      build: function (pid, p, sec) { return onMove(sec, [{ type: 'notify', users: [], vars: ['owner'], text: '{task} ย้ายเซกชันแล้ว โดย {triggerer}' }]); } },
+    { id: 'appr', cat: 'work', ic: ['arrowRight', 'shield'], t: 'ย้ายไป “รออนุมัติ” → สร้างงานขออนุมัติให้หัวหน้า',
       d: 'เมื่องานเข้าเซกชันรออนุมัติ สร้างงานย่อยขออนุมัติให้เจ้าของโปรเจกต์ กำหนด 2 วันทำการ และแจ้งเตือนเขา',
       build: function (pid, p) {
         return { name: 'ขออนุมัติเมื่อย้ายไปรออนุมัติ', trigger: { type: 'moved', sec: secBy(p, /อนุมัติ|ตรวจ|review|approv/i) }, paths: [{ conds: [], acts: [
           { type: 'create', kind: 'approval', name: 'ขออนุมัติ: {task}', notes: 'งานต้นทาง {link}', sec: '', assign: { mode: 'var', 'var': 'owner' }, due: Object.assign({ on: true }, actDate(2)) },
           { type: 'notify', users: [], vars: ['owner'], text: '{task} รอการอนุมัติจากคุณ' }] }], els: null };
       } },
-    { id: 'fda', t: 'ฟิลด์สถานะ อย. = อนุมัติแล้ว → ย้ายไปเซกชันถัดไปและแจ้งทีม',
+    { id: 'fda', cat: 'route', ic: ['hash', 'arrowRight'], t: 'ฟิลด์สถานะ อย. = อนุมัติแล้ว → ย้ายไปเซกชันถัดไปและแจ้งทีม',
       d: 'เมื่อฟิลด์สถานะ อย. เปลี่ยนเป็นค่าที่แปลว่าผ่าน (อนุมัติ/ได้รับ/ผ่าน) ย้ายงานไปเซกชันที่อยู่ถัดจากเซกชัน อย. แจ้งผู้รับผิดชอบกับเจ้าของโปรเจกต์ ไม่เจอค่าหรือเซกชันที่ตรง ให้เลือกเองก่อนบันทึก',
       build: function (pid, p) {
         /* UX ธ.ค. ข้อ 2 — เดิมไม่เจอค่า "อนุมัติ" ก็หยิบตัวเลือกแรก (ได้ "ยังไม่ยื่น") และเดาเซกชันจากคำว่า "ผลิต"
@@ -274,47 +302,47 @@
         if (f && !pk.val) a._needVal = true;          // ตัวแก้กฎบังคับเลือกค่าก่อนบันทึก (ไม่บันทึกลงข้อมูล)
         return a;
       } },
-    { id: 'od2', t: 'งานเลยกำหนด 2 วัน → แจ้งเจ้าของโปรเจกต์',
+    { id: 'od2', cat: 'notify', ic: ['alert', 'bell'], t: 'งานเลยกำหนด 2 วัน → แจ้งเจ้าของโปรเจกต์',
       d: 'เมื่อเลยกำหนดไป 2 วัน แจ้งเจ้าของโปรเจกต์ ติดแท็ก “เลยกำหนด” และตั้งความสำคัญสูง (ทำงานตอนมีคนเปิด Orbit)',
       build: function () {
         return { name: 'เลยกำหนด 2 วัน → แจ้งเจ้าของโปรเจกต์', trigger: { type: 'overdue', n: 2, unit: 'days' }, paths: [{ conds: [], acts: [
           { type: 'notify', users: [], vars: ['owner'], text: '{task} เลยกำหนด ({due}) แล้ว ผู้รับผิดชอบ {assignee}' },
           { type: 'tag', tag: 'เลยกำหนด' }, { type: 'priority', v: 'high' }] }], els: null };
       } },
-    { id: 'apr2', t: 'ใกล้ครบกำหนด 2 วัน → เตือนผู้รับผิดชอบ',
+    { id: 'apr2', cat: 'notify', ic: ['clock', 'bell'], rec: true, t: 'ใกล้ครบกำหนด 2 วัน → เตือนผู้รับผิดชอบ',
       d: 'อีก 2 วันครบกำหนด แจ้งเตือนผู้รับผิดชอบ (เฉพาะงานที่ยังไม่เสร็จ)',
       build: function () {
         return { name: 'เตือนก่อนครบกำหนด 2 วัน', trigger: { type: 'approaching', days: 2 }, paths: [{ conds: [], acts: [
           { type: 'notify', users: [], vars: ['assignee'], text: '{task} จะครบกำหนด {due} ช่วยเช็กความคืบหน้าด้วย' }] }], els: null };
       } },
-    { id: 'subs', t: 'งานย่อยเสร็จครบ → ย้ายไปรอตรวจและแจ้งผู้รับผิดชอบ',
+    { id: 'subs', cat: 'route', ic: ['subtask', 'arrowRight'], t: 'งานย่อยเสร็จครบ → ย้ายไปรอตรวจและแจ้งผู้รับผิดชอบ',
       d: 'เมื่อทุกงานย่อยเสร็จ ย้ายงานหลักไปเซกชันตรวจ และแจ้งผู้รับผิดชอบงานหลัก',
       build: function (pid, p) {
         return { name: 'งานย่อยครบ → รอตรวจ', trigger: { type: 'subsdone' }, paths: [{ conds: [], acts: [
           { type: 'section', sec: secBy(p, /ตรวจ|review|อนุมัติ/i, 'last') },
           { type: 'notify', users: [], vars: ['assignee', 'owner'], text: 'งานย่อยของ {task} เสร็จครบแล้ว' }] }], els: null };
       } },
-    { id: 'rr', t: 'งานใหม่ → แจกให้ทีมหมุนเวียน + กำหนดส่ง 5 วันทำการ',
+    { id: 'rr', cat: 'route', ic: ['plus', 'users'], t: 'งานใหม่ → แจกให้ทีมหมุนเวียน + กำหนดส่ง 5 วันทำการ',
       d: 'งานที่เพิ่มเข้าโปรเจกต์ถูกแจกวนตามลำดับให้คนที่เลือก (ข้ามคนที่ตั้งสถานะไม่อยู่) และตั้งกำหนดส่งให้',
       build: function (pid, p) {
         var ids = S.db.users.filter(function (u) { return u.active !== false; }).slice(0, 4).map(function (u) { return u.id; });
         return { name: 'แจกงานใหม่หมุนเวียน', trigger: { type: 'added' }, paths: [{ conds: [{ f: 'assignee', op: 'empty', v: [] }], acts: [
           { type: 'assign', mode: 'rr', list: ids }, { type: 'due', mode: 'rel', n: 5, unit: 'workdays', dir: 'after', from: 'trigger' }] }], els: null };
       } },
-    { id: 'npd', t: 'กดรัน → ใส่เช็กลิสต์ NPD มาตรฐาน',
+    { id: 'npd', cat: 'work', ic: ['bolt', 'subtask'], t: 'กดรัน → ใส่เช็กลิสต์ NPD มาตรฐาน',
       d: 'ปุ่มกดเองในเมนู ⋯ ของงาน สร้างงานย่อยชุดมาตรฐานของการพัฒนาสินค้าใหม่ แก้รายการได้ตามต้องการ',
       build: function () {
         return { name: 'เช็กลิสต์ NPD', trigger: { type: 'manual', label: 'ใส่เช็กลิสต์ NPD' }, paths: [{ conds: [], acts: [
           { type: 'subtasks', lines: 'บรีฟสินค้า/คอนเซ็ปต์\nตรวจสูตรกับ R&D\nขอใบเสนอราคาบรรจุภัณฑ์\nส่งขอ อย.\nทดสอบตลาด/ตัวอย่าง\nอนุมัติขึ้นไลน์ผลิต',
             assign: { mode: 'none' }, due: { on: false, n: 2, unit: 'workdays', dir: 'after', from: 'trigger' } }] }], els: null };
       } },
-    { id: 'cmt', t: 'ความเห็นมีคำว่า “ขออนุมัติ” → สร้างงานขออนุมัติ',
+    { id: 'cmt', cat: 'work', ic: ['comment', 'shield'], t: 'ความเห็นมีคำว่า “ขออนุมัติ” → สร้างงานขออนุมัติ',
       d: 'เมื่อมีคนพิมพ์คำว่า “ขออนุมัติ” ในความเห็น สร้างงานย่อยขออนุมัติให้เจ้าของโปรเจกต์',
       build: function () {
         return { name: 'ความเห็น “ขออนุมัติ” → สร้างงานขออนุมัติ', trigger: { type: 'comment', text: 'ขออนุมัติ' }, paths: [{ conds: [], acts: [
           { type: 'create', kind: 'approval', name: 'ขออนุมัติ: {task}', notes: '{link}', sec: '', assign: { mode: 'var', 'var': 'owner' }, due: Object.assign({ on: true }, actDate(2)) }] }], els: null };
       } },
-    { id: 'wk', t: 'ทุกวันจันทร์ → สร้างงานประชุมทบทวนความคืบหน้า',
+    { id: 'wk', cat: 'work', ic: ['repeat', 'plus'], t: 'ทุกวันจันทร์ → สร้างงานประชุมทบทวนความคืบหน้า',
       d: 'ทุกสัปดาห์สร้างงานทบทวนความคืบหน้าให้เจ้าของโปรเจกต์ (ตามกำหนดเวลา ทำงานตอนมีคนเปิด Orbit)',
       build: function (pid, p) {
         return { name: 'ทบทวนความคืบหน้ารายสัปดาห์', trigger: { type: 'scheduled', freq: 'weekly', day: 1, scope: 'once' }, paths: [{ conds: [], acts: [
@@ -322,56 +350,45 @@
       } }
   ];
 
-  /* Autos+Import — ดูตัวอย่างก่อน→หลังของเทมเพลต: ลองกับงานตัวอย่างในโปรเจกต์นี้ (ไม่บันทึกอะไร) */
-  var tplPrev = null;
-  function previewTpl(pid, i) {
-    var a = build(pid, i), p = S.project(pid);
-    if (!a || !p) return false;
-    var open = S.tasksInProject(pid).filter(function (x) { return !x.task.parentId && !x.task.completed; }).slice(0, 40);
-    var pick = null, res = null;
-    for (var k = 0; k < open.length; k++) {
-      var r = null;
-      try { r = S.autoDryRun(pid, a, open[k].task.id); } catch (e) { console.error(e); }
-      if (!res) { pick = open[k].task; res = r; }
-      if (r && r.matched) { pick = open[k].task; res = r; break; }
-    }
-    tplPrev = { pid: pid, i: +i, tid: pick ? pick.id : null, name: pick ? pick.name : '', res: res };
-    return true;
+  function card(act, v, ic, text, tip) {
+    return '<button class="au-card" data-act="' + act + '" data-v="' + esc(v) + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' +
+      '<span class="au-card-ic"><i>' + c.I(ic[0], 15) + '</i>' + c.I('bolt', 11) + '<i>' + c.I(ic[1], 15) + '</i></span><b>' + esc(text) + '</b></button>';
   }
 
-  function galleryHtml(pid, canEdit) {
-    var h = '<p class="opt-note">' + L('เลือกเทมเพลตแล้วระบบจะเติมเซกชัน/ฟิลด์ที่ใกล้เคียงของโปรเจกต์นี้ให้ ตรวจและแก้ได้ก่อนกดบันทึก') + '</p><div class="au2-gal">';
-    var lib = S.ruleLibrary();
-    if (lib.length) {
-      h = h.replace('<div class="au2-gal">', '');
-      h += '<div class="au2-sh">' + L('กฎของทีม') + '</div><div class="au2-gal">';
+  /** หน้า "เพิ่มอัตโนมัติ": หมวดด้านซ้าย การ์ดด้านขวา — กดการ์ด = เปิดตัวสร้างพร้อมกฎนั้น (ยังไม่บันทึก) */
+  function galleryHtml(pid, cat) {
+    var lib = S.ruleLibrary(), cats = CATS.slice();
+    if (lib.length) cats.push(['team', 'กฎของทีม']);
+    if (!cats.some(function (x) { return x[0] === cat; })) cat = 'rec';
+    var h = '<div class="au-gal"><nav class="au-gal-nav" aria-label="' + esc(L('หมวดอัตโนมัติ')) + '">';
+    cats.forEach(function (x) {
+      h += '<button class="' + (x[0] === cat ? 'on' : '') + '" data-act="auto-gal-cat" data-v="' + x[0] + '" aria-pressed="' + (x[0] === cat) + '">' + esc(L(x[1])) + '</button>';
+    });
+    h += '</nav><div class="au-gal-main"><h3>' + esc(L(cats.filter(function (x) { return x[0] === cat; })[0][1])) + '</h3><div class="au-cards">';
+    if (cat === 'team') {
       lib.forEach(function (x) {
         var by = S.user(x.by);
-        h += '<div class="au2-card"><b>' + esc(x.name) + '</b><div class="sub">' + esc(L('จากโปรเจกต์ “{p}”', { p: x.from || '' }) + (by ? ' · ' + by.name : '')) + '</div>' +
-          '<div class="au2-card-btns">' + (canEdit ? '<button class="btn btn-sm btn-primary" data-act="auto-lib-use" data-v="' + esc(x.id) + '">' + L('ใช้กฎนี้') + '</button>' : '') +
-          (S.isAdmin() ? '<button class="btn btn-sm btn-ghost btn-danger" data-act="auto-lib-del" data-v="' + esc(x.id) + '">' + L('ลบออกจากคลัง') + '</button>' : '') + '</div></div>';
+        h += '<div class="au-card-wrap">' + card('auto-lib-use', x.id, ['bolt', 'checkCircle'], x.name, L('จากโปรเจกต์ “{p}”', { p: x.from || '' }) + (by ? ' · ' + by.name : '')) +
+          (S.isAdmin() ? '<button class="au-card-x" data-act="auto-lib-del" data-v="' + esc(x.id) + '" title="' + esc(L('ลบออกจากคลัง')) + '" aria-label="' + esc(L('ลบออกจากคลัง')) + '">' + c.I('close', 12) + '</button>' : '') + '</div>';
       });
-      h += '</div><div class="au2-sh">' + L('เทมเพลตมาตรฐาน') + '</div><div class="au2-gal">';
-    }
-    TEMPLATES.forEach(function (x, i) {
-      if ((x.id === 'appr' || x.id === 'cmt') && !S.approvalsOn()) return;     // สร้างงานขออนุมัติ — ซ่อนอยู่ (flags.json: approvals)
-      h += '<div class="au2-card"><b>' + esc(L(x.t)) + '</b><div class="sub">' + esc(L(x.d)) + '</div>' +
-        '<div class="au2-card-btns"><button class="btn btn-sm btn-ghost" data-act="auto-tpl-prev" data-v="' + i + '">' + L('ดูตัวอย่าง') + '</button>' +
-        (canEdit ? '<button class="btn btn-sm btn-primary" data-act="auto-tpl" data-v="' + i + '">' + L('ใช้เทมเพลตนี้') + '</button>' : '') + '</div>';
-      if (tplPrev && tplPrev.pid === pid && tplPrev.i === i) {
-        h += '<div class="au2-dry"><div class="au2-sh">' + (tplPrev.tid ? L('ตัวอย่างกับงาน “{t}” (ไม่ได้บันทึกอะไร)', { t: esc(tplPrev.name) }) : L('ยังไม่มีงานที่เปิดอยู่ในโปรเจกต์นี้ให้ลอง')) + '</div>' +
-          (tplPrev.res ? dryResult(pid, { res: tplPrev.res }) : '') + '</div>';
+    } else {
+      TEMPLATES.forEach(function (x, i) {
+        if (cat === 'rec' ? !x.rec : x.cat !== cat) return;
+        if ((x.id === 'appr' || x.id === 'cmt') && !S.approvalsOn()) return;     // สร้างงานขออนุมัติ — ซ่อนอยู่ (flags.json: approvals)
+        h += card('auto-tpl', i, x.ic, L(x.t), L(x.d));
+      });
+      if (cat === 'rec') {
+        h += '<button class="au-card au-card-new" data-act="auto-new"><span class="au-card-ic">' + c.I('bolt', 22) + '</span><b>' + L('สร้างอัตโนมัติเอง') + '</b></button>';
       }
-      h += '</div>';
-    });
-    return h + '</div>';
+    }
+    return h + '</div></div></div>';
   }
 
-  function build(pid, i) {
+  function build(pid, i, sec) {
     var x = TEMPLATES[+i], p = S.project(pid);
     if (!x || !p) return null;
-    var a = x.build(pid, p);
-    a.name = L(a.name);
+    var a = x.build(pid, p, sec || '');
+    a.name = a.name ? L(a.name) : '';
     a.on = true; a.chain = false;
     return a;
   }
@@ -397,6 +414,6 @@
     trigParams: function (pid, tr) { return trigParams(pid, tr); },
     actParams: function (pid, a, d) { return actParams(pid, a, d); },
     newAct: newAct, previewHtml: previewHtml, condParts: condParts, dryBlock: dryBlock, runDry: runDry,
-    galleryHtml: galleryHtml, previewTpl: previewTpl, build: build, runExtra: runExtra, TEMPLATES: TEMPLATES
+    galleryHtml: galleryHtml, build: build, runExtra: runExtra, TEMPLATES: TEMPLATES
   };
 })(window);
