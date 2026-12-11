@@ -5438,6 +5438,7 @@
     var top = $modal.scrollTop;
     $modal.innerHTML = html;
     $modal.scrollTop = top;
+    labelModal();        // หัวเรื่องเดิมถูกวาดทับ — เดิม aria-labelledby ชี้ id ที่ไม่มีแล้ว (สลับขั้นสร้างโปรเจกต์แล้วหน้าต่างไม่มีชื่อ)
     if (!d) return;
     var el = global.A11y.locate(d);
     if (!(el && $modal.contains(el) && global.A11y.restore({ el: el }, true))) focusModal();
