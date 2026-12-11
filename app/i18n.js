@@ -3340,7 +3340,7 @@
     'ภายใน {n} วันข้างหน้า': 'within the next [n|day|{n} days]', 'ย้อนหลัง {n} วัน': 'in the last [n|day|{n} days]',
     'พิมพ์ได้ เช่น พรุ่งนี้ ศุกร์ 15/12 หรือ 15 ธ.ค.': 'You can type e.g. tomorrow, Fri, 15/12 or 15 Dec',
     'อ่านวันที่ไม่ออก พิมพ์เช่น พรุ่งนี้ ศุกร์ 15/12 15/12/2569 หรือ 15 ธ.ค.': 'Couldn’t read that date. Try tomorrow, Fri, 15/12, 15/12/2026 or 15 Dec',
-    '— เลือกค่า —': '— Choose a value —', '— เลือกเซกชัน —': '— Choose a section —',
+    '— เลือกค่า —': '— Choose a value —', '— เลือกเซกชัน —': '— Choose a section —', 'ย้ายไปเซกชัน (ยังไม่เลือก)': 'Move to section (not chosen)',
     'เลือกค่าที่ทำให้กฎนี้ทำงาน (ฟิลด์นี้ไม่มีค่าที่แปลว่าอนุมัติ/ผ่าน)': 'Choose the value that triggers this rule (this field has no “approved/passed” value)',
     'เลือกค่าของฟิลด์ที่ทำให้กฎทำงานก่อนบันทึก': 'Choose the field value that triggers the rule before saving',
     'เลือกเซกชันปลายทางของ “ย้ายไปเซกชัน” ก่อนบันทึก': 'Choose the target section for “Move to section” before saving',

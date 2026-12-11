@@ -172,6 +172,54 @@ test.describe('smoke', () => {
     await expect.poll(completed).toBe(false);
   });
 
+  /* ธ.ค. 2026 — ผู้ใช้ตั้ง "งานทำเสร็จ → ย้ายไปเซกชัน" แล้วงานไม่ย้ายไปคอลัมน์เสร็จ:
+   * ตัวสร้างเคยใส่เซกชันแรก (รอเริ่ม) ให้เอง ตอนนี้เปิดจาก ⚡ ของคอลัมน์ไหน = คอลัมน์นั้น ไม่งั้นว่างและต้องเลือกก่อนเผยแพร่ */
+  test('อัตโนมัติ: ⚡ คอลัมน์เสร็จแล้ว → เริ่มจากศูนย์ → งานทำเสร็จ → ย้ายไปเซกชัน = คอลัมน์นั้น และติ๊กเสร็จแล้วงานย้ายไปจริง', async ({ page }) => {
+    const secSel = page.locator('.ab-side [data-act="ae-ap"][data-k="sec"]');
+    const buildCompleteThenMove = async () => {
+      await page.locator('[data-act="auto-tab"][data-v="gallery"]').first().click();   // ปุ่ม "+ เพิ่ม" (แท็บแกลเลอรีก็ data-v เดียวกัน)
+      await page.locator('[data-act="auto-new"]').click();
+      await page.locator('[data-act="ae-next"][data-v="start"]').click();
+      await page.locator('[data-act="ae-sel"][data-k="trig-pick"]', { hasText: 'Orbit' }).click();
+      await page.locator('[data-act="ae-pick-trig"][data-v="completed"]').click();
+      await page.locator('[data-act="ae-next"][data-v="0"]').click();
+      await page.locator('[data-act="ae-sel"][data-k="act-pick"]').click();
+      await page.locator('[data-act="ae-pick-act"][data-v="section"]').click();
+    };
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/board'; });
+    await page.locator('#view [data-act="auto-sec"][data-section="s_l4"]').click();
+    await expect(page.locator('.au-filter')).toContainText('เสร็จแล้ว');
+
+    /* ไม่ได้เปิดจากคอลัมน์ (ดูทั้งหมด) = ว่าง ไม่ใช่ "รอเริ่ม" และเผยแพร่ไม่ได้จนกว่าจะเลือก */
+    await page.locator('[data-act="auto-sec-clear"]').click();
+    await buildCompleteThenMove();
+    await expect(secSel).toHaveValue('');
+    await page.locator('[data-act="ae-save"]').click();
+    await expect(page.locator('#toast')).toContainText('เลือกเซกชันปลายทาง');
+    await expect(page.locator('[data-act="ae-save"]')).toBeVisible();
+    await page.locator('[data-act="auto-back"]').click();                     // ยกเลิก = กลับรายการ ไม่บันทึก
+    await page.locator('[data-act="close-modal"]').first().click();
+
+    /* เปิดจาก ⚡ ของคอลัมน์เสร็จแล้ว = ปลายทางเป็นคอลัมน์นั้น */
+    await page.locator('#view [data-act="auto-sec"][data-section="s_l4"]').click();
+    await buildCompleteThenMove();
+    await expect(secSel).toHaveValue('s_l4');
+    await page.locator('[data-act="ae-save"]').click();
+    await expect.poll(() => page.evaluate(() => window.Store.automations('p_launch')
+      .filter((a) => a.trigger.type === 'completed' && a.paths[0].acts[0].sec === 's_l4').length)).toBe(1);
+    await page.locator('[data-act="close-modal"]').first().click();
+
+    /* งานในคอลัมน์รอเริ่ม ติ๊กเสร็จจากการ์ด → ย้ายไปคอลัมน์เสร็จแล้ว */
+    const name = 'วางงบสื่อรายไตรมาส';
+    const secOf = () => page.evaluate((n) => {
+      const t = window.Store.db.tasks.find((x) => x.name === n);
+      return window.Store.db.memberships.find((m) => m.taskId === t.id && m.projectId === 'p_launch').sectionId;
+    }, name);
+    expect(await secOf()).toBe('s_l1');
+    await page.getByRole('button', { name: 'ทำเสร็จ: ' + name }).click();
+    await expect.poll(secOf).toBe('s_l4');
+  });
+
   test('สวิตช์ปิดฟีเจอร์: ปิดพอร์ตโฟลิโอใน flags แล้วขึ้น "ปิดใช้งานชั่วคราว" ส่วนอื่นใช้ได้', async ({ page }) => {
     await page.route('**/flags.json*', (route) =>
       route.fulfill({ contentType: 'application/json', body: JSON.stringify({ portfolios: false }) }));

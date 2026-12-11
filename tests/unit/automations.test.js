@@ -74,3 +74,30 @@ test('saveAutomation: เก็บชื่อเส้นทาง (60 ตั�
     paths: [{ conds: [], acts: [{ type: 'complete', v: true }] }], els: null });
   ok(!('desc' in S.automation('p_launch', b.id)), 'คำอธิบายว่างไม่เก็บ');
 });
+
+/* ธ.ค. 2026 — "ทำเสร็จ → ย้ายไปเซกชัน": ตัวสร้างเคยใส่เซกชันแรกให้เอง กฎที่ไม่ได้สังเกตช่องนี้จึงย้ายงานไป Backlog แทนคอลัมน์ที่ตั้งใจ */
+test('autoDefaultSection: เปิดจาก ⚡ ของคอลัมน์ = คอลัมน์นั้น · ไม่ได้เปิดจากคอลัมน์ = ว่าง (ต้องเลือกเอง) ไม่ใช่เซกชันแรก', function () {
+  eq(S.autoDefaultSection('p_launch', null, { type: 'completed', v: true }), '', 'ไม่มีคอลัมน์ต้นทาง = ว่าง');
+  eq(S.autoDefaultSection('p_launch', 's_l4', { type: 'completed', v: true }), 's_l4');
+  eq(S.autoDefaultSection('p_launch', 's_l4', { type: 'moved', sec: 's_l2' }), 's_l4');
+  eq(S.autoDefaultSection('p_launch', 's_l4', { type: 'moved', sec: 's_l4' }), '', 'ย้ายเข้าคอลัมน์นี้ → ย้ายไปคอลัมน์เดิม ไม่มีความหมาย');
+  eq(S.autoDefaultSection('p_launch', 's_ไม่มี', { type: 'completed', v: true }), '', 'เซกชันที่ไม่มีอยู่ = ว่าง');
+  eq(S.autoDefaultSection('p_launch', 's_l4', null), 's_l4');
+});
+
+test('กฎ "งานทำเสร็จ → ย้ายไปเซกชัน": ทำเสร็จแล้วงานย้ายไปคอลัมน์ที่เลือก (ทั้งงานใน Backlog และกำลังทำ)', function () {
+  var a = S.saveAutomation('p_launch', { name: '', on: true, chain: false, trigger: { type: 'completed', v: true },
+    paths: [{ conds: [], acts: [{ type: 'section', sec: 's_l4' }] }], els: null });
+  ok(a, 'ต้องบันทึกได้');
+  function secOf(t) {
+    return S.db.memberships.filter(function (m) { return m.taskId === t.id && m.projectId === 'p_launch'; })[0].sectionId;
+  }
+  ['วางงบสื่อรายไตรมาส', 'เปิดร้านค้าออนไลน์อย่างเป็นทางการ'].forEach(function (name) {
+    var t = taskNamed(name);
+    ok(secOf(t) !== 's_l4', name + ' เริ่มนอกคอลัมน์เสร็จแล้ว');
+    S.updateTask(t.id, { completed: true });
+    eq(S.task(t.id).completed, true);
+    eq(secOf(t), 's_l4', name + ' ต้องย้ายไปคอลัมน์เสร็จแล้ว');
+  });
+  eq(S.autoRuns('p_launch').filter(function (r) { return r.a === a.id && r.s === 'ok'; }).length, 2, 'ประวัติการรันบอกว่าสำเร็จ 2 ครั้ง');
+});
