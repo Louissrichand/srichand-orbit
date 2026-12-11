@@ -3383,6 +3383,20 @@
     'เก็บข้อมูลที่ส่งขึ้นส่วนกลางสำเร็จ 5 รุ่นล่าสุด (ห่างกันอย่างน้อย 1 นาที) ไว้ในเบราว์เซอร์นี้เท่านั้น กู้คืนแล้วเป็นการแก้ครั้งหนึ่ง กดย้อนกลับได้ และจะส่งขึ้นส่วนกลางตามปกติ':
       'Keeps the last 5 versions that were uploaded successfully (at least 1 minute apart) in this browser only. Restoring counts as one edit, can be undone, and is uploaded as usual',
     'ยังไม่มีสำรอง จะเริ่มเก็บหลังส่งข้อมูลขึ้นส่วนกลางครั้งแรก': 'No backups yet — they start after the first upload',
+    // ธ.ค. 2026 — ข้อความที่ยังไม่มีคำแปล (orbit-spellcheck รอบแรก): สำรองในเครื่อง รุ่นใหม่ บันทึกข้อผิดพลาด
+    'กู้คืนรุ่นนี้': 'Restore this version', 'เปิดรายการสำรองไม่สำเร็จ': 'Couldn’t open the backup list',
+    'กู้คืนข้อมูลจากสำรองรุ่นนี้?': 'Restore data from this backup?',
+    'ข้อมูลทั้งองค์กรจะกลับไปเป็นรุ่นนั้น งานที่ทำหลังจากนั้นจะหายไปจากไฟล์กลาง (กดย้อนกลับได้ก่อนรับข้อมูลใหม่จากเพื่อนร่วมทีม)':
+      'Everyone’s data goes back to that version, and work done after it disappears from the shared file (you can undo until new data arrives from a teammate)',
+    'กู้คืนจากสำรองแล้ว': 'Restored from backup', 'กู้คืนไม่สำเร็จ สำรองรุ่นนี้อ่านไม่ได้': 'Couldn’t restore — this backup can’t be read',
+    'กู้คืนไม่สำเร็จ': 'Couldn’t restore', 'บันทึกการส่งที่ถูกระงับในเครื่องนี้': 'Blocked uploads on this device',
+    'มีเวอร์ชันใหม่ กรุณารีเฟรช': 'New version available, please refresh', 'โหลดหน้าใหม่': 'Reload page',
+    'รับงานล่าสุดจากเพื่อนร่วมทีมแล้ว ประวัติย้อนกลับก่อนหน้านี้ถูกล้าง': 'Got your teammates’ latest changes — earlier undo history was cleared',
+    'เฉพาะผู้ดูแลระบบเท่านั้น': 'Admins only', 'เกี่ยวกับแอป': 'About this app', 'ประวัติการเปลี่ยนแปลง: CHANGELOG.md': 'Change history: CHANGELOG.md',
+    'คัดลอกรายละเอียดแล้ว ส่งให้ผู้ดูแลได้เลย': 'Details copied — send them to an admin',
+    'คัดลอกบันทึกข้อผิดพลาดแล้ว': 'Error log copied', 'ล้างบันทึกข้อผิดพลาดแล้ว': 'Error log cleared',
+    'คืนค่า': 'Restore', 'เลือกเทมเพลต': 'Choose a template',
+    'ตัวอย่างพอร์ตโฟลิโอ รวมโปรเจกต์ของทีม BD ไว้ดูสถานะในที่เดียว': 'Sample portfolio — the BD team’s projects in one place to check their status',
     'เลือกวันที่': 'Pick a date', 'แกนต์': 'Gantt',
     'ค้นหาโปรเจกต์หรือเซกชัน': 'Search projects or sections', 'ปลายทาง': 'Destination', 'ไม่มีโปรเจกต์ให้เลือก': 'No projects to choose from',
     'ไม่พบโปรเจกต์หรือเซกชันที่ตรง': 'No matching project or section', 'เลือกโปรเจกต์และเซกชัน': 'Choose a project and section',
