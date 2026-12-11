@@ -20,6 +20,10 @@
         (ให้ส่วนขยายเข้าสู่ระบบแบบแอปเดสก์ท็อปด้วย PKCE ไม่มี client secret · ไม่ขอสิทธิ์ Graph เพิ่ม · แพลตฟอร์ม SPA เดิมไม่เปลี่ยน)
   - [ ] (ไม่บังคับ แนะนำไม่เปิด) **Allow public client flows = Yes** เฉพาะถ้าจะใช้วิธีรหัสอุปกรณ์
   - [ ] Conditional Access ไม่บล็อก client ประเภท "Mobile apps and desktop clients" ของแอปนี้
+  - [ ] ถ้าคุม Claude Desktop ด้วย MDM / registry: อย่าตั้ง `isDesktopExtensionEnabled` หรือ `isDesktopExtensionDirectoryEnabled` เป็น `false`
+        · ถ้าบังคับ `isDesktopExtensionSignatureRequired` = `true` ต้องลงนามไฟล์ด้วย `mcpb sign` ก่อน (ไฟล์ใน Release ยังไม่ได้ลงนาม) — `docs/MCP.md` ข้อ 3 สำหรับ IT
+  - [ ] (Owner ของบัญชี Claude Team ของบริษัท ไม่ใช่ IT) ตรวจไฟล์ `orbit-<รุ่น>.mcpb` จากหน้า Release แล้วอัปโหลดที่ Organization settings → Connectors
+        และเพิ่มใน allowlist — ทุกคนติดตั้งจาก Browse extensions ใน Claude Desktop ไม่ต้องส่งไฟล์ — `docs/MCP.md` ข้อ 3.1
   - [ ] ยืนยันนโยบายการใช้ AI ของบริษัทว่าทีมส่งข้อมูลงานให้ Claude ได้แค่ไหน
 - [ ] (เฟส 5) **connector รีโมตสำหรับ claude.ai**: app registration ของ API Orbit (scope `Orbit.ReadWrite`) + client ของ claude.ai
       (redirect `https://claude.ai/api/mcp/auth_callback`) + admin consent + Conditional Access — ดู `docs/MCP.md` ข้อ 9 — **ต้องขอสิทธิ์จาก IT**
