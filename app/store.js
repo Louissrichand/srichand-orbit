@@ -11717,6 +11717,19 @@
     });
   }
 
+  /** เซกชันปลายทางตั้งต้นของการกระทำ "ย้ายไปเซกชัน" ในตัวสร้าง (ธ.ค. 2026)
+   * เดิมใส่เซกชันแรกให้เอง กฎ "ทำเสร็จ → ย้ายไปเซกชัน" ที่ไม่ได้สังเกตช่องนี้จึงย้ายงานไปเซกชันแรก (Backlog)
+   * แทนคอลัมน์ที่ตั้งใจ — งานที่อยู่เซกชันแรกอยู่แล้วเลยดูเหมือนกฎไม่ทำงาน
+   * ตอนนี้: เปิดตัวสร้างจาก ⚡ ของคอลัมน์ไหน = คอลัมน์นั้น (แบบ Asana "ทำเสร็จ → ย้ายมาคอลัมน์นี้")
+   * นอกนั้นคืนค่าว่าง ตัวสร้างแสดง "— เลือกเซกชัน —" และไม่ให้เผยแพร่จนกว่าจะเลือก
+   * ทริกเกอร์คือ "ย้ายเข้าคอลัมน์นั้น" เอง = ว่าง (ย้ายเข้าแล้วย้ายไปที่เดิมไม่มีความหมาย)
+   * @param fromSec เซกชันที่เปิดตัวสร้างมา (⚡ บนหัวคอลัมน์) หรือ null */
+  function autoDefaultSection(pid, fromSec, trigger) {
+    if (!fromSec || !section(pid, fromSec)) return '';
+    if (trigger && trigger.type === 'moved' && trigger.sec === fromSec) return '';
+    return fromSec;
+  }
+
   /* ======================================================================
    * 3b — ชนิดงานกำหนดเอง ฟอร์ม เทมเพลตงาน เทมเพลตโปรเจกต์ และรายงานสถานะ
    * ====================================================================== */
@@ -16046,7 +16059,7 @@
     ruleLibrary: ruleLibrary, saveRuleToLibrary: saveRuleToLibrary, deleteLibraryRule: deleteLibraryRule, libraryRuleFor: libraryRuleFor,
     duplicateAutomation: duplicateAutomation, deleteAutomation: deleteAutomation,
     manualAutomationsFor: manualAutomationsFor, runAutomation: runAutomation,
-    autoRuns: autoRuns, autoForSection: autoForSection, autoTick: autoTick, autoDryRun: autoDryRun, autoIssue: autoIssue,
+    autoRuns: autoRuns, autoForSection: autoForSection, autoDefaultSection: autoDefaultSection, autoTick: autoTick, autoDryRun: autoDryRun, autoIssue: autoIssue,
     autoFire: autoFire, autoRegister: autoRegister, shiftDate: shiftDate, quietBatch: quietBatch,
 
     /* 3b — ชนิดงาน ฟอร์ม เทมเพลต รายงานสถานะ */

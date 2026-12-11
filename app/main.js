@@ -6136,7 +6136,7 @@
     var x2 = global.Auto2 && global.Auto2.actText(pid, a);   // QA-B
     if (x2) return x2;
     switch (a.type) {
-      case 'section': return L('ย้ายไป “{s}”', { s: auSecName(pid, a.sec) });
+      case 'section': return a.sec ? L('ย้ายไป “{s}”', { s: auSecName(pid, a.sec) }) : L('ย้ายไปเซกชัน (ยังไม่เลือก)');
       case 'complete': return a.v === false ? L('เปิดงานใหม่') : L('ทำเครื่องหมายเสร็จ');
       case 'assign': return L('มอบหมายให้') + ' ' + userSpecText(a);
       case 'due': return a.mode === 'clear' ? L('ลบกำหนดส่ง') : L('กำหนดส่ง = {d}', { d: dateSpecText(a) });
@@ -6340,7 +6340,11 @@
   /* ---------- ตัวแก้ไข ---------- */
 
   var AUTO_ACT_DEFAULT = {
-    section:   function (pid) { var p = S.project(pid); return { sec: p && p.sections[0] ? p.sections[0].id : '' }; },
+    /* ไม่เดาเซกชันแรกให้เอง — ดู S.autoDefaultSection (ว่าง = ต้องเลือกก่อนเผยแพร่) */
+    section:   function (pid) {
+      var au = state.auto || {};
+      return { sec: S.autoDefaultSection(pid, au.sec, au.edit && au.edit.a ? au.edit.a.trigger : null) };
+    },
     complete:  function () { return { v: true }; },
     assign:    function () { return { mode: 'user', user: S.db.currentUserId }; },
     due:       function () { return { mode: 'rel', n: 3, unit: 'workdays', dir: 'after', from: 'trigger' }; },
