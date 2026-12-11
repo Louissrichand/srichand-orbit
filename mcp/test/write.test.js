@@ -154,12 +154,34 @@ t('ทำเสร็จ: ฟิลด์ที่ต้องกรอกก่
   });
 });
 
-t('ทำเสร็จ: งานขออนุมัติปิดด้วยปุ่มอนุมัติในแอปเท่านั้น', function () {
-  var e = H.env('admin');
+t('ทำเสร็จ: งานขออนุมัติปิดด้วยปุ่มอนุมัติในแอปเท่านั้น (flags.json เปิด approvals)', function () {
+  var e = H.env('admin', { flags: { approvals: true } });
   return e.call('orbit_complete_task', { task: e.ids.approval }).then(function (r) {
     assert.ok(!r.ok);
     assert.ok(/อนุมัติ/.test(r.data.error));
     assert.strictEqual(e.g.state.puts, 0);
+  });
+});
+
+t('ซ่อนการขออนุมัติ (ค่าเริ่มต้น): งานขออนุมัติเดิมทำเสร็จได้เหมือนงานทั่วไป ข้อมูลอนุมัติไม่ถูกแตะ', function () {
+  var e = H.env('admin');
+  return e.call('orbit_get_task', { task: e.ids.approval }).then(function (r) {
+    assert.ok(r.ok);
+    assert.strictEqual(r.data.approval, undefined);
+    assert.strictEqual(r.data.type, undefined);
+    return e.call('orbit_complete_task', { task: e.ids.approval });
+  }).then(function (r) {
+    /* เหมือนงานทั่วไป: ต้องกรอกฟิลด์บังคับของโปรเจกต์ก่อน (งานขออนุมัติเคยข้ามด่านนี้) */
+    assert.ok(!r.ok);
+    assert.deepStrictEqual(r.data.detail.missing_fields, ['ช่องทาง']);
+    return e.call('orbit_update_task', { task: e.ids.approval, fields: { 'ช่องทาง': 'TikTok' } });
+  }).then(function () {
+    return e.call('orbit_complete_task', { task: e.ids.approval });
+  }).then(function (r) {
+    assert.ok(r.ok, JSON.stringify(r.data));
+    var t = e.task(e.ids.approval);
+    assert.strictEqual(t.completed, true);
+    assert.strictEqual(t.type, 'approval');
   });
 });
 

@@ -146,6 +146,12 @@ test('E: จำกัดเฉพาะผู้ดูแลระบบ — ช
 });
 
 /* ---- F ---- */
+/* ธ.ค. 2026 — การขออนุมัติซ่อนด้วยสวิตช์ approvals (ค่าเริ่มต้นปิด) เทสต์ที่ตรวจชนิด "อนุมัติที่รออยู่" ต้องเปิดก่อน */
+function shApvOn(fn) {
+  var keep = OrbitConfig.flags;
+  OrbitConfig.flags = Object.assign({}, keep, { approvals: true });
+  try { return fn(); } finally { OrbitConfig.flags = keep; }
+}
 function shSetupHandover() {
   var tasks = shTasksOf('p_launch').filter(function (x) { return !x.completed && x.type !== 'approval'; });
   tasks[0].assigneeId = 'u_nan';
@@ -164,16 +170,25 @@ function shSetupHandover() {
   return { task: tasks[0], apv: apv };
 }
 
-test('F: handoverPlan ครอบคลุมทุกชนิด', function () {
+test('F: handoverPlan ครอบคลุมทุกชนิด', function () { shApvOn(function () {
   shSetupHandover();
   var p = S.handoverPlan('u_nan');
   eq([p.tasks.length >= 1, p.approvals.length, p.projects.map(function (x) { return x.id; }), p.teams.map(function (x) { return x.id; }),
       p.portfolios.length, p.goals.length, p.forms.length, p.rules.length],
      [true, 1, ['p_content'], ['tm_a'], 1, 1, 1, 1]);
   eq(p.tasks.some(function (t) { return t.type === 'approval'; }), false, 'งานอนุมัติไม่นับซ้ำในงาน');
+}); });
+
+test('F: ซ่อนการขออนุมัติอยู่ งานขออนุมัติที่รอคนนี้โอนไปพร้อมงานทั่วไป (ไม่ตกหล่น)', function () {
+  var x = shSetupHandover();
+  var p = S.handoverPlan('u_nan');
+  eq(p.approvals.length, 0);
+  ok(p.tasks.some(function (t) { return t.id === x.apv.id; }), 'ต้องอยู่ในงานที่ยังไม่เสร็จ');
+  S.applyHandover('u_nan', 'u_ploy');
+  eq(S.task(x.apv.id).assigneeId, 'u_ploy');
 });
 
-test('F: applyHandover โอนทุกอย่างให้คนเดียว บันทึกบรรทัดเดียว ย้อนกลับครั้งเดียว', function () {
+test('F: applyHandover โอนทุกอย่างให้คนเดียว บันทึกบรรทัดเดียว ย้อนกลับครั้งเดียว', function () { shApvOn(function () {
   var x = shSetupHandover();
   var nTasks = S.handoverPlan('u_nan').tasks.length;
   var auditN = S.db.audit.length;
@@ -199,7 +214,7 @@ test('F: applyHandover โอนทุกอย่างให้คนเดี
   eq(S.task(x.task.id).assigneeId, 'u_nan');
   eq(S.project('p_ops').forms[0].assignee, 'u_nan');
   eq(S.db.goals[0].owner, 'u_nan');
-});
+}); });
 
 test('F: เลือกโอนบางชนิดได้ · เฉพาะผู้ดูแลระบบ', function () {
   shSetupHandover();
