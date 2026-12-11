@@ -7295,8 +7295,11 @@ ul.audit li > div { min-width: 0; overflow-wrap: anywhere; }
   flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
   min-height: 60px; padding: 10px 16px 10px 28px; border-bottom: 1px solid var(--line); background: var(--bg-raise);
 }
-.modal .np-top h2 { margin: 0; font-size: 20px; }
-.np-top-r { display: flex; align-items: center; gap: 8px; }
+/* แถบ "เริ่มโปรเจกต์จาก": โปรเจกต์เปล่า (ค่าเริ่มต้น) · ใช้เทมเพลต · นำเข้า */
+.np-modes { flex: none; }
+.np-modes button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 14px; font-size: 13.5px; }
+.np-modes button svg { flex: none; }
+.modal .np-gal-h { margin: 0 0 14px; font-size: 20px; }
 .np-top-back { border-bottom: 0; }
 .np-back { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
 .np-gal { flex: 1; overflow: auto; padding: 20px max(28px, calc(50% - 560px)) 48px; }
@@ -7383,8 +7386,10 @@ button.np-pic:hover { box-shadow: 0 0 0 3px var(--accent-bg); }
 }
 @media (max-width: 620px) {
   .np-top { padding: 8px 8px 8px 16px; }
-  .modal .np-top h2 { font-size: 17px; }
-  .np-top-r .btn { padding: 4px 8px; }
+  .np-modes button { min-height: 44px; padding: 6px 10px; font-size: 13px; }
+  .np-modes button svg { display: none; }
+  .np-top > .ab-ic { min-width: 44px; min-height: 44px; }
+  .modal .np-gal-h { font-size: 17px; }
   .np-gal { padding: 14px 14px 40px; }
   .np-grid { grid-template-columns: 1fr; }
 }

@@ -3459,12 +3459,15 @@
    *   3) โปรเจกต์เปล่า "โปรเจกต์ใหม่": ชื่อโปรเจกต์ · การเข้าถึง · แชร์กับ (ไม่บังคับ) · ดำเนินการต่อ
    *      ขวา = ตัวอย่างโปรเจกต์ที่ชื่อเปลี่ยนตามที่พิมพ์ (กดไอคอนเพื่อเปลี่ยนสี)
    *      Asana มี "ตั้งค่าด้วย Asana AI" → หน้าแก้ไขเซกชัน — Orbit ไม่มี AI จึงเป็นปุ่ม "แก้ไขเซกชัน" ให้ตั้งเอง
+   * ธ.ค. 2026 (เจ้าของขอ "ไม่มีเทมเพลตเป็นค่าเริ่มต้น") — ปุ่มสร้างทุกทางเปิดที่ "โปรเจกต์ใหม่" (เปล่า) เลย
+   *   แถบบนสุดเป็นตัวเลือก "เริ่มจาก" เรียงแบบหน้าสร้างโปรเจกต์ของ Asana: โปรเจกต์เปล่า · ใช้เทมเพลต · นำเข้า
+   *   เทมเพลตและนำเข้ายังอยู่ครบ กดจากแถบนี้ · พอร์ตโฟลิโอที่ผูกเทมเพลตไว้ยังเปิดที่แกลเลอรี (แท็บของพอร์ตนั้น)
    * state.np = { step: gallery|tpl|form|secs, cat, tpl, name, vis, team, color, secs, imp }
    * ====================================================================== */
   function npStart(opts) {
     opts = opts || {};
     var defVis = S.db.settings && S.db.settings.orgPrivacy === 'private' ? 'private' : 'org';
-    state.np = { step: opts.step || 'gallery', cat: opts.cat || '', tpl: null, name: '', vis: defVis, team: '', imp: false,
+    state.np = { step: opts.step || 'form', cat: opts.cat || '', tpl: null, name: '', vis: defVis, team: '', imp: false,
       color: S.PALETTE[(S.db.projects || []).length % S.PALETTE.length],
       secs: L('ค้างอยู่, กำลังทำ, รอตรวจ, เสร็จแล้ว').split(',').map(function (x) { return x.trim(); }).filter(Boolean) };
     npOpen();
@@ -3472,7 +3475,7 @@
   function npOpen() { openModal(npHtml(), 'full'); }
   /** กลับมาที่แกลเลอรีหลังหน้าต่างอื่น (เปลี่ยนชื่อ/ลบเทมเพลต) */
   function npReopen() {
-    if (!state.np) { npStart(); return; }
+    if (!state.np) { npStart({ step: 'gallery' }); return; }
     state.np.step = 'gallery'; state.np.tpl = null;
     npOpen();
   }
@@ -3490,6 +3493,22 @@
     return cats.concat([['foryou', L('สำหรับคุณ')], ['org', L('ขององค์กร')], ['builtin', L('เทมเพลตตั้งต้น')]]);
   }
 
+  function npClose() {
+    return '<button class="ab-ic" data-act="close-modal" title="' + esc(L('ปิด')) + '" aria-label="' + esc(L('ปิด')) + '">' + I('close', 16) + '</button>';
+  }
+  /** แถบ "เริ่มโปรเจกต์จาก" — โปรเจกต์เปล่าอยู่ก่อนและเลือกไว้เป็นค่าเริ่มต้น · นำเข้าเฉพาะผู้ดูแลระบบ (เหมือนเดิม) */
+  function npModes(n) {
+    var cur = n.step === 'gallery' ? 'tpl' : n.imp ? 'imp' : 'blank';
+    var b = function (k, act, ic, label) {
+      return '<button type="button" data-act="' + act + '"' + (k === 'tpl' ? ' data-v="gallery"' : '') +
+        ' aria-pressed="' + (cur === k ? 'true' : 'false') + '"' + (cur === k ? ' class="on"' : '') + '>' +
+        I(ic, 14) + '<span>' + esc(label) + '</span></button>';
+    };
+    return '<div class="segmented np-modes" role="group" aria-label="' + esc(L('เริ่มโปรเจกต์จาก')) + '">' +
+      b('blank', 'np-blank', 'plus', L('โปรเจกต์เปล่า')) + b('tpl', 'np-step', 'grid', L('ใช้เทมเพลต')) +
+      (S.isAdmin() && S.canCreateProject() ? b('imp', 'np-import', 'upload', L('นำเข้า')) : '') + '</div>';
+  }
+
   function npGalleryHtml(n) {
     var cats = npCats();
     if (!cats.some(function (c) { return c[0] === n.cat; })) n.cat = cats[0][0];
@@ -3498,12 +3517,9 @@
     /* UX ธ.ค. ข้อ 21 — เทมเพลตพัฒนาสินค้าใหม่ (NPD) เป็นงานหลักของทีม BD ขึ้นก่อน */
     builtin.sort(function (a, b) { return (b.id === 'bt_npd') - (a.id === 'bt_npd'); });
     var orgT = all.filter(function (x) { return !x.builtin; });
-    var canImp = S.isAdmin() && S.canCreateProject();
-    var h = '<div class="np-top"><h2>' + L('แกลเลอรีเทมเพลต') + '</h2><div class="np-top-r">' +
-      (canImp ? '<button class="btn btn-sm" data-act="np-import">' + I('upload', 13) + ' ' + L('นำเข้า') + '</button>' : '') +
-      '<button class="btn btn-sm btn-primary" data-act="np-blank">' + I('plus', 13) + ' ' + L('โปรเจกต์เปล่า') + '</button>' +
-      '<button class="ab-ic" data-act="close-modal" title="' + esc(L('ปิด')) + '" aria-label="' + esc(L('ปิด')) + '">' + I('close', 16) + '</button></div></div>';
-    h += '<div class="np-gal"><div class="np-chips" role="tablist" aria-label="' + esc(L('หมวดเทมเพลต')) + '">' + cats.map(function (c) {
+    var h = '<div class="np-top">' + npModes(n) + npClose() + '</div>';
+    h += '<div class="np-gal"><h2 class="np-gal-h">' + L('แกลเลอรีเทมเพลต') + '</h2>' +
+      '<div class="np-chips" role="tablist" aria-label="' + esc(L('หมวดเทมเพลต')) + '">' + cats.map(function (c) {
       return '<button role="tab" aria-selected="' + (n.cat === c[0] ? 'true' : 'false') + '" class="' + (n.cat === c[0] ? 'on' : '') +
         '" data-act="np-cat" data-v="' + c[0] + '">' + esc(c[1]) + '</button>';
     }).join('') + '</div>';
@@ -3602,9 +3618,9 @@
 
   /** โปรเจกต์ใหม่ (เปล่า) — ขั้น form: ชื่อ การเข้าถึง แชร์กับ · ขั้น secs: แก้ไขเซกชัน (แทน "ตั้งค่าด้วย Asana AI") */
   function npFormHtml(n) {
-    var h = '<div class="np-top np-top-back"><button class="as-link np-back" data-act="np-step" data-v="' + (n.step === 'secs' ? 'form' : 'gallery') + '">' + I('arrowLeft', 14) + ' ' +
-      (n.step === 'secs' ? L('ย้อนกลับ') : L('กลับไปที่เทมเพลต')) + '</button>' +
-      '<button class="ab-ic" data-act="close-modal" title="' + esc(L('ปิด')) + '" aria-label="' + esc(L('ปิด')) + '">' + I('close', 16) + '</button></div>';
+    var h = n.step === 'secs'
+      ? '<div class="np-top np-top-back"><button class="as-link np-back" data-act="np-step" data-v="form">' + I('arrowLeft', 14) + ' ' + L('ย้อนกลับ') + '</button>' + npClose() + '</div>'
+      : '<div class="np-top">' + npModes(n) + npClose() + '</div>';
     h += '<div class="np-split"><div class="np-left">';
     if (n.step === 'secs') {
       h += '<h2>' + L('แก้ไขเซกชัน') + '</h2><p class="np-desc">' + L('Orbit จะสร้างเซกชันเหล่านี้ในโปรเจกต์ เพิ่ม ลบ หรือเปลี่ยนชื่อเพื่อบอกว่าโปรเจกต์นี้ทำอะไร') + '</p>';
@@ -5441,6 +5457,7 @@
     var top = $modal.scrollTop;
     $modal.innerHTML = html;
     $modal.scrollTop = top;
+    labelModal();        // หัวเรื่องเดิมถูกวาดทับ — เดิม aria-labelledby ชี้ id ที่ไม่มีแล้ว (สลับขั้นสร้างโปรเจกต์แล้วหน้าต่างไม่มีชื่อ)
     if (!d) return;
     var el = global.A11y.locate(d);
     if (!(el && $modal.contains(el) && global.A11y.restore({ el: el }, true))) focusModal();
@@ -6136,7 +6153,7 @@
     var x2 = global.Auto2 && global.Auto2.actText(pid, a);   // QA-B
     if (x2) return x2;
     switch (a.type) {
-      case 'section': return L('ย้ายไป “{s}”', { s: auSecName(pid, a.sec) });
+      case 'section': return a.sec ? L('ย้ายไป “{s}”', { s: auSecName(pid, a.sec) }) : L('ย้ายไปเซกชัน (ยังไม่เลือก)');
       case 'complete': return a.v === false ? L('เปิดงานใหม่') : L('ทำเครื่องหมายเสร็จ');
       case 'assign': return L('มอบหมายให้') + ' ' + userSpecText(a);
       case 'due': return a.mode === 'clear' ? L('ลบกำหนดส่ง') : L('กำหนดส่ง = {d}', { d: dateSpecText(a) });
@@ -6340,7 +6357,11 @@
   /* ---------- ตัวแก้ไข ---------- */
 
   var AUTO_ACT_DEFAULT = {
-    section:   function (pid) { var p = S.project(pid); return { sec: p && p.sections[0] ? p.sections[0].id : '' }; },
+    /* ไม่เดาเซกชันแรกให้เอง — ดู S.autoDefaultSection (ว่าง = ต้องเลือกก่อนเผยแพร่) */
+    section:   function (pid) {
+      var au = state.auto || {};
+      return { sec: S.autoDefaultSection(pid, au.sec, au.edit && au.edit.a ? au.edit.a.trigger : null) };
+    },
     complete:  function () { return { v: true }; },
     assign:    function () { return { mode: 'user', user: S.db.currentUserId }; },
     due:       function () { return { mode: 'rel', n: 3, unit: 'workdays', dir: 'after', from: 'trigger' }; },
@@ -10507,7 +10528,7 @@
       case 'pf-newproj':
         /* Portfolios 2 — พอร์ตที่ผูกเทมเพลตไว้ เปิดมาที่แท็บเทมเพลต (แสดงเฉพาะที่ผูก) */
         state.npPf = el.dataset.pf;                   // ปุ่มสร้าง/เทมเพลตจะใส่เข้าพอร์ตนี้
-        npStart();
+        npStart(S.portfolioTemplates(el.dataset.pf).length ? { step: 'gallery' } : null);   // ไม่ได้ผูกเทมเพลต = โปรเจกต์เปล่า
         return true;
       case 'pf-archive': case 'pf-restore': {
         closePops();
@@ -14284,7 +14305,7 @@
         break;
 
       /* --- projects --- */
-      case 'new-project': state.npPf = null; npStart(); break;   // ธ.ค. 2026 — แกลเลอรีเทมเพลตเต็มจอแบบ Asana
+      case 'new-project': state.npPf = null; npStart(); break;   // ธ.ค. 2026 — เปิดที่โปรเจกต์เปล่า (เทมเพลต/นำเข้าอยู่แถบบน)
       /* หน้าโปรเจกต์ทั้งหมด — การ์ด/รายการ จำไว้กับผู้ใช้ */
       case 'pjx-sort': {      // เก็บตก 2 — ไม่เรียง → ด่วนก่อน → ด่วนทีหลัง → ไม่เรียง
         var psn = S.pref('projectsSort');
@@ -14333,7 +14354,7 @@
       case 'np-step': {
         var nsV = el.dataset.v;
         if (!state.np || !$mdBack.classList.contains('open') || !$modal.querySelector('.np-top')) {   // มาจากหน้าต่างอื่น (แชร์เทมเพลต) — เปิดแกลเลอรีใหม่
-          if (!state.np) npStart(); else { state.np.step = 'gallery'; npOpen(); }
+          if (!state.np) npStart({ step: 'gallery' }); else { state.np.step = 'gallery'; npOpen(); }
           break;
         }
         var nsIn = document.getElementById('pName');
@@ -15630,7 +15651,7 @@
           org: !!(document.getElementById('ptsOrg') || {}).checked
         });
         closeModal();
-        if (pts) toast(L('บันทึกเทมเพลต “{t}” แล้ว ใช้ได้จาก “สร้างโปรเจกต์ใหม่ → จากเทมเพลต”', { t: pts.name }), L('ย้อนกลับ'), 'undo');
+        if (pts) toast(L('บันทึกเทมเพลต “{t}” แล้ว ใช้ได้จาก “สร้างโปรเจกต์ใหม่ → ใช้เทมเพลต”', { t: pts.name }), L('ย้อนกลับ'), 'undo');
         else denyToast();
         break;
       }
