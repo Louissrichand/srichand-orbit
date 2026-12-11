@@ -11710,11 +11710,19 @@
     return list.slice().reverse();
   }
 
-  /** อัตโนมัติ "ย้ายเข้าคอลัมน์นี้" ที่เปิดอยู่ (ไอคอนสายฟ้าบนหัวคอลัมน์) */
+  /** อัตโนมัตินี้เกี่ยวกับเซกชันนี้ไหม = ทำงานเมื่อย้ายเข้าเซกชันนี้ หรือมีขั้นตอน "ย้ายไป" เซกชันนี้
+   *  (ธ.ค. 2026 — เดิมนับแค่แบบแรก กฎ "งานทำเสร็จ → ย้ายไปเสร็จแล้ว" ที่เพิ่งเผยแพร่จาก ⚡ ของคอลัมน์
+   *  จึงไม่ขึ้นในรายการของคอลัมน์นั้นและไม่นับบนไอคอน ดูเหมือนไม่ได้บันทึก) */
+  function autoTouchesSection(a, secId) {
+    if (!a || !secId) return false;
+    if (a.trigger && a.trigger.type === 'moved' && a.trigger.sec === secId) return true;
+    var moveHere = function (x) { return !!x && x.type === 'section' && x.sec === secId; };
+    return (a.paths || []).some(function (pt) { return (pt.acts || []).some(moveHere); }) || (a.els || []).some(moveHere);
+  }
+
+  /** อัตโนมัติที่เปิดอยู่และเกี่ยวกับคอลัมน์นี้ (ไอคอนสายฟ้าบนหัวคอลัมน์) */
   function autoForSection(pid, secId) {
-    return autoList(pid).filter(function (a) {
-      return a.on && a.trigger && a.trigger.type === 'moved' && a.trigger.sec === secId;
-    });
+    return autoList(pid).filter(function (a) { return a.on && autoTouchesSection(a, secId); });
   }
 
   /** เซกชันปลายทางตั้งต้นของการกระทำ "ย้ายไปเซกชัน" ในตัวสร้าง (ธ.ค. 2026)
@@ -16059,7 +16067,7 @@
     ruleLibrary: ruleLibrary, saveRuleToLibrary: saveRuleToLibrary, deleteLibraryRule: deleteLibraryRule, libraryRuleFor: libraryRuleFor,
     duplicateAutomation: duplicateAutomation, deleteAutomation: deleteAutomation,
     manualAutomationsFor: manualAutomationsFor, runAutomation: runAutomation,
-    autoRuns: autoRuns, autoForSection: autoForSection, autoDefaultSection: autoDefaultSection, autoTick: autoTick, autoDryRun: autoDryRun, autoIssue: autoIssue,
+    autoRuns: autoRuns, autoForSection: autoForSection, autoTouchesSection: autoTouchesSection, autoDefaultSection: autoDefaultSection, autoTick: autoTick, autoDryRun: autoDryRun, autoIssue: autoIssue,
     autoFire: autoFire, autoRegister: autoRegister, shiftDate: shiftDate, quietBatch: quietBatch,
 
     /* 3b — ชนิดงาน ฟอร์ม เทมเพลต รายงานสถานะ */

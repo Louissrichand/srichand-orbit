@@ -6279,13 +6279,27 @@
     } else if (st.tab === 'runs') {
       h += autoRunsHtml(pid);
     } else {
-      var list = st.sec ? all.filter(function (a) { return a.trigger.type === 'moved' && a.trigger.sec === st.sec; }) : all;
+      var list = st.sec ? all.filter(function (a) { return S.autoTouchesSection(a, st.sec); }) : all;
       if (st.sec) {
-        h += '<div class="au-filter">' + I('filter', 12) + ' ' + L('เฉพาะที่ทำงานเมื่อย้ายเข้า “{s}”', { s: esc(auSecName(pid, st.sec)) }) +
+        var stSn = esc(auSecName(pid, st.sec));
+        h += '<div class="au-filter">' + I('filter', 12) + ' ' + L('เฉพาะอัตโนมัติที่เกี่ยวกับ “{s}”', { s: stSn }) +
           ' <button class="as-link" data-act="auto-sec-clear">' + L('ดูทั้งหมด') + '</button></div>';
+        /* ธ.ค. 2026 — ⚡ ของคอลัมน์ไม่เติมกฎให้เอง (เดิมเติม "ย้ายเข้า → ทำเครื่องหมายเสร็จ" ทุกคอลัมน์ ซึ่งกลับทาง
+         * กับที่คนส่วนใหญ่ต้องการ) ให้เลือกจุดเริ่มเอง แล้วตรวจในตัวสร้างก่อนกดเผยแพร่ */
+        if (canEdit) {
+          var stQ = function (v, t) {
+            return '<button class="btn btn-sm" data-act="auto-sec-start" data-v="' + v + '" data-section="' + esc(st.sec) + '">' + I('bolt', 12) + ' ' + t + '</button>';
+          };
+          h += '<div class="au-quick"><span>' + L('เริ่มจาก') + '</span>' +
+            stQ('done-move', L('งานทำเสร็จ → ย้ายไป “{s}”', { s: stSn })) +
+            stQ('move-done', L('ย้ายเข้า “{s}” → ทำเครื่องหมายเสร็จ', { s: stSn })) +
+            stQ('move-pick', L('ย้ายเข้า “{s}” → เลือกเองว่าให้ทำอะไร', { s: stSn })) + '</div>';
+        }
       }
       h += '<div class="au-sub-h"><b>' + L('ในโปรเจกต์นี้') + '</b><span>' + L('ทำงานเมื่อมีความเคลื่อนไหวในโปรเจกต์นี้') + '</span></div>';
-      if (!list.length) {
+      if (!list.length && st.sec) {
+        h += '<p class="au-empty">' + (canEdit ? L('เซกชันนี้ยังไม่มีอัตโนมัติ เลือกจุดเริ่มด้านบน หรือกด “+ เพิ่ม”') : L('เซกชันนี้ยังไม่มีอัตโนมัติ')) + '</p>';
+      } else if (!list.length) {
         h += '<p class="au-empty">' + (canEdit
           ? L('ยังไม่มีอัตโนมัติ กด “+ เพิ่ม” แล้วเลือกจากแกลเลอรี หรือเริ่มจากศูนย์ เช่น ย้ายเข้า “เสร็จแล้ว” → ทำเครื่องหมายเสร็จ')
           : L('ยังไม่มีอัตโนมัติในโปรเจกต์นี้')) + '</p>';
@@ -11318,7 +11332,7 @@
       'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field', 'proj-use-prio',
       'drop-field', 'add-field-picker', 'pick-ftype', 'add-option', 'remove-option',
       'opt-color', 'set-opt-color',
-      'auto-new', 'auto-tpl', 'auto-tpl-prev', 'auto-lib-use', 'auto-lib-save', 'auto-lib-del', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
+      'auto-new', 'auto-sec-start', 'auto-tpl', 'auto-tpl-prev', 'auto-lib-use', 'auto-lib-save', 'auto-lib-del', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
       'pick-status', 'clear-status', 'toggle-view',
       'new-portfolio', 'pf-rename', 'pf-desc', 'pf-look', 'save-pf-look', 'pf-delete',
       'pf-add', 'pf-pick', 'pf-pick-multi', 'pf-remove', 'pfb-remove', 'pf-pick-status', 'pf-clear-status',
@@ -11549,7 +11563,7 @@
   /* Pre-pilot B — คำสั่งแก้โครงสร้างโปรเจกต์ ทำได้เฉพาะเจ้าของ/ผู้ดูแลโปรเจกต์/ผู้ดูแลระบบ (สมาชิกทั่วไปยังเพิ่ม/เปลี่ยนชื่อเซกชันได้) */
   var PSTRUCT = {};
   ['toggle-archive', 'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field', 'proj-use-prio', 'drop-field',
-    'add-field-picker', 'pick-ftype', 'auto-new', 'auto-tpl', 'auto-tpl-prev', 'auto-lib-use', 'auto-lib-save', 'auto-lib-del', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
+    'add-field-picker', 'pick-ftype', 'auto-new', 'auto-sec-start', 'auto-tpl', 'auto-tpl-prev', 'auto-lib-use', 'auto-lib-save', 'auto-lib-del', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
     'save-project-details', 'set-depmode', 'set-depscope', 'set-workdays', 'import-csv', 'import-asana', 'field-format', 'do-field-format',
     'required-fields', 'save-required-fields', 'stale-days', 'project-settings', 'auto-open', 'types-open',
     /* M2 รอบสอง — ชื่อ สี ไอคอนของโปรเจกต์ store ตรวจด้วย canStructureProject แล้ว (updateProject) */
@@ -14927,12 +14941,20 @@
         openAuto(id || state.route.id);
         break;
       case 'auto-sec': {
-        var asPid = state.route.id;
-        if (!S.autoForSection(asPid, sectionId).length && S.canEditAutos(asPid)) {
-          openAuto(asPid, { sec: sectionId });
-          autoEditStart(asPid, { name: '', on: true, chain: false, trigger: autoNewTrig(asPid, 'moved', sectionId),
-            paths: [{ conds: [], acts: [autoNewAct(asPid, 'complete')] }], els: null }, true);
-        } else openAuto(asPid, { sec: sectionId });
+        /* ธ.ค. 2026 — เปิดรายการอัตโนมัติของเซกชันนี้เสมอ (มีปุ่มเลือกจุดเริ่ม) ไม่สร้างกฎค้างไว้ในตัวสร้างให้เอง */
+        openAuto(state.route.id, { sec: sectionId, tab: 'list' });
+        break;
+      }
+      case 'auto-sec-start': {
+        var ssPid = state.auto && state.auto.pid, ssV = el.dataset.v;
+        if (!ssPid || !sectionId || !S.canEditAutos(ssPid)) break;
+        var ssActs = [];
+        if (ssV === 'done-move') { var ssA = autoNewAct(ssPid, 'section'); ssA.sec = sectionId; ssActs.push(ssA); }
+        else if (ssV === 'move-done') ssActs.push(autoNewAct(ssPid, 'complete'));
+        autoEditStart(ssPid, { name: '', on: true, chain: false,
+          trigger: ssV === 'done-move' ? autoNewTrig(ssPid, 'completed') : autoNewTrig(ssPid, 'moved', sectionId),
+          paths: [{ conds: [], acts: ssActs }], els: null }, true);
+        if (!ssActs.length) { state.auto.edit.next = '0'; refreshAuto(); }     // เลือกเอง = เปิดเมนู "อะไรเกิดขึ้นต่อ?" ให้เลย
         break;
       }
       case 'auto-sec-clear': state.auto.sec = null; refreshAuto(); break;
@@ -14967,7 +14989,7 @@
       }
       case 'auto-new': {
         /* ธ.ค. 2026 — "เริ่มจากศูนย์" แบบ Asana: ยังไม่มีทริกเกอร์ ผังขึ้นการ์ด "อะไรเป็นตัวเริ่มเวิร์กโฟลว์นี้?"
-         * (ปุ่ม ⚡ ของเซกชันยังเริ่มที่ "ย้ายเข้าเซกชันนี้" เหมือนเดิม) */
+         * (จุดเริ่มของ ⚡ ในคอลัมน์อยู่ที่ auto-sec-start) */
         var anPid = state.auto.pid;
         autoEditStart(anPid, { name: '', on: true, chain: false,
           trigger: sectionId ? autoNewTrig(anPid, 'moved', sectionId) : { type: '' },
@@ -15071,6 +15093,7 @@
           if (!saved) { denyToast(); if (!$mdBack.classList.contains('open')) autoOpenModal(); return; }
           state.auto.edit = null;
           state.auto.tab = 'list';
+          if (state.auto.sec && !S.autoTouchesSection(saved, state.auto.sec)) state.auto.sec = null;   // กฎใหม่ต้องเห็นในรายการหลังเผยแพร่
           if (!$mdBack.classList.contains('open')) autoOpenModal();
           else refreshAuto();
           toast(es.isNew ? L('เผยแพร่อัตโนมัติแล้ว') : L('บันทึกอัตโนมัติแล้ว'), L('ย้อนกลับ'), 'undo');
