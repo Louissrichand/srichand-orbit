@@ -11327,7 +11327,7 @@
     put('structure', [
       'new-project', 'create-project', 'dup-project', 'dup-project-go',
       'toggle-archive', 'update-status', 'save-status',
-      'add-section', 'rename-section', 'delete-section', 'move-section',
+      'add-section', 'rename-section', 'sec-rename-inline', 'delete-section', 'move-section',
       'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field', 'proj-use-prio',
       'drop-field', 'add-field-picker', 'pick-ftype', 'add-option', 'remove-option',
       'opt-color', 'set-opt-color',
@@ -14309,7 +14309,21 @@
         });
         break;
       }
+      case 'sec-rename-inline': {
+        /* ธ.ค. 2026 — แบบ Asana: กดชื่อคอลัมน์/เซกชันแล้วพิมพ์ชื่อใหม่ตรงนั้น Enter หรือคลิกออก = บันทึก Esc = ยกเลิก */
+        var riPid = state.route.id, riSec = S.section(riPid, sectionId), riHost = el.parentNode;
+        if (!riSec || !riHost) break;
+        inlineInput(riHost, 'text', riSec.name, function (v) {
+          v = (v || '').trim();
+          if (v && v !== riSec.name) S.renameSection(riPid, riSec.id, v);
+        });
+        break;
+      }
       case 'rename-section': {
+        /* เมนู ⋯ → เปลี่ยนชื่อ: ชื่อบนหน้าแก้ได้ตรงนั้น = แก้ตรงนั้น ไม่งั้นถามในกล่อง */
+        closePops();
+        var rsBtn = $view.querySelector('[data-act="sec-rename-inline"][data-section="' + cssEsc(sectionId) + '"]');
+        if (rsBtn) { rsBtn.click(); break; }
         var cur = S.section(state.route.id, sectionId);
         var rsPid = state.route.id, rsSec = sectionId;
         askText(L('เปลี่ยนชื่อเซกชัน'), cur ? cur.name : '', function (v) {
