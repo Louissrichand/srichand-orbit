@@ -645,7 +645,7 @@
     'จองสตูดิโอ': 'Book the studio',
     'เตรียม prop และฉาก': 'Prepare props and set',
     'รีทัชและส่งไฟล์': 'Retouch and deliver files',
-    'ขอไฟล์โลโก้เวอร์ชัน vector ด้วยนะครับ @ฉัน': 'Could you send the vector logo too ',
+    'ขอไฟล์โลโก้เวอร์ชัน vector ด้วยนะครับ @ฉัน': 'Could you send the logo as a vector file too? @Me',
 
     /* --- ชิ้นส่วนจากการต่อสตริง --- */
     'เพิ่มงาน': 'Add task', 'เพิ่มโปรเจกต์': 'Add to project',
@@ -795,8 +795,8 @@
     'ผู้ดูแลโปรเจกต์': 'Project admin', 'จัดการสมาชิกและสิทธิ์ในโปรเจกต์ได้ (การลบโปรเจกต์เป็นของผู้ดูแลระบบ)': 'Manage members and access in the project (only an admin can delete the project)',
     'ความเห็นที่ถูกลบ': 'Comment',   // ถังขยะ — คีย์เดี่ยว ไม่ใช้ "ความเห็น"=Comments (พหูพจน์)
     'แก้ไขได้': 'Editor', 'สร้างและแก้งาน จัดโครงสร้างโปรเจกต์ได้': 'Create and edit tasks, change project structure',
-    'แสดงความเห็นได้': 'Commenter', 'ดูและคอมเมนต์ได้ แต่แก้งานไม่ได้': 'View and comment, but cannot edit tasks',
-    'เปิดดูได้ แก้และคอมเมนต์ไม่ได้': 'View only — cannot edit or comment',
+    'แสดงความเห็นได้': 'Commenter', 'ดูและแสดงความเห็นได้ แต่แก้งานไม่ได้': 'View and comment, but cannot edit tasks',
+    'เปิดดูได้ แก้งานและแสดงความเห็นไม่ได้': 'View only — cannot edit or comment',
     'ในเวอร์ชันนี้การกันสิทธิ์ทำที่หน้าจอ เมื่อย้ายไปฐานข้อมูลแล้วจะบังคับที่เซิร์ฟเวอร์จริง':
       'In this version access is enforced in the browser. Once we move to the database it will be enforced on the server.',
     'เปลี่ยนความเป็นส่วนตัว': 'Change privacy',
@@ -1030,7 +1030,7 @@
 
     'กำหนดวันทำงานของโปรเจกต์ เวลาระบบเลื่อนวันให้อัตโนมัติจะได้ไม่ไปตกวันหยุด':
       'Set the project’s working days so automatic date shifts do not land on a non-working day.',
-    'วันทำงาน': 'Work days', 'ทุกวัน (ไม่มีวันหยุด)': 'Every day',
+    'วันทำงาน': 'Work days', 'ทุกวัน (ไม่มีวันหยุด)': 'Every day (no days off)',
     'จันทร์ – ศุกร์': 'Monday – Friday', 'จันทร์ – เสาร์': 'Monday – Saturday',
     'ตอนนี้มี {n} งานที่ครบกำหนดตรงวันหยุด: {t} ระบบไม่ย้ายให้เอง เพราะวันที่คนตั้งไว้เองต้องเคารพไว้ก่อน':
       '{n} tasks are currently due on a non-working day: {t}. Orbit does not move them for you — a date a person set by hand is left alone.',
@@ -1964,7 +1964,7 @@
     'เอา “{f}” ออกจากคลัง?': 'Remove “{f}” from the library?',
     'โปรเจกต์ที่ใช้อยู่ยังมีฟิลด์และค่าเดิม แต่จะแก้แยกกันแล้ว': 'Projects using it keep the field and values, but edit them separately from now on.',
     'แก้ไข': 'Edit', 'แก้ไขฟิลด์': 'Edit field', 'แก้ไขฟิลด์…': 'Edit field…', 'แก้ไขฟิลด์ “{f}”': 'Edit field “{f}”',
-    'ฟิลด์จากคลัง — แก้แล้วเปลี่ยนตามทุกโปรเจกต์ที่ใช้ ({n} โปรเจกต์)': 'Library field — edits apply to every project using it ({n})',
+    'ฟิลด์จากคลัง — แก้แล้วเปลี่ยนตามทุกโปรเจกต์ที่ใช้ ({n} โปรเจกต์)': 'Library field — edits apply to every project using it ([n|{n} project|{n} projects])',
     'เปลี่ยนชื่อตัวเลือกแล้วค่าในงานเปลี่ยนตาม': 'Renaming an option updates the tasks that use it',
     'บันทึกฟิลด์แล้ว': 'Field saved', 'สร้างฟิลด์ใหม่ ({t})': 'Create new field ({t})', 'ฟิลด์: {f}': 'Field: {f}',
     'จากโปรเจกต์ {p}': 'from project {p}',
@@ -3133,7 +3133,7 @@
       'Shown by default: fields with a value, marked important, required before completing, or Priority. The rest are hidden.',
     'แท็ก…': 'Tags…', 'เปิดงานย่อย': 'Open subtask', 'จัดลำดับงานย่อยแล้ว': 'Subtasks reordered',
     // Panel
-    'ความเชื่อมโยง': 'Dependencies', 'เวลา': 'Time', 'รองานนี้': 'Blocking this task',
+    'ความเชื่อมโยง': 'Dependencies', 'เวลา': 'Time',
     'ล้างวันที่': 'Clear dates', 'ล้างวันที่แล้ว': 'Dates cleared',
     'เตือนฉัน…': 'Remind me…',
     'เพิ่มความเชื่อมโยง': 'Add dependencies',
