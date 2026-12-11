@@ -924,7 +924,7 @@
   function checkbox(t, tab) {
     var cls = 'check' + (t.completed ? ' on' : '') + (t.type === 'milestone' ? ' milestone' : '');
     /* Sprint 1B — งานขออนุมัติปิดด้วยปุ่มอนุมัติ/ปฏิเสธ ติ๊กเองไม่ได้ บอกไว้ที่ป้ายของช่องติ๊ก */
-    var tip = t.type === 'approval' && !t.completed ? L('ปิดงานนี้ด้วยการอนุมัติหรือปฏิเสธของผู้อนุมัติ') : L('ทำเสร็จ');
+    var tip = S.isApproval(t) && !t.completed ? L('ปิดงานนี้ด้วยการอนุมัติหรือปฏิเสธของผู้อนุมัติ') : L('ทำเสร็จ');
     /* ชื่อบอกว่าเป็นของงานไหน (เดิมโปรแกรมอ่านหน้าจออ่าน "ทำเสร็จ" ซ้ำทุกแถว) และสถานะเสร็จ/ยังไม่เสร็จ */
     return '<button class="' + cls + '"' + (tab ? ' tabindex="' + tab + '"' : '') + ' data-act="toggle" data-id="' + esc(t.id) +
       '" title="' + esc(tip) + '" aria-label="' + esc(L('ทำเสร็จ') + ': ' + t.name) + '" aria-pressed="' + !!t.completed + '">' +
@@ -951,7 +951,7 @@
 
   /** ไอคอนสถานะอนุมัติ — วงกลมเล็กสีตามสถานะ ใช้ในตารางและการ์ดบอร์ดที่ไม่มีที่ให้ป้ายยาว */
   function approvalIcon(t) {
-    if (t.type !== 'approval') return '';
+    if (!S.isApproval(t)) return '';
     var a = approvalState(t.approval);
     var ic = { pending: 'checkCircle', approved: 'check', changes: 'pencil', rejected: 'close' }[a.id] || 'checkCircle';
     return '<span class="appr-ic" data-tint style="' + tint(a.color) + '" title="' +
@@ -977,7 +977,7 @@
   function badges(t, opts) {
     var h = statusPill(t);
     if (t.type === 'milestone') h += '<span class="chip">' + I('diamond', 11) + ' ' + L('หมุดหมาย') + '</span>';
-    if (t.type === 'approval') {
+    if (S.isApproval(t)) {
       var a = approvalState(t.approval);
       h += '<span class="approval-pill" data-tint style="' + tint(a.color) +
         '">' + esc(L(a.label)) + '</span>';
@@ -3714,7 +3714,7 @@
 
   function mtFilterCount(v) {
     return (v.show !== 'open' ? 1 : 0) + (v.due && v.due !== 'any' ? 1 : 0) + (v.project ? 1 : 0) +
-      (v.appr ? 1 : 0);                 // Sprint 2B — รออนุมัติจากฉัน
+      (v.appr && feat('approvals') ? 1 : 0);                 // Sprint 2B — รออนุมัติจากฉัน
   }
 
   function mtToolbar(v) {
@@ -4147,6 +4147,7 @@
     ui = ui || {};
     var f = ui.f || {};
     var tab = ui.tab || 'activity';
+    if (tab === 'approvals' && !feat('approvals')) tab = 'activity';     // ธ.ค. 2026 — ซ่อนการขออนุมัติ
     var pref = S.personalOf().inbox;
     var sort = pref.sort === 'relevance' ? 'relevance' : 'new';
     var dense = !!pref.dense;
@@ -4154,7 +4155,7 @@
 
     var h = '<div class="inbox-wrap' + (dense ? ' dense' : '') + '">';
     h += '<div class="tb-tabs inbox-tabs">';
-    INBOX_TABS.forEach(function (x) {
+    INBOX_TABS.filter(function (x) { return x[0] !== 'approvals' || feat('approvals'); }).forEach(function (x) {
       h += '<button class="tb-tab' + (tab === x[0] ? ' active' : '') + '" data-act="inbox-tab" data-tab="' +
         x[0] + '">' + (x[0] === 'bookmarks' ? I('bookmark', 13) + ' ' : '') + L(x[1]) +
         (x[0] === 'approvals' && nAppr ? '<span class="tab-n" title="' + esc(L('{n} งานรออนุมัติจากคุณ', { n: nAppr })) + '">' +
@@ -4318,7 +4319,7 @@
 
   /** งานขออนุมัติที่รอฉันตัดสินอยู่ตอนนี้ไหม (ปุ่มอนุมัติในแถว) */
   function waitingMyApproval(t) {
-    return !!t && t.type === 'approval' && !t.completed && (t.approval || 'pending') === 'pending' &&
+    return S.isApproval(t) && !t.completed && (t.approval || 'pending') === 'pending' &&
       S.approverIds(t).indexOf(S.db.currentUserId) >= 0 && !(t.approvalVotes && t.approvalVotes[S.db.currentUserId]) && S.canApprove(t.id);
   }
 
@@ -4925,7 +4926,7 @@
      * ผู้ร่วมงาน = ผู้ติดตามของงาน (ข้อมูลเดิม t.followers) กดรูปเปิดรายชื่อ (collab-open) ⊕ เปิดแล้วโฟกัสช่องค้นหา
      * "ติดตาม/เลิกติดตาม" ย้ายไปเป็นสวิตช์ในหน้าต่างผู้ร่วมงาน และยังอยู่ในเมนู ⋯ */
     var doneAttrs = (canW ? ' data-act="toggle" data-id="' + esc(t.id) + '"' : ' disabled') +
-      ' aria-pressed="' + !!t.completed + '" title="' + esc(t.type === 'approval' && !t.completed
+      ' aria-pressed="' + !!t.completed + '" title="' + esc(S.isApproval(t) && !t.completed
         ? L('ปิดงานนี้ด้วยการอนุมัติหรือปฏิเสธของผู้อนุมัติ') : doneTxt) + '"';
     var fol = t.followers.map(S.user).filter(Boolean);
     var avs = '';
@@ -5024,7 +5025,7 @@
     h += '<div class="dw-type-chip" title="' + esc(L('ชนิดงาน')) + '"><select class="inp" aria-label="' + esc(L('ชนิดงาน')) + '" ' +
       'data-act="edit-type">';
     /* 3b — ชนิดในตัว + ชนิดกำหนดเองของโปรเจกต์ที่งานอยู่ */
-    var curType = t.ctype || t.type;
+    var curType = t.ctype || S.baseType(t);      // ซ่อนการขออนุมัติอยู่ = งานขออนุมัติเดิมขึ้นเป็นงานทั่วไป
     S.typeChoicesFor(t.id).forEach(function (x) {
       h += '<option value="' + esc(x.id) + '"' + (curType === x.id ? ' selected' : '') + '>' +
         esc(x.icon) + ' ' + esc(x.custom ? x.label : L(x.label)) + '</option>';
@@ -5045,7 +5046,7 @@
     /* Sprint 1B — ปุ่มตัดสินมีเฉพาะผู้อนุมัติ (ผู้รับผิดชอบ) คนอื่นเห็นสถานะกับ "รอ {ชื่อ} อนุมัติ" แทน
      * เดิมโชว์ปุ่มให้ทุกคน (กดไม่ได้บ้าง กดได้บ้าง) คนขอเลยกดอนุมัติงานของตัวเองได้
      * หลังผู้อนุมัติ "ขอแก้ไข" คนขอได้ปุ่ม "ส่งขออนุมัติอีกครั้ง" ไม่ต้องไปตามกันนอกระบบ */
-    if (t.type === 'approval') {
+    if (S.isApproval(t)) {
       var a = approvalState(t.approval);
       var mayApprove = S.canApprove(t.id);
       var apIds = S.approverIds(t);
@@ -5087,12 +5088,12 @@
       h += '</div></div>';
     }
 
-    h += '<div class="fld"><label>' + (t.type === 'approval' ? L('ผู้อนุมัติ') : L('ผู้รับผิดชอบ')) +
+    h += '<div class="fld"><label>' + (S.isApproval(t) ? L('ผู้อนุมัติ') : L('ผู้รับผิดชอบ')) +
       '</label><div class="val picker">' +
-      (t.type === 'approval' && S.approverIds(t).length > 1 ? '' : '<button class="picker-btn" data-act="pick-assignee">' + avatar(u) +
+      (S.isApproval(t) && S.approverIds(t).length > 1 ? '' : '<button class="picker-btn" data-act="pick-assignee">' + avatar(u) +
       '<span>' + esc(u ? u.name : L('ยังไม่มอบหมาย')) + '</span></button>') +
       /* Pre-pilot A — หลายผู้อนุมัติ: ไล่ทุกคนพร้อมผลโหวต (ผู้รับผิดชอบด้านบนไม่ถูกแตะ) */
-      (t.type === 'approval' && S.approverIds(t).length > 1
+      (S.isApproval(t) && S.approverIds(t).length > 1
         ? '<div class="apv4c-list apv-field-list">' + S.approverIds(t).map(function (aid) {
             var au = S.user(aid), av = t.approvalVotes && t.approvalVotes[aid];
             var st = av === 'approved' ? ['อนุมัติแล้ว', '#37c5ab'] : av === 'rejected' ? ['ปฏิเสธ', '#e8384f']

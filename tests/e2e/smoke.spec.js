@@ -280,6 +280,34 @@ test.describe('smoke', () => {
     await expect(page.locator('#view')).not.toBeEmpty();
   });
 
+  /* ธ.ค. 2026 — การขออนุมัติซ่อนด้วยสวิตช์ approvals (ค่าเริ่มต้นปิด) ข้อมูลเดิมอยู่ครบ */
+  test('ซ่อนการขออนุมัติ: ไม่มีในเมนู/กล่องแจ้งเตือน งานขออนุมัติเดิมเป็นงานทั่วไปที่ติ๊กเสร็จได้ และเปิดคืนได้จาก flags.json', async ({ page }) => {
+    await page.locator('#topbar [data-act="add-menu"]').click();
+    await expect(page.locator('[data-act="tb-add-type"][data-v="milestone"]')).toHaveCount(1);
+    await expect(page.locator('[data-act="tb-add-type"][data-v="approval"]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    const id = await page.evaluate(() => window.Store.db.tasks.filter((t) => t.type === 'approval')[0].id);
+    await page.evaluate((tid) => { window.location.hash = '#/project/p_launch/list/' + tid; }, id);
+    await expect(page.locator('#drawer select[data-act="edit-type"]')).toHaveValue('task');
+    await expect(page.locator('#drawer select[data-act="edit-type"] option[value="approval"]')).toHaveCount(0);
+    await expect(page.locator('#drawer .approval-pill')).toHaveCount(0);
+    await page.locator('#drawer .dw-done-btn').click();
+    await expect.poll(() => page.evaluate((tid) => {
+      const t = window.Store.task(tid);
+      return [t.completed, t.type, t.approval].join('|');
+    }, id)).toBe('true|approval|pending');
+
+    await page.evaluate(() => { window.location.hash = '#/inbox'; });
+    await expect(page.locator('[data-act="inbox-tab"][data-tab="activity"]')).toHaveCount(1);
+    await expect(page.locator('[data-act="inbox-tab"][data-tab="approvals"]')).toHaveCount(0);
+
+    await page.route('**/flags.json*', (route) =>
+      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ approvals: true }) }));
+    await page.goto('/?demo=1&apv=on#/inbox');
+    await expect(page.locator('[data-act="inbox-tab"][data-tab="approvals"]')).toHaveCount(1);
+  });
+
   test('ฟีเจอร์ที่ซ่อนด้วยสวิตช์: ไม่ขึ้นในแถบข้าง/เมนู ลิงก์เก่าเจอ "ซ่อนอยู่" และเปิดคืนได้จาก flags.json', async ({ page }) => {
     await expect(page.locator('#sidebar [data-route="goals"]')).toHaveCount(0);
     await expect(page.locator('#sidebar [data-route="workload"]')).toHaveCount(0);
