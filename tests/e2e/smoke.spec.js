@@ -312,6 +312,33 @@ test.describe('smoke', () => {
     await expect.poll(secOf).toBe('s_l4');
   });
 
+  /* ธ.ค. 2026 — หน้าอัตโนมัติแบบ Asana: ⚡ ของคอลัมน์ที่ยังไม่มีกฎเปิด "เพิ่มอัตโนมัติ" (หมวดซ้าย การ์ดขวา)
+   * กดการ์ดแล้วตัวสร้างใช้คอลัมน์นั้น เผยแพร่แล้วกฎขึ้นเป็นแถวเดียวในรายการ · ยกเลิกกลับมาหมวดเดิม ไม่บันทึก */
+  test('อัตโนมัติ: ⚡ คอลัมน์ที่ยังไม่มีกฎ → การ์ด “งานทำเสร็จ → ย้ายไปเซกชัน” ใช้คอลัมน์นั้น และขึ้นในรายการหลังเผยแพร่', async ({ page }) => {
+    const rules = () => page.evaluate(() => window.Store.automations('p_launch')
+      .filter((a) => a.trigger.type === 'completed' && a.paths[0].acts[0].sec === 's_l3').length);
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/board'; });
+    await page.locator('#view [data-act="auto-sec"][data-section="s_l3"]').click();
+    await expect(page.locator('.au-gal')).toBeVisible();
+    await expect(page.locator('.modal .au-for')).toContainText('รอตรวจ');
+    await expect(page.locator('.au-gal-nav button.on')).toHaveText('แนะนำ');
+
+    /* ยกเลิกจากตัวสร้าง = กลับหน้าเพิ่มอัตโนมัติหมวดเดิม ไม่มีอะไรบันทึก */
+    await page.locator('.au-gal-nav [data-v="route"]').click();
+    await page.locator('.au-card[data-act="auto-tpl"]', { hasText: 'มอบหมายให้' }).click();
+    await expect(page.locator('.ab-flow')).toContainText('ย้ายเข้า “รอตรวจ”');
+    await page.locator('[data-act="auto-back"]').click();
+    await expect(page.locator('.au-gal-nav button.on')).toHaveText('ย้ายและมอบหมายงาน');
+
+    await page.locator('.au-gal-nav [data-v="rec"]').click();
+    await page.locator('.au-card[data-act="auto-tpl"]', { hasText: 'งานทำเสร็จ → ย้ายไปเซกชัน' }).click();
+    await expect(page.locator('.ab-flow')).toContainText('ย้ายไป “รอตรวจ”');
+    expect(await rules()).toBe(0);
+    await page.locator('[data-act="ae-save"]').click();
+    await expect.poll(rules).toBe(1);
+    await expect(page.locator('.au-items .au-item', { hasText: 'งานทำเสร็จ → ย้ายไป “รอตรวจ”' })).toContainText('เปิดใช้งาน');
+  });
+
   test('สวิตช์ปิดฟีเจอร์: ปิดพอร์ตโฟลิโอใน flags แล้วขึ้น "ปิดใช้งานชั่วคราว" ส่วนอื่นใช้ได้', async ({ page }) => {
     await page.route('**/flags.json*', (route) =>
       route.fulfill({ contentType: 'application/json', body: JSON.stringify({ portfolios: false }) }));

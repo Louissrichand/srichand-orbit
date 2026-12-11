@@ -6192,7 +6192,9 @@
   function openAuto(pid, opts) {
     if (flagOff('automations')) return;
     opts = opts || {};
-    state.auto = { pid: pid, tab: opts.tab || (S.automations(pid).length ? 'list' : 'gallery'),   /* UX#13 — ยังไม่มีกฎ = เปิดที่เทมเพลตก่อน */ sec: opts.sec || null, edit: null };
+    /* UX#13 — ยังไม่มีกฎ (และแก้ได้) = เปิดที่หน้า "เพิ่มอัตโนมัติ" ก่อน */
+    var oaTab = opts.tab || (S.automations(pid).length || !S.canEditAutos(pid) ? 'list' : 'gallery');
+    state.auto = { pid: pid, tab: oaTab, cat: 'rec', sec: opts.sec || null, edit: null };
     autoOpenModal();
   }
 
@@ -6256,93 +6258,65 @@
   /* Sprint 1A — เขียนเป็นภาษาคนใช้ (เดิม "ไม่มีเซิร์ฟเวอร์คอยปลุก") */
   var AU_TIME_NOTE = 'อัตโนมัติตามเวลา (ใกล้ครบกำหนด เลยกำหนด ตามกำหนดเวลา) ทำงานเมื่อมีคนเปิด Orbit อยู่ ตรวจทุก 5 นาที ถ้าช่วงนั้นไม่มีใครเปิด จะทำตามหลังทันทีที่มีคนเปิด และแต่ละรอบทำครั้งเดียวแม้หลายคนเปิดพร้อมกัน';
 
+  /** วันของการรันตามเวลาเครื่อง (at เป็น ISO แบบ UTC) — ใช้กับ "รันล่าสุด วันนี้/เมื่อวาน/3 ธ.ค." */
+  function auRunDay(at) {
+    var d = new Date(at);
+    if (isNaN(d)) return '';
+    var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    return R.fmtDate(d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()));
+  }
+
+  /* ธ.ค. 2026 — แบบ Asana (เจ้าของระบบ: "หน้า automation เรา too complex"):
+   * รายการ = แถวละกฎ กดแถวเปิดตัวสร้าง · "+ เพิ่ม" = หน้า "เพิ่มอัตโนมัติ" (หมวดซ้าย การ์ดขวา) · ประวัติการรันอยู่ท้ายหน้าต่าง */
   function autoListModal() {
     var st = state.auto, pid = st.pid, p = S.project(pid);
     if (!p) return '';
     var canEdit = S.canEditAutos(pid);
     var all = S.automations(pid);
-    /* ธ.ค. 2026 — แบบ Asana (Customize → Automations): หัวมีปุ่ม "+ เพิ่ม" ไปแกลเลอรี ซึ่งมี "เริ่มจากศูนย์" เป็นการ์ดแรก */
-    var h = '<div class="au-head"><h2 class="au-h">' + I('bolt', 17) + ' ' + L('ระบบอัตโนมัติ') + ' — ' + esc(p.name) + '</h2>' +
-      (canEdit && st.tab !== 'gallery' ? '<button class="btn btn-sm btn-primary" data-act="auto-tab" data-v="gallery">' + I('plus', 13) + ' ' + L('เพิ่ม') + '</button>' : '') + '</div>';
-    h += '<div class="au-tabs">' +
-      '<button class="' + (st.tab === 'list' ? 'on' : '') + '" data-act="auto-tab" data-v="list">' +
-        L('ในโปรเจกต์นี้') + ' <span>' + all.length + '</span></button>' +
-      '<button class="' + (st.tab === 'gallery' ? 'on' : '') + '" data-act="auto-tab" data-v="gallery">' + L('แกลเลอรี') + '</button>' +
-      '<button class="' + (st.tab === 'runs' ? 'on' : '') + '" data-act="auto-tab" data-v="runs">' +
-        L('ประวัติการรัน') + ' <span>' + S.autoRuns(pid).length + '</span></button></div>';
-    if (st.tab === 'gallery') {
-      if (canEdit) {
-        h += '<button class="au-scratch" data-act="auto-new"><span class="au-scratch-ic">' + I('plus', 18) + '</span><span class="grow"><b>' +
-          L('เริ่มจากศูนย์') + '</b><em>' + L('สร้างอัตโนมัติของคุณเอง เลือกตัวเริ่ม เงื่อนไข และสิ่งที่ให้ทำทีละขั้น') + '</em></span>' + I('chevronRight', 14) + '</button>';
-      }
-      h += global.Auto2.galleryHtml(pid, canEdit);
-    } else if (st.tab === 'runs') {
-      h += autoRunsHtml(pid);
-    } else {
-      var list = st.sec ? all.filter(function (a) { return S.autoTouchesSection(a, st.sec); }) : all;
-      if (st.sec) {
-        var stSn = esc(auSecName(pid, st.sec));
-        h += '<div class="au-filter">' + I('filter', 12) + ' ' + L('เฉพาะอัตโนมัติที่เกี่ยวกับ “{s}”', { s: stSn }) +
-          ' <button class="as-link" data-act="auto-sec-clear">' + L('ดูทั้งหมด') + '</button></div>';
-        /* ธ.ค. 2026 — ⚡ ของคอลัมน์ไม่เติมกฎให้เอง (เดิมเติม "ย้ายเข้า → ทำเครื่องหมายเสร็จ" ทุกคอลัมน์ ซึ่งกลับทาง
-         * กับที่คนส่วนใหญ่ต้องการ) ให้เลือกจุดเริ่มเอง แล้วตรวจในตัวสร้างก่อนกดเผยแพร่ */
-        if (canEdit) {
-          var stQ = function (v, t) {
-            return '<button class="btn btn-sm" data-act="auto-sec-start" data-v="' + v + '" data-section="' + esc(st.sec) + '">' + I('bolt', 12) + ' ' + t + '</button>';
-          };
-          h += '<div class="au-quick"><span>' + L('เริ่มจาก') + '</span>' +
-            stQ('done-move', L('งานทำเสร็จ → ย้ายไป “{s}”', { s: stSn })) +
-            stQ('move-done', L('ย้ายเข้า “{s}” → ทำเครื่องหมายเสร็จ', { s: stSn })) +
-            stQ('move-pick', L('ย้ายเข้า “{s}” → เลือกเองว่าให้ทำอะไร', { s: stSn })) + '</div>';
-        }
-      }
-      h += '<div class="au-sub-h"><b>' + L('ในโปรเจกต์นี้') + '</b><span>' + L('ทำงานเมื่อมีความเคลื่อนไหวในโปรเจกต์นี้') + '</span></div>';
-      if (!list.length && st.sec) {
-        h += '<p class="au-empty">' + (canEdit ? L('เซกชันนี้ยังไม่มีอัตโนมัติ เลือกจุดเริ่มด้านบน หรือกด “+ เพิ่ม”') : L('เซกชันนี้ยังไม่มีอัตโนมัติ')) + '</p>';
-      } else if (!list.length) {
-        h += '<p class="au-empty">' + (canEdit
-          ? L('ยังไม่มีอัตโนมัติ กด “+ เพิ่ม” แล้วเลือกจากแกลเลอรี หรือเริ่มจากศูนย์ เช่น ย้ายเข้า “เสร็จแล้ว” → ทำเครื่องหมายเสร็จ')
-          : L('ยังไม่มีอัตโนมัติในโปรเจกต์นี้')) + '</p>';
-      }
-      var runs = S.autoRuns(pid);
-      h += '<div class="au-list">';
-      list.forEach(function (a) {
-        var td = trigDefOf(a.trigger.type) || {};
-        var nActs = 0;
-        a.paths.forEach(function (pt) { nActs += pt.acts.length; });
-        if (a.els) nActs += a.els.length;
-        var meta = [L(td.label || a.trigger.type)];
-        if (a.paths.length > 1 || a.els) meta.push(L('{n} เส้นทาง', { n: a.paths.length + (a.els ? 1 : 0) }));
-        meta.push(L('{n} การกระทำ', { n: nActs }));
-        if (a.chain) meta.push(L('รับต่อจากอัตโนมัติอื่น'));
-        if (td.time) meta.push(L('ตามเวลา'));
-        /* สถานะแบบ Asana: "เปิดใช้งาน · ยังไม่เคยรัน" / "รันล่าสุด …" */
-        var last = runs.filter(function (r) { return r.a === a.id; })[0];
-        var stTxt = (a.on ? L('เปิดใช้งาน') : L('ปิดอยู่')) + ' · ' + (last ? L('รันล่าสุด {t}', { t: R.fmtExact(last.at) }) : L('ยังไม่เคยรัน'));
-        var ttl = esc(autoTitle(pid, a));
-        h += '<div class="au-row' + (a.on ? '' : ' off') + '">' +
-          '<button class="switch' + (a.on ? ' on' : '') + '" data-act="auto-toggle" data-auto="' + esc(a.id) + '" role="switch" aria-checked="' +
-            (a.on ? 'true' : 'false') + '" title="' + esc(a.on ? L('ปิดอัตโนมัตินี้') : L('เปิดอัตโนมัตินี้')) + '"' + (canEdit ? '' : ' disabled') + '><i></i></button>' +
-          '<div class="grow">' + (canEdit ? '<button class="au-open" data-act="auto-edit" data-auto="' + esc(a.id) + '"><b>' + ttl + '</b></button>' : '<b>' + ttl + '</b>') +
-          '<div class="au-st' + (a.on ? ' on' : '') + '">' + esc(stTxt) + '</div>' +
-          (a.desc ? '<div class="sub">' + esc(a.desc) + '</div>' : '') +
-          '<div class="sub">' + esc(meta.join(' · ')) + '</div>' + (a.autoOff && !a.on ? '<div class="au-off-badge">' + esc(L(a.autoOff)) + '</div>' : '') + (autoBad(pid, a) ? '<div class="au-warn">' + I('alert', 12) + ' ' + esc(L('ต้องแก้: {m}', { m: L(autoBad(pid, a)) })) + '</div>' : '') + '</div>' +
-          '<span class="au-row-acts">' +
-          (canEdit ? '<button class="btn btn-sm btn-ghost" data-act="auto-edit" data-auto="' + esc(a.id) + '" title="' + esc(L('แก้ไข')) + '">' + I('pencil', 13) + '</button>' +
-            '<button class="btn btn-sm btn-ghost" data-act="auto-lib-save" data-auto="' + esc(a.id) + '" title="' + esc(L('บันทึกเป็นกฎของทีม')) + '">' + I('star', 13) + '</button>' +
-            '<button class="btn btn-sm btn-ghost" data-act="auto-dup" data-auto="' + esc(a.id) + '" title="' + esc(L('ทำสำเนา')) + '">' + I('copy', 13) + '</button>' +
-            '<button class="btn btn-sm btn-ghost btn-danger" data-act="auto-del" data-auto="' + esc(a.id) + '" title="' + esc(L('ลบ')) + '">' + I('trash', 13) + '</button>'
-            : '') + '</span></div>';
-      });
-      h += '</div>';
-      if (!canEdit) {
-        h += '<p class="opt-note">' + L('คุณดูได้อย่างเดียว คนที่แก้โปรเจกต์ได้เป็นคนสร้างและแก้อัตโนมัติ แต่สิ่งที่คุณทำกับงาน (เช่น แสดงความเห็น) ยังปลุกอัตโนมัติได้ และกดรันอัตโนมัติแบบ “กดรันเอง” ได้จากเมนูของงาน') + '</p>';
-      }
+    var back = function (label) {
+      return '<button class="ab-ic au-back" data-act="auto-tab" data-v="list" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + I('arrowLeft', 16) + '</button>';
+    };
+    var foot = '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
+    if (st.tab === 'gallery' && canEdit) {
+      var gSec = st.sec ? auSecName(pid, st.sec) : '';
+      return '<div class="au-head"><h2 class="au-h">' + (all.length ? back(L('กลับไปรายการอัตโนมัติ')) : '') + L('เพิ่มอัตโนมัติ') + '</h2>' +
+        (gSec ? '<span class="au-for">' + esc(L('สำหรับเซกชัน “{s}”', { s: gSec })) + '</span>' : '') + '</div>' +
+        global.Auto2.galleryHtml(pid, st.cat || 'rec') + foot;
     }
-    /* UX#13 — เรื่องเทคนิคพับไว้ใต้หัวข้อเดียว ไม่ให้เป็นแถบเตือนตลอดเวลา */
-    h += '<details class="au-limits"><summary>' + L('ข้อจำกัดของระบบอัตโนมัติ') + '</summary><p class="opt-note au-note">' + L(AU_TIME_NOTE) + '</p></details>';
-    h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
-    return h;
+    if (st.tab === 'runs') {
+      return '<div class="au-head"><h2 class="au-h">' + back(L('กลับไปรายการอัตโนมัติ')) + L('ประวัติการรัน') + '</h2></div>' + autoRunsHtml(pid) + foot;
+    }
+    var h = '<div class="au-head"><h2 class="au-h">' + I('bolt', 17) + ' ' + L('ระบบอัตโนมัติ') + '</h2>' +
+      (canEdit ? '<button class="btn btn-sm" data-act="auto-tab" data-v="gallery">' + I('plus', 13) + ' ' + L('เพิ่ม') + '</button>' : '') + '</div>';
+    var list = st.sec ? all.filter(function (a) { return S.autoTouchesSection(a, st.sec); }) : all;
+    h += '<div class="au-sub-h"><b>' + L('ในโปรเจกต์นี้') + '</b><span>' + L('ทำงานเมื่อมีความเคลื่อนไหวในโปรเจกต์นี้') + '</span></div>';
+    if (st.sec) {
+      h += '<div class="au-filter">' + I('filter', 12) + ' ' + L('เฉพาะอัตโนมัติที่เกี่ยวกับ “{s}”', { s: esc(auSecName(pid, st.sec)) }) +
+        ' <button class="as-link" data-act="auto-sec-clear">' + L('ดูทั้งหมด') + '</button></div>';
+    }
+    if (!list.length) {
+      h += '<p class="au-empty">' + (st.sec ? L('เซกชันนี้ยังไม่มีอัตโนมัติ') : canEdit ? L('ยังไม่มีอัตโนมัติ กด “+ เพิ่ม” เพื่อเริ่ม') : L('ยังไม่มีอัตโนมัติในโปรเจกต์นี้')) + '</p>';
+    }
+    var runs = S.autoRuns(pid);
+    h += '<div class="au-list au-items">';
+    list.forEach(function (a) {
+      var last = runs.filter(function (r) { return r.a === a.id; })[0];   // S.autoRuns ล่าสุดอยู่หน้า
+      var stTxt = (a.on ? L('เปิดใช้งาน') : L('ปิดอยู่')) + ' · ' + (last ? L('รันล่าสุด {t}', { t: auRunDay(last.at) }) : L('ยังไม่เคยรัน'));
+      var bad = autoBad(pid, a), ttl = autoTitle(pid, a);
+      var inner = '<span class="au-item-ic">' + I('checkCircle', 18) + '</span><span class="grow"><b>' + esc(ttl) + '</b>' +
+        '<span class="au-st' + (a.on ? ' on' : '') + '">' + esc(stTxt) + '</span>' +
+        (a.autoOff && !a.on ? '<span class="au-off-badge">' + esc(L(a.autoOff)) + '</span>' : '') +
+        (bad ? '<span class="au-warn">' + I('alert', 12) + ' ' + esc(L('ต้องแก้: {m}', { m: L(bad) })) + '</span>' : '') + '</span>';
+      h += canEdit
+        ? '<button class="au-item' + (a.on ? '' : ' off') + '" data-act="auto-edit" data-auto="' + esc(a.id) + '" title="' + esc(ttl) + '">' + inner + '</button>'
+        : '<div class="au-item' + (a.on ? '' : ' off') + '" title="' + esc(ttl) + '">' + inner + '</div>';
+    });
+    h += '</div>';
+    if (!canEdit) {
+      h += '<p class="opt-note">' + L('คุณดูได้อย่างเดียว คนที่แก้โปรเจกต์ได้เป็นคนสร้างและแก้อัตโนมัติ แต่สิ่งที่คุณทำกับงาน (เช่น แสดงความเห็น) ยังปลุกอัตโนมัติได้ และกดรันอัตโนมัติแบบ “กดรันเอง” ได้จากเมนูของงาน') + '</p>';
+    }
+    return h + '<div class="modal-acts">' + (runs.length ? '<button class="btn btn-ghost au-hist" data-act="auto-tab" data-v="runs">' + I('clock', 13) + ' ' + L('ประวัติการรัน') + '</button>' : '') +
+      '<button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
   }
 
   function autoRunsHtml(pid, limit, only) {
@@ -6464,7 +6438,7 @@
     global.Auto2.init({
       L: L, esc: esc, auSel: auSel, auUsers: auUsers, auSecOpts: auSecOpts, auSecName: auSecName, auUserName: auUserName,
       auUserSpec: auUserSpec, auDateSpec: auDateSpec, auVarChips: auVarChips,
-      trigText: trigText, actText: actText, trigDefOf: trigDefOf, actDefOf: actDefOf
+      trigText: trigText, actText: actText, trigDefOf: trigDefOf, actDefOf: actDefOf, I: I
     });
   }
 
@@ -11332,7 +11306,7 @@
       'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field', 'proj-use-prio',
       'drop-field', 'add-field-picker', 'pick-ftype', 'add-option', 'remove-option',
       'opt-color', 'set-opt-color',
-      'auto-new', 'auto-sec-start', 'auto-tpl', 'auto-tpl-prev', 'auto-lib-use', 'auto-lib-save', 'auto-lib-del', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
+      'auto-new', 'auto-tpl', 'auto-lib-use', 'auto-lib-save', 'auto-lib-del', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
       'pick-status', 'clear-status', 'toggle-view',
       'new-portfolio', 'pf-rename', 'pf-desc', 'pf-look', 'save-pf-look', 'pf-delete',
       'pf-add', 'pf-pick', 'pf-pick-multi', 'pf-remove', 'pfb-remove', 'pf-pick-status', 'pf-clear-status',
@@ -11563,7 +11537,7 @@
   /* Pre-pilot B — คำสั่งแก้โครงสร้างโปรเจกต์ ทำได้เฉพาะเจ้าของ/ผู้ดูแลโปรเจกต์/ผู้ดูแลระบบ (สมาชิกทั่วไปยังเพิ่ม/เปลี่ยนชื่อเซกชันได้) */
   var PSTRUCT = {};
   ['toggle-archive', 'manage-fields', 'add-field', 'delete-field', 'create-field', 'rename-field', 'proj-use-prio', 'drop-field',
-    'add-field-picker', 'pick-ftype', 'auto-new', 'auto-sec-start', 'auto-tpl', 'auto-tpl-prev', 'auto-lib-use', 'auto-lib-save', 'auto-lib-del', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
+    'add-field-picker', 'pick-ftype', 'auto-new', 'auto-tpl', 'auto-lib-use', 'auto-lib-save', 'auto-lib-del', 'auto-edit', 'auto-toggle', 'auto-dup', 'auto-del', 'ae-save',
     'save-project-details', 'set-depmode', 'set-depscope', 'set-workdays', 'import-csv', 'import-asana', 'field-format', 'do-field-format',
     'required-fields', 'save-required-fields', 'stale-days', 'project-settings', 'auto-open', 'types-open',
     /* M2 รอบสอง — ชื่อ สี ไอคอนของโปรเจกต์ store ตรวจด้วย canStructureProject แล้ว (updateProject) */
@@ -14941,24 +14915,15 @@
         openAuto(id || state.route.id);
         break;
       case 'auto-sec': {
-        /* ธ.ค. 2026 — เปิดรายการอัตโนมัติของเซกชันนี้เสมอ (มีปุ่มเลือกจุดเริ่ม) ไม่สร้างกฎค้างไว้ในตัวสร้างให้เอง */
-        openAuto(state.route.id, { sec: sectionId, tab: 'list' });
-        break;
-      }
-      case 'auto-sec-start': {
-        var ssPid = state.auto && state.auto.pid, ssV = el.dataset.v;
-        if (!ssPid || !sectionId || !S.canEditAutos(ssPid)) break;
-        var ssActs = [];
-        if (ssV === 'done-move') { var ssA = autoNewAct(ssPid, 'section'); ssA.sec = sectionId; ssActs.push(ssA); }
-        else if (ssV === 'move-done') ssActs.push(autoNewAct(ssPid, 'complete'));
-        autoEditStart(ssPid, { name: '', on: true, chain: false,
-          trigger: ssV === 'done-move' ? autoNewTrig(ssPid, 'completed') : autoNewTrig(ssPid, 'moved', sectionId),
-          paths: [{ conds: [], acts: ssActs }], els: null }, true);
-        if (!ssActs.length) { state.auto.edit.next = '0'; refreshAuto(); }     // เลือกเอง = เปิดเมนู "อะไรเกิดขึ้นต่อ?" ให้เลย
+        /* ธ.ค. 2026 — ไม่สร้างกฎให้เอง: มีกฎที่เกี่ยวกับคอลัมน์นี้ = เปิดรายการ ยังไม่มี = เปิด "เพิ่มอัตโนมัติ" (การ์ดที่เลือกใช้คอลัมน์นี้) */
+        var asPid = state.route.id;
+        var asHas = S.automations(asPid).some(function (a) { return S.autoTouchesSection(a, sectionId); });
+        openAuto(asPid, { sec: sectionId, tab: asHas || !S.canEditAutos(asPid) ? 'list' : 'gallery' });
         break;
       }
       case 'auto-sec-clear': state.auto.sec = null; refreshAuto(); break;
       case 'auto-tab': state.auto.tab = el.dataset.v === 'runs' ? 'runs' : el.dataset.v === 'gallery' ? 'gallery' : 'list'; refreshAuto(); break;
+      case 'auto-gal-cat': state.auto.cat = el.dataset.v; refreshAuto(); break;
       case 'auto-lib-save': {   // Autos+Import — บันทึกกฎเป็นกฎของทีม (เจ้าของ/ผู้ดูแลโปรเจกต์)
         var lsA = S.automation(state.auto.pid, el.dataset.auto);
         if (lsA && S.saveRuleToLibrary(state.auto.pid, lsA.id, autoTitle(state.auto.pid, lsA))) toast(L('บันทึกเป็นกฎของทีมแล้ว'), L('ย้อนกลับ'), 'undo');
@@ -14979,17 +14944,14 @@
         }, { ok: L('ลบ') });
         break;
       }
-      case 'auto-tpl-prev':   // Autos+Import — ตัวอย่างก่อน→หลังของเทมเพลต ไม่บันทึกอะไร
-        if (global.Auto2.previewTpl(state.auto.pid, el.dataset.v)) refreshAuto();
-        break;
       case 'auto-tpl': {   // QA-B — เริ่มกฎใหม่จากเทมเพลต (ยังไม่บันทึก ตรวจและแก้ก่อนได้)
-        var tplA = global.Auto2.build(state.auto.pid, el.dataset.v);
+        var tplA = global.Auto2.build(state.auto.pid, el.dataset.v, state.auto.sec);
         if (tplA) autoEditStart(state.auto.pid, tplA, true);
         break;
       }
       case 'auto-new': {
         /* ธ.ค. 2026 — "เริ่มจากศูนย์" แบบ Asana: ยังไม่มีทริกเกอร์ ผังขึ้นการ์ด "อะไรเป็นตัวเริ่มเวิร์กโฟลว์นี้?"
-         * (จุดเริ่มของ ⚡ ในคอลัมน์อยู่ที่ auto-sec-start) */
+         * การ์ด "สร้างอัตโนมัติเอง" ในหน้าเพิ่มอัตโนมัติ */
         var anPid = state.auto.pid;
         autoEditStart(anPid, { name: '', on: true, chain: false,
           trigger: sectionId ? autoNewTrig(anPid, 'moved', sectionId) : { type: '' },
