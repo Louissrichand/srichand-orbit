@@ -2604,6 +2604,7 @@
       L('ยกเลิก') + '</button>' +
       '<button class="btn ' + (opts.safe ? 'btn-primary' : 'btn-danger') +
       '" data-act="ask-ok">' + R.esc(opts.ok || L('ยืนยัน')) + '</button></div>');
+    askBack = opts.back || null;      // ยกเลิกแล้วกลับไปหน้าต่างเดิม (เหมือน askChoice) เช่นลบอัตโนมัติจากรายการ
   }
 
   /** ถามแบบหลายทางเลือก ใช้ตอนที่ "ยกเลิก" ไม่ใช่คำตอบตรงข้ามของ "ตกลง"
@@ -6332,8 +6333,17 @@
         '<span class="au-st' + (a.on ? ' on' : '') + '">' + esc(stTxt) + '</span>' +
         (a.autoOff && !a.on ? '<span class="au-off-badge">' + esc(L(a.autoOff)) + '</span>' : '') +
         (bad ? '<span class="au-warn">' + I('alert', 12) + ' ' + esc(L('ต้องแก้: {m}', { m: L(bad) })) + '</span>' : '') + '</span>';
+      /* ธ.ค. 2026 — แต่ละแถวมีสวิตช์เปิด/ปิด ปุ่มแก้ไข และปุ่มลบ ไม่ต้องเข้าตัวสร้างก่อน (กดที่ข้อความ = แก้ไขเหมือนเดิม) */
+      var aid = esc(a.id);
       h += canEdit
-        ? '<button class="au-item' + (a.on ? '' : ' off') + '" data-act="auto-edit" data-auto="' + esc(a.id) + '" title="' + esc(ttl) + '">' + inner + '</button>'
+        ? '<div class="au-item has-acts' + (a.on ? '' : ' off') + '">' +
+          '<button class="au-item-main" data-act="auto-edit" data-auto="' + aid + '" title="' + esc(ttl) + '">' + inner + '</button>' +
+          '<span class="au-item-acts">' +
+          '<button class="switch' + (a.on ? ' on' : '') + '" data-act="auto-toggle" data-auto="' + aid + '" role="switch" aria-checked="' + (a.on ? 'true' : 'false') +
+          '" title="' + esc(a.on ? L('ปิดใช้งาน') : L('เปิดใช้งาน')) + '" aria-label="' + esc(L('เปิดใช้งาน “{s}”', { s: ttl })) + '"><i></i></button>' +
+          '<button class="ab-ic" data-act="auto-edit" data-auto="' + aid + '" title="' + esc(L('แก้ไข')) + '" aria-label="' + esc(L('แก้ไข “{s}”', { s: ttl })) + '">' + I('pencil', 15) + '</button>' +
+          '<button class="ab-ic au-del" data-act="auto-del" data-auto="' + aid + '" title="' + esc(L('ลบ')) + '" aria-label="' + esc(L('ลบ “{s}”', { s: ttl })) + '">' + I('trash', 15) + '</button>' +
+          '</span></div>'
         : '<div class="au-item' + (a.on ? '' : ' off') + '" title="' + esc(ttl) + '">' + inner + '</div>';
     });
     h += '</div>';
@@ -13077,6 +13087,7 @@
         var fn = pendingAsk;
         var val = (document.getElementById('askInput') || {}).value;
         pendingAsk = null;
+        askBack = null;                 // ตกลงแล้ว ไม่ใช่การยกเลิก ไม่ต้องกลับหน้าต่างเดิม
         closeModal();
         if (fn) fn(val == null ? null : String(val).trim());
         break;
@@ -15004,10 +15015,15 @@
       }
       case 'auto-back': state.auto.edit = null; refreshAuto(); break;
       case 'auto-toggle': {
-        var atA = S.automation(state.auto.pid, el.dataset.auto);
-        if (atA && S.setAutomationOn(state.auto.pid, atA.id, !atA.on)) {
+        /* สวิตช์ในแถวของรายการ — store แก้ a.on ในตัวเลย จึงจำค่าที่จะเปลี่ยนไปไว้ก่อน (เดิมข้อความแจ้งกลับด้าน)
+         * กฎที่ยังต้องแก้ (เช่นเซกชันปลายทางถูกลบ) ไม่ให้เปิด บอกว่าต้องแก้อะไร */
+        var atPid = state.auto.pid, atA = S.automation(atPid, el.dataset.auto);
+        if (!atA) break;
+        var atOn = !atA.on, atBad = atOn ? S.autoIssue(atPid, atA) : null;
+        if (atBad) { toast(L('เปิดใช้งานไม่ได้ ต้องแก้: {m}', { m: L(atBad) })); break; }
+        if (S.setAutomationOn(atPid, atA.id, atOn)) {
           refreshAuto();
-          toast(atA.on ? L('ปิดอัตโนมัติแล้ว') : L('เปิดอัตโนมัติแล้ว'), L('ย้อนกลับ'), 'undo');
+          toast(atOn ? L('เปิดอัตโนมัติแล้ว') : L('ปิดอัตโนมัติแล้ว'), L('ย้อนกลับ'), 'undo');
         } else denyToast();
         break;
       }
@@ -15041,7 +15057,7 @@
         };
         /* ลบจากในตัวสร้าง — ยกเลิกแล้วต้องกลับไปที่ตัวสร้างเดิม ไม่ใช่หายไปทั้งบาน */
         if (state.auto.edit) askChoice(L('ลบอัตโนมัตินี้?'), autoTitle(adPid, adA), [{ label: L('ลบ'), primary: true, run: adGo }], { back: autoOpenModal });
-        else askConfirm(L('ลบอัตโนมัตินี้?'), autoTitle(adPid, adA), adGo, { ok: L('ลบ') });
+        else askConfirm(L('ลบอัตโนมัตินี้?'), autoTitle(adPid, adA), adGo, { ok: L('ลบ'), back: autoOpenModal });   // ยกเลิก = กลับไปที่รายการ
         break;
       }
       case 'ae-save': {

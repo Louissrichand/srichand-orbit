@@ -476,6 +476,40 @@ test.describe('smoke', () => {
     await expect(page.locator('.au-items .au-item', { hasText: 'งานทำเสร็จ → ย้ายไป “รอตรวจ”' })).toContainText('เปิดใช้งาน');
   });
 
+  /* ธ.ค. 2026 — เจ้าของระบบ: หน้ารายการอัตโนมัติให้มีเปิด/ปิด ลบ และแก้ไข ของแต่ละกฎ */
+  test('อัตโนมัติ: แต่ละแถวในรายการมีสวิตช์เปิด/ปิด ปุ่มแก้ไข และปุ่มลบ (ยกเลิกลบแล้วกลับมาที่รายการ)', async ({ page }) => {
+    const rule = () => page.evaluate(() => window.Store.automations('p_launch')
+      .find((a) => a.trigger.type === 'completed' && a.paths[0].acts[0].sec === 's_l2') || null);
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/board'; });
+    await page.locator('#view [data-act="auto-sec"][data-section="s_l2"]').click();
+    await page.locator('.au-card[data-act="auto-tpl"]', { hasText: 'งานทำเสร็จ → ย้ายไปเซกชัน' }).click();
+    await page.locator('[data-act="ae-save"]').click();
+    const row = page.locator('.au-items .au-item', { hasText: 'งานทำเสร็จ → ย้ายไป “กำลังทำ”' });
+    const sw = row.locator('[data-act="auto-toggle"]');
+
+    await expect(sw).toHaveAttribute('aria-checked', 'true');
+    await sw.click();
+    await expect(sw).toHaveAttribute('aria-checked', 'false');
+    await expect(row).toHaveClass(/\boff\b/);
+    await expect(sw).toBeFocused();
+    expect((await rule()).on).toBe(false);
+    await sw.click();
+    await expect.poll(async () => (await rule()).on).toBe(true);
+
+    await row.locator('.ab-ic[data-act="auto-edit"]').click();
+    await expect(page.locator('.ab-flow')).toContainText('ย้ายไป “กำลังทำ”');
+    await page.locator('[data-act="auto-back"]').click();
+
+    await row.locator('[data-act="auto-del"]').click();
+    await page.locator('.modal .modal-acts [data-act="close-modal"]').click();
+    await expect(row).toBeVisible();
+    expect(await rule()).not.toBeNull();
+    await row.locator('[data-act="auto-del"]').click();
+    await page.locator('.modal [data-act="ask-ok"]').click();
+    await expect(row).toHaveCount(0);
+    expect(await rule()).toBeNull();
+  });
+
   test('สวิตช์ปิดฟีเจอร์: ปิดพอร์ตโฟลิโอใน flags แล้วขึ้น "ปิดใช้งานชั่วคราว" ส่วนอื่นใช้ได้', async ({ page }) => {
     await page.route('**/flags.json*', (route) =>
       route.fulfill({ contentType: 'application/json', body: JSON.stringify({ portfolios: false }) }));
