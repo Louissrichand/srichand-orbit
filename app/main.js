@@ -758,7 +758,7 @@
       var v = viewFor(r.id);
       if (r.view === 'board') body = R.boardView(r.id, v, state.sel, state.bMore[r.id]);
       else if (r.view === 'gantt') body = !global.OrbitFlags.on('gantt') ? global.OrbitFlags.offCard('gantt') : ganttLegendBar(r.id, v) +
-        R.ganttView(r.id, v, state.ganttCollapsed, v.q, state.sel);
+        R.ganttView(r.id, v, state.ganttCollapsed, v.q, state.sel, $view.clientWidth);
       else if (r.view === 'calendar') body = R.projectCalendar(r.id, v, calxGet('p:' + r.id).anchor);
       else if (r.view === 'dashboard') body = R.dashboardView(r.id);
       else if (r.view === 'overview') body = R.overviewView(r.id);
@@ -1385,6 +1385,19 @@
     if (state.ganttScroll) { sc.scrollLeft = state.ganttScroll.x; sc.scrollTop = state.ganttScroll.y; return; }
     scrollGanttToToday();
   }
+
+  /* ผังแกนต์ยาวตามความกว้างจอตอนวาด (ดู fitW ใน gantt.js) — จอกว้างขึ้นทีหลัง (ขยายหน้าต่าง ซ่อนแถบเมนู ปิดแผงงาน)
+   * ผังที่วาดไว้อาจสั้นกว่าพื้นที่ใหม่ วาดใหม่เฉพาะตอนนั้น (จำตำแหน่งเลื่อนไว้ตามปกติ) จอหดไม่ต้องวาด เพราะยังเต็มอยู่แล้ว
+   * หลังวาดใหม่ ผังกว้างกว่าพื้นที่เสมอ เงื่อนไขจึงไม่จริงซ้ำ ไม่วนวาดไม่จบ */
+  var ganttFitQ = 0;
+  function ganttRefit() {
+    ganttFitQ = 0;
+    var sc = $view.querySelector('.gantt-scroll'), body = sc && sc.querySelector('.gantt-body');
+    if (body && body.offsetWidth < sc.clientWidth - 1) renderViewBody();
+  }
+  function ganttRefitSoon() { if (!ganttFitQ) ganttFitQ = global.requestAnimationFrame(ganttRefit); }
+  if (global.ResizeObserver) new global.ResizeObserver(ganttRefitSoon).observe($view);
+  else global.addEventListener('resize', ganttRefitSoon);
 
   function scrollGanttToToday() {
     var sc = $view.querySelector('.gantt-scroll');

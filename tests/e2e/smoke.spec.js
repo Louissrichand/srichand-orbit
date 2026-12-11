@@ -186,6 +186,57 @@ test.describe('smoke', () => {
     expect(await rows()).toMatchObject({ n: normal.n, same: true, off: 0, astray: 0, h: 28 });
   });
 
+  test('แกนต์เต็มความกว้างทุกระดับซูม: โปรเจกต์งานน้อย หัวตาราง แถว และพื้นผัง ยาวถึงขอบขวา · ขยายจอแล้วยังเต็ม', async ({ page }) => {
+    /* เจ้าของเจอ (ธ.ค. 2026): โปรเจกต์มีงาน 2 ชิ้นรอบวันนี้ ผังยาวแค่วันนี้ ± 1 เดือน จอกว้างเหลือที่ว่างขาวทางขวา ซูมออกยิ่งสั้น */
+    await page.evaluate(() => {
+      const S = window.Store, td = S.today();
+      const p = S.createProject({ name: 'แกนต์เต็มจอ ' + Date.now() });
+      const made = S.createTasks(['งานวันนี้', 'งานยังไม่มีวัน'], p.id, p.sections[0].id);
+      S.updateTask(made[0].id, { dueOn: td });
+      window.location.hash = '#/project/' + p.id + '/gantt';
+    });
+    await expect(page.locator('#view .g-bar').first()).toBeVisible();
+
+    /* เลื่อนไปขวาสุด แล้ววัดว่าขอบขวาของผัง หัวตารางสองแถว และแถวงาน ห่างจากขอบขวาของพื้นที่ที่มองเห็นกี่ px (ต้องเป็น 0)
+     * padding ขวา = ที่ใต้แผงงานลอย (มองไม่เห็น) จึงไม่นับ */
+    const gapAtRight = () => page.evaluate(() => {
+      const sc = document.querySelector('#view .gantt-scroll');
+      sc.scrollLeft = sc.scrollWidth;
+      const edge = sc.getBoundingClientRect().left + sc.clientWidth - (parseFloat(getComputedStyle(sc).paddingRight) || 0);
+      const parts = ['.g-right', '.g-band-top', '.g-band-bot', '.g-rrow'].map((s) => sc.querySelector(s).getBoundingClientRect().right);
+      return Math.max(0, Math.round(edge - Math.min.apply(null, parts)));
+    });
+    const pickZoom = async (id) => {
+      await page.locator('[data-act="g-zoom-menu"]').click();
+      await page.locator('.pop [data-act="g-zoom-pick"][data-v="' + id + '"]').click();
+      await page.waitForFunction((w) => document.querySelector('#view .gantt-scroll').dataset.w === String(w),
+        await page.evaluate((z) => window.Render.G_ZOOMS[z].w, id));
+    };
+
+    const zooms = await page.evaluate(() => window.Store.GANTT_ZOOMS.map((z) => z.id));
+    expect(zooms.length).toBe(6);
+    for (const id of zooms) {
+      await pickZoom(id);
+      expect(await gapAtRight(), 'ซูม ' + id + ' ที่จอ 1440').toBe(0);
+    }
+
+    /* จอกว้างขึ้นหลังวาดแล้ว (ขยายหน้าต่าง) ผังต้องวาดใหม่ให้เต็มเอง — ซูมปีคือกรณีที่สั้นที่สุด */
+    await page.setViewportSize({ width: 2200, height: 900 });
+    await expect.poll(gapAtRight, { message: 'ซูมปีหลังขยายจอเป็น 2200' }).toBe(0);
+    await pickZoom('month');
+    expect(await gapAtRight(), 'ซูมเดือนที่จอ 2200').toBe(0);
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await pickZoom('quarter');
+    expect(await gapAtRight(), 'ซูมไตรมาสที่จอ 1100').toBe(0);
+
+    /* เปิดแผงงานลอยทับผัง: ตารางหดเหลือคอลัมน์ชื่อ ผังต้องยังยาวถึงขอบแผงงาน */
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await pickZoom('year');
+    await page.locator('#view .g-lrow.g-task .g-nm').first().click();
+    await expect(page.locator('body')).toHaveClass(/\bdw-over\b/);
+    expect(await gapAtRight(), 'ซูมปี เปิดแผงงานลอยอยู่').toBe(0);
+  });
+
   test('สร้างโปรเจกต์: ปุ่ม + เปิดโปรเจกต์เปล่าเป็นค่าเริ่มต้น (ไม่บังคับเทมเพลต) Enter แล้วได้โปรเจกต์เปล่า · เทมเพลต/นำเข้าอยู่แถบบน', async ({ page }) => {
     const name = 'โปรเจกต์เปล่าทดสอบ ' + Date.now();
     const modal = page.locator('#modal');
