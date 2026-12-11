@@ -101,3 +101,20 @@ test('กฎ "งานทำเสร็จ → ย้ายไปเซกช�
   });
   eq(S.autoRuns('p_launch').filter(function (r) { return r.a === a.id && r.s === 'ok'; }).length, 2, 'ประวัติการรันบอกว่าสำเร็จ 2 ครั้ง');
 });
+
+/* ธ.ค. 2026 — กฎ "งานทำเสร็จ → ย้ายไปคอลัมน์นี้" ต้องนับเป็นของคอลัมน์นั้นด้วย (เดิมนับแค่ "ย้ายเข้า")
+ * ไม่งั้นเผยแพร่จาก ⚡ ของคอลัมน์แล้วรายการของคอลัมน์ไม่ขึ้นกฎใหม่ ดูเหมือนไม่ได้บันทึก */
+test("autoForSection / autoTouchesSection: นับกฎที่ย้ายงานมาที่คอลัมน์นี้ด้วย", function () {
+  var before = S.autoForSection("p_launch", "s_l3").length;
+  var a = S.saveAutomation("p_launch", { name: "", on: true, chain: false, trigger: { type: "completed", v: true },
+    paths: [{ conds: [], acts: [{ type: "section", sec: "s_l3" }] }], els: null });
+  ok(a, "ต้องบันทึกได้");
+  eq(S.autoForSection("p_launch", "s_l3").length, before + 1);
+  eq(S.autoTouchesSection(a, "s_l3"), true);
+  eq(S.autoTouchesSection(a, "s_l2"), false);
+  eq(S.autoTouchesSection({ trigger: { type: "moved", sec: "s_l2" }, paths: [], els: null }, "s_l2"), true);
+  eq(S.autoTouchesSection({ trigger: { type: "added" }, paths: [], els: [{ type: "section", sec: "s_l2" }] }, "s_l2"), true);
+  eq(S.autoTouchesSection(a, ""), false);
+  ok(S.setAutomationOn("p_launch", a.id, false));
+  eq(S.autoForSection("p_launch", "s_l3").length, before, "กฎที่ปิดอยู่ไม่นับบนไอคอน");
+});

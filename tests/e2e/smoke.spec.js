@@ -297,6 +297,8 @@ test.describe('smoke', () => {
     await page.locator('[data-act="ae-save"]').click();
     await expect.poll(() => page.evaluate(() => window.Store.automations('p_launch')
       .filter((a) => a.trigger.type === 'completed' && a.paths[0].acts[0].sec === 's_l4').length)).toBe(1);
+    /* กฎใหม่ต้องขึ้นในรายการของคอลัมน์ทันที (เดิมกรองแค่ "ย้ายเข้า" เลยดูเหมือนไม่ได้บันทึก) */
+    await expect(page.locator('.au-list')).toContainText('งานทำเสร็จ → ย้ายไป');
     await page.locator('[data-act="close-modal"]').first().click();
 
     /* งานในคอลัมน์รอเริ่ม ติ๊กเสร็จจากการ์ด → ย้ายไปคอลัมน์เสร็จแล้ว */

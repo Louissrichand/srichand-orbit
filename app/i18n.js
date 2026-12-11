@@ -2055,7 +2055,11 @@
     'ลิงก์งาน': 'Task link', 'คนสร้าง': 'Creator', 'คนที่ทำให้ทำงาน': 'Triggerer',
     'อัตโนมัติตามเวลา (ใกล้ครบกำหนด เลยกำหนด ตามกำหนดเวลา) ไม่มีเซิร์ฟเวอร์คอยปลุก จะทำงานเมื่อมีสมาชิกเปิดแอปอยู่ ตรวจทุก 5 นาที รอบที่พลาดไปจะทำตามหลังเมื่อมีคนเปิด และแต่ละรอบทำครั้งเดียวแม้หลายคนเปิดพร้อมกัน':
       'Time-based automations (due date approaching, overdue, scheduled) have no server to wake them: they run while any member has the app open, checked every 5 minutes. A missed run happens later when someone opens the app, and each run happens once even if several people have the app open.',
-    'ประวัติการรัน': 'Run history', 'เฉพาะที่ทำงานเมื่อย้ายเข้า “{s}”': 'Only those that run when a task moves to “{s}”',
+    'ประวัติการรัน': 'Run history', 'เฉพาะอัตโนมัติที่เกี่ยวกับ “{s}”': 'Only automations for “{s}”', 'เริ่มจาก': 'Start from',
+    'งานทำเสร็จ → ย้ายไป “{s}”': 'Task completed → move to “{s}”', 'ย้ายเข้า “{s}” → ทำเครื่องหมายเสร็จ': 'Moved to “{s}” → mark complete',
+    'ย้ายเข้า “{s}” → เลือกเองว่าให้ทำอะไร': 'Moved to “{s}” → choose what happens',
+    'เซกชันนี้ยังไม่มีอัตโนมัติ เลือกจุดเริ่มด้านบน หรือกด “+ เพิ่ม”': 'No automations for this section yet. Pick a starting point above, or press “+ Add”.',
+    'เซกชันนี้ยังไม่มีอัตโนมัติ': 'No automations for this section yet',
     'ยังไม่มีอัตโนมัติ กด “สร้างอัตโนมัติ” แล้วเลือกว่าเมื่อเกิดอะไรขึ้น ให้ทำอะไรต่อ เช่น ย้ายเข้า “เสร็จแล้ว” → ทำเครื่องหมายเสร็จ':
       'No automations yet. Press “Create automation” and choose what happens next when something changes, e.g. moved to “Done” → mark complete.',
     'ยังไม่มีอัตโนมัติในโปรเจกต์นี้': 'This project has no automations yet', '{n} เส้นทาง': '{n} [n|path|paths]',
@@ -2248,7 +2252,7 @@
     'วางแผน': 'Planning', 'ประสานงาน': 'Coordination', 'วันงาน': 'Event day', 'หลังงาน': 'Wrap-up', 'ผู้จัดงาน': 'Event lead', 'ฝ่ายประสานงาน': 'Coordinator',
     'กำหนดวัตถุประสงค์และงบประมาณ': 'Set goals and budget', 'จองสถานที่': 'Book the venue', 'เชิญแขกและผู้ร่วมงาน': 'Invite guests and partners',
     'เตรียมป้ายและของที่ระลึก': 'Prepare signage and giveaways', 'ซ้อมใหญ่': 'Dress rehearsal', 'สรุปผลและค่าใช้จ่าย': 'Review results and costs',
-    'รับเรื่อง IT': 'IT requests', 'รับแจ้งปัญหาไอทีผ่านฟอร์ม ติดตามด้วยสถานะ ปิดเรื่องแล้วย้ายคอลัมน์เอง': 'Take IT issues through a form, track them by status, and move closed ones automatically',
+    'รับเรื่อง IT': 'IT requests', 'รับแจ้งปัญหาไอทีผ่านฟอร์ม ติดตามด้วยสถานะ': 'Take IT issues through a form and track them by status',
     'เรื่องใหม่': 'New', 'กำลังดำเนินการ': 'In progress', 'รอผู้แจ้ง': 'Waiting on requester', 'ปิดแล้ว': 'Closed', 'หมวด': 'Category', 'ฮาร์ดแวร์': 'Hardware',
     'ซอฟต์แวร์': 'Software', 'บัญชีผู้ใช้': 'User account', 'เครือข่าย': 'Network', 'ความเร่งด่วน': 'Urgency', 'ด่วน': 'Urgent', 'ปกติ': 'Normal',
     'ไม่ด่วน': 'Not urgent', 'เลขครุภัณฑ์': 'Asset number', 'เจ้าหน้าที่ IT': 'IT officer', 'คำขอ IT': 'IT ticket', 'ใหม่': 'New', 'แก้ไขแล้ว': 'Resolved',

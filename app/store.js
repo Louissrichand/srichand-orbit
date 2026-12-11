@@ -11710,11 +11710,19 @@
     return list.slice().reverse();
   }
 
-  /** อัตโนมัติ "ย้ายเข้าคอลัมน์นี้" ที่เปิดอยู่ (ไอคอนสายฟ้าบนหัวคอลัมน์) */
+  /** อัตโนมัตินี้เกี่ยวกับเซกชันนี้ไหม = ทำงานเมื่อย้ายเข้าเซกชันนี้ หรือมีขั้นตอน "ย้ายไป" เซกชันนี้
+   *  (ธ.ค. 2026 — เดิมนับแค่แบบแรก กฎ "งานทำเสร็จ → ย้ายไปเสร็จแล้ว" ที่เพิ่งเผยแพร่จาก ⚡ ของคอลัมน์
+   *  จึงไม่ขึ้นในรายการของคอลัมน์นั้นและไม่นับบนไอคอน ดูเหมือนไม่ได้บันทึก) */
+  function autoTouchesSection(a, secId) {
+    if (!a || !secId) return false;
+    if (a.trigger && a.trigger.type === 'moved' && a.trigger.sec === secId) return true;
+    var moveHere = function (x) { return !!x && x.type === 'section' && x.sec === secId; };
+    return (a.paths || []).some(function (pt) { return (pt.acts || []).some(moveHere); }) || (a.els || []).some(moveHere);
+  }
+
+  /** อัตโนมัติที่เปิดอยู่และเกี่ยวกับคอลัมน์นี้ (ไอคอนสายฟ้าบนหัวคอลัมน์) */
   function autoForSection(pid, secId) {
-    return autoList(pid).filter(function (a) {
-      return a.on && a.trigger && a.trigger.type === 'moved' && a.trigger.sec === secId;
-    });
+    return autoList(pid).filter(function (a) { return a.on && autoTouchesSection(a, secId); });
   }
 
   /** เซกชันปลายทางตั้งต้นของการกระทำ "ย้ายไปเซกชัน" ในตัวสร้าง (ธ.ค. 2026)
@@ -12571,7 +12579,6 @@
   }
 
   function builtinTemplates() {
-    var doneSec = function (i) { return { trigger: { type: 'moved', sec: null }, acts: [{ type: 'complete', v: true }], _sec: i }; };
     var list = [
       { id: 'launch', icon: '🚀', color: '#796eff', name: L('แผนเปิดตัวสินค้าใหม่'),
         desc: L('เตรียมสินค้า การตลาด และช่องทางขาย ไล่ไปจนถึงวันเปิดตัว'),
@@ -12587,7 +12594,7 @@
           [L('เตรียมหน้าร้านออนไลน์'), 2, 2, 6, 14],
           [L('อบรมทีมขาย'), 2, 2, 10, 15],
           [L('วันเปิดตัว'), 3, 0, null, 20, 'milestone', 'urgent']
-        ], deps: [[6, 4], [6, 5], [4, 2]], autos: [doneSec(3)] },
+        ], deps: [[6, 4], [6, 5], [4, 2]] },
       /* Sprint 3 — เทมเพลตประชุม: วาระ → งานที่ต้องตามต่อ → ยกยอดไปครั้งหน้า → เสร็จแล้ว
        * งานที่ยังค้างย้ายไป "ยกยอดไปครั้งหน้า" ด้วยการย้ายเซกชัน แล้วคัดลอกโปรเจกต์/สร้างรอบใหม่จากเทมเพลตต่อได้ */
       { id: 'meeting', icon: '🗓️', color: '#14aaf5', name: L('ประชุมประจำสัปดาห์'),
@@ -12599,7 +12606,7 @@
           [L('ทบทวนงานค้างจากครั้งที่แล้ว'), 0, null, 0, 0],
           [L('อัปเดตความคืบหน้าแต่ละฝ่าย'), 0, null, 0, 0],
           [L('สรุปมติและมอบหมายงาน'), 0, null, 0, 0]
-        ], autos: [doneSec(3)] },
+        ] },
       { id: 'design', icon: '🎨', color: '#e362e3', name: L('คำขอฝ่ายออกแบบ'),
         desc: L('รับคำของานออกแบบจากทุกฝ่ายผ่านฟอร์มเดียว แล้วติดตามจนส่งมอบ'),
         secs: [L('คำขอใหม่'), L('กำลังออกแบบ'), L('รอตรวจ'), L('ส่งมอบแล้ว')], view: 'board',
@@ -12614,7 +12621,7 @@
                   ['long', L('รายละเอียดและข้อความที่ต้องใส่'), true, null, 'notes'],
                   ['date', L('ต้องการใช้งานวันที่'), true, null, 'due'],
                   ['file', L('ไฟล์อ้างอิง'), false]] }],
-        tasks: [[L('ตัวอย่าง: แบนเนอร์โปรโมชันเดือนหน้า'), 0, null, null, 5]], autos: [doneSec(3)] },
+        tasks: [[L('ตัวอย่าง: แบนเนอร์โปรโมชันเดือนหน้า'), 0, null, null, 5]] },
       { id: 'content', icon: '📅', color: '#14aaf5', name: L('ปฏิทินคอนเทนต์'),
         desc: L('วางแผนและผลิตคอนเทนต์รายเดือนทุกช่องทาง'),
         secs: [L('ไอเดีย'), L('เขียนบท'), L('ผลิต'), L('ลงแล้ว')], view: 'calendar',
@@ -12646,7 +12653,7 @@
           [L('สรุปผลและค่าใช้จ่าย'), 3, 0, 19, 22]
         ], deps: [[2, 1], [4, 3], [5, 4], [6, 5]] },
       { id: 'it', icon: '🛠️', color: '#37c5ab', name: L('รับเรื่อง IT'),
-        desc: L('รับแจ้งปัญหาไอทีผ่านฟอร์ม ติดตามด้วยสถานะ ปิดเรื่องแล้วย้ายคอลัมน์เอง'),
+        desc: L('รับแจ้งปัญหาไอทีผ่านฟอร์ม ติดตามด้วยสถานะ'),
         secs: [L('เรื่องใหม่'), L('กำลังดำเนินการ'), L('รอผู้แจ้ง'), L('ปิดแล้ว')], view: 'board',
         fields: [[L('หมวด'), 'select', [L('ฮาร์ดแวร์'), L('ซอฟต์แวร์'), L('บัญชีผู้ใช้'), L('เครือข่าย')]],
                  [L('ความเร่งด่วน'), 'select', [L('ด่วน'), L('ปกติ'), L('ไม่ด่วน')]],
@@ -12662,7 +12669,6 @@
                   ['select', L('ความเร่งด่วน'), true, [L('ด่วน'), L('ปกติ'), L('ไม่ด่วน')], 'field:#1'],
                   ['long', L('อาการที่พบ'), true, null, 'notes'],
                   ['file', L('ภาพหน้าจอ'), false]] }],
-        autos: [{ trigger: { type: 'cstatus', ctype: 'bty_it_0', v: 'bcs_it_0_3' }, acts: [{ type: 'section', sec: 'bs_it_3' }] }],
         tasks: [] },
       { id: 'onboard', icon: '👋', color: '#f5a623', name: L('Onboarding พนักงานใหม่'),
         desc: L('เตรียมความพร้อมก่อนวันเริ่มงาน จนถึงประเมินผลทดลองงาน'),
@@ -12706,10 +12712,7 @@
         ], deps: [[1, 0], [2, 1], [3, 2], [4, 3], [5, 4], [6, 4], [7, 4], [8, 7], [9, 8], [10, 6], [10, 9], [11, 10], [12, 11], [13, 12], [14, 13]] }
 
     ];
-    return list.map(function (o) {
-      (o.autos || []).forEach(function (a) { if (a._sec != null) { a.trigger.sec = 'bs_' + o.id + '_' + a._sec; delete a._sec; } });
-      return btBuild(o);
-    });
+    return list.map(btBuild);
   }
 
   function projectTemplates() {
@@ -16059,7 +16062,7 @@
     ruleLibrary: ruleLibrary, saveRuleToLibrary: saveRuleToLibrary, deleteLibraryRule: deleteLibraryRule, libraryRuleFor: libraryRuleFor,
     duplicateAutomation: duplicateAutomation, deleteAutomation: deleteAutomation,
     manualAutomationsFor: manualAutomationsFor, runAutomation: runAutomation,
-    autoRuns: autoRuns, autoForSection: autoForSection, autoDefaultSection: autoDefaultSection, autoTick: autoTick, autoDryRun: autoDryRun, autoIssue: autoIssue,
+    autoRuns: autoRuns, autoForSection: autoForSection, autoTouchesSection: autoTouchesSection, autoDefaultSection: autoDefaultSection, autoTick: autoTick, autoDryRun: autoDryRun, autoIssue: autoIssue,
     autoFire: autoFire, autoRegister: autoRegister, shiftDate: shiftDate, quietBatch: quietBatch,
 
     /* 3b — ชนิดงาน ฟอร์ม เทมเพลต รายงานสถานะ */
