@@ -6761,6 +6761,8 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
 @media (min-width: 1024px) {
   body.dw-over .gantt-scroll { padding-right: var(--drawer-user-w, var(--drawer-w)); box-sizing: border-box; }
   body.dw-over .g-left { width: calc(var(--gnw, 272px) + 22px) !important; }
+  /* ตารางหดแล้ว ตัวผังต้องหดตาม (ความกว้างในบรรทัดคิดจากตารางเต็ม) ไม่งั้นเลื่อนสุดขวามีแถบว่างก่อนถึงแผงงาน */
+  body.dw-over .gantt-body { width: max-content !important; }
   body.dw-over .g-lhead, body.dw-over .g-lrow { grid-template-columns: 22px 1fr !important; }
   body.dw-over .g-left .g-c-due, body.dw-over .g-left .g-c-duration,
   body.dw-over .g-left .g-c-blockedBy, body.dw-over .g-left .g-c-blocking { display: none !important; }

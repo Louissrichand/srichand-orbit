@@ -165,7 +165,8 @@
     return h;
   }
 
-  function ganttView(projectId, view, collapsed, search, sel) {
+  /* fitW = ความกว้างของพื้นที่แกนต์ตอนวาด (px) ไม่ส่งมา = ช่วงวันตามงานอย่างเดียวแบบเดิม (เช่นตอนพิมพ์) */
+  function ganttView(projectId, view, collapsed, search, sel, fitW) {
     var p = S.project(projectId);
     view = S.fillView(view);
     var zoom = view.gZoom || 'month';
@@ -228,6 +229,14 @@
     var pad = zoom === 'day' ? 5 : (zoom === 'week' ? 10 : 31);
     var from = S.addDays(min, -pad);
     var to = S.addDays(max, pad);
+    /* ผังยาวถึงขอบขวาของจอเสมอ ทุกระดับซูม (แบบ Asana)
+     * เดิมช่วงวันมาจากวันของงาน ± ระยะเผื่อตายตัวอย่างเดียว โปรเจกต์ที่มีงานไม่กี่ชิ้นผังจึงสั้นกว่าจอ
+     * หัวตาราง เส้นตาราง แถว หยุดกลางจอ เหลือที่ว่างขาวทางขวา และยิ่งซูมออก (วันแคบลง) ยิ่งสั้น
+     * ให้มีวันเลยวันนี้ไปอย่างน้อยเต็มหนึ่งจอ: เลื่อนไปวันนี้ (กลางจอ) แล้วเต็มพอดี และยังเลื่อนขวาต่อได้อีกครึ่งจอ */
+    if (fitW > 0) {
+      var fillTo = S.addDays(td, Math.ceil(fitW / W));
+      if (fillTo > to) to = fillTo;
+    }
     var days = S.daysBetween(from, to) + 1;
     var chartW = Math.round(days * W);
 
