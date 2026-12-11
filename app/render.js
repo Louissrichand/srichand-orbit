@@ -1492,7 +1492,8 @@
         '<div class="sec-in">' +
         '<button class="sec-caret" data-act="sec-collapse" data-key="' + esc(g.key || '_') + '" title="' +
         (collapsed ? L('ขยาย') : L('ย่อ')) + '">' + I('chevronDown', 14) + '</button>' +
-        groupMark(g) + '<span class="sec-nm" role="heading" aria-level="2">' + esc(groupLabel(g)) + '</span>' +
+        groupMark(g) + '<span class="sec-nm" role="heading" aria-level="2">' +
+        (g.isSection && canStruct ? secNameBtn(g, 'sec-nm-btn') : esc(groupLabel(g))) + '</span>' +
         '<span class="sec-n">' + g.items.length + '</span>' +
         (g.isSection ? secBolt(projectId, g.key, canStruct) : '');
       /* หัวเซกชันแบบ Asana (ธ.ค. 2026) — ตอนชี้ขึ้น + (เพิ่มงานบนสุดของเซกชัน) กับ ⋯
@@ -1567,6 +1568,12 @@
    * แถว (swimlane) ตามผู้รับผิดชอบ ความสำคัญ หรือฟิลด์ (bSwim)
    * ลากการ์ดข้ามคอลัมน์/แถว = ตั้งค่าของกลุ่มนั้นให้งาน (ดู S.dropToGroups) ลากหลายใบพร้อมกันได้ถ้าเลือกไว้
    */
+  /** ชื่อเซกชันที่กดแล้วแก้ชื่อได้ทันที (main.js sec-rename-inline) — หัวคอลัมน์บอร์ดและหัวเซกชันในรายการ */
+  function secNameBtn(g, cls) {
+    var nm = groupLabel(g);
+    return '<button class="' + cls + '" data-act="sec-rename-inline" data-section="' + esc(g.key) + '" aria-label="' +
+      esc(L('เปลี่ยนชื่อเซกชัน “{s}”', { s: nm })) + '">' + esc(nm) + '</button>';
+  }
   function boardHead(g, view, canStruct, collapsed, pid, canAdd) {
     var cc = g.color ? ' has-cc" style="--cc:' + esc(g.color) : '';
     if (collapsed) {
@@ -1577,7 +1584,9 @@
     /* บอร์ดแบบ Asana — ชื่อ · จำนวน (ตัวอักษรเทา) · ⚡ + ⋯ ชิดขวา
      * + = เพิ่มงานบนสุดของคอลัมน์ · ย้ายซ้าย/ขวา เปลี่ยนชื่อ อยู่ในเมนู ⋯ (ลากหัวคอลัมน์เพื่อเรียงได้) */
     var bolt = g.isSection && pid ? secBolt(pid, g.key, canStruct) : '';
-    var h = '<div class="col-head' + cc + '">' + groupMark(g) + '<h3 title="' + esc(groupLabel(g)) + '">' + esc(groupLabel(g)) + '</h3>' +
+    /* ธ.ค. 2026 — แบบ Asana: กดชื่อคอลัมน์แล้วแก้ชื่อตรงนั้นเลย (คนที่แก้โครงสร้างโปรเจกต์ได้) */
+    var h = '<div class="col-head' + cc + '">' + groupMark(g) + '<h3 title="' + esc(groupLabel(g)) + '">' +
+      (g.isSection && pid && canStruct ? secNameBtn(g, 'col-nm') : esc(groupLabel(g))) + '</h3>' +
       '<span class="n">' + g.items.length.toLocaleString('en-US') + '</span>' + bolt + '<span class="acts">';
     if (g.isSection && canAdd) {
       h += '<button class="btn btn-sm btn-ghost" data-act="inline-add-top" data-section="' + esc(g.key) + '" title="' +

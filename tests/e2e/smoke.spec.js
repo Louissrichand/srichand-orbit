@@ -76,6 +76,34 @@ test.describe('smoke', () => {
     await expect(page.locator('#drawer.open')).toHaveCount(0);
   });
 
+  /* ธ.ค. 2026 — แบบ Asana: กดชื่อคอลัมน์แล้วแก้ชื่อตรงนั้น Enter = บันทึก Esc = ยกเลิก · เมนู ⋯ → เปลี่ยนชื่อ ก็แก้ตรงชื่อ */
+  test('บอร์ด: กดชื่อคอลัมน์แล้วแก้ชื่อได้ทันที Enter บันทึก Esc ยกเลิก และเมนู ⋯ เปลี่ยนชื่อแก้ตรงหัวคอลัมน์', async ({ page }) => {
+    const secName = (id) => page.evaluate((x) => window.Store.section('p_launch', x).name, id);
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/board'; });
+    const nm = page.locator('#view .col-head [data-act="sec-rename-inline"][data-section="s_l2"]');
+    await nm.click();
+    const inp = page.locator('#view .col-head .cell-input');
+    await expect(inp).toBeFocused();
+    await expect(inp).toHaveValue('กำลังทำ');
+    await inp.fill('กำลังทำสัปดาห์นี้');
+    await inp.press('Enter');
+    await expect.poll(() => secName('s_l2')).toBe('กำลังทำสัปดาห์นี้');
+    await expect(nm).toHaveText('กำลังทำสัปดาห์นี้');
+
+    await nm.click();
+    await inp.fill('ไม่บันทึก');
+    await inp.press('Escape');
+    await expect(inp).toHaveCount(0);
+    expect(await secName('s_l2')).toBe('กำลังทำสัปดาห์นี้');
+
+    await page.locator('#view .col-head [data-act="sec-menu"][data-section="s_l3"]').click();
+    await page.locator('[data-act="rename-section"][data-section="s_l3"]').click();
+    await expect(inp).toBeFocused();
+    await inp.fill('ตรวจงาน');
+    await inp.press('Enter');
+    await expect.poll(() => secName('s_l3')).toBe('ตรวจงาน');
+  });
+
   test('บอร์ดใหญ่: คอลัมน์ละ 50 การ์ด เลื่อนลงแล้วโหลดเพิ่ม แก้งานแล้วตำแหน่งเลื่อนไม่เด้ง โฟกัสคีย์บอร์ดไม่หลุดจากคอลัมน์', async ({ page }) => {
     await page.evaluate(() => { window.location.hash = '#/project/p_launch/board'; });
     const body = page.locator('.col-body[data-ckey="s_l4"]');

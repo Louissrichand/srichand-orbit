@@ -361,6 +361,7 @@
     'เพิ่มเซกชัน': 'Add section', '+ เพิ่มเซกชัน': '+ Add section',
     'เปลี่ยนชื่อ': 'Rename', 'ย้ายขึ้น': 'Move up', 'ย้ายลง': 'Move down',
     'ย้ายซ้าย': 'Move left', 'ย้ายขวา': 'Move right',
+    'เปลี่ยนชื่อเซกชัน “{s}”': 'Rename section “{s}”',
     'ชื่อเซกชันใหม่': 'New section name', 'เปลี่ยนชื่อเซกชัน': 'Rename section',
     'ลบเซกชันนี้? งานข้างในจะย้ายไปเซกชันแรก':
       'Delete this section? Its tasks move to the first section',
