@@ -2252,7 +2252,7 @@
     'วางแผน': 'Planning', 'ประสานงาน': 'Coordination', 'วันงาน': 'Event day', 'หลังงาน': 'Wrap-up', 'ผู้จัดงาน': 'Event lead', 'ฝ่ายประสานงาน': 'Coordinator',
     'กำหนดวัตถุประสงค์และงบประมาณ': 'Set goals and budget', 'จองสถานที่': 'Book the venue', 'เชิญแขกและผู้ร่วมงาน': 'Invite guests and partners',
     'เตรียมป้ายและของที่ระลึก': 'Prepare signage and giveaways', 'ซ้อมใหญ่': 'Dress rehearsal', 'สรุปผลและค่าใช้จ่าย': 'Review results and costs',
-    'รับเรื่อง IT': 'IT requests', 'รับแจ้งปัญหาไอทีผ่านฟอร์ม ติดตามด้วยสถานะ ปิดเรื่องแล้วย้ายคอลัมน์เอง': 'Take IT issues through a form, track them by status, and move closed ones automatically',
+    'รับเรื่อง IT': 'IT requests', 'รับแจ้งปัญหาไอทีผ่านฟอร์ม ติดตามด้วยสถานะ': 'Take IT issues through a form and track them by status',
     'เรื่องใหม่': 'New', 'กำลังดำเนินการ': 'In progress', 'รอผู้แจ้ง': 'Waiting on requester', 'ปิดแล้ว': 'Closed', 'หมวด': 'Category', 'ฮาร์ดแวร์': 'Hardware',
     'ซอฟต์แวร์': 'Software', 'บัญชีผู้ใช้': 'User account', 'เครือข่าย': 'Network', 'ความเร่งด่วน': 'Urgency', 'ด่วน': 'Urgent', 'ปกติ': 'Normal',
     'ไม่ด่วน': 'Not urgent', 'เลขครุภัณฑ์': 'Asset number', 'เจ้าหน้าที่ IT': 'IT officer', 'คำขอ IT': 'IT ticket', 'ใหม่': 'New', 'แก้ไขแล้ว': 'Resolved',
