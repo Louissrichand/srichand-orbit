@@ -1166,6 +1166,9 @@
     h += '<div class="opt-sep"></div>';
     if (isG) {
       h += optRow('g-opt-page', 'pencil', L('รูปแบบการแสดงผล'), '', true, ' data-page="layout"');
+      /* โหมดแน่นเป็นค่าส่วนตัวของแต่ละคน (ใช้กับรายการ บอร์ด แกนต์พร้อมกัน) เก็บไว้ที่ตั้งค่าที่เดียว
+       * แถวนี้เป็นทางลัดไปหน้านั้น แบบ “Go to settings” ในตัวเลือกแกนต์ของ Asana */
+      h += optRow('open-settings', 'rows', L('โหมดแน่น'), S.pref('compact') ? L('เปิด') : L('ปิด'), true, ' data-tab="display"');
       h += optRow('g-opt-page', 'repeat', L('การจัดตารางและแผนเดิม'),
         L(((S.DEP_SHIFT.filter(function (m) {
           return m.id === ((p.depShift && p.depShift.mode) || 'consume');
@@ -8440,7 +8443,7 @@
                                    ['mon', L('จันทร์')]], S.pref('firstDay'));
       h += '<div class="opt-sep"></div>';
       h += setToggle('set-compact', L('โหมดแน่น'), !!S.pref('compact'),
-        L('ลดระยะห่างของแถว เห็นงานได้มากขึ้นต่อหนึ่งหน้าจอ'));
+        L('ลดระยะห่างของแถวในรายการ บอร์ด และแกนต์ เห็นงานได้มากขึ้นต่อหนึ่งหน้าจอ'));
       h += setToggle('set-rownum', L('แสดงเลขบรรทัด'), !!S.pref('rowNumbers'),
         L('ใส่เลขลำดับหน้าแถวในมุมมองรายการ ใช้อ้างอิงตอนคุยกันได้'));
       /* แถบแท็บของแอป (app/tabs.js) — จำต่อคนต่อเครื่อง ไม่แสดงบนจอมือถือ */
@@ -16370,7 +16373,7 @@
       case 'set-firstday':  S.setPref('firstDay', el.dataset.v); renderAll(); openModal(settingsModal('display'), true); break;
       case 'set-shortcuts': S.setPref('shortcuts', !S.pref('shortcuts')); openModal(settingsModal('general'), true); break;
       case 'set-confirmdel': S.setPref('confirmDelete', !S.pref('confirmDelete')); openModal(settingsModal('general'), true); break;
-      case 'set-compact':   S.setPref('compact', !S.pref('compact')); applyTheme(); openModal(settingsModal('display'), true); break;
+      case 'set-compact':   S.setPref('compact', !S.pref('compact')); applyTheme(); renderAll(); refreshOpts(); openModal(settingsModal('display'), true); break;   // วาดใหม่ — ความสูงแถวแกนต์คำนวณใน gantt.js · ทางลัดในแผงตัวเลือกแกนต์บอก เปิด/ปิด ตามจริง
       case 'set-rownum':    S.setPref('rowNumbers', !S.pref('rowNumbers')); applyTheme(); renderAll(); openModal(settingsModal('display'), true); break;
       case 'set-notify': {
         var nk = el.dataset.kind;

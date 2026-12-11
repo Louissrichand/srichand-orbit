@@ -17,7 +17,17 @@
     half:    { w: 1.4,  top: 'year',    bottom: 'quarter' },
     year:    { w: 0.62, top: 'year',    bottom: 'half' }
   };
-  var G_ROW = 36;   // แถวสูงเท่า Asana
+  /* ความสูงแถว + ตำแหน่งของที่วาดในแถว (นับจากขอบบนของแถว)
+   *
+   * ปกติแถวสูงเท่า Asana · โหมดแน่น (ตั้งค่า → การแสดงผล ของแต่ละคน) แถวเตี้ยลง เห็นงานได้มากขึ้นต่อจอ
+   * แบบ compact mode ของ Gantt ใน Asana ทุกค่าตั้งให้แท่ง เพชร ป้ายชื่อ อยู่กลางแถว
+   * row ต้องเท่ากับความสูงของ .g-lrow / .g-rrow / .g-sched ใน styles.css (body.compact สำหรับโหมดแน่น)
+   * ไม่เท่ากัน แท่งจะเลื่อนห่างจากชื่องานทีละแถว */
+  var G_GEO = {
+    normal:  { row: 36, bar: 8, ms: 9, label: 9, roll: 14, base: 28 },
+    compact: { row: 28, bar: 6, ms: 6, label: 5, roll: 10, base: 22 }
+  };
+  function geo() { return G_GEO[S.pref && S.pref('compact') ? 'compact' : 'normal']; }
 
   /* ความกว้างของช่องชื่องานอย่างเดียว ไม่รวมคอลัมน์อื่น
    *
@@ -165,6 +175,7 @@
     var colorBy = view.gColorBy || 'theme';
     var showBase = !!view.gShowBaseline && !!(p && p.baseline);
     var crit = view.critical ? S.criticalPath(projectId) : null;     // 3c — เส้นทางวิกฤต
+    var GE = geo(), G_ROW = GE.row;                                   // โหมดแน่นอ่านใหม่ทุกครั้งที่วาด
     var groups = S.viewGroups(projectId, view);
     collapsed = collapsed || {};
     sel = sel || {};
@@ -384,7 +395,7 @@
         if (!r.bounds) return;
         var sx = xAt(r.bounds[0]), sw = xEnd(r.bounds[1]) - sx;
         h += '<div class="g-rollup" style="left:' + sx + 'px;width:' + sw +
-          'px;top:' + (top + 14) + 'px;background:' + esc(colorBy === 'theme' ? p.color : 'var(--accent)') + '" title="' +
+          'px;top:' + (top + GE.roll) + 'px;background:' + esc(colorBy === 'theme' ? p.color : 'var(--accent)') + '" title="' +
           esc(L(r.label)) + '"></div>';
         return;
       }
@@ -414,7 +425,7 @@
           var kx = xAt(ba), kw = Math.max(xEnd(bb) - kx, 4);
           var slip = S.daysBetween(bb, s[1]);
           h += '<div class="g-base" style="left:' + kx + 'px;width:' + kw +
-            'px;top:' + (top + 28) + 'px" title="' +
+            'px;top:' + (top + GE.base) + 'px" title="' +
             esc(L('แผนเดิม') + ' ' + R.fmtDate(ba) + ' – ' + R.fmtDate(bb) +
                 (slip ? ' · ' + (slip > 0 ? L('ช้ากว่าแผน {n} วัน', { n: slip })
                                           : L('เร็วกว่าแผน {n} วัน', { n: -slip })) : '')) +
@@ -425,14 +436,14 @@
       if (t.type === 'milestone') {
         h += '<div class="g-ms' + dim + (sel[t.id] ? ' sel' : '') + (crit && crit.ids[t.id] ? ' crit' : '') + '" data-act="open-task" data-id="' + esc(t.id) +
           '" data-tid="' + esc(t.id) + '" data-role="move" title="' + esc(t.name) +
-          '" style="left:' + (xAt(s[1]) + W / 2 - 8) + 'px;top:' + (top + 9) +
+          '" style="left:' + (xAt(s[1]) + W / 2 - 8) + 'px;top:' + (top + GE.ms) +
           'px;background:' + color + '"></div>';
       } else {
         var bx = xAt(s[0]), bw = Math.max(xEnd(s[1]) - bx, 6);
         h += '<div class="g-bar' + (t.completed ? ' done' : '') + (blocked ? ' blocked' : '') + dim + (sel[t.id] ? ' sel' : '') + (crit && crit.ids[t.id] ? ' crit' : '') +
           '" data-act="open-task" data-id="' + esc(t.id) + '" data-tid="' + esc(t.id) +
           '" data-role="move" title="' + esc(t.name + (wdur ? ' · ' + L('{n} วันทำการ', { n: wdur }) : '')) +
-          '" style="left:' + bx + 'px;width:' + bw + 'px;top:' + (top + 8) +
+          '" style="left:' + bx + 'px;width:' + bw + 'px;top:' + (top + GE.bar) +
           'px;background:' + color + '">' +
           '<span class="g-h l" data-role="start" data-tid="' + esc(t.id) + '"></span>' +
           '<span class="g-bar-mid"></span>' +
@@ -447,7 +458,7 @@
          * แล้วชื่อเต็มก็ยังโผล่ข้างแท่งอยู่ดี กลายเป็นเศษตัวอักษรเกะกะเต็มผัง
          * ที่เดียวอ่านง่ายกว่า และแท่งกลายเป็นแถบสีล้วนที่กวาดตาดูช่วงเวลาได้เร็วขึ้น */
         h += '<div class="g-barlabel" style="left:' + (bx + bw + 7) + 'px;top:' +
-          (top + 9) + 'px">' + esc(t.name) + '</div>';
+          (top + GE.label) + 'px">' + esc(t.name) + '</div>';
       }
     });
 
@@ -520,7 +531,7 @@
   R.ganttView = ganttView;
   R.ganttLegend = colorLegend;
   R.G_ZOOMS = G_ZOOMS;
-  R.G_ROW = G_ROW;
+  R.ganttGeo = geo;
   R.G_LEFT = gLeft;
   R.depTypeHint = depTypeHint;
   R.taskSpan = span;

@@ -146,6 +146,46 @@ test.describe('smoke', () => {
     await expect(page.locator('.pop [data-act="tab-add"][data-kind="timeline"]')).toHaveCount(0);
   });
 
+  test('แกนต์โหมดแน่น: ทางลัดในตัวเลือกเปิดตั้งค่า → การแสดงผล · แถวซ้ายขวาเตี้ยลงเท่ากัน แท่งอยู่ในแถวของชื่องานทุกแถว', async ({ page }) => {
+    /* งานมีวันที่ 20 งาน แถวเกิน 15 — แถวสองฝั่งสูงไม่เท่ากันแม้ 1px แท่งท้าย ๆ จะหลุดไปอยู่แถวอื่น */
+    await page.evaluate(() => {
+      const names = [];
+      for (let i = 0; i < 20; i++) names.push('งานแน่น ' + i);
+      const td = window.Store.today();
+      window.Store.createTasks(names, 'p_launch', 's_l1').forEach((t, i) => {
+        if (i % 5 !== 4) window.Store.updateTask(t.id, { startOn: window.Store.addDays(td, i), dueOn: window.Store.addDays(td, i + 2) });
+      });
+      window.location.hash = '#/project/p_launch/gantt';
+    });
+    await expect(page.locator('#view .g-bar').first()).toBeVisible();
+    const rows = () => page.evaluate(() => {
+      const L = [...document.querySelectorAll('#view .g-lrow')], R = [...document.querySelectorAll('#view .g-rrow')];
+      const off = L.filter((l, i) => {
+        const a = l.getBoundingClientRect(), b = R[i] && R[i].getBoundingClientRect();
+        return !b || Math.abs(a.top - b.top) > 0.6 || Math.abs(a.height - b.height) > 0.6;
+      }).length;
+      const astray = [...document.querySelectorAll('#view .g-bar[data-tid], #view .g-ms[data-tid]')].filter((b) => {
+        const l = document.querySelector('#view .g-lrow.g-task[data-id="' + b.dataset.tid + '"]');
+        if (!l) return false;
+        const lb = l.getBoundingClientRect(), bb = b.getBoundingClientRect(), m = bb.top + bb.height / 2;
+        return m < lb.top || m > lb.bottom;
+      }).length;
+      return { n: L.length, same: L.length === R.length, off, astray, h: Math.round(R[0].getBoundingClientRect().height) };
+    });
+    const normal = await rows();
+    expect(normal.n).toBeGreaterThan(20);
+    expect(normal).toMatchObject({ same: true, off: 0, astray: 0, h: 36 });
+
+    await page.locator('[data-act="g-options"]').click();
+    const shortcut = page.locator('#optPanel [data-act="open-settings"][data-tab="display"]');
+    await expect(shortcut.locator('.val')).toHaveText('ปิด');   // ตรงทั้งคำ — "เปิด" มี "ปิด" อยู่ข้างใน
+    await shortcut.click();
+    await page.locator('#modal [data-act="set-compact"]').click();
+    await expect(page.locator('body')).toHaveClass(/\bcompact\b/);
+    await expect(shortcut.locator('.val')).toHaveText('เปิด');
+    expect(await rows()).toMatchObject({ n: normal.n, same: true, off: 0, astray: 0, h: 28 });
+  });
+
   test('สร้างโปรเจกต์: ปุ่ม + เปิดโปรเจกต์เปล่าเป็นค่าเริ่มต้น (ไม่บังคับเทมเพลต) Enter แล้วได้โปรเจกต์เปล่า · เทมเพลต/นำเข้าอยู่แถบบน', async ({ page }) => {
     const name = 'โปรเจกต์เปล่าทดสอบ ' + Date.now();
     const modal = page.locator('#modal');
