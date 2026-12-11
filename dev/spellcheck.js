@@ -397,6 +397,37 @@ if (EN) {
   });
   if (!ukHits) row('ไม่พบ');
 
+  /* ธ.ค. 2026 — เจ้าของ: "ตรงไหนควรเหมือน asana ให้เหมือน asana" · Asana ไม่มีภาษาไทย ฝั่งอังกฤษจึงใช้คำของ Asana
+   * ชี้ให้ดูเท่านั้น (ตรวจบริบทก่อนแก้) — เพิ่มคู่ใหม่ได้เมื่อเจอคำที่ไม่ตรงอีก */
+  section('i18n — ศัพท์อังกฤษที่ไม่ตรงกับ Asana');
+  var ASANA = [[/\bMy Tasks\b/, 'My tasks'], [/\bAutomation rules?\b/, 'Rules / rule'],
+    [/\bfollowers?\b/i, 'collaborator(s) — ผู้ติดตามงาน'], [/\bCopy link to this task\b/, 'Copy task link'],
+    [/\bStar this project\b/, 'Add to starred'], [/\bActivity log\b/, 'Audit log (หน้าจัดการองค์กร)'],
+    [/\bMark as (?:in)?complete\b/i, 'Mark complete'], [/\bSub-tasks?\b/i, 'subtask'], [/\bDeadline\b/i, 'Due date']];
+  /* ผู้ติดตามระดับโปรเจกต์/พอร์ตโฟลิโอ (Asana ไม่มี) และป้ายนำเข้า CSV ที่ตั้งใจเขียนคำเก่าไว้ให้จับคู่หัวคอลัมน์ได้ */
+  var ASANA_OK = { 'ผู้ติดตาม {n} คน: {who}': 1, 'ยังไม่มีผู้ติดตาม': 1, 'ผู้ร่วมงาน (ผู้ติดตาม)': 1 };
+  var asHits = 0;
+  keys.forEach(function (k) {
+    if (ASANA_OK[k]) return;
+    ASANA.forEach(function (p) {
+      var m = EN[k].match(p[0]);
+      if (m) { asHits++; row('app/i18n.js:' + (keyLines[k] ? keyLines[k].line : '?') + '  "' + m[0] + '" (Asana: ' + p[1] + ') ใน "' + EN[k] + '"'); }
+    });
+  });
+  if (!asHits) row('ไม่พบ');
+
+  /* L('ปิด', { _ctx: 'state' }) อ่านคีย์ 'ปิด::state' — ไม่มีคีย์ก็ตกไปใช้คำแปลปกติ ซึ่งมักผิดความหมายตรงนั้น */
+  section('i18n — L(…, { _ctx }) ที่ยังไม่มีคีย์บริบท');
+  var ctxMiss = 0;
+  CODE.forEach(function (f) {
+    if (f.indexOf('app/') !== 0) return;
+    var src = read(f), re = /\bL\(\s*'((?:[^'\\\n]|\\.)*)'\s*,\s*\{\s*_ctx:\s*'(\w+)'/g, m;
+    while ((m = re.exec(src))) {
+      if (!((m[1] + '::' + m[2]) in EN)) { ctxMiss++; row(f + ':' + src.slice(0, m.index).split('\n').length + '  ' + m[1] + '::' + m[2]); }
+    }
+  });
+  if (!ctxMiss) row('ไม่พบ');
+
   var pairsOut = argVal('--pairs');
   if (pairsOut) {
     var lines = keys.map(function (k) { return (keyLines[k] ? keyLines[k].line : 0) + '\t' + k + '\t' + EN[k]; })

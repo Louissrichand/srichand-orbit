@@ -42,7 +42,18 @@ Thai
 English
 - Typos, grammar (agreement, a/an, singular/plural), wrong word (its/it's, then/than).
 - It must mean what the Thai key says. A mistranslation is a finding; wording you'd merely phrase differently is not.
-- Sentence case for labels ("Add task"). Names the app treats as pages stay as the app writes them most (My Tasks, Home, Inbox, Trash).
+- Sentence case for labels ("Add task").
+- **Where Asana has a term, the English uses Asana's English UI wording** (the owner's rule: "ตรงไหนควรเหมือน asana ให้เหมือน asana").
+  Asana has no Thai UI, so Thai keeps the team terms above; only the English follows Asana, even when the Thai word differs.
+  Current terms: My tasks · Inbox · Home · Section(s) · Mark complete · Completed · Incomplete · All tasks (filter) ·
+  Assignee · Due date · Start date · Subtasks · Collaborators (task followers) · Blocked by / Blocking · Milestone ·
+  Fields · Rules · Customize · Copy task link · Duplicate task · Add to starred / Remove from starred · Dependency settings
+  (Gantt options panel with the baseline) · Project admin / Editor / Commenter / Viewer · Admin / Member / Guest · Admin
+  console · Audit log · Done (button that closes a dialog). The add-tab menu descriptions are Asana's own text.
+  Check a term you're unsure of against help.asana.com before you change it, and say which article you used.
+- One Thai word can need different English in different places (ปิด = Close on a button, Off as a state). The dictionary
+  holds one value per key, so the call site passes a context: `L('ปิด', { _ctx: 'state' })` reads key `'ปิด::state'`
+  and falls back to `'ปิด'`. Thai text doesn't change. Use this instead of a second, duplicate key.
 - US spelling, the app's majority (organization, customize); official holiday names keep theirs.
 - A Thai `L()` string with no English is a finding: add the i18n entry.
 
