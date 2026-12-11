@@ -162,7 +162,7 @@
             esc(R.fmtBytes4b(r.before) + ' → ' + R.fmtBytes4b(r.after) + ' (' + L('ลดลง {s}', { s: R.fmtBytes4b(r.before - r.after) }) + ')') + '</span></div>' : '') +
           (failed ? '<div class="att-err">' + I('alert', 14) + '<span>' + esc(L('อัปไม่ผ่าน {n} ไฟล์ — ยังอยู่ในไฟล์ข้อมูล กดย้ายอีกครั้งเพื่อลองใหม่', { n: failed })) + '</span></div>' : '') +
           '<div class="modal-acts">' + (r && r.n ? '<button class="btn" data-act="undo">' + L('ย้อนกลับ') + '</button>' : '') +
-          '<button class="btn btn-primary" data-act="close-modal">' + L('เสร็จแล้ว') + '</button></div>');
+          '<button class="btn btn-primary" data-act="close-modal">' + L('เสร็จแล้ว', { _ctx: 'done' }) + '</button></div>');
         state.lastMigration = { n: r ? r.n : 0, failed: failed, before: r && r.before, after: r && r.after };
       };
       step();

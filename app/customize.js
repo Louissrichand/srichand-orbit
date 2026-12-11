@@ -67,7 +67,7 @@
         esc(L('โผล่ในแผงงาน คอลัมน์รายการ และตัวกรองของโปรเจกต์นี้')) + '</em></span>';
       if (can) h += '<button class="switch' + (usesPrio ? ' on' : '') + '" data-act="cz-prio" role="switch" aria-checked="' +
         (usesPrio ? 'true' : 'false') + '" aria-label="' + esc(L('ใช้ฟิลด์ความสำคัญ')) + '"><i></i></button>';
-      else h += '<span class="val">' + esc(usesPrio ? L('เปิด') : L('ปิด')) + '</span>';
+      else h += '<span class="val">' + esc(usesPrio ? L('เปิด') : L('ปิด', { _ctx: 'state' })) + '</span>';
       h += '</div>';
       /* ฟิลด์ที่สร้างเอง — ลากเรียง ซ่อน/แสดง แก้ */
       var fs = p.fields || [];
@@ -131,8 +131,8 @@
       var h = '<div class="opt-head"><h2>' + esc(L('ปรับแต่งโปรเจกต์')) + '</h2><button class="opt-close" data-act="cz-close" title="' +
         esc(L('ปิด')) + '" aria-label="' + esc(L('ปิด')) + '">' + I('close', 16) + '</button></div><div class="opt-body">';
       if (!can) h += '<p class="cz-ro">' + I('lock', 13) + ' ' + esc(L('ดูได้อย่างเดียว — เฉพาะเจ้าของ/ผู้ดูแลโปรเจกต์ที่แก้โครงสร้างได้')) + '</p>';
-      h += sec(L('ฟิลด์'), fieldsHtml(p, can), 'f');
-      h += sec(L('เซกชัน'), sectionsHtml(p, can), 's');
+      h += sec(L('ฟิลด์', { _ctx: 'plural' }), fieldsHtml(p, can), 'f');
+      h += sec(L('เซกชัน', { _ctx: 'plural' }), sectionsHtml(p, can), 's');
       var rules = S.automations(pid), nOn = rules.filter(function (a) { return a.on; }).length;
       h += sec(L('กฎอัตโนมัติ'), can
         ? link('auto-open', 'bolt', rules.length ? L('จัดการกฎและเทมเพลต') : L('เลือกเทมเพลตกฎ'),
