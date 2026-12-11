@@ -1590,7 +1590,7 @@
     'งานนี้จะถูกติ๊กเสร็จและเติม [ซ้ำ] หน้าชื่อ แท็ก ผู้ติดตาม และคนที่ถูกใจย้ายไปที่งานที่เลือก':
       'This task will be completed and prefixed with [Duplicate]. Its tags, followers and likes move to the task you pick.',
     'รวมงานซ้ำ': 'Merge duplicate', 'รวมงานซ้ำแล้ว': 'Merged as duplicate',
-    'รวมไม่ได้ — งานนี้เป็นงานย่อยของงานที่เลือก': 'Can’t merge — the picked task is inside this one',
+    'รวมไม่ได้ — งานที่เลือกเป็นงานย่อยของงานนี้': 'Can’t merge — the picked task is inside this one',
     'ปิดเป็นงานซ้ำของ “{t}”': 'closed this as a duplicate of “{t}”',
     'รวมงานซ้ำ “{t}” เข้ามา': 'merged duplicate “{t}” into this task',
     'ปิด “{t}” เป็นงานซ้ำของ “{m}”': 'closed “{t}” as a duplicate of “{m}”',
@@ -1889,7 +1889,7 @@
     'ทุกเงื่อนไขต้องตรงพร้อมกัน ค้นได้ทุกโปรเจกต์ที่คุณเห็น งานส่วนตัวของคนอื่นไม่แสดง': 'All filters must match. Searches every project you can see; other people\'s private tasks are never shown.',
     'ไม่มีวัน': 'No date',
     'มอบหมายโดย': 'Assigned by', 'มีไฟล์แนบ': 'Has attachment', 'กำลังบล็อกงานอื่น': 'Is blocking',
-    'เป็นงานย่อย': 'Is a subtask', 'เซกชัน (เซกชัน)': 'Section',
+    'เป็นงานย่อย': 'Is a subtask',
     'ตัวดำเนินการในช่องค้นหา: วลี หรือ ไม่เอา ขึ้นต้นด้วย จัดกลุ่ม': 'Search operators: phrase, or, exclude, prefix, grouping',
 
     /* 2c — คีย์ลัด */

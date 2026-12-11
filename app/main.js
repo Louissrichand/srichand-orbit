@@ -12944,7 +12944,7 @@
         if (S.mergeDuplicate(id, mt)) {
           openTask(mt);
           toast(L('รวมงานซ้ำแล้ว'), L('ย้อนกลับ'), 'undo');
-        } else if (!justDenied()) toast(L('รวมไม่ได้ — งานนี้เป็นงานย่อยของงานที่เลือก'));
+        } else if (!justDenied()) toast(L('รวมไม่ได้ — งานที่เลือกเป็นงานย่อยของงานนี้'));
         break;
       }
       case 'do-make-subtask': {

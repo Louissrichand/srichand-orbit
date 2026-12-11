@@ -4357,7 +4357,7 @@
    * ใช้ projectId = '*' กับ filterFields / filterField / filterChoices */
   var SEARCH_BUILTIN = [
     { id: 'project',    label: 'โปรเจกต์',          kind: 'multi' },
-    { id: 'psection',   label: 'เซกชัน (เซกชัน)',   kind: 'multi' },
+    { id: 'psection',   label: 'เซกชัน',   kind: 'multi' },
     { id: 'assignedBy', label: 'มอบหมายโดย',        kind: 'person' },
     { id: 'followers',  label: 'ผู้ติดตาม',          kind: 'multi' },
     { id: 'attachment', label: 'มีไฟล์แนบ',         kind: 'bool' },
@@ -10027,7 +10027,7 @@
     { id: 'ignore',        label: 'ไม่นำเข้า' },
     { id: 'name',          label: 'ชื่องาน',               names: ['Name', 'Task Name', 'Task', 'ชื่องาน', 'ชื่อ', 'งาน', 'หัวข้อ', 'ชื่อเรื่อง'] },
     { id: 'notes',         label: 'รายละเอียด',            names: ['Notes', 'Description', 'รายละเอียด', 'หมายเหตุ', 'คำอธิบาย'] },
-    { id: 'section',       label: 'เซกชัน (เซกชัน)',       names: ['Section/Column', 'Section', 'Column', 'เซกชัน', 'คอลัมน์', 'หมวด', 'สถานะ'] },
+    { id: 'section',       label: 'เซกชัน',       names: ['Section/Column', 'Section', 'Column', 'เซกชัน', 'คอลัมน์', 'หมวด', 'สถานะ'] },
     { id: 'assignee',      label: 'ผู้รับผิดชอบ',           names: ['Assignee', 'ผู้รับผิดชอบ', 'ผู้รับงาน'] },
     { id: 'assigneeEmail', label: 'อีเมลผู้รับผิดชอบ',       names: ['Assignee Email', 'อีเมลผู้รับผิดชอบ'] },
     { id: 'collaborators', label: 'ผู้ร่วมงาน (ผู้ติดตาม)', names: ['Collaborators', 'Followers', 'ผู้ติดตาม', 'ผู้ร่วมงาน'] },
