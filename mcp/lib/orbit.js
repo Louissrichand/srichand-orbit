@@ -105,7 +105,7 @@ function create(opts) {
   /** อ่าน: fn(me) ทำงานบน Store ที่โหลดไฟล์ล่าสุดแล้ว */
   function read(fn) {
     return serial(function () {
-      return ensure(false).then(function () {
+      return loadFlags().then(applyFlags).then(function () { return ensure(false); }).then(function () {
         var u = me();
         var out = fn(u);
         var nv = tooNew();
@@ -121,6 +121,17 @@ function create(opts) {
       if (!before[st.id] && st.actorId === uid && !st.auto && st.via !== 'claude') { st.via = 'claude'; n++; }
     });
     if (n) S.commit();
+  }
+
+  /* ธ.ค. 2026 — สวิตช์ approvals ของเว็บแอปใช้กับ Claude ด้วย (ปิด = งานขออนุมัติเดิมเป็นงานทั่วไป ติ๊กเสร็จได้)
+   * store.js อ่านจาก OrbitConfig.flags เพราะส่วนขยายไม่โหลด flags.js · flags.json ไม่ระบุ = ค่าใน config.js */
+  function applyFlags(f) {
+    var cf = global.OrbitConfig && global.OrbitConfig.flags;
+    if (!cf) return f;
+    if (!apvBase) apvBase = { v: cf.approvals };           // จำค่าใน config.js ก่อนถูกทับครั้งแรก
+    var src = f && typeof f.flags === 'object' && f.flags ? f.flags : f;
+    cf.approvals = src && typeof src.approvals === 'boolean' ? src.approvals : apvBase.v;
+    return f;
   }
 
   /** สวิตช์ปิดการเขียน — รับทั้ง { mcpWrites: false } และ { flags: { mcpWrites: false } } แบบเดียวกับ clean() ใน app/flags.js */
@@ -196,6 +207,7 @@ function create(opts) {
     return serial(function () {
       if (isCancelled()) return Promise.reject(cancelledErr());
       return loadFlags().then(function (f) {
+        applyFlags(f);
         if (writesOff(f)) throw ToolError('ผู้ดูแลปิดการแก้ไขผ่าน Claude ไว้ชั่วคราว (flags.json: mcpWrites) — ยังอ่านข้อมูลได้ตามปกติ');
         return attempt(0, null);
       });
@@ -271,6 +283,7 @@ function create(opts) {
   function dryRun(fn) {
     return serial(function () {
       return loadFlags().then(function (f) {
+        applyFlags(f);
         if (writesOff(f)) throw ToolError('ผู้ดูแลปิดการแก้ไขผ่าน Claude ไว้ชั่วคราว (flags.json: mcpWrites) — ยังอ่านข้อมูลได้ตามปกติ');
         return ensure(false);
       }).then(function () {
@@ -302,6 +315,8 @@ function create(opts) {
     _cache: function () { return cache; }
   };
 }
+
+var apvBase = null;     // ค่า approvals ใน config.js (ร่วมทุกตัวที่ create เพราะ OrbitConfig เป็นของกลาง)
 
 /* สวิตช์ปิดการเขียนผ่าน Claude: flags.json ที่รากของเว็บแอป (ไฟล์เดียวกับสวิตช์ปิดฟีเจอร์อื่น)
  * จำผลไว้ 60 วินาที · ดึงไม่ได้ (ออฟไลน์) = ใช้ค่าล่าสุด ไม่เคยได้เลย = เปิด (แบบเดียวกับแอป) */

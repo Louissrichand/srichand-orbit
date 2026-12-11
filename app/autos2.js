@@ -354,6 +354,7 @@
       h += '</div><div class="au2-sh">' + L('เทมเพลตมาตรฐาน') + '</div><div class="au2-gal">';
     }
     TEMPLATES.forEach(function (x, i) {
+      if ((x.id === 'appr' || x.id === 'cmt') && !S.approvalsOn()) return;     // สร้างงานขออนุมัติ — ซ่อนอยู่ (flags.json: approvals)
       h += '<div class="au2-card"><b>' + esc(L(x.t)) + '</b><div class="sub">' + esc(L(x.d)) + '</div>' +
         '<div class="au2-card-btns"><button class="btn btn-sm btn-ghost" data-act="auto-tpl-prev" data-v="' + i + '">' + L('ดูตัวอย่าง') + '</button>' +
         (canEdit ? '<button class="btn btn-sm btn-primary" data-act="auto-tpl" data-v="' + i + '">' + L('ใช้เทมเพลตนี้') + '</button>' : '') + '</div>';

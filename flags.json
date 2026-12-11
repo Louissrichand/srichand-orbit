@@ -13,5 +13,6 @@
   "reports": false,
   "teams": false,
   "forms": false,
-  "taskExtras": false
+  "taskExtras": false,
+  "approvals": false
 }

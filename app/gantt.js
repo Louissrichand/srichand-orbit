@@ -46,7 +46,11 @@
    * ถ้าเกณฑ์ไหนไม่มีค่าให้ใช้ ให้ตกกลับไปที่สีของโปรเจกต์เสมอ
    * จะได้ไม่มีแท่งไหนกลายเป็นสีโปร่งใสจนมองไม่เห็น
    */
+  /* ซ่อนการขออนุมัติอยู่ แต่มุมมองเคยบันทึก "สีตามสถานะอนุมัติ" ไว้ = ใช้สีปกติ */
+  function liveColorBy(colorBy) { return colorBy === 'approval' && !S.approvalsOn() ? 'blue' : colorBy; }
+
   function barColor(t, p, colorBy) {
+    colorBy = liveColorBy(colorBy);
     var base = colorBy === 'theme' ? p.color : 'var(--accent)';   // ค่าเริ่มต้น = น้ำเงินของธีม (แบบ Asana)
     if (colorBy === 'priority') {
       return t.priority === 'none' ? base : R.prio(t.priority).color;
@@ -57,11 +61,11 @@
     }
     if (colorBy === 'type') {
       if (t.type === 'milestone') return 'var(--accent)';
-      if (t.type === 'approval') return R.approvalState(t.approval).color;
+      if (S.isApproval(t)) return R.approvalState(t.approval).color;
       return base;
     }
     if (colorBy === 'approval') {
-      return t.type === 'approval' ? R.approvalState(t.approval).color : base;
+      return S.isApproval(t) ? R.approvalState(t.approval).color : base;
     }
     if (colorBy === 'progress') {
       /* เขียว = เสร็จ, แดง = เลยกำหนด, เหลือง = ถูกบล็อก, เทา = ยังไม่ถึงคิว */
@@ -75,6 +79,7 @@
 
   /** คำอธิบายสีใต้แถบเครื่องมือ ไม่มีคำอธิบายก็เดาสีไม่ออกว่าหมายถึงอะไร */
   function colorLegend(p, colorBy) {
+    colorBy = liveColorBy(colorBy);
     var base = colorBy === 'theme' ? p.color : 'var(--accent)';
     var items = [];
     if (colorBy === 'priority') {
@@ -84,7 +89,7 @@
     } else if (colorBy === 'type') {
       items.push([base, L('งานทั่วไป')]);
       items.push(['var(--accent)', L('หมุดหมาย')]);
-      items.push([R.approvalState('pending').color, L('ขออนุมัติ')]);
+      if (S.approvalsOn()) items.push([R.approvalState('pending').color, L('ขออนุมัติ')]);
     } else if (colorBy === 'approval') {
       S.APPROVAL_STATES.forEach(function (a) { items.push([a.color, L(a.label)]); });
     } else if (colorBy === 'progress') {

@@ -977,7 +977,7 @@
     if (page === 'layout') {
       h += optHead(L('รูปแบบการแสดงผล'), true);
       h += '<div class="opt-body"><label class="opt-lbl">' + L('ระบายสีแท่งงานตาม') + '</label>' +
-        optSelect('g-colorby', S.COLOR_BYS.map(function (x) { return [x.id, L(x.label)]; }), v.gColorBy) +
+        optSelect('g-colorby', S.COLOR_BYS.filter(function (x) { return x.id !== 'approval' || feat('approvals'); }).map(function (x) { return [x.id, L(x.label)]; }), v.gColorBy) +
         '<p class="opt-note">' + L('สีช่วยให้กวาดตาแล้วเห็นภาพรวมทันที เช่น เลือก “ความคืบหน้า” แล้วแท่งแดงคืองานที่เลยกำหนด') + '</p>' +
         '</div>';
       return h + optFoot();
@@ -4610,9 +4610,11 @@
       h += opt('show', 'open', L('งานที่ยังไม่เสร็จ')) + opt('show', 'done', L('งานที่เสร็จแล้ว')) +
         opt('show', 'all', L('งานทั้งหมด'));
       /* Sprint 2B — งานขออนุมัติที่รอฉันตัดสิน (กดซ้ำเพื่อเอาออก) */
-      var nApv = S.approvalsWaiting().length;
-      h += '<div class="pop-sep"></div><div class="pop-note strong">' + R.esc(L('การอนุมัติ')) + '</div>';
-      h += opt('appr', '1', L('รออนุมัติจากฉัน') + (nApv ? ' (' + nApv + ')' : ''));
+      if (feat('approvals')) {
+        var nApv = S.approvalsWaiting().length;
+        h += '<div class="pop-sep"></div><div class="pop-note strong">' + R.esc(L('การอนุมัติ')) + '</div>';
+        h += opt('appr', '1', L('รออนุมัติจากฉัน') + (nApv ? ' (' + nApv + ')' : ''));
+      }
       h += '<div class="pop-sep"></div><div class="pop-note strong">' + R.esc(L('กำหนดส่ง')) + '</div>';
       S.DUE_FILTERS.forEach(function (d) { h += opt('due', d.id, L(d.label)); });
       h += '<div class="pop-sep"></div><div class="pop-note strong">' + R.esc(L('โปรเจกต์')) + '</div>';
@@ -5212,7 +5214,7 @@
     }
     h += '<button data-act="tb-add-type" data-v="milestone" data-id="' + R.esc(projectId) + '">' + I('diamond', 15) +
       '<span class="grow">' + L('เพิ่มหมุดหมาย') + '</span></button>';
-    h += '<button data-act="tb-add-type" data-v="approval" data-id="' + R.esc(projectId) + '">' + I('checkCircle', 15) +
+    if (feat('approvals')) h += '<button data-act="tb-add-type" data-v="approval" data-id="' + R.esc(projectId) + '">' + I('checkCircle', 15) +
       '<span class="grow">' + L('เพิ่มงานขออนุมัติ') + '</span></button>';
     if (S.taskTemplatesFor(projectId).length || S.can('structure')) {
       h += '<button data-act="tt-pick">' + I('star', 15) +
@@ -6065,7 +6067,8 @@
   /** ทริกเกอร์ที่เลือกได้ — ของฟีเจอร์ที่ซ่อนด้วยสวิตช์ใน flags.json ไม่ขึ้น (กฎเดิมที่ใช้อยู่ยังทำงานตามปกติ) */
   function shownTriggers() {
     return S.AUTO_TRIGGERS.filter(function (x) {
-      return !(x.id === 'timelog' && !feat('timesheets')) && !(x.id === 'form' && !feat('forms'));
+      return !(x.id === 'timelog' && !feat('timesheets')) && !(x.id === 'form' && !feat('forms')) &&
+        !(x.id === 'approval' && !feat('approvals'));
     });
   }
   function trigDefOf(id) { return S.AUTO_TRIGGERS.filter(function (x) { return x.id === id; })[0] || null; }
@@ -6627,7 +6630,9 @@
       case 'priority':
         return auSel('ae-ap', S.PRIORITIES.map(function (x) { return [x.id, L(x.label)]; }), a.v || 'high', k('v'));
       case 'create': {
-        var h3 = auSel('ae-ap', [['subtask', L('งานย่อยของงานนี้')], ['approval', L('งานย่อยขออนุมัติ')], ['task', L('งานใหม่ในโปรเจกต์นี้')]], a.kind || 'subtask', k('kind'));
+        var kinds = [['subtask', L('งานย่อยของงานนี้')], ['approval', L('งานย่อยขออนุมัติ')], ['task', L('งานใหม่ในโปรเจกต์นี้')]]
+          .filter(function (o) { return o[0] !== 'approval' || feat('approvals') || a.kind === 'approval'; });
+        var h3 = auSel('ae-ap', kinds, a.kind || 'subtask', k('kind'));
         h3 += '<input class="opt-select au-gap" data-act="ae-ap"' + k('name') + ' maxlength="300" value="' + esc(a.name || '') + '" placeholder="' + esc(L('ชื่องาน เช่น ตรวจ {task}')) + '">' +
           auVarChips(pid, d, 'name');
         h3 += '<textarea class="opt-select au-text au-gap" rows="2" data-act="ae-ap"' + k('notes') + ' placeholder="' + esc(L('รายละเอียด (ไม่บังคับ) ใส่ {link} เพื่อลิงก์กลับ')) + '">' + esc(a.notes || '') + '</textarea>';
@@ -6704,6 +6709,10 @@
     return (a.paths || []).length > 1 || !!a.els || (a.paths || []).some(function (pt) { return (pt.conds || []).length; });
   }
   function abProjActs() { return S.AUTO_ACTIONS.filter(function (x) { return !x.personal; }); }
+  /** การกระทำที่เลือกเพิ่มได้ — "ตั้งเป็นงานขออนุมัติ" ไม่ขึ้นเมื่อซ่อนการขออนุมัติ (cur = ของที่ตั้งไว้แล้วยังเห็น) */
+  function abPickActs(cur) {
+    return abProjActs().filter(function (x) { return x.id !== 'approvers' || feat('approvals') || x.id === cur; });
+  }
   function abTrigReady(a) { return !!(a.trigger && a.trigger.type); }
 
   function autoEditModal() {
@@ -6754,7 +6763,7 @@
     var h = '<div class="ab-menu" role="menu">' + mi('ae-sel', ' data-k="trig-pick"', 'bolt', 'o', 'Orbit', L('มีบางอย่างเกิดขึ้นใน Orbit'));
     if (trigDefOf('manual')) h += mi('ae-pick-trig', ' data-v="manual"', 'bolt', 'g', L('กดรันเอง'), L('เริ่มเมื่อมีคนกดรันจากงาน'));
     if (trigDefOf('scheduled')) h += mi('ae-pick-trig', ' data-v="scheduled"', 'repeat', 'b', L('ตามกำหนดเวลา'), L('ถึงเวลาที่ตั้งไว้'));
-    if (trigDefOf('form')) h += mi('ae-pick-trig', ' data-v="form"', 'note', 'p', L('ฟอร์ม'), L('มีคนส่งฟอร์มของโปรเจกต์นี้'));
+    if (trigDefOf('form') && feat('forms')) h += mi('ae-pick-trig', ' data-v="form"', 'note', 'p', L('ฟอร์ม'), L('มีคนส่งฟอร์มของโปรเจกต์นี้'));
     return h + '</div>';
   }
 
@@ -6862,7 +6871,7 @@
           abPickList(abGrouped(shownTriggers(), AB_TRIG_GROUPS), 'ae-pick-trig', '', a.trigger && a.trigger.type) + '</div>';
       case 'act-pick':
         return head('bolt', 'Orbit') + '<div class="ab-sb">' + abSearch(L('ค้นหาการกระทำ')) +
-          abPickList(abGrouped(abProjActs(), AB_ACT_GROUPS), 'ae-pick-act', ' data-p="' + s.p + '"', '') + '</div>';
+          abPickList(abGrouped(abPickActs(), AB_ACT_GROUPS), 'ae-pick-act', ' data-p="' + s.p + '"', '') + '</div>';
       case 'trig': {
         if (!abTrigReady(a)) return '';
         var td = trigDefOf(a.trigger.type) || {};
@@ -6881,7 +6890,7 @@
         var d = ' data-p="' + s.p + '" data-i="' + s.i + '"';
         return head(abIcon(x.type), actText(pid, x)) + '<div class="ab-sb">' +
           '<label class="ab-lbl">' + L('เลือกการกระทำ') + '</label>' +
-          auSel('ae-act-type', abProjActs().map(function (y) { return [y.id, L(y.label)]; }), x.type, d + ' aria-label="' + esc(L('เลือกการกระทำ')) + '"') +
+          auSel('ae-act-type', abPickActs(x.type).map(function (y) { return [y.id, L(y.label)]; }), x.type, d + ' aria-label="' + esc(L('เลือกการกระทำ')) + '"') +
           '<label class="ab-lbl">' + L('ตั้งค่า') + '</label><div class="au-params">' + autoActParams(pid, x, d) + '</div>' +
           '<div class="ab-sfoot">' + (s.i > 0 ? '<button class="btn btn-sm btn-ghost" data-act="ae-act-up"' + d + '>' + I('arrowUp', 13) + ' ' + L('ย้ายขึ้น') + '</button>' : '') +
           '<button class="btn btn-sm btn-ghost btn-danger" data-act="ae-act-del"' + d + '>' + I('trash', 13) + ' ' + L('ลบขั้นตอนนี้') + '</button></div></div>';
@@ -7396,7 +7405,7 @@
     rows = rows.filter(Boolean);      // แถวของฟีเจอร์ที่ซ่อนด้วยสวิตช์เป็น null
     if (global.OrbitTabs) rows = rows.concat(global.OrbitTabs.shortcutRows());     // แถบแท็บด้านบน (app/tabs.js)
     var h = '<h2>' + L('คีย์ลัด') + '</h2><div class="shortcuts">';
-    rows.forEach(function (r) {
+    rows.filter(function (r) { return r[1] !== 'Approval task' || feat('approvals'); }).forEach(function (r) {
       h += '<div class="sc"><kbd>' + R.esc(r[0]) + '</kbd><span class="d">' +
         R.esc(r[1]) + '</span></div>';
     });
@@ -7453,7 +7462,7 @@
       ['ผู้ดูแลระบบ', 'Admin', 'ดูแลทั้งองค์กร: สมาชิก สิทธิ์ การลบโปรเจกต์ และบันทึกการทำงาน']
     ];
     var h = '<h2>' + L('ศัพท์ที่ใช้ใน Orbit') + '</h2><div class="shortcuts">';
-    rows.forEach(function (r) {
+    rows.filter(function (r) { return r[1] !== 'Approval task' || feat('approvals'); }).forEach(function (r) {
       h += '<div class="sc"><kbd>' + R.esc(global.I18N.getLang() === 'en' ? r[1] : r[0]) + '</kbd><span class="d">' + R.esc(L(r[2])) + '</span></div>';
     });
     h += '</div><div class="modal-acts"><button class="btn" data-act="show-tour">' + L('ดูทัวร์แนะนำอีกครั้ง') + '</button><button class="btn" data-act="close-modal">' + L('ปิด') + '</button></div>';
@@ -7962,7 +7971,7 @@
     h += item('bulk-tag', 'flag', L('เพิ่มแท็ก…'));
     h += '<div class="pop-sep"></div>';
     h += item('bulk-type', 'diamond', L('ทำเป็นหมุดหมาย'), ' data-v="milestone"');
-    h += item('bulk-type', 'checkCircle', L('ทำเป็นงานขออนุมัติ'), ' data-v="approval"');
+    if (feat('approvals')) h += item('bulk-type', 'checkCircle', L('ทำเป็นงานขออนุมัติ'), ' data-v="approval"');
     h += item('bulk-type', 'check', L('ทำเป็นงานธรรมดา'), ' data-v="task"');
     h += '<div class="pop-sep"></div>';
     h += item('bulk-dep', 'blocked', L('ให้รองานอื่น…'));
@@ -8362,6 +8371,7 @@
         L('เลือกว่าเรื่องไหนควรขึ้นในกล่องแจ้งเตือน ปิดเรื่องที่ไม่สำคัญออก กล่องแจ้งเตือนจะได้ยังน่าอ่าน') + '</p>';
       S.NOTIFY_KINDS.forEach(function (k) {
         if (k.id === 'timelog' && !feat('timesheets')) return;      // ซ่อนด้วยสวิตช์ใน flags.json
+        if (k.id === 'approval' && !feat('approvals')) return;
         /* Sprint 2B — ค่าเริ่มต้นตามชนิด (บันทึกเวลาปิดไว้ก่อน) อ่านจากที่เดียวกับตอนส่งจริง */
         var on = me ? S.wantsNotify(me.id, k.id) : k.def !== false;
         h += setToggle('set-notify', L(k.label), on, k.desc ? L(k.desc) : '',
@@ -12121,6 +12131,7 @@
         if (!tap) break;
         closePops();
         var tatype = el.dataset.v;
+        if (tatype === 'approval' && flagOff('approvals')) break;      // ซ่อนการขออนุมัติ (ธ.ค. 2026)
         askText(L(tatype === 'milestone' ? 'ชื่อหมุดหมายใหม่' : 'ชื่องานขออนุมัติใหม่'), '', function (nm) {
           if (!nm) return;
           var nt2 = S.createTask({ name: nm, type: tatype }, tap.id, tap.sections[0].id);
@@ -13675,6 +13686,7 @@
         break;
       }
       case 'bulk-type':
+        if (el.dataset.v === 'approval' && flagOff('approvals')) break;
         S.bulkUpdate(selectedIds(), { type: el.dataset.v });
         toast(L('เปลี่ยนชนิดงานแล้ว'), L('ย้อนกลับ'), 'undo');
         break;
@@ -16910,7 +16922,9 @@
       case 'edit-due': setDates(id, { dueOn: el.value || null }); break;
       case 'edit-duetime': S.updateTask(id, { dueTime: el.value || null }); break;
       case 'edit-starttime': S.updateTask(id, { startTime: el.value || null }); break;
-      case 'edit-type': S.setTaskType(id, el.value); break;           // 3b — รวมชนิดกำหนดเอง
+      case 'edit-type':                                                // 3b — รวมชนิดกำหนดเอง
+        if (el.value === 'approval' && flagOff('approvals')) break;
+        S.setTaskType(id, el.value); break;
       case 'edit-cstatus': S.setTaskStatus(id, el.value); break;
       case 'edit-recur': {
         /* ตั้งรายสัปดาห์ครั้งแรก ให้ติ๊กวันเดียวกับกำหนดส่งไว้ก่อน จะได้เห็นว่าเลือกวันได้ */

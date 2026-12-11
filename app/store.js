@@ -115,6 +115,22 @@
     { id: 'approval',  label: 'ขออนุมัติ', icon: '✓' }
   ];
 
+  /* ธ.ค. 2026 — ฟีเจอร์ขออนุมัติซ่อนได้ด้วยสวิตช์ approvals (ค่าเริ่มต้นปิด เพราะทีมยังไม่ได้ใช้) ข้อมูลเดิมอยู่ครบ
+   * ปิดอยู่ = งานชนิดขออนุมัติที่มีอยู่ทำตัวเหมือนงานทั่วไป: ติ๊กเสร็จเองได้ ไม่มีป้ายสถานะ/ผู้อนุมัติ/กล่องรออนุมัติ
+   *   และสร้างงานขออนุมัติใหม่ไม่ได้ (ไม่มีในตัวเลือกชนิดงาน)
+   * เปิดคืน = กลับเป็นงานขออนุมัติตามเดิม สถานะอนุมัติที่เก็บไว้ยังอยู่
+   * ส่วนขยาย Claude (mcp/) ไม่โหลด flags.js จึงอ่านจาก OrbitConfig.flags (mcp/lib/orbit.js ใส่ค่าจาก flags.json ให้) */
+  function approvalsOn() {
+    if (global.OrbitFlags) return global.OrbitFlags.on('approvals');
+    var f = global.OrbitConfig && global.OrbitConfig.flags;
+    return !(f && f.approvals === false);
+  }
+  /** งานนี้ทำงานแบบงานขออนุมัติอยู่ไหม (ชนิดขออนุมัติ และสวิตช์เปิด) */
+  function isApproval(t) { return !!t && t.type === 'approval' && approvalsOn(); }
+  /** ชนิดพื้นฐานที่ใช้แสดง/จัดกลุ่ม/กรอง — ซ่อนการขออนุมัติอยู่ งานขออนุมัติเดิมนับเป็นงานทั่วไป */
+  function baseType(t) { return t.type === 'approval' && !approvalsOn() ? 'task' : (t.type || 'task'); }
+  function builtinShown(x) { return x.id !== 'approval' || approvalsOn(); }
+
   var APPROVAL_STATES = [
     { id: 'pending',  label: 'รออนุมัติ',   color: '#f5a623' },
     { id: 'approved', label: 'อนุมัติแล้ว', color: '#37c5ab' },
@@ -3425,7 +3441,7 @@
     }
     if (v.due && v.due !== 'any' && !matchesFilter(t, { due: v.due, showCompleted: true })) return false;
     /* Sprint 2B — "รออนุมัติจากฉัน" งานขออนุมัติที่ยังไม่ได้ตัดสิน (ขอแก้ไขแล้วไม่นับ รอคนขอส่งกลับ) */
-    if (v.appr && !(t.type === 'approval' && !t.completed && (t.approval || 'pending') === 'pending')) return false;
+    if (v.appr && approvalsOn() && !(isApproval(t) && !t.completed && (t.approval || 'pending') === 'pending')) return false;
     return true;
   }
 
@@ -3698,7 +3714,7 @@
   }
 
   /* วิดเจ็ตของฟีเจอร์ที่ซ่อนด้วยสวิตช์ใน flags.json ไม่ขึ้นบนหน้าแรกและในรายการเพิ่มวิดเจ็ต */
-  var WIDGET_FLAG = { goals: 'goals', forms: 'forms' };
+  var WIDGET_FLAG = { goals: 'goals', forms: 'forms', approvals: 'approvals' };
   function widgetHidden(id) {
     var fl = WIDGET_FLAG[id];
     return !!(fl && global.OrbitFlags && !global.OrbitFlags.on(fl));
@@ -4440,7 +4456,7 @@
       case 'createdBy':   return t.createdBy || null;
       case 'section':     return m ? m.sectionId : null;
       case 'priority':    return t.priority && t.priority !== 'none' ? t.priority : null;
-      case 'type':        return t.ctype || t.type || 'task';     // 3b — ชนิดกำหนดเองแทนชนิดพื้นฐาน
+      case 'type':        return t.ctype || baseType(t);     // 3b — ชนิดกำหนดเองแทนชนิดพื้นฐาน
       case 'cstatus':     return t.cstatus || null;
       case 'tags':        return t.tags || [];
       case 'due':         return t.dueOn || null;
@@ -4755,10 +4771,10 @@
       typeChoices(projectId).forEach(function (c) {
         seenTy[c.id] = true;
         push({ key: c.id, label: c.label, set: { by: 'type', key: c.id },
-          items: items.filter(function (x) { return (x.task.ctype || x.task.type || 'task') === c.id; }) });
+          items: items.filter(function (x) { return (x.task.ctype || baseType(x.task)) === c.id; }) });
       });
       push({ key: '_other', label: 'ชนิดของโปรเจกต์อื่น', set: null,
-        items: items.filter(function (x) { return !seenTy[x.task.ctype || x.task.type || 'task']; }) });
+        items: items.filter(function (x) { return !seenTy[x.task.ctype || baseType(x.task)]; }) });
     } else if (group === 'priority') {
       PRIORITIES.forEach(function (p) {
         push({ key: p.id, label: p.label, color: p.id === 'none' ? null : p.color,
@@ -5809,9 +5825,9 @@
     /* ตรวจความปลอดภัย M2 รอบสอง — เห็นงานได้ไม่ได้แปลว่าแก้ได้ (ผู้ชม คนที่แสดงความเห็นได้) ต้องแก้งานนี้ได้ (NEEDS write:task)
      * ยกเว้นผลอนุมัติอย่างเดียว ซึ่ง canApprove ตัดสินข้างล่าง (ผู้อนุมัติที่แสดงความเห็นได้ก็ต้องกดได้) */
     var pkeys = Object.keys(patch || {});
-    var apvOnly = t.type === 'approval' && pkeys.length > 0 && pkeys.every(function (k) { return k === 'approval' || k === 'completed'; });
+    var apvOnly = isApproval(t) && pkeys.length > 0 && pkeys.every(function (k) { return k === 'approval' || k === 'completed'; });
     if (!autoCtx && !internalDepth && !can('write', id) && !(apvOnly && canApprove(id))) { denied('write'); return null; }
-    if (patch && patch.completed && !t.completed && !autoCtx && t.type !== 'approval') {
+    if (patch && patch.completed && !t.completed && !autoCtx && !isApproval(t)) {
       var reqMiss = missingRequiredFields(id);
       if (reqMiss.length) { denied('required:' + reqMiss.join(', ')); return null; }
     }
@@ -5822,7 +5838,7 @@
      * คนขอติ๊กเสร็จเองไม่ได้ (เดิมติ๊กปิดงานที่ยังไม่มีใครอนุมัติได้) ปุ่มอนุมัติคือทางปิดงานทางเดียว
      * ผู้อนุมัติเปิดงานที่ตัดสินแล้วกลับมาได้ = ถอนผลแล้วกลับไปรออนุมัติ
      * ระบบอัตโนมัติก็อยู่ใต้กติกานี้ แต่ไม่เด้งข้อความ (ไม่มีคนกดให้บอก) */
-    if (t.type === 'approval' && !('type' in patch && patch.type !== 'approval')) {
+    if (isApproval(t) && !('type' in patch && patch.type !== 'approval')) {
       if ('approval' in patch && patch.approval !== t.approval) {
         if (!autoCtx && !canApprove(id)) {
           delete patch.approval;
@@ -5907,7 +5923,7 @@
       var u = user(patch.assigneeId);
       /* Sprint 1B — งานขออนุมัติ ผู้รับผิดชอบคือผู้อนุมัติ ข้อความต้องบอกว่า "ขออนุมัติจากคุณ"
        * ไม่ใช่ "มอบหมายงาน" เฉย ๆ ไม่งั้นผู้อนุมัติไม่รู้ว่ามีเรื่องรอให้ตัดสิน */
-      var asAppr = ('type' in patch ? patch.type : t.type) === 'approval';
+      var asAppr = ('type' in patch ? patch.type : t.type) === 'approval' && approvalsOn();
       /* คนที่เพิ่งได้รับงานไม่ต้องได้บรรทัด "มอบหมายให้ X" ซ้ำอีก
        * เพราะจะได้บรรทัดเจาะจงว่า "มอบหมายงาน … ให้คุณ" อยู่แล้ว
        * ถ้าไม่กัน คนที่เคยติดตามงานนี้อยู่แล้วจะเห็นสองบรรทัดสำหรับเรื่องเดียวกัน */
@@ -5928,7 +5944,7 @@
         notifyOnly(id, [patch.assigneeId], assignKey(asAppr), 'assigned', { t: t.name });
       }
       autoFire('assignee', id, { user: patch.assigneeId || null, old: t.assigneeId || null });
-    } else if ('type' in patch && patch.type === 'approval' && t.type !== 'approval' &&
+    } else if (approvalsOn() && 'type' in patch && patch.type === 'approval' && t.type !== 'approval' &&
                t.assigneeId && t.assigneeId !== db.currentUserId) {
       /* Sprint 1B — เปลี่ยนงานที่มีผู้รับผิดชอบอยู่แล้วเป็นงานขออนุมัติ = ขอให้คนนั้นอนุมัติ ต้องบอกเขา */
       notifyOnly(id, [t.assigneeId], assignKey(true), 'assigned', { t: t.name });
@@ -6404,13 +6420,13 @@
       stampAssign(t);
       if (t.followers.indexOf(first) < 0) t.followers.push(first);
       log(taskId, 'มอบหมายให้ {who}', { who: user(first).name }, [first]);
-      notifyOnly(taskId, [first], assignKey(t.type === 'approval'), 'assigned', { t: t.name });
+      notifyOnly(taskId, [first], assignKey(isApproval(t)), 'assigned', { t: t.name });
     }
     people.forEach(function (u) {
       if (u === t.assigneeId) return;
       var c = duplicateTask(taskId, { quiet: true, name: t.name, assigneeId: u });
       if (!c) return;
-      notifyOnly(c.id, [u], assignKey(c.type === 'approval'), 'assigned', { t: c.name });
+      notifyOnly(c.id, [u], assignKey(isApproval(c)), 'assigned', { t: c.name });
       made.push(c);
     });
     commit();
@@ -8584,7 +8600,7 @@
    * ยังไม่มีผู้อนุมัติ = ยังไม่มีใครกดได้ ต้องเลือกผู้อนุมัติก่อน (กันคนขออนุมัติให้ตัวเอง) */
   function canApprove(taskId) {
     var t = task(taskId);
-    if (!t || t.type !== 'approval') return false;
+    if (!isApproval(t)) return false;
     if (!can('write')) return false;                   // ดูอย่างเดียว/ปิดบัญชี กดอะไรไม่ได้เลย
     return approverIds(t).indexOf(db.currentUserId) >= 0;     // Sprint 4c - ผู้อนุมัติหลายคน
   }
@@ -8608,7 +8624,7 @@
    *  ใช้หลังผู้อนุมัติ "ขอแก้ไข" เดิมคนขอไม่มีทางส่งกลับไปให้ดูใหม่เลย ต้องไปตามกันนอกระบบ */
   function canResubmit(taskId) {
     var t = task(taskId);
-    if (!t || t.type !== 'approval' || t.approval !== 'changes') return false;
+    if (!isApproval(t) || t.approval !== 'changes') return false;
     if (!can('write')) return false;
     if (t.assigneeId === db.currentUserId) return false;
     return t.createdBy === db.currentUserId || can('write', taskId);
@@ -11045,7 +11061,7 @@
       var kind = a.kind || 'task', t = ctx.t, p = ctx.p;
       var name = autoVars(a.name, ctx).replace(/\s+/g, ' ').trim().slice(0, 300) || 'งานใหม่';
       var attrs = { name: name, notes: autoVars(a.notes || '', ctx, true).slice(0, 20000),
-                    type: kind === 'approval' ? 'approval' : 'task' };
+                    type: kind === 'approval' && approvalsOn() ? 'approval' : 'task' };   // ซ่อนการขออนุมัติอยู่ = สร้างงานธรรมดา
       if (a.assign && a.assign.mode && a.assign.mode !== 'none') attrs.assigneeId = autoUser(a.assign, ctx);
       if (a.due && a.due.on) attrs.dueOn = autoDate(a.due, ctx);
       /* ผู้รับผิดชอบจากตัวแปรที่ไม่ได้เป็นสมาชิกโปรเจกต์ (ปิด) — สร้างงานต่อแต่ไม่มอบให้เขา แล้วบอกในประวัติการรัน */
@@ -11139,6 +11155,7 @@
       if (!applyTaskTemplate(a.tpl, p.id, sec)) throw autoErr('สร้างงานจากเทมเพลตไม่ได้');
     } },
     { id: 'approvers', label: 'ตั้งเป็นงานขออนุมัติ + ผู้อนุมัติ', task: true, run: function (a, ctx) {
+      if (!approvalsOn()) return;                    // ซ่อนการขออนุมัติอยู่ (flags.json: approvals) = กฎเดิมข้ามขั้นนี้ ไม่แปลงงาน
       var t = needTask(ctx), ids = autoPeopleList(a, ctx);
       if (!ids.length) throw autoErr('ยังไม่ได้เลือกผู้อนุมัติ');
       if (t.type !== 'approval') updateTask(t.id, { type: 'approval' }, { quiet: true });
@@ -11737,7 +11754,7 @@
 
   /** ชนิดที่เลือกได้ [{ id, label, icon, custom, ty }] — pid '*' = ทุกโปรเจกต์ที่เห็น  null = ในตัวอย่างเดียว */
   function typeChoices(pid) {
-    var out = TASK_TYPES.map(function (x) { return { id: x.id, label: x.label, icon: x.icon, custom: false }; });
+    var out = TASK_TYPES.filter(builtinShown).map(function (x) { return { id: x.id, label: x.label, icon: x.icon, custom: false }; });
     if (!pid) return out;
     (pid === '*' ? visibleTypes() : projectTypes(pid)).forEach(function (ty) {
       out.push({ id: ty.id, label: ty.name, icon: ty.icon || '◇', custom: true, ty: ty });
@@ -11766,7 +11783,7 @@
   function typeName(t) {
     var ty = typeOf(t);
     if (ty) return ty.name;
-    var b = TASK_TYPES.filter(function (x) { return x.id === (t.type || 'task'); })[0];
+    var b = TASK_TYPES.filter(function (x) { return x.id === baseType(t); })[0];
     return b ? b.label : '';
   }
 
@@ -11873,10 +11890,13 @@
     if (!dt) return attrs;
     var a = {};
     Object.keys(attrs).forEach(function (k) { a[k] = attrs[k]; });
-    if (isBuiltinType(dt)) { a.type = dt; return a; }
+    if (isBuiltinType(dt)) {
+      if (dt === 'approval' && !approvalsOn()) return attrs;     // ชนิดเริ่มต้นเคยตั้งเป็นขออนุมัติ แต่ซ่อนอยู่ = งานทั่วไป
+      a.type = dt; return a;
+    }
     var ty = (p.types || []).filter(function (x) { return x.id === dt; })[0];
     if (!ty) return attrs;
-    a.type = ty.base || 'task';
+    a.type = ty.base === 'approval' && !approvalsOn() ? 'task' : (ty.base || 'task');
     a.ctype = ty.id;
     a.cstatus = (firstStatus(ty, !!a.completed) || {}).id || null;
     return a;
@@ -12276,7 +12296,7 @@
       internalDepth++;
       try { files.forEach(function (a) { addAttachment(t.id, String(a.name).slice(0, 200), a.url, a); }); } finally { internalDepth--; }
       log(t.id, 'ส่งผ่านฟอร์ม “{f}”', { f: f.name });
-      if (t.assigneeId) notifyOnly(t.id, [t.assigneeId], assignKey(t.type === 'approval'), 'assigned', { t: t.name });
+      if (t.assigneeId) notifyOnly(t.id, [t.assigneeId], assignKey(isApproval(t)), 'assigned', { t: t.name });
       f.n = (f.n || 0) + 1;
       f.last = new Date().toISOString();
       autoFire('form', t.id, { projectId: p.id, form: f.id });
@@ -12468,7 +12488,7 @@
         });
       });
       log(t.id, 'สร้างจากเทมเพลต “{t}”', { t: x.tpl.name });
-      if (who) notifyOnly(t.id, [who], assignKey(t.type === 'approval'), 'assigned', { t: t.name });
+      if (who) notifyOnly(t.id, [who], assignKey(isApproval(t)), 'assigned', { t: t.name });
       out = t;
     });
     return out;
@@ -13505,7 +13525,7 @@
       case 'assignee': return [t.assigneeId || ''];
       case 'section': return [m ? m.sectionId : ''];
       case 'priority': return [t.priority && t.priority !== 'none' ? t.priority : ''];
-      case 'type': return [t.ctype || t.type || 'task'];
+      case 'type': return [t.ctype || baseType(t)];
       case 'cstatus': return [t.cstatus || ''];
       case 'completed': return [t.completed ? 'done' : 'open'];
       case 'project': return [m ? m.projectId : ''];         // 4b — รายงานข้ามโปรเจกต์
@@ -15842,7 +15862,7 @@
   db = hydrate();
 
   global.Store = {
-    PRIORITIES: PRIORITIES, TASK_TYPES: TASK_TYPES,
+    PRIORITIES: PRIORITIES, TASK_TYPES: TASK_TYPES, approvalsOn: approvalsOn, isApproval: isApproval, baseType: baseType,
     APPROVAL_STATES: APPROVAL_STATES, PROJECT_STATES: PROJECT_STATES,
     FIELD_TYPES: FIELD_TYPES, OPTION_COLORS: OPTION_COLORS,
     RECUR_FREQ: RECUR_FREQ, DEP_TYPES: DEP_TYPES,
@@ -17897,7 +17917,7 @@
   function approvalsWaiting(userId) {
     var who = userId || db.currentUserId;
     return db.tasks.filter(function (t) {
-      return t.type === 'approval' && !t.completed && approverIds(t).indexOf(who) >= 0 &&
+      return isApproval(t) && !t.completed && approverIds(t).indexOf(who) >= 0 &&
         !(t.approvalVotes && t.approvalVotes[who]) &&
         (t.approval || 'pending') === 'pending' && canSeeTask(t.id);
     }).sort(function (a, b) {
@@ -18445,7 +18465,7 @@
    * forms      ฟอร์มที่ส่งเรื่องมาให้เขา · rules  กฎอัตโนมัติที่มอบงานให้เขา */
   var HANDOVER_KINDS = ['tasks', 'approvals', 'projects', 'teams', 'portfolios', 'goals', 'forms', 'rules'];
   function waitingOn(t, uid0) {
-    return t.type === 'approval' && !t.completed && (t.approval || 'pending') === 'pending' &&
+    return isApproval(t) && !t.completed && (t.approval || 'pending') === 'pending' &&
       approverIds(t).indexOf(uid0) >= 0 && !(t.approvalVotes && t.approvalVotes[uid0]);
   }
   function ruleActs(a) {

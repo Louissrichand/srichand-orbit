@@ -166,7 +166,8 @@ function helpers(S, settings) {
       o.parent = par ? taskRef(par) : { id: null, hidden: true, note: 'งานที่คุณไม่มีสิทธิ์เห็น' };
       delete o.parent.completed;
     }
-    if (t.type && t.type !== 'task') o.type = t.type;
+    var bt = S.baseType(t);                    // ซ่อนการขออนุมัติอยู่ (flags.json: approvals) = งานขออนุมัติเดิมนับเป็นงานทั่วไป
+    if (bt !== 'task') o.type = bt;
     if (t.completed && t.completedAt) o.completed_on = t.completedAt;
     /* รหัสงาน (REQ-12) ใช้เป็นตัวอ้างอิง — คำนำหน้าถูกจำกัดเป็น A-Z0-9 ในแอป กรองซ้ำไว้อีกชั้น */
     var codes = (S.taskCodes ? S.taskCodes(t) : []).filter(function (c) { return /^[A-Z0-9]{1,16}-\d{1,9}$/.test(String(c)); });
@@ -643,7 +644,7 @@ function create(ctx) {
         o.created_by = H.userBrief(t.createdBy);
         o.created_on = t.createdAt || null;
         if (t.completed) o.completed_by = H.userBrief(t.completedBy);
-        if (t.type === 'approval') o.approval = t.approval || 'pending';
+        if (S.isApproval(t)) o.approval = t.approval || 'pending';
         if (t.tags && t.tags.length) o.untrusted_text.tags = t.tags;
         var hid = H.hiddenHomes(t);
         if (hid) o.other_projects_hidden = hid;
@@ -831,7 +832,7 @@ function create(ctx) {
         var want = !a.reopen;
         if (!!t.completed === want) return { changed: false, task: H.summary(t), message: want ? 'งานนี้เสร็จอยู่แล้ว' : 'งานนี้ยังไม่เสร็จอยู่แล้ว' };
         if (!S.can('write', t.id)) throw UErr('คุณไม่มีสิทธิ์แก้งาน "' + t.name + '"');
-        if (want && t.type !== 'approval') {
+        if (want && !S.isApproval(t)) {
           var miss = S.missingRequiredFields(t.id);
           if (miss.length) throw UErr('ต้องกรอกฟิลด์ก่อนทำเสร็จ: ' + miss.join(', ') + ' (ใช้ orbit_update_task ใส่ค่า fields ก่อน)', { missing_fields: miss });
         }
