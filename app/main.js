@@ -831,7 +831,7 @@
 
     // เก็บตำแหน่งเลื่อนแกนต์ไว้ก่อน re-render ไม่งั้นจอจะเด้งกลับต้นทุกครั้งที่ลาก
     var prevG = $view.querySelector('.gantt-scroll');
-    if (prevG) state.ganttScroll = { x: prevG.scrollLeft, y: prevG.scrollTop };
+    if (prevG && state.ganttScroll && !state.ganttScroll.today) state.ganttScroll = { x: prevG.scrollLeft, y: prevG.scrollTop };
     var prevCols = boardScrollSnap();
 
     /* 3c — ตัวแก้ไขในหน้า (บรีฟ ประกาศ) ที่กำลังพิมพ์อยู่ ไม่ให้หายเมื่อหน้าวาดใหม่ระหว่างพิมพ์ */
@@ -1382,8 +1382,17 @@
   function restoreGanttScroll() {
     var sc = $view.querySelector('.gantt-scroll');
     if (!sc) return;
-    if (state.ganttScroll) { sc.scrollLeft = state.ganttScroll.x; sc.scrollTop = state.ganttScroll.y; return; }
+    var gs = state.ganttScroll;
+    if (gs && !gs.today) { sc.scrollLeft = gs.x; sc.scrollTop = gs.y; return; }
+    if (gs) sc.scrollTop = gs.y;
     scrollGanttToToday();
+  }
+
+  /* ซูม = กลับไปที่วันนี้ เพราะพิกัด px เดิมเป็นคนละวันกันแล้ว (ผังเต็มจอเลื่อนได้ทุกโปรเจกต์ คืน px เดิมแล้ววันนี้หลุดจอ)
+   * แต่แถวที่เลื่อนลงไว้คงที่ ไม่เด้งกลับบนสุด · renderViewBody เห็นเครื่องหมาย today แล้วไม่จำตำแหน่งเก่าทับ */
+  function ganttScrollToTodayOnRender() {
+    var sc = $view.querySelector('.gantt-scroll');
+    state.ganttScroll = { today: true, y: sc ? sc.scrollTop : 0 };
   }
 
   /* ผังแกนต์ยาวตามความกว้างจอตอนวาด (ดู fitW ใน gantt.js) — จอกว้างขึ้นทีหลัง (ขยายหน้าต่าง ซ่อนแถบเมนู ปิดแผงงาน)
@@ -1408,7 +1417,10 @@
      * วัดจากแผงซ้ายจริงแทน แม่นกว่าด้วยเพราะคอลัมน์เปิดปิดได้ */
     var pane = $view.querySelector('.g-left');
     var lw = pane ? pane.getBoundingClientRect().width : 0;
-    sc.scrollLeft = Math.max(0, x + lw - sc.clientWidth / 2);
+    /* วางวันนี้กลางพื้นที่ผังที่มองเห็น (ขวาของตารางที่ติดอยู่ทางซ้าย ไม่นับที่ว่างใต้แผงงานลอย) ไม่ใช่กลางทั้งกล่อง
+     * เดิมใช้กลางกล่อง ตารางกว้างเกินครึ่งจอ (เปิดหลายคอลัมน์ จอ 1440) วันนี้ไปซ่อนอยู่ใต้ตาราง */
+    var padR = parseFloat(global.getComputedStyle(sc).paddingRight) || 0;
+    sc.scrollLeft = Math.max(0, x - (sc.clientWidth - padR - lw) / 2);
     state.ganttScroll = { x: sc.scrollLeft, y: sc.scrollTop };
   }
 
@@ -12028,7 +12040,7 @@
         var next = at + (parseInt(el.dataset.d, 10) || 0);
         if (next < 0 || next >= ids.length) break;
         vz.gZoom = ids[next];
-        state.ganttScroll = null;      // ซูมแล้วพิกัดเดิมไม่มีความหมาย ให้กลับไปที่วันนี้
+        ganttScrollToTodayOnRender();  // ซูมแล้วพิกัดเดิมไม่มีความหมาย ให้กลับไปที่วันนี้
         renderViewBody();
         refreshOpts();
         break;
@@ -12048,7 +12060,7 @@
       case 'g-zoom-pick':
         closePops();
         viewFor(state.route.id).gZoom = el.dataset.v;
-        state.ganttScroll = null;
+        ganttScrollToTodayOnRender();
         renderViewBody();
         refreshOpts();
         break;
@@ -16847,7 +16859,7 @@
       if (act === 'g-subtasks') { gv.gSubtasks = el.value; renderViewBody(); return; }
       if (act === 'g-zoom-set') {
         gv.gZoom = el.value;
-        state.ganttScroll = null;
+        ganttScrollToTodayOnRender();
         renderViewBody();
         return;
       }

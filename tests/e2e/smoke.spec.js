@@ -237,6 +237,64 @@ test.describe('smoke', () => {
     expect(await gapAtRight(), 'ซูมปี เปิดแผงงานลอยอยู่').toBe(0);
   });
 
+  test('แกนต์ซูมแล้วกลับไปที่วันนี้ (ไม่ค้างพิกัดเดิม) และแถวที่เลื่อนลงไว้ยังอยู่ที่เดิม', async ({ page }) => {
+    /* ผังยาวเต็มจอแล้ว เลื่อนได้ทุกโปรเจกต์ — ถ้าซูมแล้วคืนตำแหน่ง px เดิม วันนี้จะหลุดจอ (px เดิมเป็นคนละวันกันแล้ว) */
+    await page.evaluate(() => {
+      const S = window.Store, td = S.today();
+      const p = S.createProject({ name: 'แกนต์ซูม ' + Date.now() });
+      const names = [];
+      for (let i = 0; i < 40; i++) names.push('งานซูม ' + i);
+      S.createTasks(names, p.id, p.sections[0].id).forEach((t, i) => S.updateTask(t.id, { dueOn: S.addDays(td, i % 5) }));
+      window.location.hash = '#/project/' + p.id + '/gantt';
+    });
+    await expect(page.locator('#view .g-bar').first()).toBeVisible();
+    const todayShown = () => page.evaluate(() => {
+      const sc = document.querySelector('#view .gantt-scroll');
+      const x = document.querySelector('#view .g-today').getBoundingClientRect().left;
+      const lo = sc.querySelector('.g-left').getBoundingClientRect().right, hi = sc.getBoundingClientRect().left + sc.clientWidth;
+      return x > lo && x < hi;
+    });
+    expect(await todayShown(), 'เปิดผังครั้งแรก').toBe(true);
+    const farAway = () => page.evaluate(() => {
+      const sc = document.querySelector('#view .gantt-scroll');
+      sc.scrollLeft = sc.scrollWidth;
+      sc.scrollTop = 300;
+      return sc.scrollTop;
+    });
+    const top = () => page.evaluate(() => document.querySelector('#view .gantt-scroll').scrollTop);
+
+    let y = await farAway();
+    expect(y).toBeGreaterThan(0);
+    await page.locator('[data-act="g-zoom-step"][data-d="1"]').click();               // − ซูมออก
+    await page.waitForFunction(() => document.querySelector('#view .gantt-scroll').dataset.w !== '6');
+    expect(await todayShown(), 'หลังกด −').toBe(true);
+    expect(await top(), 'แถวที่เลื่อนลงไว้หลังกด −').toBe(y);
+
+    y = await farAway();
+    await page.locator('[data-act="g-zoom-menu"]').click();
+    await page.locator('.pop [data-act="g-zoom-pick"][data-v="week"]').click();
+    await page.waitForFunction(() => document.querySelector('#view .gantt-scroll').dataset.w === '14');
+    expect(await todayShown(), 'หลังเลือกซูมสัปดาห์จากเมนู').toBe(true);
+    expect(await top(), 'แถวที่เลื่อนลงไว้หลังเลือกซูมจากเมนู').toBe(y);
+
+    /* แก้งาน (วาดใหม่) ไม่ใช่การซูม — ตำแหน่งที่เลื่อนไว้ต้องอยู่ที่เดิมทั้งสองแกน */
+    const at = await page.evaluate(() => {
+      const sc = document.querySelector('#view .gantt-scroll');
+      sc.scrollLeft = 200;
+      sc.scrollTop = 120;
+      return { x: sc.scrollLeft, y: sc.scrollTop };
+    });
+    await page.evaluate(() => {
+      const t = window.Store.tasksInProject(window.location.hash.split('/')[2])[0].task;
+      window.Store.updateTask(t.id, { name: t.name + ' (แก้)' });
+    });
+    await expect(page.locator('#view .g-nm', { hasText: '(แก้)' })).toHaveCount(1);
+    expect(await page.evaluate(() => {
+      const sc = document.querySelector('#view .gantt-scroll');
+      return { x: sc.scrollLeft, y: sc.scrollTop };
+    })).toEqual(at);
+  });
+
   test('สร้างโปรเจกต์: ปุ่ม + เปิดโปรเจกต์เปล่าเป็นค่าเริ่มต้น (ไม่บังคับเทมเพลต) Enter แล้วได้โปรเจกต์เปล่า · เทมเพลต/นำเข้าอยู่แถบบน', async ({ page }) => {
     const name = 'โปรเจกต์เปล่าทดสอบ ' + Date.now();
     const modal = page.locator('#modal');
