@@ -17744,6 +17744,8 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
   var colDrag = null;   // สถานะระหว่างลากปรับความกว้างคอลัมน์
 
   var MIN_COL = 90;
+  var MIN_GNAME = 120;   // ช่องชื่องานของแกนต์แคบสุด (ชื่อยาวถูกตัดด้วยจุดไข่ปลา)
+  var MIN_GCOL = 60;     // คอลัมน์อื่นของแกนต์ (กำหนดส่ง ระยะเวลา ฯลฯ) แคบสุด
 
   /** อ่าน template ปัจจุบันออกมาเป็นตัวเลข px ทีละคอลัมน์ */
   function colSizes(tbl) {
@@ -17763,11 +17765,18 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       if (pane) {
         e.preventDefault();
         e.stopPropagation();
+        /* แกนต์ฝั่งซ้าย: เส้นแบ่งตารางกับผัง และเส้นขอบหัว "ชื่องาน" = ขยายช่องชื่อ (ตารางกว้างขึ้นเท่ากัน)
+         * เส้นขอบหัวคอลัมน์อื่น (data-gcol = ลำดับคอลัมน์หลังชื่องาน) = ขยายเฉพาะคอลัมน์นั้น ตารางกว้างขึ้นเท่ากัน */
+        var gcell = grip.dataset.gcol != null ? grip.parentNode : null;
+        var paneW = pane.getBoundingClientRect().width;
         colDrag = {
           pane: pane, key: grip.dataset.col || 'gLeft',
           extra: parseInt(grip.dataset.extra, 10) || 0,   // คอลัมน์อื่นกว้างรวมเท่าไร
           startX: e.clientX,
-          w0: pane.getBoundingClientRect().width
+          paneW0: paneW,
+          w0: gcell ? gcell.getBoundingClientRect().width : paneW,
+          gcol: gcell ? parseInt(grip.dataset.gcol, 10) : -1,
+          tpl0: gcell ? pane.style.getPropertyValue('--gtpl').trim().split(/\s+/) : null
         };
         document.body.classList.add('col-resizing');
         return;
@@ -17847,10 +17856,24 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       var w = Math.max(MIN_COL, colDrag.w0 + (e.clientX - colDrag.startX));
       colDrag.last = w;
       if (colDrag.pane) {
-        colDrag.pane.style.width = w + 'px';
+        var pw;
+        if (colDrag.gcol >= 0) {
+          /* คอลัมน์เดียว: แก้ช่องนั้นใน grid template ตรง ๆ แล้วขยาย/หดแผงเท่าส่วนต่าง ช่องอื่นอยู่ที่เดิม */
+          w = Math.max(MIN_GCOL, colDrag.w0 + (e.clientX - colDrag.startX));
+          colDrag.last = w;
+          var tp = colDrag.tpl0.slice();
+          tp[colDrag.gcol + 2] = w + 'px';      // 2 = ช่องลูกศรพับ + ช่องชื่องาน
+          colDrag.pane.style.setProperty('--gtpl', tp.join(' '));
+          pw = colDrag.paneW0 + (w - colDrag.w0);
+        } else {
+          /* ช่องชื่องานแคบสุดเท่าที่บันทึกได้จริง (ดู mouseup) ระหว่างลากจึงเห็นตรงกับผลหลังปล่อย */
+          pw = w = Math.max(colDrag.extra + MIN_GNAME, w);
+          colDrag.last = w;
+        }
+        colDrag.pane.style.width = pw + 'px';
         var body = colDrag.pane.parentNode;
         var right = body.querySelector('.g-right');
-        if (right) body.style.width = (w + right.getBoundingClientRect().width) + 'px';
+        if (right) body.style.width = (pw + right.getBoundingClientRect().width) + 'px';
         return;
       }
       var sizes = colDrag.sizes.slice();
@@ -17907,8 +17930,9 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       if (d.last && Math.abs(d.last - d.w0) > 1) {
         lastDragEnd = Date.now();
         /* ค่าที่เก็บคือความกว้างของช่องชื่อ ไม่ใช่ความกว้างรวมของแผงซ้าย
-         * ต้องหักคอลัมน์อื่นออกก่อน ไม่งั้นพอเปิดคอลัมน์เพิ่มแผงจะโตซ้ำซ้อน */
-        S.setColWidth(state.route.id, d.key, Math.max(120, d.last - (d.extra || 0)));
+         * ต้องหักคอลัมน์อื่นออกก่อน ไม่งั้นพอเปิดคอลัมน์เพิ่มแผงจะโตซ้ำซ้อน
+         * คอลัมน์อื่นของแกนต์ (gcol) เก็บความกว้างของคอลัมน์นั้นตรง ๆ */
+        S.setColWidth(state.route.id, d.key, d.gcol >= 0 ? d.last : Math.max(MIN_GNAME, d.last - (d.extra || 0)));
       }
       return;
     }

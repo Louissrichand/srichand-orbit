@@ -1351,6 +1351,22 @@ body.col-resizing .col-resize::after { background: var(--accent); }
 }
 .g-left-grip:hover::after, body.col-resizing .g-left-grip::after { background: var(--accent); }
 
+/* หัวคอลัมน์ฝั่งซ้ายของ Gantt: ลากเส้นขอบขวาของแต่ละหัว = ขยาย/หดคอลัมน์นั้น (ที่จับ .col-resize ตัวเดียวกับหน้ารายการ)
+ * หัวตารางอยู่เหนือเส้นแบ่งตารางกับผัง (z 6) ในแถบหัว เส้นขวาสุดจึงเป็นขอบของคอลัมน์สุดท้าย ใต้แถบหัวยังเป็นเส้นแบ่งเดิม
+ * ชื่อหัวคอลัมน์ตัดด้วยจุดไข่ปลาในตัวเอง ช่องหัวเลยไม่ต้องตัดล้น ที่จับคร่อมเส้นแบ่งได้เต็ม */
+.g-lhead { z-index: 7; }
+.g-lhead > span { position: relative; }
+.g-lhead > .g-c-due, .g-lhead > .g-c-duration, .g-lhead > .g-c-blockedBy, .g-lhead > .g-c-blocking { overflow: visible; }
+.g-hnm { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-lhead > .g-c-name > .g-hnm { flex: 1; }
+/* แถวเซกชันไม่มีค่าในคอลัมน์อื่น ให้ชื่อเซกชันกินทุกคอลัมน์ หดช่องชื่องานจนแคบแล้วชื่อเซกชันไม่ถูกบีบ
+ * (เดิมตัดคำขึ้นบรรทัดใหม่ล้นความสูงแถว) ตารางแคบจริง ๆ ชื่อเซกชันตัดด้วยจุดไข่ปลาเหมือนชื่องาน */
+.g-lrow.g-sec > .g-c-name { grid-column: 2 / -1; }
+.g-lrow.g-sec > :nth-child(n+3) { display: none; }
+.g-lrow.g-sec .g-c-name > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-lrow.g-sec .g-c-name > .g-n { flex: none; }
+body.dw-over .g-lhead .col-resize { display: none; }   /* แผงงานลอยทับ ตารางถูกบีบเป็นค่าคงที่ ลากไปก็ไม่เห็นผล */
+
 /* ---------- เมนูลอย ----------
  * ผูกกับ body และวางด้วยพิกัดจริง จึงไม่ถูก overflow ของตารางตัด
  */

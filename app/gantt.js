@@ -245,15 +245,24 @@
 
     /* คอลัมน์ฝั่งซ้ายเปิดปิดได้ จึงต้องประกอบ grid template ตามที่เปิดอยู่จริง
      * ถ้าใช้ template ตายตัวแล้วซ่อนคอลัมน์ ช่องว่างจะค้างอยู่เป็นรูโหว่ */
+    /* ความกว้างที่ลากไว้ (หัวคอลัมน์) จำที่โปรเจกต์ใน colWidths เหมือนคอลัมน์ของหน้ารายการ คีย์ขึ้นต้นด้วย g */
     var colDefs = [
-      { id: 'due',       w: 118, label: L('กำหนดส่ง') },
-      { id: 'duration',  w: 84,  label: L('ระยะเวลา') },
-      { id: 'blockedBy', w: 210, label: L('รออะไรอยู่') },
-      { id: 'blocking',  w: 170, label: L('บล็อกงานอะไร') }
+      { id: 'due',       key: 'gDue',       w: 118, label: L('กำหนดส่ง') },
+      { id: 'duration',  key: 'gDuration',  w: 84,  label: L('ระยะเวลา') },
+      { id: 'blockedBy', key: 'gBlockedBy', w: 210, label: L('รออะไรอยู่') },
+      { id: 'blocking',  key: 'gBlocking',  w: 170, label: L('บล็อกงานอะไร') }
     ].filter(function (c) { return cols[c.id]; });
+    colDefs.forEach(function (c) { if (projectId) c.w = S.colWidth(projectId, c.key, c.w); });
     var tpl = '22px 1fr' + colDefs.map(function (c) { return ' ' + c.w + 'px'; }).join('');
     var extraW = colDefs.reduce(function (a, c) { return a + c.w + 6; }, 0);
     var leftW = gLeft(projectId) + extraW;
+    /* ที่จับลากตรงเส้นขอบขวาของหัวคอลัมน์ (กลไกเดียวกับหน้ารายการ — colDrag ใน main.js)
+     * ช่องชื่องานใช้คีย์ gName ตัวเดียวกับเส้นแบ่งตารางกับผัง · คอลัมน์อื่นบอกลำดับใน grid ด้วย data-gcol */
+    function hGrip(key, gcol) {
+      return '<span class="col-resize" data-act="col-resize" data-col="' + key + '"' +
+        (gcol < 0 ? ' data-extra="' + extraW + '"' : ' data-gcol="' + gcol + '"') +
+        ' title="' + L('ลากเพื่อปรับความกว้าง') + '"></span>';
+    }
 
     var h = '<div class="gantt-scroll" data-from="' + from + '" data-w="' + W +
       '"><div class="gantt-body" style="width:' + (leftW + chartW) + 'px">';
@@ -264,8 +273,10 @@
       '<span class="g-left-grip" data-act="col-resize" data-col="gName" data-extra="' + extraW +
       '" title="' + L('ลากเพื่อปรับความกว้าง') + '"></span>';
     h += '<div class="g-lhead"><span class="g-caret"></span>' +
-      '<span class="g-c-name">' + L('ชื่องาน') + '</span>';
-    colDefs.forEach(function (c) { h += '<span class="g-c-' + c.id + '">' + c.label + '</span>'; });
+      '<span class="g-c-name"><span class="g-hnm">' + L('ชื่องาน') + '</span>' + hGrip('gName', -1) + '</span>';
+    colDefs.forEach(function (c, i) {
+      h += '<span class="g-c-' + c.id + '"><span class="g-hnm">' + c.label + '</span>' + hGrip(c.key, i) + '</span>';
+    });
     h += '</div>';
 
     function depChips(list, showType, tid) {
