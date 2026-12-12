@@ -38,7 +38,7 @@ window.OrbitConfig = {
    * ค่า false แถวที่สอง = ฟีเจอร์ที่ซ่อนไว้เพราะทีมยังไม่ได้ใช้ (ธ.ค. 2026) ตั้ง true เพื่อเปิดคืน */
   flags: { automations: true, gantt: true, portfolios: true, asanaImport: true, mcpWrites: true,
     embeds: false, timesheets: false, workload: false, goals: false, reports: false, teams: false, forms: false, taskExtras: false,
-    approvals: false },
+    approvals: false, taskTypes: false },
 
   /* ---- พฤติกรรมการซิงก์ ---- */
 
