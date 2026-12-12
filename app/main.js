@@ -17716,19 +17716,27 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     if (t) t.parentNode.removeChild(t);
   }
 
-  /** วันที่ที่จะได้ ถ้าปล่อยเมาส์ตอนนี้ */
-  function previewDates(d) {
-    var s = tlDrag.startOn, u = tlDrag.dueOn;
-    if (tlDrag.role === 'move') {
+  /** วันเริ่ม/วันครบกำหนดที่จะได้ ถ้าปล่อยเมาส์ที่ระยะ d วัน
+   * ใช้ที่เดียวทั้งตอนวาดตัวอย่างและตอนบันทึก ตัวอย่างจึงตรงกับผลจริงเสมอ
+   * ลากขอบซ้ายเลยวันครบกำหนด = หยุดที่วันครบกำหนด (ขวาก็กลับกัน) */
+  function dragDates(drag, d) {
+    var s = drag.startOn, u = drag.dueOn;
+    if (drag.role === 'move') {
       if (s) s = S.addDays(s, d);
       if (u) u = S.addDays(u, d);
-    } else if (tlDrag.role === 'start') {
+    } else if (drag.role === 'start') {
       s = S.addDays(s || u, d);
       if (u && s > u) s = u;
     } else {
       u = S.addDays(u || s, d);
       if (s && u < s) u = s;
     }
+    return { s: s, u: u };
+  }
+
+  /** วันที่ที่จะได้ ถ้าปล่อยเมาส์ตอนนี้ */
+  function previewDates(d) {
+    var r = dragDates(tlDrag, d), s = r.s, u = r.u;
     if (tlDrag.milestone) return R.fmtDate(u);
     return (s ? R.fmtDate(s) + ' → ' : '') + R.fmtDate(u);
   }
@@ -17822,7 +17830,6 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       movingClass: 'g-moving',
       startX: e.clientX,
       left0: parseFloat(bar.style.left) || 0,
-      width0: parseFloat(bar.style.width) || 0,
       startOn: t.startOn,
       dueOn: t.dueOn,
       /* ความกว้างต่อวัน อ่านจาก data-w ที่ผังวาดไว้จริง ไม่ใช่ค่าที่เดาจาก state
@@ -17874,15 +17881,16 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
 
     if (tlDrag.role === 'move') {
       el.style.left = (tlDrag.left0 + d * w) + 'px';
-    } else if (tlDrag.role === 'start') {
-      var nw = tlDrag.width0 - d * w;
-      if (nw >= w) {
-        el.style.left = (tlDrag.left0 + d * w) + 'px';
-        el.style.width = nw + 'px';
-      }
     } else {
-      var nw2 = tlDrag.width0 + d * w;
-      if (nw2 >= w) el.style.width = nw2 + 'px';
+      /* ยืด/หด: วาดจากวันที่ที่จะได้จริง (สูตรเดียวกับ gantt.js) ไม่ใช่บวกลบจากความกว้างเดิม
+       * แท่งแคบถูกปัดขึ้นเป็น 6px ถ้าบวกลบจากความกว้างนั้น ซูมออกแล้วตัวอย่างจะยาวเพี้ยนจากผลจริง */
+      var r = dragDates(tlDrag, d);
+      var a0 = tlDrag.startOn || tlDrag.dueOn, b0 = tlDrag.dueOn || tlDrag.startOn;
+      var a = r.s || r.u, b = r.u || r.s;
+      if (b0 < a0) a0 = b0;
+      if (b < a) { var sw = a; a = b; b = sw; }
+      el.style.left = (tlDrag.left0 + S.daysBetween(a0, a) * w) + 'px';
+      el.style.width = Math.max((S.daysBetween(a, b) + 1) * w, 6) + 'px';
     }
 
     var tip = tipEl();
@@ -17937,18 +17945,14 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     if (!drag2.moved || !d) return;
     lastDragEnd = Date.now();
 
-    var patch = {};
+    var patch = {}, got = dragDates(drag2, d);
     if (drag2.role === 'move') {
-      if (drag2.startOn) patch.startOn = S.addDays(drag2.startOn, d);
-      if (drag2.dueOn) patch.dueOn = S.addDays(drag2.dueOn, d);
+      if (drag2.startOn) patch.startOn = got.s;
+      if (drag2.dueOn) patch.dueOn = got.u;
     } else if (drag2.role === 'start') {
-      var ns = S.addDays(drag2.startOn || drag2.dueOn, d);
-      if (drag2.dueOn && ns > drag2.dueOn) ns = drag2.dueOn;
-      patch.startOn = ns;
+      patch.startOn = got.s;
     } else {
-      var nd = S.addDays(drag2.dueOn || drag2.startOn, d);
-      if (drag2.startOn && nd < drag2.startOn) nd = drag2.startOn;
-      patch.dueOn = nd;
+      patch.dueOn = got.u;
     }
     S.updateTask(drag2.id, patch);
 

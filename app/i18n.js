@@ -398,6 +398,8 @@
     'ขยายทุกกลุ่ม': 'Expand all', 'ย่อทุกกลุ่ม': 'Collapse all',
     'ย่อ/ขยาย': 'Collapse / expand',
     'ลากไปงานอื่นเพื่อสร้างลำดับ': 'Drag to another task to create a dependency',
+    'ลากเพื่อเปลี่ยนวันเริ่ม': 'Drag to change the start date',
+    'ลากเพื่อเปลี่ยนวันครบกำหนด': 'Drag to change the due date',
     'ลากแท่ง = เลื่อนวัน · ลากขอบ = ยืด/หด · ลากจุดวงกลมปลายแท่งไปอีกงาน = สร้างลำดับ · คลิกเส้น = ลบลำดับ':
       'Drag a bar to move it · drag an edge to resize · drag an end dot onto another task to link · click a line to remove it',
     'ลากแท่งเพื่อเลื่อนวัน · ลากขอบเพื่อยืด/หด · ◆ = หมุดหมาย · เส้นประ = ลำดับก่อนหลัง':
