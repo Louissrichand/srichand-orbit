@@ -1395,6 +1395,23 @@
     state.ganttScroll = { today: true, y: sc ? sc.scrollTop : 0 };
   }
 
+  /* เปลี่ยนระดับซูมของแกนต์ (ปุ่ม −/+ เมนูที่ป้ายซูม ช่องเลือกในแผงตัวเลือก) — วาดแถบเครื่องมือใหม่ด้วย ไม่ใช่แค่ผัง
+   * เดิมวาดแค่ผัง ป้ายระดับซูมค้างระดับเก่า ปุ่ม −/+ ที่ปลายสุดค้างกดไม่ได้ จนกว่าจะมีอย่างอื่นวาดแถบใหม่
+   * ปุ่มที่โฟกัสอยู่ถูกวาดใหม่ = คืนโฟกัสให้ตัวเทียบเท่า ตัวที่เพิ่งกดไม่ได้ (ถึงปลายสุด) ส่งไปที่ป้ายระดับซูมแทน ไม่หลุดไป body */
+  function ganttSetZoom(z) {
+    viewFor(state.route.id).gZoom = z;
+    ganttScrollToTodayOnRender();  // ซูมแล้วพิกัดเดิมไม่มีความหมาย ให้กลับไปที่วันนี้ (อ่านตำแหน่งแถวจากผังเดิมก่อนวาดใหม่)
+    var ae = document.activeElement;
+    var keep = ae && ($topbar.contains(ae) || (optOpen() && $opt.contains(ae))) ? global.A11y.describe(ae) : null;
+    /* ปุ่ม − กับ + มี data-act เดียวกัน ต่างกันแค่ data-d ซึ่ง A11y.describe ไม่ได้จำ — เติมให้ ไม่งั้นกด + แล้วโฟกัสไปตกที่ − */
+    if (keep && ae.getAttribute('data-act') === 'g-zoom-step') keep.attrs['data-d'] = ae.getAttribute('data-d');
+    refreshView();
+    if (keep && global.A11y.lost() && !global.A11y.restore(keep, true)) {
+      var zl = $topbar.querySelector('.g-zoomctl [data-act="g-zoom-menu"]');
+      if (zl) zl.focus();
+    }
+  }
+
   /* ผังแกนต์ยาวตามความกว้างจอตอนวาด (ดู fitW ใน gantt.js) — จอกว้างขึ้นทีหลัง (ขยายหน้าต่าง ซ่อนแถบเมนู ปิดแผงงาน)
    * ผังที่วาดไว้อาจสั้นกว่าพื้นที่ใหม่ วาดใหม่เฉพาะตอนนั้น (จำตำแหน่งเลื่อนไว้ตามปกติ) จอหดไม่ต้องวาด เพราะยังเต็มอยู่แล้ว
    * หลังวาดใหม่ ผังกว้างกว่าพื้นที่เสมอ เงื่อนไขจึงไม่จริงซ้ำ ไม่วนวาดไม่จบ */
@@ -12051,10 +12068,7 @@
         var at = ids.indexOf(vz.gZoom);
         var next = at + (parseInt(el.dataset.d, 10) || 0);
         if (next < 0 || next >= ids.length) break;
-        vz.gZoom = ids[next];
-        ganttScrollToTodayOnRender();  // ซูมแล้วพิกัดเดิมไม่มีความหมาย ให้กลับไปที่วันนี้
-        renderViewBody();
-        refreshOpts();
+        ganttSetZoom(ids[next]);
         break;
       }
       case 'g-zoom-menu': {
@@ -12071,10 +12085,7 @@
       }
       case 'g-zoom-pick':
         closePops();
-        viewFor(state.route.id).gZoom = el.dataset.v;
-        ganttScrollToTodayOnRender();
-        renderViewBody();
-        refreshOpts();
+        ganttSetZoom(el.dataset.v);
         break;
 
       case 'g-today':
@@ -16898,12 +16909,7 @@
       var gv = viewFor(state.route.id);
       if (act === 'g-colorby')  { gv.gColorBy  = el.value; renderViewBody(); return; }
       if (act === 'g-subtasks') { gv.gSubtasks = el.value; renderViewBody(); return; }
-      if (act === 'g-zoom-set') {
-        gv.gZoom = el.value;
-        ganttScrollToTodayOnRender();
-        renderViewBody();
-        return;
-      }
+      if (act === 'g-zoom-set') { ganttSetZoom(el.value); return; }
     }
 
     /* select ในหน้าต่างตั้งค่าโปรเจกต์ ก็ต้องรับที่นี่ด้วยเหตุผลเดียวกัน */

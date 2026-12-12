@@ -527,6 +527,91 @@ test.describe('smoke', () => {
     expect(await dates(one)).toEqual(before);
   });
 
+  test('แกนต์ซูมแล้วป้ายระดับซูมกับปุ่ม −/+ บนแถบเครื่องมือตรงกับผังทันที (ปุ่ม เมนู แผงตัวเลือก คีย์บอร์ด)', async ({ page }) => {
+    /* บั๊ก (ธ.ค. 2026): กด −/+ หรือเลือกจากเมนูแล้ววาดแค่ผัง ป้ายบนแถบยังเป็นระดับเก่า ("วัน")
+     * ปุ่ม + ที่ซูมวันกดไม่ได้ ค้างกดไม่ได้ต่อหลังกด − จนกว่าจะมีอย่างอื่นวาดแถบใหม่ */
+    await page.evaluate(() => {
+      const S = window.Store, td = S.today();
+      const p = S.createProject({ name: 'แกนต์ป้ายซูม ' + Date.now() });
+      S.updateTask(S.createTasks(['งานป้ายซูม'], p.id, p.sections[0].id)[0].id, { dueOn: td });
+      window.location.hash = '#/project/' + p.id + '/gantt';
+    });
+    await expect(page.locator('#view .g-bar').first()).toBeVisible();
+    const lbl = page.locator('#topbar .g-zoomctl [data-act="g-zoom-menu"]');
+    const minus = page.locator('#topbar [data-act="g-zoom-step"][data-d="1"]');
+    const plus = page.locator('#topbar [data-act="g-zoom-step"][data-d="-1"]');
+    /* ระดับซูมจริงอ่านจาก data-w ของผังที่วาดอยู่ แล้วเทียบกับสิ่งที่แถบเครื่องมือแสดง */
+    const bar = () => page.evaluate(() => {
+      const w = +document.querySelector('#view .gantt-scroll').dataset.w;
+      const zs = window.Store.GANTT_ZOOMS;
+      const i = zs.findIndex((z) => window.Render.G_ZOOMS[z.id].w === w);
+      const q = (s) => document.querySelector('#topbar ' + s);
+      return {
+        at: zs[i].id,
+        want: { label: window.I18N.t(zs[i].label), minusOff: i === zs.length - 1, plusOff: i === 0 },
+        got: {
+          label: q('.g-zoomctl [data-act="g-zoom-menu"]').textContent.trim(),
+          minusOff: q('[data-act="g-zoom-step"][data-d="1"]').disabled,
+          plusOff: q('[data-act="g-zoom-step"][data-d="-1"]').disabled
+        }
+      };
+    });
+    const expectBarMatches = async (zoom, msg) => {
+      await page.waitForFunction((w) => document.querySelector('#view .gantt-scroll').dataset.w === String(w),
+        await page.evaluate((z) => window.Render.G_ZOOMS[z].w, zoom));
+      const b = await bar();
+      expect(b.at, msg).toBe(zoom);
+      expect(b.got, msg).toEqual(b.want);
+    };
+    const pick = async (zoom) => {
+      await lbl.click();
+      await page.locator('.pop [data-act="g-zoom-pick"][data-v="' + zoom + '"]').click();
+    };
+
+    /* ซูมวัน = ละเอียดสุด ปุ่ม + กดไม่ได้ · กด − แล้วป้ายต้องเป็นสัปดาห์และ + กดได้ทันที */
+    await pick('day');
+    await expectBarMatches('day', 'เลือกวันจากเมนู');
+    await expect(plus).toBeDisabled();
+    await minus.click();
+    await expectBarMatches('week', 'กด − จากซูมวัน');
+    await expect(lbl).toHaveText('สัปดาห์');
+    await expect(plus).toBeEnabled();
+    await plus.click();
+    await expectBarMatches('day', 'กด + กลับไปซูมวัน');
+
+    /* เลือกจากเมนูไปปลายอีกด้าน (ปี) — ปุ่ม − กดไม่ได้ · เลือกกลับมาเดือน ทั้งสองปุ่มกดได้ */
+    await pick('year');
+    await expectBarMatches('year', 'เลือกปีจากเมนู');
+    await expect(minus).toBeDisabled();
+    await pick('month');
+    await expectBarMatches('month', 'เลือกเดือนจากเมนู');
+
+    /* ช่องเลือก "ระดับการซูม" ในแผงตัวเลือกก็ต้องอัปเดตแถบด้วย */
+    await page.locator('[data-act="g-options"]').click();
+    await page.locator('#optPanel select[data-act="g-zoom-set"]').selectOption('quarter');
+    await expectBarMatches('quarter', 'เลือกไตรมาสจากแผงตัวเลือก');
+    await expect(page.locator('#optPanel select[data-act="g-zoom-set"]')).toHaveValue('quarter');
+    await page.keyboard.press('Escape');
+
+    /* คีย์บอร์ด: แถบถูกวาดใหม่แล้วโฟกัสต้องอยู่ที่ปุ่มเดิม (ไม่หลุดไป body)
+     * ปุ่มที่เพิ่งกดไม่ได้ (ถึงปลายสุด) ส่งโฟกัสไปที่ป้ายระดับซูมแทน */
+    await pick('week');
+    await expectBarMatches('week', 'เลือกสัปดาห์จากเมนู');
+    await minus.focus();
+    await page.keyboard.press('Enter');
+    await expectBarMatches('month', 'กด − ด้วยคีย์บอร์ด');
+    await expect(minus).toBeFocused();
+    /* − กับ + ใช้ data-act เดียวกัน — โฟกัสต้องกลับมาที่ + ไม่ใช่ตัวแรกที่เจอ (−) ไม่งั้น Enter ถัดไปซูมกลับทาง */
+    await plus.focus();
+    await page.keyboard.press('Enter');
+    await expectBarMatches('week', 'กด + ด้วยคีย์บอร์ด');
+    await expect(plus).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expectBarMatches('day', 'กด + อีกครั้งด้วยคีย์บอร์ดจนถึงซูมวัน');
+    await expect(plus).toBeDisabled();
+    await expect(lbl).toBeFocused();
+  });
+
   test('สร้างโปรเจกต์: ปุ่ม + เปิดโปรเจกต์เปล่าเป็นค่าเริ่มต้น (ไม่บังคับเทมเพลต) Enter แล้วได้โปรเจกต์เปล่า · เทมเพลต/นำเข้าอยู่แถบบน', async ({ page }) => {
     const name = 'โปรเจกต์เปล่าทดสอบ ' + Date.now();
     const modal = page.locator('#modal');
