@@ -323,6 +323,124 @@ test.describe('smoke', () => {
     })).toEqual(at);
   });
 
+  test('แกนต์: ลากขอบซ้าย/ขวาของแท่งเปลี่ยนวันเริ่ม/วันครบกำหนดได้ทุกระดับซูม แม้แท่งงานวันเดียว · ลากกลางแท่งยังย้ายทั้งแท่ง · ย้อนกลับได้', async ({ page }) => {
+    /* เจ้าของเจอ (ธ.ค. 2026): ชี้ขอบซ้ายของแท่งงานวันเดียวแล้วลากยืดไม่ได้
+     * สาเหตุ: จุดสร้างลำดับก่อนหลัง (มองไม่เห็นแต่ยังรับเมาส์) ทับที่จับขอบ กดตรงขอบจึงกลายเป็นลากเส้นลำดับ
+     * และแท่งแคบ 6px ที่จับสองข้างล้นจนกินทั้งแท่ง ลากย้ายหรือลากขอบขวาไม่ได้เลย */
+    const ids = await page.evaluate(() => {
+      const S = window.Store, td = S.today();
+      const p = S.createProject({ name: 'ลากขอบแท่ง ' + Date.now() });
+      const made = S.createTasks(['งานวันเดียว', 'งานสามวัน'], p.id, p.sections[0].id);
+      S.updateTask(made[0].id, { startOn: S.addDays(td, 3), dueOn: S.addDays(td, 3) });
+      S.updateTask(made[1].id, { startOn: S.addDays(td, 6), dueOn: S.addDays(td, 8) });
+      window.location.hash = '#/project/' + p.id + '/gantt';
+      return made.map((t) => t.id);
+    });
+    const one = ids[0], three = ids[1];
+    const bar = (id) => page.locator('#view .g-bar[data-tid="' + id + '"]');
+    await expect(bar(one)).toBeVisible();
+
+    const dates = (id) => page.evaluate((i) => { const t = window.Store.task(i); return [t.startOn, t.dueOn]; }, id);
+    const plus = (d, n) => page.evaluate(([a, b]) => window.Store.addDays(a, b), [d, n]);
+    const pickZoom = async (id) => {
+      /* แอปไม่นับคลิกที่ตามมาภายใน 250ms หลังปล่อยการลาก (กันลากแล้วเปิดแผงงาน) — กดเมนูซ้ำจนกว่าจะเปิด */
+      const pick = page.locator('.pop [data-act="g-zoom-pick"][data-v="' + id + '"]');
+      await expect(async () => {
+        if (!(await pick.isVisible())) await page.locator('[data-act="g-zoom-menu"]').click();
+        await expect(pick).toBeVisible({ timeout: 500 });
+      }).toPass();
+      await pick.click();
+      await page.waitForFunction((w) => document.querySelector('#view .gantt-scroll').dataset.w === String(w),
+        await page.evaluate((z) => window.Render.G_ZOOMS[z].w, id));
+    };
+    /* อะไรอยู่บนสุดที่จุดนั้น — เมาส์จริงกดโดนตัวนี้ */
+    const hitAt = (x, y) => page.evaluate(([a, c]) => {
+      const el = document.elementFromPoint(a, c);
+      const k = el && el.closest('.g-h, .g-dot, .g-bar');
+      if (!k) return 'none';
+      return k.classList.contains('g-h') ? 'h:' + k.dataset.role : k.classList.contains('g-dot') ? 'dot' : 'bar';
+    }, [x, y]);
+    /* จุดที่จะกด: ชี้แท่งก่อน (ที่จับขึ้นตอนชี้) แล้วเอากลางที่จับซ้าย/ขวา หรือกลางแท่ง */
+    const spot = async (id, side) => {
+      await page.mouse.move(5, 5);
+      const b = await bar(id).boundingBox();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      if (side === 'mid') return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2), b };
+      const h = await bar(id).locator('.g-h.' + side).boundingBox();
+      return { x: Math.round(h.x + h.width / 2), y: Math.round(h.y + h.height / 2), b };
+    };
+    const dragBy = async (p, dx) => {
+      await page.mouse.move(p.x, p.y);
+      await page.mouse.down();
+      await page.mouse.move(p.x + Math.round(dx / 2), p.y, { steps: 3 });
+      await page.mouse.move(p.x + dx, p.y, { steps: 3 });
+      await page.mouse.up();
+    };
+    const undo = async (id, want) => {
+      await page.keyboard.press('Control+z');
+      await expect.poll(() => dates(id)).toEqual(want);
+    };
+
+    const d0 = await dates(one);
+    const zooms = await page.evaluate(() => window.Store.GANTT_ZOOMS.map((z) => z.id));
+    for (const z of zooms) {
+      await pickZoom(z);
+      const w = await page.evaluate(() => parseFloat(document.querySelector('#view .gantt-scroll').dataset.w));
+      /* ลากอย่างน้อย ~12px (ต่ำกว่า 4px แอปถือว่าคลิก) แล้วคิดวันที่ควรได้จากระยะจริง ปัดเป็นวันเต็มแบบเดียวกับแอป */
+      const dx = Math.round(Math.max(2, Math.ceil(12 / w)) * w), n = Math.round(dx / w);
+      const at = 'ซูม ' + z + ' (แท่งกว้าง ' + (await bar(one).boundingBox()).width + 'px)';
+
+      const pl = await spot(one, 'l'), pr = await spot(one, 'r'), pm = await spot(one, 'mid');
+      expect(await hitAt(pl.x, pl.y), at + ' กลางที่จับซ้าย').toBe('h:start');
+      expect(await hitAt(pr.x, pr.y), at + ' กลางที่จับขวา').toBe('h:end');
+      expect(await hitAt(pm.x, pm.y), at + ' กลางแท่ง').toBe('bar');
+      expect(Math.abs(pl.x - pl.b.x), at + ' ที่จับซ้ายอยู่ชิดขอบซ้าย').toBeLessThanOrEqual(10);
+      expect(Math.abs(pr.x - (pr.b.x + pr.b.width)), at + ' ที่จับขวาอยู่ชิดขอบขวา').toBeLessThanOrEqual(10);
+
+      await dragBy(pr, dx);                                       // ขอบขวา → วันครบกำหนดเลื่อน วันเริ่มอยู่ที่เดิม
+      await expect.poll(() => dates(one), { message: at + ' ลากขอบขวา' }).toEqual([d0[0], await plus(d0[1], n)]);
+      await undo(one, d0);
+
+      await dragBy(await spot(one, 'l'), -dx);                    // ขอบซ้าย → วันเริ่มเลื่อน วันครบกำหนดอยู่ที่เดิม
+      await expect.poll(() => dates(one), { message: at + ' ลากขอบซ้าย' }).toEqual([await plus(d0[0], -n), d0[1]]);
+      await undo(one, d0);
+
+      await dragBy(await spot(one, 'mid'), dx);                   // กลางแท่ง → ย้ายทั้งแท่ง
+      await expect.poll(() => dates(one), { message: at + ' ลากกลางแท่ง' }).toEqual([await plus(d0[0], n), await plus(d0[1], n)]);
+      await undo(one, d0);
+
+      await dragBy(await spot(one, 'l'), dx);                     // ขอบซ้ายเลยวันครบกำหนด → หยุดที่วันครบกำหนด
+      expect(await dates(one), at + ' วันเริ่มเลยวันครบกำหนดไม่ได้').toEqual(d0);
+    }
+
+    /* งานหลายวัน ซูมวัน: หดขอบซ้ายเข้ามาหนึ่งวัน */
+    await pickZoom('day');
+    const t0 = await dates(three);
+    await dragBy(await spot(three, 'l'), 30);
+    await expect.poll(() => dates(three)).toEqual([await plus(t0[0], 1), t0[1]]);
+
+    /* ชี้แท่งแล้วเห็นที่จับ (เคอร์เซอร์ลูกศรซ้ายขวา + ขีดจับ) ทั้งแท่งกว้างและแท่งแคบ */
+    for (const z of ['day', 'year']) {
+      await pickZoom(z);
+      await spot(one, 'mid');
+      const grip = bar(one).locator('.g-h.r');
+      expect(await grip.evaluate((h) => getComputedStyle(h).cursor), 'ซูม ' + z).toBe('ew-resize');
+      await expect.poll(() => grip.evaluate((h) => parseFloat(getComputedStyle(h, '::after').opacity)),
+        { message: 'ซูม ' + z + ' ขีดจับต้องโผล่ตอนชี้แท่ง' }).toBeGreaterThan(0.5);
+    }
+
+    /* คนที่แก้งานนี้ไม่ได้: ไม่มีที่จับ ลากแล้ววันไม่เปลี่ยน */
+    await page.evaluate((id) => {
+      const S = window.Store, can = S.can;
+      S.can = (c, t) => (t === id && c === 'write' ? false : can(c, t));
+    }, one);
+    await pickZoom('day');
+    await expect(bar(one).locator('.g-h, .g-dot')).toHaveCount(0);
+    const before = await dates(one);
+    await dragBy(await spot(one, 'mid'), 60);
+    expect(await dates(one)).toEqual(before);
+  });
+
   test('สร้างโปรเจกต์: ปุ่ม + เปิดโปรเจกต์เปล่าเป็นค่าเริ่มต้น (ไม่บังคับเทมเพลต) Enter แล้วได้โปรเจกต์เปล่า · เทมเพลต/นำเข้าอยู่แถบบน', async ({ page }) => {
     const name = 'โปรเจกต์เปล่าทดสอบ ' + Date.now();
     const modal = page.locator('#modal');

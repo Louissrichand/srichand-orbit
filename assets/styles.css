@@ -927,26 +927,52 @@ button.g-caret:hover { background: var(--bg-inset); color: var(--fg); }
   cursor: grab; user-select: none;
   overflow: visible;
 }
-/* ตัวเว้นตรงกลางแท่ง ไม่มีข้อความ มีไว้ให้ที่จับสองข้างไม่ชนกัน
- * และให้ทั้งแท่งยังลากย้ายได้ ไม่ใช่ลากได้เฉพาะขอบ */
+/* พื้นที่ลากย้ายทั้งแท่ง (ที่จับขอบวางทับขอบด้านใน ไม่ได้แบ่งที่กับตัวนี้) */
 .g-bar-mid { flex: 1; min-width: 0; }
 /* งานที่เสร็จแล้วจางลง เหมือน Asana ยังเห็นว่าอยู่ช่วงไหนแต่ไม่แย่งสายตางานที่ยังค้าง */
 .g-bar.done { opacity: .4; }
 .g-bar.blocked { outline: 2px solid var(--danger); outline-offset: -2px; }
 .g-bar.g-moving { cursor: grabbing; opacity: .85; z-index: 8; box-shadow: var(--shadow-lg); }
+.g-bar.g-ro { cursor: pointer; }   /* แก้งานนี้ไม่ได้ = คลิกเปิดดูได้อย่างเดียว */
 
-.g-h { flex: 0 0 6px; align-self: stretch; cursor: ew-resize; border-radius: 4px 0 0 4px; }
-.g-h.r { border-radius: 0 4px 4px 0; }
-.g-h:hover { background: rgba(255,255,255,.5); }
+/* ที่จับขอบแท่ง ลากขอบซ้าย = วันเริ่ม ขอบขวา = วันครบกำหนด (แบบ Asana: ชี้แท่งแล้วมีขีดจับโผล่ที่ขอบ)
+ * เดิมเป็นช่อง flex กว้าง 6px แล้วจุดสร้างลำดับ (มองไม่เห็นแต่รับเมาส์) ทับกลางขอบไว้ กดขอบจึงกลายเป็นลากเส้นลำดับ
+ * และแท่งแคบ 6px ช่องสองข้างล้นจนที่จับซ้ายกินทั้งแท่ง ลากย้าย/ลากขอบขวาไม่ได้ (เจ้าของเจอ ธ.ค. 2026) */
+.g-h { position: absolute; top: 0; bottom: 0; width: 8px; z-index: 4; cursor: ew-resize; }
+.g-h.l { left: 0; border-radius: 4px 0 0 4px; }
+.g-h.r { right: 0; border-radius: 0 4px 4px 0; }
+.g-h::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 2px; height: 10px;
+  margin: -5px 0 0 -1px; border-radius: 1px; background: rgba(255,255,255,.9);
+  opacity: 0; transition: opacity .1s;
+}
+.g-bar:hover .g-h::after, .g-bar.g-moving .g-h::after { opacity: 1; }
+.g-h:hover { background: rgba(255,255,255,.3); }
+/* แท่งแคบ (งานสั้นตอนซูมออก gantt.js ใส่ g-narrow เมื่อกว้างไม่ถึง 24px) ที่จับอยู่นอกแท่งข้างละ 10px
+ * ตัวแท่งทั้งแท่งเหลือไว้ลากย้าย */
+.g-bar.g-narrow .g-h { width: 10px; }
+.g-bar.g-narrow .g-h.l { left: -10px; }
+.g-bar.g-narrow .g-h.r { right: -10px; }
+.g-bar.g-narrow .g-h::after { width: 3px; height: 12px; margin: -6px 0 0 -1.5px; border-radius: 2px; background: var(--fg-soft); }
+.g-bar.g-narrow .g-h:hover { background: transparent; }
+.g-bar.g-narrow .g-h:hover::after { background: var(--fg); }
 
+/* จุดสร้างลำดับอยู่ถัดออกไปจากที่จับ ไม่ทับกัน */
 .g-dot {
   position: absolute; top: 50%; width: 11px; height: 11px; margin-top: -5.5px;
   border-radius: 50%; background: var(--bg); border: 2px solid var(--accent);
   opacity: 0; cursor: crosshair; z-index: 9;
 }
-.g-dot.l { left: -6px; }
-.g-dot.r { right: -6px; }
+.g-dot.l { left: -15px; }
+.g-dot.r { right: -15px; }
+.g-bar.g-narrow .g-dot.l { left: -24px; }
+.g-bar.g-narrow .g-dot.r { right: -24px; }
 .g-bar:hover .g-dot, .g-dot.on { opacity: 1; }
+.g-rows.g-linking .g-h { cursor: crosshair; }
+/* ชี้แท่งแล้วจุดวงกลมขวาโผล่ตรงที่ชื่องานอยู่ — ขยับชื่อหลบไปขวาให้อ่านได้ */
+.g-barlabel { transition: transform .12s; }
+.g-bar:not(.g-ro):hover + .g-barlabel { transform: translateX(13px); }
+.g-bar.g-narrow:hover + .g-barlabel { transform: translateX(22px); }
 
 .g-ms {
   position: absolute; width: 16px; height: 16px; transform: rotate(45deg);

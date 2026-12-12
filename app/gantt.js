@@ -449,18 +449,22 @@
           'px;background:' + color + '"></div>';
       } else {
         var bx = xAt(s[0]), bw = Math.max(xEnd(s[1]) - bx, 6);
+        /* ที่จับขอบ (ลากเปลี่ยนวันเริ่ม/วันครบกำหนด) และจุดสร้างลำดับ มีเฉพาะคนที่แก้งานนี้ได้
+         * แท่งแคบกว่า 24px (งานสั้นตอนซูมออก) ที่จับย้ายไปอยู่นอกแท่ง ตัวแท่งทั้งแท่งจึงยังลากย้ายได้ */
+        var canW = !!(S.can && S.can('write', t.id));
         h += '<div class="g-bar' + (t.completed ? ' done' : '') + (blocked ? ' blocked' : '') + dim + (sel[t.id] ? ' sel' : '') + (crit && crit.ids[t.id] ? ' crit' : '') +
+          (canW ? (bw < 24 ? ' g-narrow' : '') : ' g-ro') +
           '" data-act="open-task" data-id="' + esc(t.id) + '" data-tid="' + esc(t.id) +
           '" data-role="move" title="' + esc(t.name + (wdur ? ' · ' + L('{n} วันทำการ', { n: wdur }) : '')) +
           '" style="left:' + bx + 'px;width:' + bw + 'px;top:' + (top + GE.bar) +
           'px;background:' + color + '">' +
-          '<span class="g-h l" data-role="start" data-tid="' + esc(t.id) + '"></span>' +
+          (canW ? '<span class="g-h l" data-role="start" data-tid="' + esc(t.id) + '" title="' + esc(L('ลากเพื่อเปลี่ยนวันเริ่ม')) + '"></span>' : '') +
           '<span class="g-bar-mid"></span>' +
-          '<span class="g-h r" data-role="end" data-tid="' + esc(t.id) + '"></span>' +
+          (canW ? '<span class="g-h r" data-role="end" data-tid="' + esc(t.id) + '" title="' + esc(L('ลากเพื่อเปลี่ยนวันครบกำหนด')) + '"></span>' +
           '<span class="g-dot l" data-role="link" data-tid="' + esc(t.id) +
           '" data-anchor="start" title="' + L('ลากไปงานอื่นเพื่อสร้างลำดับ') + '">' + '</span>' +
           '<span class="g-dot r" data-role="link" data-tid="' + esc(t.id) +
-          '" data-anchor="end" title="' + L('ลากไปงานอื่นเพื่อสร้างลำดับ') + '">' + '</span>' +
+          '" data-anchor="end" title="' + L('ลากไปงานอื่นเพื่อสร้างลำดับ') + '">' + '</span>' : '') +
           '</div>';
         /* ชื่องานอยู่ข้างแท่งเสมอ ไม่ยัดลงในแท่ง
          * เดิมใส่ไว้ทั้งสองที่ พอแท่งแคบกว่าชื่อ ในแท่งจะเหลือแค่ตัวเดียวกับจุดไข่ปลา
