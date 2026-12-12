@@ -14,5 +14,6 @@
   "teams": false,
   "forms": false,
   "taskExtras": false,
-  "approvals": false
+  "approvals": false,
+  "taskTypes": false
 }

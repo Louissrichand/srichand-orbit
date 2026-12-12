@@ -3939,7 +3939,7 @@
     if (feat('forms')) h += item('forms-open', 'note', L('ฟอร์ม'));          // ฟอร์มเปิดให้คนนอกส่งเรื่องเข้ามาได้โดยตั้งใจ
     var setup = '';
     if (canAdm) setup += item('project-look', 'pencil', L('ตั้งสีและไอคอน'));   // M2 รอบสอง — store ตรวจ canStructureProject
-    if (canAdm) setup += item('types-open', 'diamond', L('ชนิดงานและสถานะ'));
+    if (canAdm && feat('taskTypes')) setup += item('types-open', 'diamond', L('ชนิดงานและสถานะ'));   // ซ่อนด้วยสวิตช์ taskTypes
     if (canStruct) {
       setup += item('manage-templates', 'star', L('เทมเพลตงาน'));
       setup += item('reset-cols', 'arrowLeft', L('คืนความกว้างคอลัมน์เดิม'));
@@ -4451,6 +4451,8 @@
       /* Sprint 2A — ย้ายคอลัมน์ในโปรเจกต์/เซกชันในงานของฉันได้โดยไม่ต้องลาก (จอสัมผัส) — mobile.js */
       (global.OrbitMobile && global.OrbitMobile.canMoveSec(taskId) ? item('m2a-move-sec', 'grid', L('ย้ายไปเซกชัน…')) : ''),
       (!canW ? '' : t.parentId ? item('promote-task', 'arrowUp', L('ย้ายออกเป็นงานหลัก')) : item('make-subtask', 'subtask', L('แปลงเป็นงานย่อยของ…'))),
+      /* ตัวเลือกชนิดงานในแผงซ่อนอยู่ (สวิตช์ taskTypes) — หมุดหมายสลับได้จากตรงนี้แบบ Asana ไม่ติดเป็นหมุดหมายถาวร */
+      (canW && !feat('taskTypes') ? item('toggle-milestone', 'diamond', t.type === 'milestone' ? L('ทำเป็นงานธรรมดา') : L('ทำเป็นหมุดหมาย')) : ''),
       (canW && feat('taskExtras') ? item('merge-task', 'checkCircle', L('รวมเป็นงานซ้ำของ…')) : ''),
       (!t.parentId && canW && feat('taskExtras') && S.canCreateProject() ? item('to-project', 'grid', L('แปลงเป็นโปรเจกต์…')) : ''),
       (canW && S.can('structure') ? item('save-template', 'star', L('บันทึกเป็นเทมเพลต')) : '')   // NEEDS: structure — ไม่โชว์ปุ่มที่กดแล้วโดนปฏิเสธ
@@ -11367,7 +11369,7 @@
     put('write:task', [
       'toggle', 'g-sched',
       'edit-title', 'edit-notes', 'edit-due', 'edit-duetime', 'edit-starttime',
-      'edit-type', 'edit-recur', 'edit-recur-n', 'recur-day', 'stop-recur', 'fit-parent-dates',
+      'edit-type', 'toggle-milestone', 'edit-recur', 'edit-recur-n', 'recur-day', 'stop-recur', 'fit-parent-dates',
       'edit-field', 'edit-dep-type',
       'pick-assignee', 'set-assignee', 'pick-priority', 'set-priority', 'set-approval',
       'add-dependency', 'do-add-dependency', 'remove-dependency', 'g-dep-pop', 'g-dep-type',
@@ -13057,6 +13059,15 @@
         closeModal();
         toast(L('ตั้งรูปแบบตัวเลขแล้ว'), L('ย้อนกลับ'), 'undo');
         break;
+      case 'toggle-milestone': {
+        closeModal();
+        var tmT = S.task(id);
+        if (!tmT) break;
+        var tmMs = tmT.type !== 'milestone';
+        if (S.setTaskType(id, tmMs ? 'milestone' : 'task')) toast(L('เปลี่ยนชนิดงานแล้ว'), L('ย้อนกลับ'), 'undo');   // ข้อความเดียวกับเมนูเลือกหลายงาน
+        else denyToast();
+        break;
+      }
       case 'copy-link': {
         var base = global.location.href.split('#')[0];
         copyText(base + '#/task/' + id, L('คัดลอกลิงก์แล้ว'));

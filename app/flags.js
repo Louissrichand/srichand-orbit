@@ -17,9 +17,9 @@
     /* ฟีเจอร์ที่ซ่อนไว้เพราะทีมยังไม่ได้ใช้ (ธ.ค. 2026) — ไม่ขึ้นในเมนู แถบข้าง หรือแท็บเลย ข้อมูลเดิมยังอยู่ครบ
      * เปิดคืนได้โดยตั้งค่าเป็น true ใน flags.json */
     embeds: false, timesheets: false, workload: false, goals: false, reports: false, teams: false, forms: false,
-    taskExtras: false, approvals: false };
+    taskExtras: false, approvals: false, taskTypes: false };
   /* สวิตช์ที่ปิดเพราะเลือกซ่อน ไม่ใช่เพราะพัง — ข้อความบอกผู้ใช้ต่างกัน */
-  var HIDDEN = ['embeds', 'timesheets', 'workload', 'goals', 'reports', 'teams', 'forms', 'taskExtras', 'approvals'];
+  var HIDDEN = ['embeds', 'timesheets', 'workload', 'goals', 'reports', 'teams', 'forms', 'taskExtras', 'approvals', 'taskTypes'];
   var LABELS = {
     automations: ['อัตโนมัติ', 'Automations'], gantt: ['Gantt', 'Gantt'], portfolios: ['พอร์ตโฟลิโอ', 'Portfolios'],
     asanaImport: ['นำเข้าจาก Asana', 'Asana import'], embeds: ['สื่อฝัง', 'Embeds'],
@@ -29,7 +29,9 @@
     goals: ['เป้าหมาย', 'Goals'], reports: ['รายงาน', 'Reports'], teams: ['หน้าทีม', 'Team pages'],
     forms: ['ฟอร์ม', 'Forms'], taskExtras: ['ถูกใจ · รวมงานซ้ำ · แปลงเป็นโปรเจกต์', 'Likes · merge duplicates · convert to project'],
     /* ปิด = งานขออนุมัติเดิมทำตัวเหมือนงานทั่วไป (ดู approvalsOn ใน store.js) */
-    approvals: ['งานขออนุมัติ', 'Approvals']
+    approvals: ['งานขออนุมัติ', 'Approvals'],
+    /* ปิด = ไม่มีตัวเลือกชนิดงานในแผงงาน และไม่มี "ชนิดงานและสถานะ" ในเมนูโปรเจกต์ (หมุดหมายยังใช้ได้จากเมนู ⋯ ของงาน) */
+    taskTypes: ['ชนิดงาน (ตัวเลือกชนิดในแผงงาน · ชนิดกำหนดเอง)', 'Task types (type picker · custom types)']
   };
   var KEY = 'orbit.flags';
   var remote = null;

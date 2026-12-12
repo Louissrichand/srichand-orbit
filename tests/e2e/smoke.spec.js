@@ -529,8 +529,7 @@ test.describe('smoke', () => {
 
     const id = await page.evaluate(() => window.Store.db.tasks.filter((t) => t.type === 'approval')[0].id);
     await page.evaluate((tid) => { window.location.hash = '#/project/p_launch/list/' + tid; }, id);
-    await expect(page.locator('#drawer select[data-act="edit-type"]')).toHaveValue('task');
-    await expect(page.locator('#drawer select[data-act="edit-type"] option[value="approval"]')).toHaveCount(0);
+    await expect(page.locator('#drawer select[data-act="edit-type"]')).toHaveCount(0);      // ตัวเลือกชนิดงานซ่อนอยู่ (สวิตช์ taskTypes)
     await expect(page.locator('#drawer .approval-pill')).toHaveCount(0);
     await page.locator('#drawer .dw-done-btn').click();
     await expect.poll(() => page.evaluate((tid) => {
@@ -546,6 +545,37 @@ test.describe('smoke', () => {
       route.fulfill({ contentType: 'application/json', body: JSON.stringify({ approvals: true }) }));
     await page.goto('/?demo=1&apv=on#/inbox');
     await expect(page.locator('[data-act="inbox-tab"][data-tab="approvals"]')).toHaveCount(1);
+  });
+
+  /* ธ.ค. 2026 — เจ้าของระบบ: ตัวเลือกชนิดงานในแผงงาน "ไม่ต้องมีก็ได้" ซ่อนด้วยสวิตช์ taskTypes (ค่าเริ่มต้นปิด) */
+  test('ซ่อนชนิดงาน: แผงงานไม่มีตัวเลือกชนิด · เมนู ⋯ ทำเป็นหมุดหมาย/ทำเป็นงานธรรมดา · เปิดคืนได้จาก flags.json', async ({ page }) => {
+    const id = await page.evaluate(() => window.Store.tasksInProject('p_launch').map((x) => x.task)
+      .filter((t) => !t.parentId && (t.type || 'task') === 'task' && !t.ctype)[0].id);
+    const type = () => page.evaluate((tid) => window.Store.task(tid).type || 'task', id);
+    await page.evaluate((tid) => { window.location.hash = '#/project/p_launch/list/' + tid; }, id);
+    await expect(page.locator('#drawer .dw-title, #drawer [data-act="task-menu"]').first()).toBeVisible();
+    await expect(page.locator('#drawer .dw-type-chip')).toHaveCount(0);
+
+    await page.locator('#drawer [data-act="task-menu"]').click();
+    await page.locator('[data-act="toggle-milestone"]').click();
+    await expect.poll(type).toBe('milestone');
+    await page.locator('#drawer [data-act="task-menu"]').click();
+    await expect(page.locator('[data-act="toggle-milestone"]')).toContainText('ทำเป็นงานธรรมดา');
+    await page.locator('[data-act="toggle-milestone"]').click();
+    await expect.poll(type).toBe('task');
+
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/list'; });
+    await page.locator('[data-act="project-menu"]').first().click();
+    await expect(page.locator('[data-act="project-look"]')).toHaveCount(1);       // เมนูเปิดแล้วจริง
+    await expect(page.locator('[data-act="types-open"]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await page.route('**/flags.json*', (route) =>
+      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ taskTypes: true }) }));
+    await page.goto('/?demo=1&types=on#/project/p_launch/list/' + id);
+    await expect(page.locator('#drawer select[data-act="edit-type"]')).toHaveValue('task');
+    await page.locator('#drawer [data-act="task-menu"]').click();
+    await expect(page.locator('[data-act="toggle-milestone"]')).toHaveCount(0);
   });
 
   test('ฟีเจอร์ที่ซ่อนด้วยสวิตช์: ไม่ขึ้นในแถบข้าง/เมนู ลิงก์เก่าเจอ "ซ่อนอยู่" และเปิดคืนได้จาก flags.json', async ({ page }) => {

@@ -5031,15 +5031,19 @@
 
     // ชนิดงาน
     /* UX#6 — ชนิดงานเป็นชิปเล็กใต้ชื่อ (แบบ Asana) ไม่ใช่แถวฟิลด์บนสุด */
-    h += '<div class="dw-type-chip" title="' + esc(L('ชนิดงาน')) + '"><select class="inp" aria-label="' + esc(L('ชนิดงาน')) + '" ' +
-      'data-act="edit-type">';
-    /* 3b — ชนิดในตัว + ชนิดกำหนดเองของโปรเจกต์ที่งานอยู่ */
-    var curType = t.ctype || S.baseType(t);      // ซ่อนการขออนุมัติอยู่ = งานขออนุมัติเดิมขึ้นเป็นงานทั่วไป
-    S.typeChoicesFor(t.id).forEach(function (x) {
-      h += '<option value="' + esc(x.id) + '"' + (curType === x.id ? ' selected' : '') + '>' +
-        esc(x.icon) + ' ' + esc(x.custom ? x.label : L(x.label)) + '</option>';
-    });
-    h += '</select></div>';
+    /* ธ.ค. 2026 — เจ้าของระบบ: "function นี้ไม่ต้องมีก็ได้" ซ่อนด้วยสวิตช์ taskTypes (ค่าเริ่มต้นปิด) ข้อมูลเดิมอยู่ครบ
+     * หมุดหมายยังทำได้จากเมนู ⋯ ของงาน (ทำเป็นหมุดหมาย / เปลี่ยนเป็นงานทั่วไป) */
+    if (feat('taskTypes')) {
+      h += '<div class="dw-type-chip" title="' + esc(L('ชนิดงาน')) + '"><select class="inp" aria-label="' + esc(L('ชนิดงาน')) + '" ' +
+        'data-act="edit-type">';
+      /* 3b — ชนิดในตัว + ชนิดกำหนดเองของโปรเจกต์ที่งานอยู่ */
+      var curType = t.ctype || S.baseType(t);      // ซ่อนการขออนุมัติอยู่ = งานขออนุมัติเดิมขึ้นเป็นงานทั่วไป
+      S.typeChoicesFor(t.id).forEach(function (x) {
+        h += '<option value="' + esc(x.id) + '"' + (curType === x.id ? ' selected' : '') + '>' +
+          esc(x.icon) + ' ' + esc(x.custom ? x.label : L(x.label)) + '</option>';
+      });
+      h += '</select></div>';
+    }
     var cty = S.typeOf(t);
     if (cty) {
       h += '<div class="fld"><label>' + L('สถานะ') + '</label><div class="val fld-inline">' + statusPill(t) +

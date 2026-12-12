@@ -5,7 +5,7 @@ function resetLog() { OrbitGuard.clear(); OrbitGuard.notify = null; }
 test('flags: ค่าเริ่มต้น — สวิตช์กันพังเปิด ฟีเจอร์ที่เลือกซ่อนปิด และชื่อที่ไม่รู้จัก = เปิด', function () {
   eq(OrbitFlags.all(), { automations: true, gantt: true, portfolios: true, asanaImport: true, mcpWrites: true,
     embeds: false, timesheets: false, workload: false, goals: false, reports: false, teams: false, forms: false,
-    taskExtras: false, approvals: false });
+    taskExtras: false, approvals: false, taskTypes: false });
   eq(OrbitFlags.on('ไม่มีสวิตช์นี้'), true);
 });
 
