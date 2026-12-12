@@ -214,6 +214,92 @@ test.describe('smoke', () => {
     expect(await rows()).toMatchObject({ n: normal.n, same: true, off: 0, astray: 0, h: 28 });
   });
 
+  test('แกนต์: ลากเส้นแบ่งตรงหัวคอลัมน์ฝั่งซ้ายขยาย/หดทีละคอลัมน์ได้ จำไว้หลังวาดใหม่ มีความกว้างขั้นต่ำ · เส้นแบ่งตารางกับผังยังใช้ได้', async ({ page }) => {
+    /* เจ้าของ (ธ.ค. 2026) ชี้เส้นแบ่งระหว่างหัวคอลัมน์ ชื่องาน | กำหนดส่ง | รออะไรอยู่: "ตรงนี้ควรลากขยาย หุบขนาด column ได้ ลากตรงหัว column"
+     * เดิมลากได้แค่เส้นแบ่งตารางกับผัง (ขยายช่องชื่องานอย่างเดียว) */
+    const pid = await page.evaluate(() => {
+      const S = window.Store, td = S.today();
+      const p = S.createProject({ name: 'คอลัมน์แกนต์ ' + Date.now() });
+      const made = S.createTasks(['งานชื่อยาวมากสำหรับดูว่าชื่อถูกตัดด้วยจุดไข่ปลาเมื่อหดคอลัมน์ชื่องานจนแคบ', 'งานสอง'], p.id, p.sections[0].id);
+      S.updateTask(made[0].id, { dueOn: td });
+      S.updateTask(made[1].id, { startOn: S.addDays(td, 1), dueOn: S.addDays(td, 3) });
+      window.location.hash = '#/project/' + p.id + '/gantt';
+      return p.id;
+    });
+    await expect(page.locator('#view .g-lhead .g-c-blockedBy')).toBeVisible();
+
+    const W = (sel) => page.evaluate((s) => Math.round(document.querySelector('#view ' + s).getBoundingClientRect().width), sel);
+    const widths = async () => ({
+      name: await W('.g-lhead .g-c-name'), due: await W('.g-lhead .g-c-due'),
+      dep: await W('.g-lhead .g-c-blockedBy'), pane: await W('.g-left'),
+      rowDue: await W('.g-lrow.g-task .g-c-due')
+    });
+    /* เส้นขอบขวาของหัวคอลัมน์ (กลางความสูงหัวตาราง) = ที่ที่เจ้าของลาก */
+    const border = (sel) => page.evaluate((s) => {
+      const r = document.querySelector('#view .g-lhead ' + s).getBoundingClientRect();
+      return { x: Math.round(r.right), y: Math.round(r.top + r.height / 2) };
+    }, sel);
+    const cursorAt = (p) => page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor, [p.x, p.y]);
+    const dragFrom = async (p, dx) => {
+      await page.mouse.move(p.x, p.y);
+      await page.mouse.down();
+      await page.mouse.move(p.x + Math.round(dx / 2), p.y, { steps: 3 });
+      await page.mouse.move(p.x + dx, p.y, { steps: 3 });
+      await page.mouse.up();
+    };
+    const near = (a, b) => expect(Math.abs(a - b), a + ' ≈ ' + b).toBeLessThanOrEqual(2);
+
+    const w0 = await widths();
+    for (const s of ['.g-c-name', '.g-c-due', '.g-c-blockedBy']) {
+      expect(await cursorAt(await border(s)), 'เคอร์เซอร์ที่เส้นขอบขวาของหัว ' + s).toBe('col-resize');
+    }
+
+    /* ขยาย "กำหนดส่ง" 60px: ตัวมันกว้างขึ้น แถวงานกว้างตาม ช่องอื่นเท่าเดิม ตารางทั้งแผงกว้างขึ้นเท่ากัน */
+    await dragFrom(await border('.g-c-due'), 60);
+    let w = await widths();
+    near(w.due, w0.due + 60); near(w.rowDue, w0.rowDue + 60);
+    near(w.name, w0.name); near(w.dep, w0.dep); near(w.pane, w0.pane + 60);
+
+    /* หด "ชื่องาน" 80px · หด "รออะไรอยู่" (คอลัมน์สุดท้าย) 50px */
+    await dragFrom(await border('.g-c-name'), -80);
+    await dragFrom(await border('.g-c-blockedBy'), -50);
+    w = await widths();
+    near(w.name, w0.name - 80); near(w.due, w0.due + 60); near(w.dep, w0.dep - 50);
+    near(w.pane, w0.pane + 60 - 80 - 50);
+    const kept = w;
+
+    /* จำไว้ที่โปรเจกต์ — ไปหน้ารายการแล้วกลับมา (วาดใหม่ทั้งหมด) ต้องได้ความกว้างเดิม */
+    await page.evaluate((id) => { window.location.hash = '#/project/' + id + '/list'; }, pid);
+    await expect(page.locator('#view .g-lhead')).toHaveCount(0);
+    await page.evaluate((id) => { window.location.hash = '#/project/' + id + '/gantt'; }, pid);
+    await expect(page.locator('#view .g-lhead .g-c-due')).toBeVisible();
+    w = await widths();
+    near(w.name, kept.name); near(w.due, kept.due); near(w.dep, kept.dep); near(w.pane, kept.pane);
+
+    /* ขั้นต่ำ: หดจนสุดแล้วคอลัมน์ไม่หายไป · ชื่องานยาวถูกตัดด้วยจุดไข่ปลา */
+    await dragFrom(await border('.g-c-due'), -400);
+    await dragFrom(await border('.g-c-name'), -400);
+    w = await widths();
+    near(w.due, 60);
+    expect(w.name).toBeGreaterThanOrEqual(100);
+    expect(await page.evaluate((id) => {
+      const c = window.Store.project(id).colWidths;
+      return { gName: c.gName, gDue: c.gDue, gBlockedBy: c.gBlockedBy };
+    }, pid), 'ความกว้างที่จำไว้ที่โปรเจกต์ (ขั้นต่ำ: ชื่องาน 120 · คอลัมน์อื่น 60)').toEqual({ gName: 120, gDue: 60, gBlockedBy: kept.dep });
+    const nm = await page.locator('#view .g-lrow.g-task .g-nm').first().evaluate((el) => ({
+      cut: el.scrollWidth > el.clientWidth, style: getComputedStyle(el).textOverflow
+    }));
+    expect(nm).toEqual({ cut: true, style: 'ellipsis' });
+
+    /* เส้นแบ่งตารางกับผัง (ใต้หัวตาราง) ยังลากขยายตารางได้เหมือนเดิม — ช่องชื่องานรับส่วนที่เพิ่ม */
+    const before = await widths();
+    const row = await page.locator('#view .g-lrow.g-task').first().boundingBox();
+    const edge = await page.evaluate(() => Math.round(document.querySelector('#view .g-left').getBoundingClientRect().right));
+    await dragFrom({ x: edge - 1, y: Math.round(row.y + row.height / 2) }, 70);
+    w = await widths();
+    near(w.pane, before.pane + 70); near(w.name, before.name + 70); near(w.due, before.due);
+  });
+
   test('แกนต์เต็มความกว้างทุกระดับซูม: โปรเจกต์งานน้อย หัวตาราง แถว และพื้นผัง ยาวถึงขอบขวา · ขยายจอแล้วยังเต็ม', async ({ page }) => {
     /* เจ้าของเจอ (ธ.ค. 2026): โปรเจกต์มีงาน 2 ชิ้นรอบวันนี้ ผังยาวแค่วันนี้ ± 1 เดือน จอกว้างเหลือที่ว่างขาวทางขวา ซูมออกยิ่งสั้น */
     await page.evaluate(() => {
