@@ -7288,7 +7288,15 @@ button.au-item:hover { background: var(--bg-sunk); }
 .au-item .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .au-item b { display: block; max-width: 100%; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .au-item-ic { flex: none; margin-top: 1px; color: var(--fg-soft); }
-.au-item.off { opacity: .62; }
+.au-item.off > .au-item-ic, .au-item.off > .grow, .au-item.off .au-item-main { opacity: .62; }
+/* ธ.ค. 2026 — แถวที่แก้ได้: ข้อความ (กด = แก้ไข) + สวิตช์เปิด/ปิด ดินสอ ถังขยะ ทางขวา */
+.au-item.has-acts { padding: 0 6px 0 0; align-items: center; }
+.au-item.has-acts:hover { background: var(--bg-sunk); }
+.au-item-main { display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0; padding: 9px 8px; border: 0; border-radius: 8px;
+  background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.au-item-acts { flex: none; display: flex; align-items: center; gap: 2px; }
+.au-item-acts .switch { margin: 0 6px 0 0; cursor: pointer; }
+.au-item-acts .au-del:hover { color: var(--danger); background: var(--danger-bg); }
 .modal-acts .au-hist { margin-right: auto; }
 /* หน้า "เพิ่มอัตโนมัติ": หมวดซ้าย การ์ดขวา */
 .au-gal { display: flex; gap: 20px; min-height: 320px; }

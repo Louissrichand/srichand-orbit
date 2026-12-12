@@ -2104,6 +2104,8 @@
     'รันได้ครั้งละไม่เกิน {n} งาน': 'At most {n} tasks per run', 'ยังไม่มีอัตโนมัติแบบ “กดรันเอง” ในโปรเจกต์นี้': 'This project has no “Run manually” automations yet',
     'อัตโนมัติของเซกชันนี้ {n} รายการ': '{n} [n|automation|automations] on this section', 'เพิ่มอัตโนมัติให้เซกชันนี้': 'Add an automation to this section',
     'ย้ายไปเซกชันอื่น': 'Move to another section', 'เปิดอยู่ {n}': '{n} on',
+    'เปิดใช้งาน “{s}”': 'Turn on “{s}”', 'แก้ไข “{s}”': 'Edit “{s}”', 'ลบ “{s}”': 'Delete “{s}”',
+    'เปิดใช้งานไม่ได้ ต้องแก้: {m}': 'Can\'t turn on. Fix first: {m}',
     'ปิดอัตโนมัติแล้ว': 'Automation turned off', 'เปิดอัตโนมัติแล้ว': 'Automation turned on', 'ทำสำเนาแล้ว (ปิดไว้ก่อน)': 'Duplicated (turned off)',
     'ทำสำเนาไม่ได้ (สูงสุด 50 รายการต่อโปรเจกต์)': 'Cannot duplicate (50 per project at most)', 'ลบอัตโนมัตินี้?': 'Delete this automation?',
     'ลบอัตโนมัติแล้ว': 'Automation deleted', 'ใส่การกระทำอย่างน้อยหนึ่งอย่าง': 'Add at least one action',
