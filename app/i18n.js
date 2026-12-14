@@ -1900,7 +1900,7 @@
     'ซ่อน/แสดงแถบซ้าย': 'Hide / show the sidebar', 'เปิดรายละเอียดของงานที่เลือก': 'Open the selected task',
     'เลือกงานก่อนหน้า / ถัดไป': 'Select previous / next task',
     'ทำเครื่องหมายว่าเสร็จ (งานที่เลือก) / ส่งความเห็น': 'Mark the selected task complete / send comment',
-    'มอบหมายงาน': 'Assign task', 'เพิ่มแท็ก': 'Add tag', 'เพิ่มผู้ติดตาม': 'Add collaborators',
+    'มอบหมายงาน': 'Assign task', 'ใส่วันเริ่ม–กำหนดส่ง': 'Set start and due dates', 'เพิ่มแท็ก': 'Add tag', 'เพิ่มผู้ติดตาม': 'Add collaborators',
     'ติดตาม / เลิกติดตามงาน': 'Follow / unfollow task', 'ถูกใจงาน': 'Like task', 'แก้รายละเอียด': 'Edit description',
     'ลบงานที่เลือก': 'Delete the selected task',
     'กล่องแจ้งเตือน: รายการถัดไป / ก่อนหน้า': 'Inbox: next / previous item',

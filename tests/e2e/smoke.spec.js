@@ -1010,6 +1010,31 @@ test.describe('smoke', () => {
     expect(await lines()).toEqual({ lines: 10, scroll: true });        // เกิน 10 บรรทัดแล้วค่อยเลื่อน
   });
 
+  test('บอร์ดโปรเจกต์แบบ Asana: การ์ดที่ยังไม่มีคน/วันมีวงประ กดใส่ผู้รับผิดชอบและวันเริ่ม–กำหนดส่งได้จากการ์ด', async ({ page }) => {
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/board'; });
+    const id = await page.locator('#view .card[data-id]').first().getAttribute('data-id');
+    await page.evaluate(([i]) => { window.Store.updateTask(i, { assigneeId: null, startOn: null, dueOn: null }); }, [id]);
+    const card = page.locator('#view .card[data-id="' + id + '"]');
+    await expect(card.locator('.card-ph')).toHaveCount(2);                  // วงประคน + ปฏิทิน
+
+    const [start, due] = await page.evaluate(() => [window.Store.addDays(window.Store.today(), 2), window.Store.addDays(window.Store.today(), 5)]);
+    await card.locator('.card-ph[data-cell="due"]').click();
+    await expect(page.locator('.dp-pop input[data-dpi="start"]')).toHaveCount(1);   // ปฏิทินช่วงวันแบบแผงงาน
+    await page.locator('.dp-pop input[data-dpi="start"]').click();
+    await page.locator('.dp-pop [data-dpd="' + start + '"]').first().click();
+    await page.locator('.dp-pop [data-dpd="' + due + '"]').first().click();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => page.evaluate(([i]) => [window.Store.task(i).startOn, window.Store.task(i).dueOn], [id])).toEqual([start, due]);
+    await expect(card.locator('.card-due')).toContainText('–');
+
+    await card.locator('.card-ph[data-cell="assignee"]').click();
+    const who = await page.locator('.pop [data-act="cell-set-assignee"][data-user]:not([data-user=""])').first().getAttribute('data-user');
+    await page.locator('.pop [data-act="cell-set-assignee"][data-user="' + who + '"]').click();
+    await expect.poll(() => page.evaluate(([i]) => window.Store.task(i).assigneeId, [id])).toBe(who);
+    await expect(card.locator('.card-ph')).toHaveCount(0);                  // ใส่ครบแล้ววงประหายไป
+    await expect(page.locator('#drawer.open')).toHaveCount(0);               // กดวงประไม่เปิดแผงงาน
+  });
+
   /* ธ.ค. 2026 — การขออนุมัติซ่อนด้วยสวิตช์ approvals (ค่าเริ่มต้นปิด) ข้อมูลเดิมอยู่ครบ */
   test('ซ่อนการขออนุมัติ: ไม่มีในเมนู/กล่องแจ้งเตือน งานขออนุมัติเดิมเป็นงานทั่วไปที่ติ๊กเสร็จได้ และเปิดคืนได้จาก flags.json', async ({ page }) => {
     await page.locator('#topbar [data-act="add-menu"]').click();

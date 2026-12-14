@@ -1103,14 +1103,21 @@
     if (pills) h += '<div class="card-pills">' + pills + '</div>';
 
     /* แถวล่าง — รูปผู้รับผิดชอบ · วันที่เป็นตัวอักษรสี (วันนี้เขียว เลยกำหนดแดง) · ตัวนับชิดขวา (ถูกใจ ความเห็น ไฟล์แนบ งานย่อย) */
-    var meta = '';
-    if (show('assignee')) {
-      meta += '<span class="card-av card-edit' + (u ? '' : ' card-av-empty') + '" data-act="edit-cell" data-cell="assignee" data-id="' + id + '" title="' +
-        esc(u ? u.name : L('ยังไม่มอบหมาย')) + '">' + avatar(u, 'sm') + '</span>';
+    /* ธ.ค. 2026 — แบบ Asana: งานที่ยังไม่มีคน/วัน มีวงประคนกับปฏิทินบนการ์ด กดใส่ได้เลย (ปฏิทินเป็นช่วงวันเริ่ม–กำหนดส่ง
+     * แบบเดียวกับแผงงาน) · เห็นจาง ๆ ตลอด ชี้แล้วเข้มขึ้น · คนที่แก้งานไม่ได้ไม่เห็นวงประ */
+    var meta = '', canEdit = S.can('write', t.id);
+    if (show('assignee') && (u || canEdit)) {
+      meta += u
+        ? '<span class="card-av card-edit" data-act="edit-cell" data-cell="assignee" data-id="' + id + '" title="' + esc(u.name) + '">' + avatar(u, 'sm') + '</span>'
+        : '<span class="card-ph card-edit" data-act="edit-cell" data-cell="assignee" data-id="' + id + '" title="' +
+          esc(L('มอบหมายงาน')) + '" aria-label="' + esc(L('มอบหมายงาน')) + '">' + I('userPlus', 13) + '</span>';
     }
     if (show('due') && (t.dueOn || t.startOn)) {
       meta += '<span class="card-due card-edit' + dueClass(t.dueOn, t.completed) + '" data-act="edit-cell" data-cell="due" data-id="' +
         id + '" title="' + esc(L('เปลี่ยนกำหนดส่ง')) + '">' + esc(cardWhen(t)) + '</span>';
+    } else if (show('due') && canEdit) {
+      meta += '<span class="card-ph card-edit" data-act="edit-cell" data-cell="due" data-id="' + id + '" title="' +
+        esc(L('ใส่วันเริ่ม–กำหนดส่ง')) + '" aria-label="' + esc(L('ใส่วันเริ่ม–กำหนดส่ง')) + '">' + I('calendar', 13) + '</span>';
     }
     var cnt = '';
     if (size !== 's') {
