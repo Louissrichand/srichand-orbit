@@ -3623,8 +3623,10 @@
     return true;
   }
 
-  /** สร้างงานจากงานของฉัน — มอบให้ตัวเอง ไม่อยู่โปรเจกต์ไหน (ส่วนตัว) วางท้ายเซกชันที่เลือก */
-  function mtCreateTasks(names, secId, extra) {
+  /** สร้างงานจากงานของฉัน — มอบให้ตัวเอง ไม่อยู่โปรเจกต์ไหน (ส่วนตัว) วางท้ายเซกชันที่เลือก
+   *  pos (ไม่บังคับ): { top: true } = วางบนสุดของเซกชัน · { after: taskId } = วางต่อใต้งานนั้น
+   *  (ปุ่ม + บนหัวคอลัมน์บอร์ดงานของฉัน — งานแรกขึ้นบนสุด งานถัดไปต่อใต้งานที่เพิ่งสร้าง) */
+  function mtCreateTasks(names, secId, extra, pos) {
     var list = [].concat(names || []).map(function (s) { return String(s).trim(); }).filter(Boolean);
     if (!list.length) return [];
     if (!canCreateTask(null, extra && extra.parentId)) { denied('create'); return []; }   // Sprint 1B
@@ -3645,6 +3647,18 @@
       st.mt.place[t.id] = [sid, ++max, Math.max(now, assignedMs(t))];
       return t;
     });
+    if (pos && (pos.top || pos.after)) {
+      /* ตีเลขลำดับใหม่ทั้งเซกชันแบบเดียวกับ mtMove — งานใหม่แทรกตรงที่ขอ */
+      var rest = mtOrdered(mtTasks().filter(function (x) {
+        return out.indexOf(x) < 0 && mtSectionOf(x) === sid;
+      }), st);
+      var at = pos.after ? rest.map(function (x) { return x.id; }).indexOf(pos.after) + 1 : 0;
+      Array.prototype.splice.apply(rest, [at, 0].concat(out));
+      rest.forEach(function (x, i) {
+        var e = out.indexOf(x) >= 0 ? st.mt.place[x.id] : validPlace(st, x);
+        st.mt.place[x.id] = [sid, i + 1, e ? e[2] : now];
+      });
+    }
     commit();
     return out;
   }

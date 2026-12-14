@@ -799,6 +799,36 @@ test.describe('smoke', () => {
     expect(await rule()).toBeNull();
   });
 
+  test('งานของฉัน บอร์ด: + บนหัวคอลัมน์ขึ้นเมื่อชี้เมาส์ · พิมพ์งานบนสุดของคอลัมน์ได้ทันที เรียงตามที่พิมพ์ (แบบ Asana)', async ({ page }) => {
+    await page.locator('#sidebar [data-act="go"][data-route="mytasks"]').first().click();
+    await page.evaluate(() => window.Store.mtSetView({ mode: 'board' }));
+    await expect(page.locator('.mt-board')).toBeVisible();
+    const col = (id) => page.locator('.mt-board .col[data-section="' + id + '"]');
+    const names = (id) => col(id).locator('.col-body .card').evaluateAll((cs) =>
+      cs.map((c) => c.innerText.split('\n').filter(Boolean)[0]));
+    const acts = col('today').locator('.col-head .acts');
+    await expect(acts).toHaveCSS('opacity', '0');
+    await col('today').hover();
+    await expect(acts).toHaveCSS('opacity', '1');
+
+    await col('today').locator('[data-act="mt-col-add"]').click();
+    const box = col('today').locator('.top-add input');
+    await expect(box).toBeFocused();
+    for (const n of ['งานบนหัว 1', 'งานบนหัว 2']) { await box.fill(n); await box.press('Enter'); }
+    await expect.poll(() => names('today')).toEqual(['งานบนหัว 1', 'งานบนหัว 2']);
+    await expect(col('today').locator('.top-add input')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(col('today').locator('.top-add')).toHaveCount(0);
+
+    /* คอลัมน์ที่มีงานอยู่แล้ว — งานใหม่ขึ้นบนสุด */
+    const before = await names('recent');
+    await col('recent').hover();
+    await col('recent').locator('[data-act="mt-col-add"]').click();
+    await col('recent').locator('.top-add input').fill('งานบนสุดของเพิ่งได้รับ');
+    await col('recent').locator('.top-add input').press('Enter');
+    await expect.poll(() => names('recent')).toEqual(['งานบนสุดของเพิ่งได้รับ'].concat(before));
+  });
+
   test('สวิตช์ปิดฟีเจอร์: ปิดพอร์ตโฟลิโอใน flags แล้วขึ้น "ปิดใช้งานชั่วคราว" ส่วนอื่นใช้ได้', async ({ page }) => {
     await page.route('**/flags.json*', (route) =>
       route.fulfill({ contentType: 'application/json', body: JSON.stringify({ portfolios: false }) }));

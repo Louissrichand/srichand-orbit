@@ -3182,6 +3182,13 @@
       if (tb) { inlineAddTop(tb, tsec); return; }
       state.topAddLast = null;
     }
+    if (state.reopenMtTop) {
+      var mtsec = state.reopenMtTop;
+      state.reopenMtTop = null;
+      var mtb = $view.querySelector('[data-act="mt-col-add"][data-section="' + cssEsc(mtsec) + '"]');
+      if (mtb) { mtInlineAddTop(mtb, mtsec); return; }
+      state.mtTopLast = null;
+    }
     if (state.reopenMtAdd) {
       var msec = state.reopenMtAdd;
       state.reopenMtAdd = null;
@@ -4684,6 +4691,48 @@
   }
 
   /** ช่องพิมพ์ชื่องานใต้เซกชันของงานของฉัน — Enter แล้วพิมพ์ต่อได้เลย */
+  /** + บนหัวคอลัมน์บอร์ดงานของฉัน — ช่องพิมพ์บนสุดของคอลัมน์ (แบบ inlineAddTop ของโปรเจกต์)
+   *  Enter = สร้างแล้วช่องเปิดค้างให้พิมพ์ต่อ · งานถัดไปต่อใต้งานที่เพิ่งสร้าง · Esc/ช่องว่าง = ปิด */
+  function mtInlineAddTop(btn, secId) {
+    var col = btn.closest('.col');
+    var host = col && col.querySelector(':scope > .col-body');
+    if (!host) return;
+    var old = host.querySelector(':scope > .top-add');
+    if (old) { var oi = old.querySelector('input'); if (oi) oi.focus(); return; }
+    var box = document.createElement('div');
+    box.className = 'top-add top-add-card';
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'inp inline-add-input';
+    input.dataset.mtsec = secId;
+    input.dataset.mttop = '1';
+    input.placeholder = L('ชื่องาน แล้วกด Enter');
+    input.setAttribute('aria-label', L('ชื่องานใหม่'));
+    box.appendChild(input);
+    host.insertBefore(box, host.firstChild);
+    host.scrollTop = 0;
+    input.focus();
+    var closed = false;
+    function close() { if (closed) return; closed = true; box.remove(); state.mtTopLast = null; }
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        var v = input.value.trim();
+        if (!v) { close(); if (btn.isConnected) btn.focus(); return; }
+        input.value = '';
+        var last = state.mtTopLast && state.mtTopLast.sec === secId && S.task(state.mtTopLast.id) ? state.mtTopLast.id : null;
+        state.reopenMtTop = secId;          // การวาดใหม่เกิดทันทีตอนสร้าง — เปิดช่องคืนหลังวาด
+        var made = S.mtCreateTasks([v], secId, null, last ? { after: last } : { top: true });
+        state.reopenMtTop = null;
+        state.mtTopLast = made[0] ? { sec: secId, id: made[0].id } : null;
+      } else if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        close(); if (btn.isConnected) btn.focus();
+      }
+    });
+    input.addEventListener('blur', function () { if (!input.value.trim()) close(); });
+  }
+
   function mtInlineAdd(btn, secId) {
     var input = document.createElement('input');
     input.type = 'text';
@@ -11403,7 +11452,7 @@
       'send-reply', 'comment-reply', 'comment-edit', 'comment-save', 'comment-delete', 'comment-pin'
     ]);
     /* 2a — งานใหม่จากงานของฉัน / ปฏิทิน เป็นงานส่วนตัวของคนสร้าง */
-    put('create', ['mt-add', 'mt-add-top', 'calx-add']);
+    put('create', ['mt-add', 'mt-add-top', 'mt-col-add', 'calx-add']);
     put('write', ['notif-followup']);
     put('write:task', ['make-public', 'do-make-public']);
     /* Sprint 1B — ส่งขออนุมัติใหม่หลังถูกขอแก้ (store ตรวจว่าเป็นคนขอหรือแก้งานได้ และไม่ใช่ผู้อนุมัติเอง)
@@ -14247,6 +14296,7 @@
         break;
       }
       case 'mt-add': mtInlineAdd(el, sectionId); break;
+      case 'mt-col-add': mtInlineAddTop(el, sectionId); break;
       case 'mt-add-top':
         askText(L('ชื่องานใหม่'), '', function (v) {
           if (!v) return;
@@ -17165,7 +17215,7 @@
     var ctx = null;
     if (el.classList.contains('sub-new-inp')) ctx = { parentId: el.dataset.id };
     else if (el.classList.contains('inline-add-input')) {
-      ctx = el.dataset.mtsec ? { mtSection: el.dataset.mtsec }
+      ctx = el.dataset.mtsec ? { mtSection: el.dataset.mtsec, mtTop: el.dataset.mttop === '1' }
         : { projectId: el.dataset.project, sectionId: el.dataset.section };
     } else if (el.id === 'askInput' && askPasteCtx) ctx = askPasteCtx;
     if (!ctx) return;
@@ -17179,7 +17229,7 @@
     askConfirm(L('สร้าง {n} งานจากข้อความที่วาง?', { n: lines.length }), preview, function () {
       /* วางในงานของฉัน = งานส่วนตัวมอบให้ตัวเองทั้งชุด ลงเซกชันที่พิมพ์อยู่ */
       var made = ctx.mtSection
-        ? S.mtCreateTasks(lines, ctx.mtSection, ctx.extra)
+        ? S.mtCreateTasks(lines, ctx.mtSection, ctx.extra, ctx.mtTop ? { top: true } : null)
         : S.createTasks(lines, ctx.projectId || null, ctx.sectionId || null, ctx.parentId || null);
       toast(L('สร้าง {n} งานแล้ว', { n: made.length }), L('ย้อนกลับ'), 'undo');
     }, { ok: L('สร้าง {n} งาน', { n: lines.length }), safe: true });
