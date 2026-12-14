@@ -18654,6 +18654,17 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       }
 
       if (!signedIn) {
+        /* ธ.ค. 2026 — เคยเข้าในเบราว์เซอร์นี้แล้ว (ปิดเบราว์เซอร์แล้วเปิดใหม่) พาไป Microsoft แล้วกลับมาเอง ไม่ต้องกด "เข้าสู่ระบบ"
+         * ยังแสดง "กำลังตรวจสอบ" ระหว่างพาไป · พาไปไม่ได้ = หน้าเข้าสู่ระบบตามเดิม (auth.js autoSignIn ลองครั้งเดียวต่อแท็บ) */
+        var auto = !localOnly() && global.OrbitAuth.autoSignIn && global.OrbitAuth.autoSignIn();
+        if (auto) {
+          gate.checking = true; showGate();
+          auto.catch(function (err) {
+            console.info('Orbit: พาไปเข้าสู่ระบบอัตโนมัติไม่สำเร็จ', err && (err.errorCode || err.message));
+            gate.checking = false; showGate(); renderAll();
+          });
+          return;
+        }
         if (!localOnly() && teamCacheOwner() && !hasPendingSync()) dropTeamCache();   // P5 — ไม่มีใครล็อกอิน ล้างสำเนาของคนก่อน
         if (localOnly()) hideGate();
         else showGate();

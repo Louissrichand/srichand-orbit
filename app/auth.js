@@ -81,7 +81,7 @@
         return silentSso();
       })
       .then(function () {
-        if (account) { app.setActiveAccount(account); rememberHint(account); }
+        if (account) { app.setActiveAccount(account); rememberHint(account); clearAutoTried(); }
         else if (!multi) purgeLocal(true);   // ไม่มีบัญชี (เพิ่งออกจากระบบ) = เก็บกวาดโทเคนที่ตกค้าง
         ready = true;
         return !!account;
@@ -108,6 +108,26 @@
     var hit = hint && all.filter(function (a) { return String(a.username || '').toLowerCase() === hint; })[0];
     if (hit) return hit;
     return all.length === 1 ? all[0] : null;
+  }
+
+  /* ธ.ค. 2026 — ปิดเบราว์เซอร์แล้วเปิดใหม่ต้องกด "เข้าสู่ระบบ" ทุกครั้ง (โทเคนอยู่ใน sessionStorage ตาม S5 และ ssoSilent
+   * ผ่าน iframe ใช้ไม่ได้เพราะเบราว์เซอร์บล็อกคุกกี้ของ Microsoft ในกรอบ) — เจ้าของระบบอยากให้เหมือน Asana ที่เปิดมาก็เข้าเลย
+   * Orbit ไม่มี server จึงเก็บแบบ Asana ไม่ได้ ทำให้ใกล้ที่สุดโดยไม่ทิ้งโทเคนไว้ในเครื่อง: เบราว์เซอร์นี้เคยเข้าแล้ว (มี hint)
+   * และยังไม่ได้ออกจากระบบ = พาไป Microsoft แล้วกลับมาเองทันที (คุกกี้ของ Microsoft ตอนเปิดทั้งหน้าไม่โดนบล็อก)
+   * Microsoft ยังจำได้ = ไม่ต้องกดอะไร · ต้องกรอกรหัส/ยกเลิก = กลับมาหน้าเข้าสู่ระบบตามเดิม
+   * ลองแค่ครั้งเดียวต่อแท็บ (ธงใน sessionStorage) กันวนไม่รู้จบ · เข้าสำเร็จแล้วลบธง · ออกจากระบบแล้ว hint ถูกลบ (purgeLocal) จึงไม่พาไปเอง
+   * redirect ส่งเข้ามาได้เพื่อเทสต์ · คืน promise ถ้าพาไปแล้ว คืน false ถ้าไม่ลอง */
+  var AUTO = 'orbit.auth.autoTried';
+  function clearAutoTried() { try { global.sessionStorage.removeItem(AUTO); } catch (e) { /* ไม่มีที่เก็บ */ } }
+  function autoSignIn(redirect) {
+    redirect = redirect || (app && !account ? function (req) { return app.loginRedirect(req); } : null);
+    var hint = readHint();
+    if (!redirect || !hint) return false;
+    try {
+      if (global.sessionStorage.getItem(AUTO)) return false;
+      global.sessionStorage.setItem(AUTO, '1');
+    } catch (e) { return false; }
+    try { return Promise.resolve(redirect({ scopes: SCOPES, loginHint: hint })); } catch (e) { return Promise.reject(e); }
   }
 
   /** S5 — แท็บใหม่ไม่มีโทเคน: ขอเงียบ ๆ จาก Microsoft ด้วยบัญชีที่เคยเข้า (ไม่มี hint = ไม่ลอง ให้คนกดเข้าสู่ระบบเอง) */
@@ -222,7 +242,7 @@
   global.OrbitAuth = {
     available: available,
     init: init,
-    signIn: signIn,
+    signIn: signIn, autoSignIn: autoSignIn,
     reauth: reauth,
     needsSignIn: needsSignIn,
     signOut: signOut, purgeLocal: purgeLocal,
