@@ -7095,8 +7095,14 @@ ul.audit li > div { min-width: 0; overflow-wrap: anywhere; }
 .card-pills + .card-meta { margin-top: 18px; }
 .card-meta .card-av { margin-left: 0; display: inline-flex; border-radius: 50%; }
 .card-meta .avatar.sm { width: 24px; height: 24px; flex-basis: 24px; font-size: 10px; }
-.card-meta .card-av-empty { opacity: 0; transition: opacity .1s; }
-.board .card:hover .card-av-empty, .card-av-empty:focus-visible { opacity: 1; }
+/* วงประคน/ปฏิทินของงานที่ยังไม่มีผู้รับผิดชอบหรือวัน (แบบ Asana) — จางตลอด ชี้การ์ดแล้วเข้มขึ้น */
+.card-meta .card-ph {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px;
+  border: 1px dashed var(--line-strong); border-radius: 50%; color: var(--fg-faint); transition: border-color .1s, color .1s;
+}
+.card-meta .card-ph + .card-ph { margin-left: -12px; }
+.board .card:hover .card-ph { border-color: var(--fg-faint); color: var(--fg-soft); }
+.card-meta .card-ph.card-edit:hover, .card-meta .card-ph:focus-visible { background: none; box-shadow: none; border-color: var(--fg-soft); color: var(--fg); }
 .card-due { color: var(--fg); white-space: nowrap; padding: 2px 4px; margin: 0 -4px; border-radius: 4px; }
 .card-due.due-today { color: var(--ok); }
 .card-due.due-over { color: var(--danger); }
