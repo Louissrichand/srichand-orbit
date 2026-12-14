@@ -7506,6 +7506,11 @@ button.np-pic:hover { box-shadow: 0 0 0 3px var(--accent-bg); }
 .board .col-head .acts { opacity: 1; }
 .board .col-head .acts .btn { color: var(--fg-soft); padding: 0 6px; }
 .board .col-head .acts .btn:hover { color: var(--fg); }
+/* บอร์ดงานของฉัน: + ← → ✎ 🗑 ขึ้นเมื่อชี้เมาส์ที่คอลัมน์ (แบบ Asana) · จอสัมผัสเห็นตลอด */
+@media (hover: hover) {
+  .mt-board .col-head .acts { opacity: 0; transition: opacity .12s; }
+  .mt-board .col:hover .col-head .acts, .mt-board .col-head:focus-within .acts { opacity: 1; }
+}
 
 /* + เพิ่มงานบนสุด (หัวคอลัมน์/หัวเซกชัน) */
 .top-add { padding: 4px 12px 4px 40px; }

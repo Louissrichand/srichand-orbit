@@ -3766,7 +3766,11 @@
 
   function mtSecActs(g, i, n, board) {
     if (!g.isSection) return '';
-    return '<span class="acts">' +
+    /* ธ.ค. 2026 — แบบ Asana: + บนหัวคอลัมน์ = พิมพ์งานใหม่บนสุดของคอลัมน์ได้ทันที */
+    var add = board && S.can('write') ? '<button class="btn btn-sm btn-ghost" data-act="mt-col-add" data-section="' + esc(g.key) +
+      '" title="' + L('เพิ่มงานบนสุดของคอลัมน์') + '" aria-label="' + esc(L('เพิ่มงานใน {s}', { s: mtLabel(g) })) + '">' +
+      I('plus', 14) + '</button>' : '';
+    return '<span class="acts">' + add +
       '<button class="btn btn-sm btn-ghost" data-act="mt-sec-move" data-section="' + esc(g.key) +
       '" data-delta="-1"' + (i === 0 ? ' disabled' : '') + ' title="' + L(board ? 'ย้ายซ้าย' : 'ย้ายขึ้น') + '">' +
       I(board ? 'arrowLeft' : 'arrowUp', 14) + '</button>' +
