@@ -3641,7 +3641,8 @@
       var attrs = { name: nm, assigneeId: db.currentUserId };
       Object.keys(extra || {}).forEach(function (k) { attrs[k] = extra[k]; });
       var t = createTaskRaw(attrs, null, null);
-      st.mt.place[t.id] = [sid, ++max, now];
+      /* เวลาที่จัดต้องไม่ก่อนเวลามอบหมาย (assignedAt ตั้งหลัง now ได้ 1 ms) — ไม่งั้นงานเด้งกลับ "เพิ่งได้รับมอบหมาย" */
+      st.mt.place[t.id] = [sid, ++max, Math.max(now, assignedMs(t))];
       return t;
     });
     commit();
