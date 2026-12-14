@@ -740,6 +740,14 @@
     var note = document.activeElement && document.activeElement.classList &&
       document.activeElement.classList.contains('hnote') ? document.activeElement : null;
     var keepNote = note ? { v: note.value, a: note.selectionStart, b: note.selectionEnd, top: note.scrollTop } : null;
+    /* การ์ดว่างที่กำลังพิมพ์บนบอร์ดงานของฉัน — หน้าวาดใหม่จากเรื่องอื่น (เช็กเตือนกำหนดส่ง ข้อมูลซิงก์เข้า)
+     * ต้องไม่ทำการ์ดหาย: จำคอลัมน์ ข้อความ วันที่ แล้วเปิดคืนหลังวาด */
+    var keepMtAdd = (function () {
+      var c = r.type === 'mytasks' ? $view.querySelector('.mt-new-card') : null;
+      var i = c && c.querySelector('input');
+      if (!i || (document.activeElement !== i && !i.value.trim())) return null;
+      return { sec: i.dataset.mtsec, top: !!i.dataset.mttop, v: i.value, due: c.mtDue || '', a: i.selectionStart, b: i.selectionEnd };
+    })();
 
     var hideFlag = hiddenRouteFlag(r);
     if (hideFlag) {
@@ -865,6 +873,7 @@
       if (ne3) { ne3.innerHTML = keepEd.html; ne3.focus(); global.RichText.setOffsets(ne3, keepEd.off); }
     }
     resumeInlineAdd();
+    if (keepMtAdd && !$view.querySelector('.mt-new-card')) restoreMtNewCard(keepMtAdd);
     restoreGanttScroll();
     restoreBoardScroll(prevCols);
     watchBoardMore();
@@ -4691,17 +4700,85 @@
     return h;
   }
 
-  /** ช่องพิมพ์ชื่องานใต้เซกชันของงานของฉัน — Enter แล้วพิมพ์ต่อได้เลย */
-  /** + บนหัวคอลัมน์บอร์ดงานของฉัน — ช่องพิมพ์บนสุดของคอลัมน์ (แบบ inlineAddTop ของโปรเจกต์)
-   *  Enter = สร้างแล้วช่องเปิดค้างให้พิมพ์ต่อ · งานถัดไปต่อใต้งานที่เพิ่งสร้าง · Esc/ช่องว่าง = ปิด */
+  /** การ์ดว่างสำหรับพิมพ์งานใหม่บนบอร์ดงานของฉัน — หน้าตาเหมือนการ์ดงานแบบ Asana
+   *  วงติ๊ก + ช่องชื่อ · แถวล่างมีปุ่มปฏิทินวงประ (ใส่กำหนดส่งก่อนกด Enter ได้ — box.mtDue)
+   *  onLeave = โฟกัสออกจากการ์ดจริง ๆ (ไม่นับตอนเปิดปฏิทินเลือกวัน) */
+  function mtNewCard(input, extra, onLeave) {
+    var box = document.createElement('div');
+    box.className = 'card mt-new-card' + (extra ? ' ' + extra : '');
+    var top = document.createElement('div');
+    top.className = 'top';
+    top.innerHTML = '<span class="check" aria-hidden="true"><span>' + R.ICON.check + '</span></span>';
+    top.appendChild(input);
+    box.appendChild(top);
+    var foot = document.createElement('div');
+    foot.className = 'mt-new-foot';
+    foot.innerHTML = '<button type="button" class="mt-new-due" data-act="mt-new-due" title="' + esc(L('ใส่กำหนดส่ง')) +
+      '" aria-label="' + esc(L('ใส่กำหนดส่ง')) + '">' + I('calendar', 14) + '<span class="mt-new-due-t"></span></button>';
+    box.appendChild(foot);
+    var dueBtn = foot.firstChild;
+    box.mtDue = '';
+    box.mtSetDue = function (d) {
+      box.mtDue = d || '';
+      dueBtn.querySelector('.mt-new-due-t').textContent = d ? R.fmtDate(d) : '';
+      dueBtn.classList.toggle('on', !!d);
+      dueBtn.setAttribute('aria-label', d ? L('กำหนดส่ง {d}', { d: R.fmtDate(d) }) : L('ใส่กำหนดส่ง'));
+    };
+    box.mtPickDue = function () {
+      openDatePicker(dueBtn, {
+        range: false,
+        read: function () { return { start: '', due: box.mtDue }; },
+        apply: function (v) {
+          if (v && Object.prototype.hasOwnProperty.call(v, 'due')) box.mtSetDue(v.due);
+          setTimeout(function () { if (box.isConnected && !document.querySelector('.dp-pop')) input.focus(); }, 0);
+        }
+      });
+    };
+    /* คลิกที่ว่างในการ์ด = โฟกัสช่องพิมพ์ · กดปุ่มปฏิทินไม่ทำให้ช่องหลุดโฟกัส (การ์ดไม่ปิด) */
+    box.addEventListener('mousedown', function (e) {
+      if (e.target === input) return;
+      e.preventDefault();
+      if (!dueBtn.contains(e.target)) input.focus();
+    });
+    box.addEventListener('focusout', function (e) {
+      var to = e.relatedTarget;
+      if (to && (box.contains(to) || (to.closest && to.closest('.pop')))) return;
+      setTimeout(function () {
+        if (!box.isConnected || document.querySelector('.dp-pop')) return;
+        var ae = document.activeElement;
+        if (ae && (box.contains(ae) || (ae.closest && ae.closest('.pop')))) return;
+        if (onLeave) onLeave();
+      }, 0);
+    });
+    return box;
+  }
+
+  /** เปิดการ์ดว่างคืนหลังหน้าวาดใหม่ — ข้อความ เคอร์เซอร์ และวันที่ที่เลือกไว้อยู่ครบ */
+  function restoreMtNewCard(k) {
+    var sel = k.top ? '[data-act="mt-col-add"]' : '.mt-board [data-act="mt-add"]';
+    var btn = null;
+    Array.prototype.some.call($view.querySelectorAll(sel), function (b) {
+      if (b.getAttribute('data-section') === k.sec) { btn = b; return true; }
+      return false;
+    });
+    if (!btn) return;
+    if (k.top) mtInlineAddTop(btn, k.sec); else mtInlineAdd(btn, k.sec);
+    var c = $view.querySelector('.mt-new-card');
+    var i = c && c.querySelector('input');
+    if (!i) return;
+    i.value = k.v;
+    if (k.due && c.mtSetDue) c.mtSetDue(k.due);
+    try { i.setSelectionRange(k.a, k.b); } catch (e) { /* ช่องเปลี่ยนชนิด */ }
+  }
+
+  /** + บนหัวคอลัมน์บอร์ดงานของฉัน — การ์ดว่างบนสุดของคอลัมน์ (แบบ inlineAddTop ของโปรเจกต์)
+   *  Enter = สร้างแล้วการ์ดเปิดค้างให้พิมพ์ต่อ · งานถัดไปต่อใต้งานที่เพิ่งสร้าง · Esc/ช่องว่าง = ปิด */
   function mtInlineAddTop(btn, secId) {
     var col = btn.closest('.col');
     var host = col && col.querySelector(':scope > .col-body');
     if (!host) return;
     var old = host.querySelector(':scope > .top-add');
     if (old) { var oi = old.querySelector('input'); if (oi) oi.focus(); return; }
-    var box = document.createElement('div');
-    box.className = 'top-add top-add-card';
     var input = document.createElement('input');
     input.type = 'text';
     input.className = 'inp inline-add-input';
@@ -4709,12 +4786,12 @@
     input.dataset.mttop = '1';
     input.placeholder = L('ชื่องาน แล้วกด Enter');
     input.setAttribute('aria-label', L('ชื่องานใหม่'));
-    box.appendChild(input);
+    var closed = false;
+    function close() { if (closed) return; closed = true; box.remove(); state.mtTopLast = null; }
+    var box = mtNewCard(input, 'top-add', function () { if (!input.value.trim()) close(); });
     host.insertBefore(box, host.firstChild);
     host.scrollTop = 0;
     input.focus();
-    var closed = false;
-    function close() { if (closed) return; closed = true; box.remove(); state.mtTopLast = null; }
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.isComposing) {
         e.preventDefault();
@@ -4723,7 +4800,7 @@
         input.value = '';
         var last = state.mtTopLast && state.mtTopLast.sec === secId && S.task(state.mtTopLast.id) ? state.mtTopLast.id : null;
         state.reopenMtTop = secId;          // การวาดใหม่เกิดทันทีตอนสร้าง — เปิดช่องคืนหลังวาด
-        var made = S.mtCreateTasks([v], secId, null, last ? { after: last } : { top: true });
+        var made = S.mtCreateTasks([v], secId, box.mtDue ? { dueOn: box.mtDue } : null, last ? { after: last } : { top: true });
         state.reopenMtTop = null;
         state.mtTopLast = made[0] ? { sec: secId, id: made[0].id } : null;
       } else if (e.key === 'Escape') {
@@ -4731,40 +4808,54 @@
         close(); if (btn.isConnected) btn.focus();
       }
     });
-    input.addEventListener('blur', function () { if (!input.value.trim()) close(); });
   }
 
+  /** ช่องพิมพ์ชื่องานใต้เซกชันของงานของฉัน — Enter แล้วพิมพ์ต่อได้เลย
+   *  บอร์ด: การ์ดว่างขึ้นเหนือปุ่ม "+ เพิ่มงาน" (ปุ่มยังอยู่) · รายการ: ช่องพิมพ์แทนที่ปุ่มเหมือนเดิม */
   function mtInlineAdd(btn, secId) {
+    var onBoard = !!(btn.closest && btn.closest('.mt-board .col-body'));
+    var prev = onBoard && btn.previousElementSibling;
+    if (prev && prev.classList.contains('mt-new-card')) { prev.querySelector('input').focus(); return; }
     var input = document.createElement('input');
     input.type = 'text';
     input.className = 'inp inline-add-input';
     input.dataset.mtsec = secId;
     input.placeholder = L('ชื่องาน แล้วกด Enter (วางหลายบรรทัด = หลายงาน)');
     input.setAttribute('aria-label', L('ชื่องานใหม่'));
-    input.style.cssText = 'border:1px solid var(--accent);background:var(--bg);margin:4px 0';
-    btn.style.display = 'none';
-    btn.parentNode.insertBefore(input, btn);
-    input.focus();
+    var closed = false;
     function done() {
-      var v = input.value.trim();
+      if (closed) return;
+      closed = true;
+      var v = input.value.trim(), due = box.mtDue;
       input.value = '';
-      input.remove();
+      box.remove();
       btn.style.display = '';
-      if (v) S.mtCreateTasks([v], secId);
+      if (v) S.mtCreateTasks([v], secId, due ? { dueOn: due } : null);
     }
+    var box = input;
+    if (onBoard) {
+      box = mtNewCard(input, '', done);
+      input.placeholder = L('ชื่องาน แล้วกด Enter');
+    } else {
+      input.style.cssText = 'border:1px solid var(--accent);background:var(--bg);margin:4px 0';
+      btn.style.display = 'none';
+      input.addEventListener('blur', done);
+    }
+    btn.parentNode.insertBefore(box, btn);
+    try { box.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ }
+    input.focus();
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         e.preventDefault();
         var v = input.value.trim();
         input.value = '';
-        if (v) { state.reopenMtAdd = secId; S.mtCreateTasks([v], secId); }
+        if (v) { state.reopenMtAdd = secId; S.mtCreateTasks([v], secId, box.mtDue ? { dueOn: box.mtDue } : null); }
       } else if (e.key === 'Escape') {
         input.value = '';
-        input.blur();
+        done();
         if (btn.isConnected) btn.focus();        // ช่องหายไปแล้ว — โฟกัสกลับปุ่ม "เพิ่มงาน" ไม่หลุดไป body
       }
     });
-    input.addEventListener('blur', done);
   }
 
   /* ปฏิทินที่วาดด้วย R.calBoard บอกขอบเขตไว้ใน data-scope
@@ -11456,7 +11547,7 @@
       'send-reply', 'comment-reply', 'comment-edit', 'comment-save', 'comment-delete', 'comment-pin'
     ]);
     /* 2a — งานใหม่จากงานของฉัน / ปฏิทิน เป็นงานส่วนตัวของคนสร้าง */
-    put('create', ['mt-add', 'mt-add-top', 'mt-col-add', 'calx-add']);
+    put('create', ['mt-add', 'mt-add-top', 'mt-col-add', 'mt-new-due', 'calx-add']);
     put('write', ['notif-followup']);
     put('write:task', ['make-public', 'do-make-public']);
     /* Sprint 1B — ส่งขออนุมัติใหม่หลังถูกขอแก้ (store ตรวจว่าเป็นคนขอหรือแก้งานได้ และไม่ใช่ผู้อนุมัติเอง)
@@ -14301,6 +14392,7 @@
       }
       case 'mt-add': mtInlineAdd(el, sectionId); break;
       case 'mt-col-add': mtInlineAddTop(el, sectionId); break;
+      case 'mt-new-due': { e.stopPropagation(); var mnd = el.closest('.mt-new-card'); if (mnd && mnd.mtPickDue) mnd.mtPickDue(); break; }
       case 'mt-add-top':
         askText(L('ชื่องานใหม่'), '', function (v) {
           if (!v) return;

@@ -7529,6 +7529,19 @@ button.np-pic:hover { box-shadow: 0 0 0 3px var(--accent-bg); }
 .board .top-add.top-add-card { flex: none; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--bg); }
 .board .top-add.top-add-card .inp { height: 24px; padding: 0; border: 0; box-shadow: none; outline: none; background: transparent; font-size: 14px; }
 
+/* บอร์ดงานของฉัน: การ์ดว่างสำหรับพิมพ์งานใหม่ (แบบ Asana) — วงติ๊ก + ชื่อ · แถวล่างปุ่มปฏิทินวงประ */
+.mt-board .card.mt-new-card { flex: none; display: flex; flex-direction: column; justify-content: space-between; min-height: 96px; padding: 16px; cursor: text; border-color: var(--line-strong); }
+.mt-board .card.mt-new-card .check { display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid var(--fg-soft); border-radius: 50%; color: var(--fg-soft); }
+.mt-board .card.mt-new-card .inp { flex: 1; min-width: 0; width: auto; height: 22px; padding: 0; border: 0; box-shadow: none; outline: none; background: transparent; font-size: 14px; }
+.mt-new-foot { display: flex; align-items: center; margin-top: 14px; }
+.mt-new-due {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 26px; height: 26px; padding: 0;
+  border: 1px dashed var(--fg-faint); border-radius: 13px; color: var(--fg-soft); background: transparent; cursor: pointer;
+}
+.mt-new-due:hover, .mt-new-due:focus-visible { border-color: var(--fg-soft); color: var(--fg); }
+.mt-new-due.on { padding: 0 9px 0 7px; border-style: solid; border-color: var(--line-strong); font-size: 12px; color: var(--fg); }
+.mt-new-due-t:empty { display: none; }
+
 /* แถวรายการ: ชี้แล้วเห็นจุดจับลาก (⋮⋮) ซ้ายสุดแบบ Asana — แถวลากได้อยู่แล้ว จุดนี้บอกให้รู้ */
 .tr[draggable="true"] > .td-name::before {
   content: ''; position: absolute; left: 2px; top: 50%; width: 7px; height: 12px; margin-top: -6px; opacity: 0; pointer-events: none;
