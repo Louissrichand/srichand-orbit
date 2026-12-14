@@ -3048,10 +3048,13 @@
     if (q.dueOn) a.dueOn = q.dueOn;
     return a;
   }
-  /* ปุ่ม "+ เพิ่มงานย่อย" → แถวว่างท้ายรายการ: Enter = สร้างแล้วเปิดแถวใหม่, Esc/ว่างตอนออกจากช่อง = ทิ้ง, มีข้อความตอนออก = บันทึก */
+  /* แถว "เพิ่มงานย่อย" แบบ Asana → พิมพ์ชื่อ + วงประปฏิทิน (วันเริ่ม–กำหนดส่ง) + วงประคน (ผู้รับผิดชอบ) ก่อนกด Enter
+   * Enter = สร้างแล้วเปิดแถวใหม่ (วัน/คนล้างใหม่) · Esc = ปิด · ออกจากแถวจริง ๆ (ไม่นับตอนเปิดปฏิทิน/รายชื่อ) = บันทึกถ้ามีชื่อ
+   * ปุ่ม + บนหัวงานย่อยกับแถวท้ายรายการเรียกที่นี่ทั้งคู่ — แถวใหม่ขึ้นแทนที่แถวท้ายรายการเสมอ */
   function subAddRow(btn) {
     var parentId = btn.dataset.id;
     if (document.querySelector('.sub-new-inp')) { document.querySelector('.sub-new-inp').focus(); return; }
+    var ph = $drawer.querySelector('.sub-add-ph[data-id="' + cssEsc(parentId) + '"]') || btn;
     var row = document.createElement('div');
     row.className = 'sub-row sub-new';
     var inp = document.createElement('input');
@@ -3059,25 +3062,129 @@
     inp.placeholder = L('ชื่องานย่อย — พิมพ์ @ชื่อ วันที่ ได้');
     inp.setAttribute('aria-label', L('ชื่องานย่อย'));
     row.appendChild(inp);
-    btn.parentNode.insertBefore(row, btn);
+    var dueB = document.createElement('button');
+    dueB.type = 'button'; dueB.className = 'sub-new-btn'; dueB.dataset.act = 'sub-new-due';
+    var whoB = document.createElement('button');
+    whoB.type = 'button'; whoB.className = 'sub-new-btn'; whoB.dataset.act = 'sub-new-who';
+    row.appendChild(dueB); row.appendChild(whoB);
+    row.subStart = ''; row.subDue = ''; row.subWho = '';
+    row.subSetDates = function (st, du) {
+      row.subStart = st || ''; row.subDue = du || '';
+      var any = !!(row.subStart || row.subDue);
+      var lbl = row.subStart && row.subDue ? R.fmtRange(row.subStart, row.subDue) : R.fmtDate(row.subDue || row.subStart);
+      dueB.innerHTML = I('calendar', 13) + (any ? '<span>' + R.esc(lbl) + '</span>' : '');
+      dueB.classList.toggle('on', any);
+      dueB.title = any ? L('กำหนดส่ง {d}', { d: lbl }) : L('ตั้งวันเริ่มและกำหนดส่ง');
+      dueB.setAttribute('aria-label', dueB.title);
+    };
+    row.subSetWho = function (uid) {
+      var u = uid ? S.user(uid) : null;
+      row.subWho = u ? uid : '';
+      whoB.innerHTML = u ? R.avatar(u, 'sm') : I('userPlus', 13);
+      whoB.classList.toggle('on', !!u);
+      whoB.title = u ? u.name : L('มอบหมายงานย่อยนี้');
+      whoB.setAttribute('aria-label', whoB.title);
+    };
+    row.subSetDates('', ''); row.subSetWho('');
+    /* ปิดปฏิทิน/รายชื่อแล้วโฟกัสกลับปุ่มที่เปิด — ส่งต่อให้ช่องชื่อ พิมพ์ต่อแล้ว Enter ได้เลย */
+    row.subPicking = false;
+    [dueB, whoB].forEach(function (b) {
+      b.addEventListener('focus', function () {
+        if (!row.subPicking) return;
+        setTimeout(function () {
+          if (document.querySelector('.pop') || document.activeElement !== b) return;
+          row.subPicking = false;
+          inp.focus();
+        }, 0);
+      });
+    });
+    row.subPickDates = function () {
+      row.subPicking = true;
+      openDatePicker(dueB, {
+        range: true,
+        read: function () { return { start: row.subStart, due: row.subDue }; },
+        apply: function (v) {
+          if (!v) return;
+          row.subSetDates('start' in v ? v.start : row.subStart, 'due' in v ? v.due : row.subDue);
+        }
+      }, 'due');
+    };
+    row.subPickWho = function () {
+      row.subPicking = true;
+      var hw = '<button data-act="sub-new-who-set" data-user="">' + R.avatar(null) + ' ' + L('ยังไม่มอบหมาย') + '</button>';
+      S.orgPeople().forEach(function (u) {
+        hw += '<button data-act="sub-new-who-set" data-user="' + R.esc(u.id) + '"' + (u.id === row.subWho ? ' class="on"' : '') + '>' +
+          R.avatar(u, 'sm') + ' ' + R.esc(u.name) + '</button>';
+      });
+      openPop(whoB, hw);
+    };
+    /* คลิกที่ว่างในแถว = โฟกัสช่องชื่อ · กดวงประไม่ทำให้ช่องหลุดโฟกัส (แถวไม่ปิด) */
+    row.addEventListener('mousedown', function (me) {
+      if (me.target === inp) return;
+      me.preventDefault();
+      if (!dueB.contains(me.target) && !whoB.contains(me.target)) inp.focus();
+    });
+    ph.hidden = true;
+    ph.parentNode.insertBefore(row, ph);
     var done = false;
     var fin = function (save, again) {
       if (done) return; done = true;
       var v = inp.value.trim();
-      if (save && v) S.createTask(Object.assign(subQuick(parentId, v), { parentId: parentId }), null, null);
+      if (save && v) {
+        var a = subQuick(parentId, v);            // "@ชื่อ วันที่" ที่พิมพ์มาก่อนค่าในวงประ
+        if (row.subStart && !a.dueOn) a.startOn = row.subStart;
+        if (row.subDue && !a.dueOn) a.dueOn = row.subDue;
+        if (row.subWho && !a.assigneeId) a.assigneeId = row.subWho;
+        if (a.startOn && a.dueOn && a.startOn > a.dueOn) delete a.startOn;
+        S.createTask(Object.assign(a, { parentId: parentId }), null, null);
+      }
       renderAll();
       if (again) {
-        var nb = document.querySelector('[data-act="sub-add-row"][data-id="' + parentId + '"]');
+        var nb = $drawer.querySelector('.sub-add-ph[data-id="' + cssEsc(parentId) + '"]');
         if (nb) subAddRow(nb);
       }
     };
+    row.subFin = fin;
     inp.addEventListener('keydown', function (ke) {
-      if (ke.key === 'Enter') { ke.preventDefault(); ke.stopPropagation(); if (inp.value.trim()) fin(true, true); }
+      if (ke.key === 'Enter' && !ke.isComposing) { ke.preventDefault(); ke.stopPropagation(); if (inp.value.trim()) fin(true, true); }
       else if (ke.key === 'Escape') { ke.preventDefault(); ke.stopPropagation(); fin(false); }
     });
-    inp.addEventListener('blur', function () { fin(true); });
+    row.addEventListener('focusout', function (fe) {
+      var to = fe.relatedTarget;
+      if (to && (row.contains(to) || (to.closest && to.closest('.pop')))) return;
+      setTimeout(function () {
+        if (done || !row.isConnected || row.subPicking && document.querySelector('.pop')) return;
+        var ae = document.activeElement;
+        if (ae && (row.contains(ae) || (ae.closest && ae.closest('.pop')))) return;
+        fin(true);
+      }, 0);
+    });
     inp.focus();
     inp.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** เมนูกรอง/เรียงงานย่อยแบบ Asana — ติ๊กได้หลายอย่างโดยเมนูไม่ปิด */
+  function subViewPop() {
+    var sv = state.subView;
+    var h = '<div class="pop-note strong">' + R.esc(L('ตัวกรอง')) + '</div>' +
+      '<button data-act="sub-hide-done" role="menuitemcheckbox" aria-checked="' + !!sv.hideDone + '"' + (sv.hideDone ? ' class="on"' : '') + '>' +
+      popCheck(sv.hideDone) + '<span class="grow">' + R.esc(L('ซ่อนงานย่อยที่เสร็จแล้ว')) + '</span></button>' +
+      '<button data-act="sub-mine" role="menuitemcheckbox" aria-checked="' + !!sv.mine + '"' + (sv.mine ? ' class="on"' : '') + '>' +
+      popCheck(sv.mine) + '<span class="grow">' + R.esc(L('เฉพาะงานย่อยของฉัน')) + '</span></button>' +
+      '<div class="pop-sep"></div><div class="pop-note strong">' + R.esc(L('เรียงตาม')) + '</div>';
+    [['manual', 'ลำดับเดิม'], ['assignee', 'ผู้รับผิดชอบ'], ['due', 'กำหนดส่ง'], ['name', 'ชื่อ ก-ฮ'], ['priority', 'ความสำคัญ']]
+      .forEach(function (o) {
+        var on = (sv.sort || 'manual') === o[0];
+        h += '<button data-act="sub-sort-set" data-v="' + o[0] + '" role="menuitemradio" aria-checked="' + on + '"' + (on ? ' class="on"' : '') + '>' +
+          popCheck(on) + '<span class="grow">' + R.esc(L(o[1])) + '</span></button>';
+      });
+    return h;
+  }
+  /** กดในเมนูกรอง/เรียงแล้ว: วาดแผงงานใหม่ แล้วเติมเมนูเดิมให้ตรง (เมนูยังเปิดอยู่) */
+  function subViewChanged(el) {
+    renderDrawer();
+    var pop = el.closest && el.closest('.pop');
+    if (pop && pop.isConnected) pop.innerHTML = subViewPop();
   }
 
   function inlineAdd(btn, sectionId) {
@@ -11570,7 +11677,7 @@
       'send-reply', 'comment-reply', 'comment-edit', 'comment-save', 'comment-delete', 'comment-pin'
     ]);
     /* 2a — งานใหม่จากงานของฉัน / ปฏิทิน เป็นงานส่วนตัวของคนสร้าง */
-    put('create', ['mt-add', 'mt-add-top', 'mt-col-add', 'mt-new-due', 'calx-add']);
+    put('create', ['mt-add', 'mt-add-top', 'mt-col-add', 'mt-new-due', 'calx-add', 'sub-new-due', 'sub-new-who', 'sub-new-who-set']);
     put('write', ['notif-followup']);
     put('write:task', ['make-public', 'do-make-public']);
     /* Sprint 1B — ส่งขออนุมัติใหม่หลังถูกขอแก้ (store ตรวจว่าเป็นคนขอหรือแก้งานได้ และไม่ใช่ผู้อนุมัติเอง)
@@ -11853,7 +11960,7 @@
          'add-field-picker', 'field-menu', 'opt-color', 'edit-cell', 'dp-open', 'dp-field',
          'project-menu', 'status-menu', 'g-zoom-menu', 'g-views-menu', 'pf-menu', 'pf-status',
          'view-menu', 'toggle-view', 'tab-add', 'add-menu', 'react-menu', 'g-filter', 'g-sort', 'g-group',
-         'add-tag', 'tag-search', 'sub-dates', 'sub-assign',
+         'add-tag', 'tag-search', 'sub-dates', 'sub-assign', 'sub-view', 'sub-new-due', 'sub-new-who',
          'comment-menu', 'dw-field-multi',
          'mt-filter', 'mt-sort', 'mt-group', 'inbox-filter', 'inbox-sort', 'dnd-menu', 'notif-snooze',
          'sec-menu', 'foot-menu', 'tab-menu', 'col-menu', 'bulk-more', 'bulk-section', 'cell-status',
@@ -13190,14 +13297,44 @@
         if (S.fitParentDates(id)) toast(L('ขยายวันของงานนี้ให้ครอบงานย่อยแล้ว'), L('ย้อนกลับ'), 'undo');
         else toast(L('วันของงานนี้ครอบงานย่อยอยู่แล้ว'));
         break;
+      case 'sub-view': {
+        if (popIsOpenFor(el)) { closePops(); break; }
+        openPop(el, subViewPop());
+        break;
+      }
       case 'sub-mine':
         state.subView.mine = !state.subView.mine;
-        renderDrawer();
+        subViewChanged(el);
         break;
       case 'sub-hide-done':
         state.subView.hideDone = !state.subView.hideDone;
-        renderDrawer();
+        subViewChanged(el);
         break;
+      case 'sub-sort-set':
+        state.subView.sort = el.dataset.v || 'manual';
+        subViewChanged(el);
+        break;
+      /* แถวเพิ่มงานย่อย — วงประปฏิทิน/คน (ตั้งค่าไว้ก่อนกด Enter) */
+      case 'sub-new-due': {
+        e.stopPropagation();
+        if (popIsOpenFor(el)) { closePops(); break; }
+        var snd = el.closest('.sub-new');
+        if (snd && snd.subPickDates) snd.subPickDates();
+        break;
+      }
+      case 'sub-new-who': {
+        e.stopPropagation();
+        if (popIsOpenFor(el)) { closePops(); break; }
+        var snw = el.closest('.sub-new');
+        if (snw && snw.subPickWho) snw.subPickWho();
+        break;
+      }
+      case 'sub-new-who-set': {
+        var snr = $drawer.querySelector('.sub-new');
+        closePops();
+        if (snr && snr.subSetWho) { snr.subSetWho(el.dataset.user || ''); snr.subPicking = false; var sni = snr.querySelector('input'); if (sni) sni.focus(); }
+        break;
+      }
       case 'assign-copies':
         closePops();
         openModal(assignCopiesModal(id));
@@ -17109,11 +17246,6 @@
       var cw = document.getElementById('nfCurWrap'), uw = document.getElementById('nfUnitWrap');
       if (cw) cw.hidden = el.value !== 'currency';
       if (uw) uw.hidden = el.value !== 'unit';
-      return;
-    }
-    if (act === 'sub-sort') {
-      state.subView.sort = el.value;
-      renderDrawer();
       return;
     }
 

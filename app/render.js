@@ -5358,23 +5358,17 @@
     var outside = S.subtasksOutside(t.id);
     var outsideIds = {};
     outside.forEach(function (s) { outsideIds[s.id] = true; });
-    h += '<div class="dw-sec-title">' + L('งานย่อย') + ' <span style="color:var(--fg-faint)">' +
-      subAll.filter(function (s) { return s.completed; }).length + '/' + subAll.length + '</span>';
-    if (subAll.length) {
-      h += '<span class="sub-tools">' +
-        '<select class="sub-sort" data-act="sub-sort" title="' + L('เรียงงานย่อย') + '">' +
-        [['manual', 'ลำดับเดิม'], ['due', 'กำหนดส่ง'], ['name', 'ชื่อ ก-ฮ'], ['assignee', 'ผู้รับผิดชอบ'],
-         ['priority', 'ความสำคัญ']].map(function (o) {
-          return '<option value="' + o[0] + '"' + ((sv.sort || 'manual') === o[0] ? ' selected' : '') + '>' +
-            esc(L(o[1])) + '</option>';
-        }).join('') + '</select>' +
-        '<button class="sub-tog' + (sv.mine ? ' on' : '') + '" data-act="sub-mine" aria-pressed="' + !!sv.mine +
-        '" title="' + L('เฉพาะงานย่อยของฉัน') + '">' + I('users', 13) + '</button>' +
-        '<button class="sub-tog' + (sv.hideDone ? ' on' : '') + '" data-act="sub-hide-done" aria-pressed="' +
-        !!sv.hideDone + '" title="' + (sv.hideDone ? L('แสดงงานย่อยที่เสร็จแล้ว') : L('ซ่อนงานย่อยที่เสร็จแล้ว')) +
-        '">' + I('checkCircle', 13) + '</button></span>';
-    }
-    h += '</div>';
+    /* หัวงานย่อยแบบ Asana: ชื่อ + ตัวนับ + ปุ่ม + · ขวาสุดปุ่มกรอง/เรียง (เมนูเดียว: ซ่อนที่เสร็จ มอบหมายให้ฉัน เรียงตาม…)
+     * เดิมเป็น select + ปุ่มสลับสองปุ่มที่ขึ้นเฉพาะตอนมีงานย่อยแล้ว */
+    var canAddSub = S.canCreateTask(null, t.id);
+    var subFiltered = !!(sv.hideDone || sv.mine || (sv.sort && sv.sort !== 'manual'));
+    h += '<div class="dw-sec-title sub-head">' + L('งานย่อย') + ' <span style="color:var(--fg-faint)">' +
+      subAll.filter(function (s) { return s.completed; }).length + '/' + subAll.length + '</span>' +
+      (canAddSub ? '<button class="sub-head-add" data-act="sub-add-row" data-id="' + esc(t.id) + '" title="' +
+        esc(L('เพิ่มงานย่อย')) + '" aria-label="' + esc(L('เพิ่มงานย่อย')) + '">' + I('plus', 14) + '</button>' : '') +
+      '<button class="sub-view-btn' + (subFiltered ? ' on' : '') + '" data-act="sub-view" aria-haspopup="true" title="' +
+      esc(L('กรองและเรียงงานย่อย')) + '" aria-label="' + esc(L('กรองและเรียงงานย่อย')) + '">' + I('filter', 14) + '</button>' +
+      '</div>';
     if (outside.length) {
       h += '<div class="sub-warn">' + I('alert', 14) + '<span class="grow">' +
         L('งานย่อย {n} งานอยู่นอกช่วงวันของงานนี้', { n: outside.length }) + '</span>' +
@@ -5426,9 +5420,12 @@
      * ซึ่งบังคับให้หยุดทุกอย่างและพิมพ์ได้ทีละหนึ่งงาน
      * ช่องนี้ไม่ล้างโฟกัสหลังเพิ่ม จึงพิมพ์รายการยาว ๆ รวดเดียวได้
      * เพิ่มงานย่อยได้เฉพาะคนที่แก้งานนี้ได้ (ด่านสร้างงาน canCreateTask ใช้กติกาเดียวกัน) */
-    if (S.canCreateTask(null, t.id)) {
-      h += '<button class="sub-add-btn" data-act="sub-add-row" data-id="' + esc(t.id) + '">' + I('plus', 14) +
-        '<span>' + L('เพิ่มงานย่อย') + '</span></button>';
+    if (canAddSub) {
+      /* แถว "เพิ่มงานย่อย" เห็นตลอดแบบ Asana — มีวงประปฏิทินกับคน ใส่วันเริ่ม–กำหนดส่งและผู้รับผิดชอบได้ก่อนกด Enter */
+      h += '<button type="button" class="sub-add-ph" data-act="sub-add-row" data-id="' + esc(t.id) + '">' +
+        '<span class="ph">' + L('เพิ่มงานย่อย') + '</span>' +
+        '<span class="sub-new-btn" aria-hidden="true">' + I('calendar', 13) + '</span>' +
+        '<span class="sub-new-btn" aria-hidden="true">' + I('userPlus', 13) + '</span></button>';
     }
 
     /* ส่วน "ลำดับก่อนหลัง" เอาออกจากแผงงาน (เจ้าของสั่ง ธ.ค. 2026) — ยังจัดการได้ที่ Gantt/ไทม์ไลน์ (ปุ่ม + และลากเส้นเชื่อม)

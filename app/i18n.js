@@ -1633,6 +1633,7 @@
     'อยู่นอกช่วงวันของงานหลัก': 'Outside the parent task’s dates',
     'เรียงงานย่อย': 'Sort subtasks', 'ลำดับเดิม': 'Manual order',
     'เฉพาะงานย่อยของฉัน': 'Only my subtasks',
+    'กรองและเรียงงานย่อย': 'Filter and sort subtasks',
     'ซ่อนงานย่อยที่เสร็จแล้ว': 'Hide completed subtasks', 'แสดงงานย่อยที่เสร็จแล้ว': 'Show completed subtasks',
     'ไม่มีงานย่อยที่ตรงกับตัวกรอง': 'No subtasks match the filter',
     'ลากแถวไปวางกลางแถวอื่น': 'Drop a row onto the middle of another row',
