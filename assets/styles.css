@@ -2964,11 +2964,16 @@ button.prof-away:hover { color: var(--accent); }
 
 /* ช่องความเห็น / คำตอบ / แก้ความเห็น */
 .comment-box > .rte-wrap, .reply-box > .rte-wrap { flex: 1; min-width: 0; }
+/* สูงตามข้อความแบบ Asana: ช่องความเห็นเริ่ม 3 บรรทัด ยืดตามที่พิมพ์ถึง 10 บรรทัดแล้วค่อยมีแถบเลื่อน
+ * (1.6em = line-height ของ .rte · 16px = padding บนล่าง 14 + ขอบ 2 เพราะ box-sizing: border-box)
+ * ช่องตอบกลับ/แก้ความเห็นเริ่ม 1 บรรทัดเหมือนเดิม แต่ยืดถึง 10 บรรทัดเหมือนกัน (เดิมยืดถึง 40% ของจอ)
+ * จอเตี้ยมาก ๆ ไม่เกินครึ่งจอ จะได้ไม่บังแผงงาน */
 .rte-compose {
   border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 7px 10px; min-height: 36px; max-height: 40vh; overflow-y: auto;
+  padding: 7px 10px; min-height: 36px; max-height: min(calc(10 * 1.6em + 16px), 50vh); overflow-y: auto;
   background: var(--bg); font-size: 13.5px;
 }
+.comment-box .rte-compose { min-height: calc(3 * 1.6em + 16px); }
 .rte-compose:focus { border-color: var(--accent); }
 .rte-mini:focus-within > .rte-compose { border-top-left-radius: 0; border-top-right-radius: 0; }
 .rte-bar.mini { padding: 2px; }
