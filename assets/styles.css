@@ -3133,18 +3133,6 @@ button.prof-away:hover { color: var(--accent); }
 .dw-parent:hover { background: var(--bg-sunk); color: var(--fg); }
 .dw-parent b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
-/* เครื่องมือของงานย่อย */
-.sub-tools { margin-left: auto; display: inline-flex; gap: 4px; align-items: center; text-transform: none; letter-spacing: 0; }
-.sub-sort {
-  font-size: 12px; height: 26px; padding: 0 6px; border-radius: 6px;
-  border: 1px solid var(--line); background: var(--bg); color: var(--fg-soft);
-}
-.sub-tog {
-  width: 26px; height: 26px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
-  color: var(--fg-faint); background: none; border: 1px solid transparent;
-}
-.sub-tog:hover { background: var(--bg-sunk); color: var(--fg); }
-.sub-tog.on { color: var(--accent); background: var(--accent-bg); border-color: var(--accent); }
 .sub-warn {
   display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px;
   padding: 7px 10px; margin: 0 0 8px; border-radius: var(--radius);
@@ -3195,7 +3183,6 @@ button.prof-away:hover { color: var(--accent); }
   .dup-grid { grid-template-columns: 1fr; }
   .trash-row { flex-wrap: wrap; }
   .trash-acts { width: 100%; justify-content: flex-end; }
-  .sub-tools { margin-left: 0; }
   .dw-sec-title { flex-wrap: wrap; }
 }
 
@@ -5871,10 +5858,33 @@ input[type="text"], input[type="search"], input[type="date"], input[type="number
 .sub-row.drop-below { box-shadow: 0 2px 0 var(--accent, #4a7); }
 @media (hover: none) { .sub-row .sub-grip { display: none; } }
 
-/* Subtasks */
-.sub-add-btn { display: flex; align-items: center; gap: 6px; padding: 7px 4px; margin-top: 2px; border: 0; background: none; color: var(--fg-soft); font: inherit; font-size: 13.5px; cursor: pointer; border-radius: var(--radius); }
-.sub-add-btn:hover { background: var(--bg-sunk); color: var(--fg); }
-.sub-add-btn svg { flex: none; }
+/* Subtasks — หัวงานย่อยกับแถวเพิ่มงานย่อยแบบ Asana (ธ.ค. 2026)
+ * หัว: ชื่อ ตัวนับ ปุ่ม + · ขวาสุดปุ่มกรอง/เรียง · แถวท้าย: "เพิ่มงานย่อย" จาง ๆ กับวงประปฏิทินและคนด้านขวา */
+.sub-head .sub-head-add, .sub-head .sub-view-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0;
+  border: 0; border-radius: 6px; background: none; color: var(--fg-soft); cursor: pointer;
+}
+.sub-head .sub-view-btn { margin-left: auto; }
+.sub-head .sub-head-add:hover, .sub-head .sub-view-btn:hover { background: var(--bg-sunk); color: var(--fg); }
+.sub-head .sub-view-btn.on { color: var(--accent); background: var(--accent-bg); }
+.sub-add-ph {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 4px; margin: 0;
+  border: 0; border-bottom: 1px solid var(--line-soft); background: none; font: inherit; font-size: 14px;
+  color: var(--fg-faint); cursor: text; text-align: left;
+}
+.sub-add-ph[hidden] { display: none; }
+.sub-add-ph .ph { flex: 1; }
+.sub-add-ph:hover { color: var(--fg-soft); }
+.sub-add-ph:hover .sub-new-btn { border-color: var(--fg-soft); }
+.sub-new-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; min-width: 26px; height: 26px; padding: 0;
+  border: 1px dashed var(--fg-faint); border-radius: 13px; background: transparent; color: var(--fg-soft); font: inherit; font-size: 12px; cursor: pointer;
+}
+button.sub-new-btn:hover, button.sub-new-btn:focus-visible { border-color: var(--fg-soft); color: var(--fg); }
+.sub-new-btn.on { border-style: solid; border-color: var(--line-strong); color: var(--fg); }
+.sub-new-btn.on:has(span) { padding: 0 9px 0 7px; }
+.sub-new-btn.on:has(.avatar) { border-color: transparent; padding: 0; }
+.sub-row.sub-new { gap: 8px; }
 .sub-row.sub-new .sub-name-inp { flex: 1; }
 
 /* Portfolios */

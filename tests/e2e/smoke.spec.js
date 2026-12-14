@@ -941,6 +941,59 @@ test.describe('smoke', () => {
     expect(m.colScroll, 'การ์ดเยอะ เลื่อนในคอลัมน์แทน').toBe(true);
   });
 
+  test('งานย่อยแบบ Asana: แถวเพิ่มงานย่อยใส่วันเริ่ม–กำหนดส่งและผู้รับผิดชอบก่อน Enter · เมนูกรอง/เรียงเปิดค้างได้', async ({ page }) => {
+    const pid = await page.evaluate(() => [...document.querySelectorAll('#view .tr[data-id]')]
+      .map((r) => r.dataset.id).find((id) => window.Store.subtasks(id).length));
+    await page.locator('#view .tr[data-id="' + pid + '"] .td-name').first().click();
+    await expect(page.locator('#drawer.open')).toBeVisible();
+    const head = page.locator('#drawer .sub-head');
+    await expect(head.locator('[data-act="sub-add-row"]')).toHaveCount(1);      // + บนหัวงานย่อย
+    await expect(head.locator('[data-act="sub-view"]')).toHaveCount(1);         // ปุ่มกรอง/เรียง
+
+    /* แถวเพิ่มงานย่อยเห็นตลอด มีวงประปฏิทินกับคน */
+    const ph = page.locator('#drawer .sub-add-ph');
+    await expect(ph.locator('.sub-new-btn')).toHaveCount(2);
+    await ph.click();
+    const row = page.locator('#drawer .sub-new');
+    await expect(row.locator('input')).toBeFocused();
+    await expect(ph).toBeHidden();
+    await row.locator('input').fill('งานย่อยมีวันและคน');
+    await row.locator('[data-act="sub-new-due"]').click();
+    await expect(page.locator('.dp-pop input[data-dpi="start"]')).toHaveCount(1);   // ปฏิทินแบบเดียวกับช่องกำหนดส่ง
+    const [start, due] = await page.evaluate(() => [window.Store.addDays(window.Store.today(), 1), window.Store.addDays(window.Store.today(), 3)]);
+    await page.locator('.dp-pop input[data-dpi="start"]').click();
+    await page.locator('.dp-pop [data-dpd="' + start + '"]').first().click();
+    await page.locator('.dp-pop [data-dpd="' + due + '"]').first().click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.dp-pop')).toHaveCount(0);
+    await expect(row.locator('input')).toBeFocused();                // ปิดปฏิทินแล้วพิมพ์ต่อได้ แถวไม่ปิด
+    await expect(row.locator('input')).toHaveValue('งานย่อยมีวันและคน');
+    await row.locator('[data-act="sub-new-who"]').click();
+    const who = await page.locator('.pop [data-act="sub-new-who-set"][data-user]:not([data-user=""])').first().getAttribute('data-user');
+    await page.locator('.pop [data-act="sub-new-who-set"][data-user="' + who + '"]').click();
+    await expect(row.locator('input')).toBeFocused();
+    await row.locator('input').press('Enter');
+    await expect.poll(() => page.evaluate(([p]) => {
+      const s = window.Store.subtasks(p).find((x) => x.name === 'งานย่อยมีวันและคน');
+      return s ? [s.startOn, s.dueOn, s.assigneeId] : null;
+    }, [pid])).toEqual([start, due, who]);
+    await expect(page.locator('#drawer .sub-new input')).toBeFocused();   // เปิดแถวใหม่ให้พิมพ์ต่อ
+    await expect(page.locator('#drawer .sub-new [data-act="sub-new-due"]')).not.toHaveClass(/\bon\b/);
+    await page.keyboard.press('Escape');
+
+    /* เมนูกรอง/เรียง: ติ๊กซ่อนที่เสร็จแล้ว เมนูยังเปิดอยู่ งานย่อยที่เสร็จหายจากรายการ */
+    await page.evaluate(([p]) => { window.Store.updateTask(window.Store.subtasks(p)[0].id, { completed: true }); }, [pid]);
+    const doneName = await page.evaluate(([p]) => window.Store.subtasks(p).find((x) => x.completed).name, [pid]);
+    await expect(page.locator('#drawer .sub-row[data-subid]', { hasText: doneName })).toHaveCount(1);
+    await head.locator('[data-act="sub-view"]').click();
+    await page.locator('.pop [data-act="sub-hide-done"]').click();
+    await expect(page.locator('.pop [data-act="sub-hide-done"]')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#drawer .sub-row[data-subid]', { hasText: doneName })).toHaveCount(0);
+    await expect(page.locator('#drawer [data-act="sub-view"]')).toHaveClass(/\bon\b/);
+    await page.locator('.pop [data-act="sub-hide-done"]').click();        // คืนค่า (ค่านี้จำในหน่วยความจำของแท็บ)
+    await page.keyboard.press('Escape');
+  });
+
   /* ธ.ค. 2026 — การขออนุมัติซ่อนด้วยสวิตช์ approvals (ค่าเริ่มต้นปิด) ข้อมูลเดิมอยู่ครบ */
   test('ซ่อนการขออนุมัติ: ไม่มีในเมนู/กล่องแจ้งเตือน งานขออนุมัติเดิมเป็นงานทั่วไปที่ติ๊กเสร็จได้ และเปิดคืนได้จาก flags.json', async ({ page }) => {
     await page.locator('#topbar [data-act="add-menu"]').click();
