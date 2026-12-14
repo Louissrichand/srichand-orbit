@@ -829,6 +829,37 @@ test.describe('smoke', () => {
     await expect.poll(() => names('recent')).toEqual(['งานบนสุดของเพิ่งได้รับ'].concat(before));
   });
 
+  test('งานของฉัน บอร์ด: "+ เพิ่มงาน" เป็นการ์ดเทาต่อจากการ์ดใบสุดท้าย · คอลัมน์ว่างอยู่บนสุดและเห็นตลอด (แบบ Asana)', async ({ page }) => {
+    await page.locator('#sidebar [data-act="go"][data-route="mytasks"]').first().click();
+    await page.evaluate(() => window.Store.mtSetView({ mode: 'board' }));
+    const col = (id) => page.locator('.mt-board .col[data-section="' + id + '"]');
+    const add = (id) => col(id).locator('.col-body > .col-add[data-act="mt-add"]');
+    await page.mouse.move(1, 1);
+
+    /* คอลัมน์ว่าง: การ์ดเพิ่มงานอยู่บนสุดของช่องการ์ด เห็นโดยไม่ต้องชี้เมาส์ */
+    await expect(add('next')).toHaveCSS('opacity', '1');
+    const [bodyTop, addTop] = await Promise.all([
+      col('next').locator('.col-body').evaluate((e) => e.getBoundingClientRect().top),
+      add('next').evaluate((e) => e.getBoundingClientRect().top)]);
+    expect(addTop - bodyTop).toBeLessThan(16);
+
+    /* คอลัมน์ที่มีงาน: อยู่ต่อจากการ์ดใบสุดท้าย ขึ้นเมื่อชี้เมาส์ */
+    await expect(add('recent')).toHaveCSS('opacity', '0');
+    await col('recent').hover();
+    await expect(add('recent')).toHaveCSS('opacity', '1');
+    expect(await col('recent').locator('.col-body').evaluate((b) => b.lastElementChild.dataset.act)).toBe('mt-add');
+
+    await add('next').click();
+    const box = col('next').locator('.col-body > input.inline-add-input');
+    await expect(box).toBeFocused();
+    await box.fill('การ์ดเพิ่มงาน 1');
+    await box.press('Enter');
+    await expect(col('next').locator('.card')).toHaveCount(1);
+    await expect(col('next').locator('.col-body > input.inline-add-input')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(add('next')).toBeFocused();
+  });
+
   test('สวิตช์ปิดฟีเจอร์: ปิดพอร์ตโฟลิโอใน flags แล้วขึ้น "ปิดใช้งานชั่วคราว" ส่วนอื่นใช้ได้', async ({ page }) => {
     await page.route('**/flags.json*', (route) =>
       route.fulfill({ contentType: 'application/json', body: JSON.stringify({ portfolios: false }) }));
