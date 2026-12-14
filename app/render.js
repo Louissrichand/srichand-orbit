@@ -3811,10 +3811,13 @@
         g.items.forEach(function (t) {
           h += taskCard(t, g.isSection ? g.key : '', { selectable: true, selected: !!sel[t.id], dots: true, mine: true });
         });
-        h += '</div>';
+        /* ธ.ค. 2026 — แบบ Asana: "+ เพิ่มงาน" เป็นการ์ดเทาต่อจากการ์ดใบสุดท้าย (คอลัมน์ว่าง = อยู่บนสุด เห็นตลอด)
+         * เดิมปุ่มอยู่ใต้ช่องการ์ดซึ่งยืดเต็มความสูง จึงตกไปขอบล่างจอ คอลัมน์ว่างดูเหมือนไม่มีปุ่ม */
         if (g.isSection && canW) {
-          h += '<button class="col-add" data-act="mt-add" data-section="' + esc(g.key) + '">+ ' + L('เพิ่มงาน') + '</button>';
+          h += '<button class="col-add' + (g.items.length ? '' : ' empty') + '" data-act="mt-add" data-section="' + esc(g.key) + '">' +
+            I('plus', 14) + ' ' + L('เพิ่มงาน') + '</button>';
         }
+        h += '</div>';
         h += '</div>';
       });
       if (v.group === 'sections') {
