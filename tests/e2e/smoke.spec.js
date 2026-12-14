@@ -873,10 +873,17 @@ test.describe('smoke', () => {
     await expect(page.locator('.dp-pop')).toBeVisible();
     await expect(card).toHaveCount(1);                   // เปิดปฏิทินแล้วการ์ดไม่ปิด ข้อความยังอยู่
     await expect(card.locator('input')).toHaveValue('งานมีกำหนดส่ง');
-    const due = await page.evaluate(() => window.Store.addDays(window.Store.today(), 3));
+    /* ตัวเลือกวันแบบเดียวกับช่อง "กำหนดส่ง" ในแผงงาน — มีทั้งวันเริ่มและกำหนดส่ง */
+    await expect(page.locator('.dp-pop input[data-dpi="start"]')).toHaveCount(1);
+    const [start, due] = await page.evaluate(() => [window.Store.addDays(window.Store.today(), 1), window.Store.addDays(window.Store.today(), 3)]);
+    await page.locator('.dp-pop input[data-dpi="start"]').click();
+    await page.locator('.dp-pop [data-dpd="' + start + '"]').first().click();
     await page.locator('.dp-pop [data-dpd="' + due + '"]').first().click();
+    await page.keyboard.press('Escape');
     await expect(page.locator('.dp-pop')).toHaveCount(0);
+    await expect(card.locator('input')).toBeFocused();           // ปิดปฏิทินแล้วพิมพ์ต่อได้เลย
     await expect(card.locator('[data-act="mt-new-due"]')).toHaveClass(/\bon\b/);
+    await expect(card.locator('.mt-new-due-t')).toContainText('–');
     /* หน้าวาดใหม่จากเรื่องอื่นระหว่างพิมพ์ (เช่นเช็กเตือนกำหนดส่ง) — การ์ด ข้อความ และวันที่ต้องอยู่ครบ */
     await page.evaluate(() => {
       const o = window.Store.mtTasks().find((x) => x.name !== 'งานมีกำหนดส่ง');
@@ -889,8 +896,8 @@ test.describe('smoke', () => {
     await card.locator('input').press('Enter');
     await expect.poll(() => page.evaluate(() => {
       const t = window.Store.mtTasks().find((x) => x.name === 'งานมีกำหนดส่ง');
-      return t ? [t.dueOn, window.Store.mtSectionOf(t)] : null;
-    })).toEqual([due, 'today']);
+      return t ? [t.startOn, t.dueOn, window.Store.mtSectionOf(t)] : null;
+    })).toEqual([start, due, 'today']);
     await page.keyboard.press('Escape');
 
     /* ติ๊กเสร็จ — การ์ดยังอยู่ (วงติ๊กเขียว) ไม่หายทันทีตามตัวกรอง "งานที่ยังไม่เสร็จ" */
@@ -912,6 +919,26 @@ test.describe('smoke', () => {
     await page.evaluate(() => { window.location.hash = '#/project/p_launch/board'; });
     await expect(page.locator('#view .err-card')).toHaveCount(0);
     await expect(page.locator('#view')).not.toBeEmpty();
+  });
+
+  test('งานของฉัน บอร์ด: หน้าพอดีจอ ไม่ต้องเลื่อนหน้าลงไปหาแถบเลื่อนแนวนอน · การ์ดเลื่อนในคอลัมน์ (แบบ Asana)', async ({ page }) => {
+    await page.locator('#sidebar [data-act="go"][data-route="mytasks"]:visible').first().click();
+    await page.evaluate(() => {
+      window.Store.mtSetView({ mode: 'board' });
+      const n = [];
+      for (let i = 0; i < 20; i++) n.push('งานยาว ' + i);
+      window.Store.mtCreateTasks(n, 'recent');
+    });
+    await expect(page.locator('.mt-board .col[data-section="recent"] .card[data-id]', { hasText: 'งานยาว 19' })).toHaveCount(1);
+    const m = await page.evaluate(() => {
+      const v = document.getElementById('view'), b = v.querySelector('.mt-board');
+      const body = b.querySelector('.col[data-section="recent"] .col-body');
+      return { over: v.scrollHeight - v.clientHeight, gap: Math.round(v.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom),
+        colScroll: body.scrollHeight > body.clientHeight };
+    });
+    expect(m.over, '#view ต้องไม่ล้นจอ (เดิมล้นเท่าความสูงแถบเครื่องมือ)').toBeLessThanOrEqual(0);
+    expect(m.gap, 'บอร์ดยาวถึงล่างจอพอดี').toBe(0);
+    expect(m.colScroll, 'การ์ดเยอะ เลื่อนในคอลัมน์แทน').toBe(true);
   });
 
   /* ธ.ค. 2026 — การขออนุมัติซ่อนด้วยสวิตช์ approvals (ค่าเริ่มต้นปิด) ข้อมูลเดิมอยู่ครบ */

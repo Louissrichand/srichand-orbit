@@ -746,7 +746,7 @@
       var c = r.type === 'mytasks' ? $view.querySelector('.mt-new-card') : null;
       var i = c && c.querySelector('input');
       if (!i || (document.activeElement !== i && !i.value.trim())) return null;
-      return { sec: i.dataset.mtsec, top: !!i.dataset.mttop, v: i.value, due: c.mtDue || '', a: i.selectionStart, b: i.selectionEnd };
+      return { sec: i.dataset.mtsec, top: !!i.dataset.mttop, v: i.value, start: c.mtStart || '', due: c.mtDue || '', a: i.selectionStart, b: i.selectionEnd };
     })();
 
     var hideFlag = hiddenRouteFlag(r);
@@ -4717,19 +4717,42 @@
       '" aria-label="' + esc(L('ใส่กำหนดส่ง')) + '">' + I('calendar', 14) + '<span class="mt-new-due-t"></span></button>';
     box.appendChild(foot);
     var dueBtn = foot.firstChild;
+    /* วันเริ่ม–กำหนดส่ง เหมือนช่อง "กำหนดส่ง" ในแผงงาน (ตัวเลือกวันแบบช่วง) */
+    box.mtStart = '';
     box.mtDue = '';
-    box.mtSetDue = function (d) {
-      box.mtDue = d || '';
-      dueBtn.querySelector('.mt-new-due-t').textContent = d ? R.fmtDate(d) : '';
-      dueBtn.classList.toggle('on', !!d);
-      dueBtn.setAttribute('aria-label', d ? L('กำหนดส่ง {d}', { d: R.fmtDate(d) }) : L('ใส่กำหนดส่ง'));
+    box.mtSetDates = function (st, du) {
+      box.mtStart = st || '';
+      box.mtDue = du || '';
+      var lbl = box.mtStart && box.mtDue ? R.fmtRange(box.mtStart, box.mtDue) : R.fmtDate(box.mtDue || box.mtStart);
+      var any = !!(box.mtStart || box.mtDue);
+      dueBtn.querySelector('.mt-new-due-t').textContent = any ? lbl : '';
+      dueBtn.classList.toggle('on', any);
+      dueBtn.setAttribute('aria-label', any ? L('กำหนดส่ง {d}', { d: lbl }) : L('ใส่กำหนดส่ง'));
     };
+    /** ค่าที่ส่งให้ mtCreateTasks — null เมื่อยังไม่เลือกวัน */
+    box.mtDates = function () {
+      var x = {};
+      if (box.mtStart) x.startOn = box.mtStart;
+      if (box.mtDue) x.dueOn = box.mtDue;
+      return box.mtStart || box.mtDue ? x : null;
+    };
+    /* ปิดปฏิทิน (Esc / กดเสร็จ) โฟกัสกลับปุ่มที่เปิด — ส่งต่อให้ช่องชื่อ พิมพ์ต่อแล้ว Enter ได้เลย */
+    dueBtn.addEventListener('focus', function () {
+      if (!box.mtPicking) return;
+      setTimeout(function () {
+        if (document.querySelector('.dp-pop') || document.activeElement !== dueBtn) return;
+        box.mtPicking = false;
+        input.focus();
+      }, 0);
+    });
     box.mtPickDue = function () {
+      box.mtPicking = true;
       openDatePicker(dueBtn, {
-        range: false,
-        read: function () { return { start: '', due: box.mtDue }; },
+        range: true,
+        read: function () { return { start: box.mtStart, due: box.mtDue }; },
         apply: function (v) {
-          if (v && Object.prototype.hasOwnProperty.call(v, 'due')) box.mtSetDue(v.due);
+          if (!v) return;
+          box.mtSetDates('start' in v ? v.start : box.mtStart, 'due' in v ? v.due : box.mtDue);
           setTimeout(function () { if (box.isConnected && !document.querySelector('.dp-pop')) input.focus(); }, 0);
         }
       });
@@ -4767,7 +4790,7 @@
     var i = c && c.querySelector('input');
     if (!i) return;
     i.value = k.v;
-    if (k.due && c.mtSetDue) c.mtSetDue(k.due);
+    if ((k.start || k.due) && c.mtSetDates) c.mtSetDates(k.start, k.due);
     try { i.setSelectionRange(k.a, k.b); } catch (e) { /* ช่องเปลี่ยนชนิด */ }
   }
 
@@ -4800,7 +4823,7 @@
         input.value = '';
         var last = state.mtTopLast && state.mtTopLast.sec === secId && S.task(state.mtTopLast.id) ? state.mtTopLast.id : null;
         state.reopenMtTop = secId;          // การวาดใหม่เกิดทันทีตอนสร้าง — เปิดช่องคืนหลังวาด
-        var made = S.mtCreateTasks([v], secId, box.mtDue ? { dueOn: box.mtDue } : null, last ? { after: last } : { top: true });
+        var made = S.mtCreateTasks([v], secId, box.mtDates(), last ? { after: last } : { top: true });
         state.reopenMtTop = null;
         state.mtTopLast = made[0] ? { sec: secId, id: made[0].id } : null;
       } else if (e.key === 'Escape') {
@@ -4826,11 +4849,11 @@
     function done() {
       if (closed) return;
       closed = true;
-      var v = input.value.trim(), due = box.mtDue;
+      var v = input.value.trim(), dates = box.mtDates ? box.mtDates() : null;
       input.value = '';
       box.remove();
       btn.style.display = '';
-      if (v) S.mtCreateTasks([v], secId, due ? { dueOn: due } : null);
+      if (v) S.mtCreateTasks([v], secId, dates);
     }
     var box = input;
     if (onBoard) {
@@ -4849,7 +4872,7 @@
         e.preventDefault();
         var v = input.value.trim();
         input.value = '';
-        if (v) { state.reopenMtAdd = secId; S.mtCreateTasks([v], secId, box.mtDue ? { dueOn: box.mtDue } : null); }
+        if (v) { state.reopenMtAdd = secId; S.mtCreateTasks([v], secId, box.mtDates ? box.mtDates() : null); }
       } else if (e.key === 'Escape') {
         input.value = '';
         done();
