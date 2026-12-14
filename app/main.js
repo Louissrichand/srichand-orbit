@@ -23,7 +23,7 @@
     /* Sprint 2B — open: งานที่กางรายการรวมกลุ่มไว้ (taskId -> true)  snoozed: กำลังดูรายการที่เลื่อนเตือนไว้ */
     inbox: { tab: 'activity', f: {}, open: {}, snoozed: false },
     /* งานของฉัน — เซกชันที่ยุบไว้ และวันที่ปฏิทินกำลังแสดง (มุมมอง/ตัวกรองจำไว้ใน db.personal) */
-    mt: { collapsed: {}, calAnchor: null },
+    mt: { collapsed: {}, calAnchor: null, keep: {} },   // keep = งานที่เพิ่งติ๊กเสร็จในหน้านี้ ยังโชว์ไว้จนกว่าจะออกจากหน้า
     home: { mine: 'upcoming', assigned: 'week', allProjects: false, edit: false },
     reopenAddIn: null,
     sel: {},                 // งานที่ถูกเลือกไว้ (id -> true)
@@ -733,6 +733,7 @@
     var r = state.route;
     var body = '', listKey = null;
     if (r.type !== 'home') state.home.edit = false;   /* Pre-pilot B — ออกจากหน้าแรกแล้วปิดโหมดปรับแต่ง */
+    if (r.type !== 'mytasks') state.mt.keep = {};     /* ออกจากงานของฉันแล้ว งานที่เพิ่งติ๊กเสร็จค่อยหายตามตัวกรอง */
 
     /* สมุดโน้ตบนหน้าแรกบันทึกระหว่างพิมพ์ การบันทึกทำให้หน้าวาดใหม่
      * จึงเก็บข้อความกับเคอร์เซอร์ไว้ แล้วคืนให้ช่องใหม่ ไม่ให้โฟกัสหลุดกลางประโยค */
@@ -7719,6 +7720,9 @@
     var t = S.task(id);
     if (!t) return;
     var was = t.completed;
+    /* งานของฉันแบบ Asana — ติ๊กเสร็จแล้วการ์ด/แถวยังอยู่ที่เดิม (วงติ๊กเขียว) จนกว่าจะออกจากหน้า
+     * เดิมตัวกรอง "งานที่ยังไม่เสร็จ" ซ่อนทันที งานจึงหายไปต่อหน้าเหมือนถูกลบ */
+    if (!was && state.route.type === 'mytasks') state.mt.keep[id] = true;
     if (!was) state.doneTry = { id: id, at: Date.now() };       // UX ธ.ค. ข้อ 8 — ถ้าติดฟิลด์ที่ต้องกรอก จะได้รู้ว่างานไหน
     S.updateTask(id, { completed: !was });
     var now = S.task(id);

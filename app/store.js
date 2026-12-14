@@ -3430,7 +3430,7 @@
   }
 
   function mtFilter(t, v) {
-    if (v.show === 'open' && t.completed) return false;
+    if (v.show === 'open' && t.completed && !(v.keep && v.keep[t.id])) return false;   // keep = เพิ่งติ๊กเสร็จในหน้านี้
     if (v.show === 'done' && !t.completed) return false;
     if (v.project) {
       if (v.project === '__private') {

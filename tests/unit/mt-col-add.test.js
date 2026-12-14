@@ -25,3 +25,16 @@ test("งานของฉัน: + หัวคอลัมน์ วางบ
   eq(mtNames('today').filter(function (x) { return /^วันนี้ /.test(x); }).length, 5);
   ok(S.mtSectionOf(b) === 'recent');
 });
+
+test("งานของฉัน: ติ๊กเสร็จแล้วยังเห็นในตัวกรอง \"ยังไม่เสร็จ\" ถ้าอยู่ใน keep (แบบ Asana)", function () {
+  fresh();
+  var t = S.mtCreateTasks(['ติ๊กแล้วยังอยู่'], 'today', null)[0];
+  S.updateTask(t.id, { completed: true });
+  var v = { mode: 'board', group: 'sections', sort: 'manual', dir: 'asc', filter: {}, show: 'open' };
+  var has = function (view) {
+    return S.mtGroups(null, view).some(function (g) { return g.items.some(function (x) { return x.id === t.id; }); });
+  };
+  ok(!has(v), "ไม่มี keep — งานเสร็จถูกซ่อนตามตัวกรองเดิม");
+  var keep = {}; keep[t.id] = true;
+  ok(has(Object.assign({}, v, { keep: keep })), "อยู่ใน keep — ยังเห็นอยู่ที่เดิม");
+});
