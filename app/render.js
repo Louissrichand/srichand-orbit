@@ -3796,7 +3796,8 @@
     if (v.mode === 'files') return h + filesList(S.filesOfTasks(S.mtTasks()),
       L('ไฟล์ในงานของฉัน'), L('ยังไม่มีไฟล์แนบในงานที่มอบหมายให้คุณ'));
 
-    var groups = S.mtGroups(null, v);
+    /* งานที่เพิ่งติ๊กเสร็จในหน้านี้ยังโชว์อยู่ (แบบ Asana) — ui.keep ล้างเมื่อออกจากหน้า */
+    var groups = S.mtGroups(null, ui.keep ? Object.assign({}, v, { keep: ui.keep }) : v);
     var total = groups.reduce(function (a, g) { return a + g.items.length; }, 0);
     var canW = S.can('write');
 
@@ -3869,7 +3870,7 @@
   /** ปฏิทินของงานของฉัน — งานที่ยังไม่มีวันอยู่แถบข้าง ลากลงวันได้ */
   function mtCalendar(v, ui) {
     var all = S.mtTasks().filter(function (t) {
-      return (v.show === 'all' || (v.show === 'done' ? t.completed : !t.completed)) &&
+      return (v.show === 'all' || (v.show === 'done' ? t.completed : !t.completed || !!(ui && ui.keep && ui.keep[t.id]))) &&
         (!v.project || (v.project === '__private' ? S.isPrivate(t.id)
           : S.projectsOfTask(S.rootOf(t).id).some(function (x) { return x.project.id === v.project; })));
     });

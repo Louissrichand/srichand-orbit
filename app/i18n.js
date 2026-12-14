@@ -3482,7 +3482,8 @@
     'เพิ่มกฎอัตโนมัติ': 'Add rule',
     'เพิ่มงานบนสุดของเซกชัน': 'Add task to top of section',
     'เพิ่มงานใน {s}': 'Add task to {s}',
-    'เพิ่มงานบนสุดของคอลัมน์': 'Add task to top of column'
+    'เพิ่มงานบนสุดของคอลัมน์': 'Add task to top of column',
+    'ใส่กำหนดส่ง': 'Set due date'
   };
   Object.keys(EN_LISTBOARD).forEach(function (k) { if (!(k in EN)) EN[k] = EN_LISTBOARD[k]; });
 

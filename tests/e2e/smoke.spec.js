@@ -804,7 +804,7 @@ test.describe('smoke', () => {
     await page.evaluate(() => window.Store.mtSetView({ mode: 'board' }));
     await expect(page.locator('.mt-board')).toBeVisible();
     const col = (id) => page.locator('.mt-board .col[data-section="' + id + '"]');
-    const names = (id) => col(id).locator('.col-body .card').evaluateAll((cs) =>
+    const names = (id) => col(id).locator('.col-body .card[data-id]').evaluateAll((cs) =>
       cs.map((c) => c.innerText.split('\n').filter(Boolean)[0]));
     const acts = col('today').locator('.col-head .acts');
     await expect(acts).toHaveCSS('opacity', '0');
@@ -850,14 +850,58 @@ test.describe('smoke', () => {
     expect(await col('recent').locator('.col-body').evaluate((b) => b.lastElementChild.dataset.act)).toBe('mt-add');
 
     await add('next').click();
-    const box = col('next').locator('.col-body > input.inline-add-input');
+    const box = col('next').locator('.col-body > .mt-new-card input.inline-add-input');
     await expect(box).toBeFocused();
+    await expect(add('next')).toBeVisible();          // การ์ดว่างขึ้นเหนือปุ่ม ปุ่มยังอยู่ (แบบ Asana)
     await box.fill('การ์ดเพิ่มงาน 1');
     await box.press('Enter');
-    await expect(col('next').locator('.card')).toHaveCount(1);
-    await expect(col('next').locator('.col-body > input.inline-add-input')).toBeFocused();
+    await expect(col('next').locator('.card[data-id]')).toHaveCount(1);
+    await expect(col('next').locator('.col-body > .mt-new-card input.inline-add-input')).toBeFocused();
     await page.keyboard.press('Escape');
+    await expect(col('next').locator('.mt-new-card')).toHaveCount(0);
     await expect(add('next')).toBeFocused();
+  });
+
+  test('งานของฉัน บอร์ด: การ์ดว่างใส่กำหนดส่งได้ก่อนกด Enter · ติ๊กเสร็จแล้วการ์ดยังอยู่จนกว่าจะออกจากหน้า (แบบ Asana)', async ({ page }) => {
+    await page.locator('#sidebar [data-act="go"][data-route="mytasks"]').first().click();
+    await page.evaluate(() => window.Store.mtSetView({ mode: 'board' }));
+    const col = (id) => page.locator('.mt-board .col[data-section="' + id + '"]');
+    await col('today').locator('.col-body > .col-add').click();
+    const card = col('today').locator('.mt-new-card');
+    await card.locator('input').fill('งานมีกำหนดส่ง');
+    await card.locator('[data-act="mt-new-due"]').click();
+    await expect(page.locator('.dp-pop')).toBeVisible();
+    await expect(card).toHaveCount(1);                   // เปิดปฏิทินแล้วการ์ดไม่ปิด ข้อความยังอยู่
+    await expect(card.locator('input')).toHaveValue('งานมีกำหนดส่ง');
+    const due = await page.evaluate(() => window.Store.addDays(window.Store.today(), 3));
+    await page.locator('.dp-pop [data-dpd="' + due + '"]').first().click();
+    await expect(page.locator('.dp-pop')).toHaveCount(0);
+    await expect(card.locator('[data-act="mt-new-due"]')).toHaveClass(/\bon\b/);
+    /* หน้าวาดใหม่จากเรื่องอื่นระหว่างพิมพ์ (เช่นเช็กเตือนกำหนดส่ง) — การ์ด ข้อความ และวันที่ต้องอยู่ครบ */
+    await page.evaluate(() => {
+      const o = window.Store.mtTasks().find((x) => x.name !== 'งานมีกำหนดส่ง');
+      window.Store.updateTask(o.id, { name: o.name + ' ' });
+    });
+    await expect(card).toHaveCount(1);
+    await expect(card.locator('input')).toBeFocused();
+    await expect(card.locator('input')).toHaveValue('งานมีกำหนดส่ง');
+    await expect(card.locator('[data-act="mt-new-due"]')).toHaveClass(/\bon\b/);
+    await card.locator('input').press('Enter');
+    await expect.poll(() => page.evaluate(() => {
+      const t = window.Store.mtTasks().find((x) => x.name === 'งานมีกำหนดส่ง');
+      return t ? [t.dueOn, window.Store.mtSectionOf(t)] : null;
+    })).toEqual([due, 'today']);
+    await page.keyboard.press('Escape');
+
+    /* ติ๊กเสร็จ — การ์ดยังอยู่ (วงติ๊กเขียว) ไม่หายทันทีตามตัวกรอง "งานที่ยังไม่เสร็จ" */
+    const done = col('today').locator('.card[data-id]', { hasText: 'งานมีกำหนดส่ง' });
+    await done.locator('[data-act="toggle"]').click();
+    await expect(done).toHaveClass(/\bdone\b/);
+    await expect(done.locator('.check.on')).toHaveCount(1);
+    /* ออกจากหน้าแล้วกลับมา — ค่อยหายตามตัวกรอง */
+    await page.locator('#sidebar [data-act="go"][data-route="home"]:visible').first().click();
+    await page.locator('#sidebar [data-act="go"][data-route="mytasks"]:visible').first().click();
+    await expect(col('today').locator('.card[data-id]', { hasText: 'งานมีกำหนดส่ง' })).toHaveCount(0);
   });
 
   test('สวิตช์ปิดฟีเจอร์: ปิดพอร์ตโฟลิโอใน flags แล้วขึ้น "ปิดใช้งานชั่วคราว" ส่วนอื่นใช้ได้', async ({ page }) => {
