@@ -994,6 +994,22 @@ test.describe('smoke', () => {
     await page.keyboard.press('Escape');
   });
 
+  test('ช่องเขียนความเห็นแบบ Asana: เริ่ม 3 บรรทัด ยืดตามที่พิมพ์ ถึง 10 บรรทัดแล้วค่อยมีแถบเลื่อน', async ({ page }) => {
+    await page.locator('#view .tr[data-id] .td-name').first().click();
+    await expect(page.locator('#drawer.open')).toBeVisible();
+    const ed = page.locator('#drawer .comment-box .rte-compose');
+    const lines = () => ed.evaluate((el) => {
+      const lh = parseFloat(getComputedStyle(el).lineHeight);
+      return { lines: Math.round((el.getBoundingClientRect().height - 16) / lh), scroll: el.scrollHeight > el.clientHeight + 1 };
+    });
+    expect(await lines()).toEqual({ lines: 3, scroll: false });        // ว่าง = สูง 3 บรรทัด
+    await ed.click();
+    for (let i = 1; i <= 5; i++) { await page.keyboard.type('บรรทัด ' + i); if (i < 5) await page.keyboard.press('Shift+Enter'); }
+    expect(await lines()).toEqual({ lines: 5, scroll: false });        // ยืดตามที่พิมพ์
+    for (let i = 6; i <= 15; i++) { await page.keyboard.press('Shift+Enter'); await page.keyboard.type('บรรทัด ' + i); }
+    expect(await lines()).toEqual({ lines: 10, scroll: true });        // เกิน 10 บรรทัดแล้วค่อยเลื่อน
+  });
+
   /* ธ.ค. 2026 — การขออนุมัติซ่อนด้วยสวิตช์ approvals (ค่าเริ่มต้นปิด) ข้อมูลเดิมอยู่ครบ */
   test('ซ่อนการขออนุมัติ: ไม่มีในเมนู/กล่องแจ้งเตือน งานขออนุมัติเดิมเป็นงานทั่วไปที่ติ๊กเสร็จได้ และเปิดคืนได้จาก flags.json', async ({ page }) => {
     await page.locator('#topbar [data-act="add-menu"]').click();
