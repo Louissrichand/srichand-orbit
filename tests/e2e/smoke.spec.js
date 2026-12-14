@@ -914,6 +914,26 @@ test.describe('smoke', () => {
     await expect(page.locator('#view')).not.toBeEmpty();
   });
 
+  test('งานของฉัน บอร์ด: หน้าพอดีจอ ไม่ต้องเลื่อนหน้าลงไปหาแถบเลื่อนแนวนอน · การ์ดเลื่อนในคอลัมน์ (แบบ Asana)', async ({ page }) => {
+    await page.locator('#sidebar [data-act="go"][data-route="mytasks"]:visible').first().click();
+    await page.evaluate(() => {
+      window.Store.mtSetView({ mode: 'board' });
+      const n = [];
+      for (let i = 0; i < 20; i++) n.push('งานยาว ' + i);
+      window.Store.mtCreateTasks(n, 'recent');
+    });
+    await expect(page.locator('.mt-board .col[data-section="recent"] .card[data-id]', { hasText: 'งานยาว 19' })).toHaveCount(1);
+    const m = await page.evaluate(() => {
+      const v = document.getElementById('view'), b = v.querySelector('.mt-board');
+      const body = b.querySelector('.col[data-section="recent"] .col-body');
+      return { over: v.scrollHeight - v.clientHeight, gap: Math.round(v.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom),
+        colScroll: body.scrollHeight > body.clientHeight };
+    });
+    expect(m.over, '#view ต้องไม่ล้นจอ (เดิมล้นเท่าความสูงแถบเครื่องมือ)').toBeLessThanOrEqual(0);
+    expect(m.gap, 'บอร์ดยาวถึงล่างจอพอดี').toBe(0);
+    expect(m.colScroll, 'การ์ดเยอะ เลื่อนในคอลัมน์แทน').toBe(true);
+  });
+
   /* ธ.ค. 2026 — การขออนุมัติซ่อนด้วยสวิตช์ approvals (ค่าเริ่มต้นปิด) ข้อมูลเดิมอยู่ครบ */
   test('ซ่อนการขออนุมัติ: ไม่มีในเมนู/กล่องแจ้งเตือน งานขออนุมัติเดิมเป็นงานทั่วไปที่ติ๊กเสร็จได้ และเปิดคืนได้จาก flags.json', async ({ page }) => {
     await page.locator('#topbar [data-act="add-menu"]').click();

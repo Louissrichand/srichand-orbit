@@ -7542,6 +7542,13 @@ button.np-pic:hover { box-shadow: 0 0 0 3px var(--accent-bg); }
 .mt-new-due.on { padding: 0 9px 0 7px; border-style: solid; border-color: var(--line-strong); font-size: 12px; color: var(--fg); }
 .mt-new-due-t:empty { display: none; }
 
+/* งานของฉัน บอร์ด — หน้าพอดีจอแบบ Asana: แถบเลื่อนแนวนอนอยู่ล่างจอเสมอ ไม่ต้องเลื่อนหน้าลงไปหา
+ * แถบเครื่องมือ (.mt-tb) อยู่ใน #view ด้วย บอร์ดที่สูง 100% เลยล้นจอเท่าความสูงแถบ (โปรเจกต์ไม่เป็นเพราะแถบอยู่นอก #view)
+ * จึงให้ #view เป็นคอลัมน์ flex: แถบสูงตามจริง บอร์ดกินที่เหลือ เลื่อนการ์ดในคอลัมน์ของตัวเอง */
+.view:has(> .mt-board:not(.swim)) { display: flex; flex-direction: column; overflow: hidden; }
+.view:has(> .mt-board:not(.swim)) > .mt-tb { flex: none; }
+.view > .mt-board:not(.swim) { flex: 1 1 auto; height: auto; min-height: 0; }
+
 /* แถวรายการ: ชี้แล้วเห็นจุดจับลาก (⋮⋮) ซ้ายสุดแบบ Asana — แถวลากได้อยู่แล้ว จุดนี้บอกให้รู้ */
 .tr[draggable="true"] > .td-name::before {
   content: ''; position: absolute; left: 2px; top: 50%; width: 7px; height: 12px; margin-top: -6px; opacity: 0; pointer-events: none;
