@@ -244,4 +244,49 @@ test.describe('วาดใหม่ระหว่างพิมพ์', () =>
       expect(await named(page, 'พิมพ์ค้าง')).toBe(0);
     }
   });
+
+  test('ชื่องานในแผงงาน: วาดใหม่แล้วช่องเดิม ข้อความ เคอร์เซอร์ โฟกัสอยู่ครบ ยังไม่บันทึกจนออกจากช่อง · ส่วนอื่นของแผงวาดใหม่ตามปกติ', async ({ page }) => {
+    await page.locator('#view .tr[data-id] .td-name').first().click();
+    const ti = page.locator('#drawer .dw-title');
+    await expect(ti).toBeVisible();
+    const id = await page.evaluate(() => window.Orbit.state.openTaskId);
+    const nameOf = () => page.evaluate((i) => window.Store.task(i).name, id);
+    const old = await nameOf();
+
+    /* โฟกัสอยู่แต่ยังไม่แก้ แล้วคนอื่นเปลี่ยนชื่อ = เห็นชื่อใหม่ */
+    await ti.focus();
+    await page.evaluate((i) => window.Store.updateTask(i, { name: 'ชื่อจากคนอื่น' }), id);
+    await expect(ti).toBeFocused();
+    await expect(ti).toHaveValue('ชื่อจากคนอื่น');
+
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('ชื่อที่กำลังพิมพ์');
+    await caret(page, 4, 7);
+    const kept = { same: true, value: 'ชื่อที่กำลังพิมพ์', a: 4, b: 7 };
+    expect(await renderNow(page)).toEqual(kept);
+    expect(await fromElsewhere(page)).toEqual(kept);
+    expect(await nameOf()).toBe('ชื่อจากคนอื่น');                         // ยังไม่ออกจากช่อง = ยังไม่บันทึก
+
+    /* ส่วนอื่นของแผงยังวาดใหม่ · คนอื่นแก้งานเดียวกันระหว่างพิมพ์ ข้อความที่พิมพ์ไม่ถูกทับ */
+    await page.evaluate(([i, n]) => window.Store.updateTask(i, { name: n }), [id, old]);
+    await expect(page.locator('#drawer .dw-mini-name')).toHaveText(old);
+    await expect(page.locator('#drawer .dw-title')).toHaveCount(1);
+    await expect(page.locator('#drawer .dw-head')).toHaveCount(1);
+    await expect(page.locator('#drawer .dw-foot')).toHaveCount(1);
+    await expect(ti).toBeFocused();
+    await expect(ti).toHaveValue('ชื่อที่กำลังพิมพ์');
+
+    /* พิมพ์ต่อตรงที่ค้าง แล้วออกจากช่อง = บันทึกข้อความเต็ม */
+    await page.keyboard.type('x');
+    await expect(ti).toHaveValue('ชื่อxกำลังพิมพ์');
+    await page.evaluate(() => document.activeElement.blur());
+    await expect.poll(nameOf).toBe('ชื่อxกำลังพิมพ์');
+    await expect(ti).toHaveValue('ชื่อxกำลังพิมพ์');
+
+    /* เปิดงานอื่น = ช่องของงานใหม่ ไม่มีข้อความเก่าติดไป */
+    await ti.focus();
+    const other = await page.evaluate((i) => [...document.querySelectorAll('#view .tr[data-id]')].map((r) => r.dataset.id).find((x) => x !== i), id);
+    await page.locator('#view .tr[data-id="' + other + '"] .td-name').first().click();
+    await expect(ti).toHaveValue(await page.evaluate((i) => window.Store.task(i).name, other));
+  });
 });

@@ -1825,6 +1825,27 @@
     k.inp.setSelectionRange(k.a, k.b, k.dir);
   }
 
+  /** เขียนแผงงานใหม่ · กำลังแก้ชื่องานอยู่ = เปลี่ยนทุกอย่างรอบช่องชื่อ ไม่ถอดช่องออก (แบบช่องค้นหา paintTopbar)
+   *  ถอดออกแล้วเบราว์เซอร์ยิง change ทันที ชื่อที่พิมพ์ค้างถูกบันทึกกลางคัน แต่ช่องใหม่โชว์ชื่อเก่า */
+  function paintDrawer(html, sameTask) {
+    var ti = document.activeElement, nti = null;
+    if (sameTask && ti && ti.classList.contains('dw-title') && $drawer.contains(ti)) {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      nti = tmp.querySelector(':scope > .dw-body > .dw-title');
+    }
+    if (!nti) { $drawer.innerHTML = html; return; }
+    var name = nti.value, a = ti.selectionStart, b = ti.selectionEnd, dir = ti.selectionDirection, nbody = nti.parentNode;
+    swapAround(ti, nti);
+    swapAround(ti.parentNode, nbody);
+    ti.readOnly = nti.readOnly;
+    if (ti.defaultValue === name) return;
+    /* ชื่อเปลี่ยนจากที่อื่น: ยังไม่ได้แก้อะไร = โชว์ชื่อใหม่ · พิมพ์ค้างอยู่ = ข้อความที่พิมพ์อยู่ต่อ ออกจากช่องแล้วค่อยบันทึก */
+    if (ti.value === ti.defaultValue) ti.value = name;
+    ti.defaultValue = name;
+    ti.setSelectionRange(a, b, dir);
+  }
+
   var drawerRendering = false;
 
   /** ส่งจากช่องพิมพ์ช่องไหนก็ได้ — ความเห็นใหม่ คำตอบในเธรด หรือบันทึกการแก้ความเห็น */
@@ -2103,11 +2124,11 @@
       if (state.editStory && !S.story(state.editStory)) state.editStory = null;
       drawerRendering = true;
       global.RichText.closeMention();
-      $drawer.innerHTML = R.drawer(state.openTaskId,
+      paintDrawer(R.drawer(state.openTaskId,
         { actTab: state.actTab, actSort: state.actSort, actAll: state.actAll,
           wide: state.dwWide, moreFields: state.dwMore, pMore: state.dwPMore, fsOn: state.dwFS, fq: state.dwFQ,
           draft: getDraft, pending: cfList, uploading: cfUploading, openThreads: state.openThreads, subView: state.subView,
-          editStory: state.editStory, flashStory: state.flashStory });
+          editStory: state.editStory, flashStory: state.flashStory }), sameTask);
       drawerRendering = false;
       $drawer.insertAdjacentHTML('afterbegin', dwResizeHandle());
       $drawer.dataset.task = state.openTaskId;
