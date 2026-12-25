@@ -289,4 +289,203 @@ test.describe('วาดใหม่ระหว่างพิมพ์', () =>
     await page.locator('#view .tr[data-id="' + other + '"] .td-name').first().click();
     await expect(ti).toHaveValue(await page.evaluate((i) => window.Store.task(i).name, other));
   });
+
+  /* เปิดงานจากแถวในรายการทีละงาน (ประวัติเบราว์เซอร์: งานแรก → งานที่สอง) */
+  const openInTurn = async (page, ids) => {
+    for (const id of ids) {
+      await page.locator('#view .tr[data-id="' + id + '"] .td-name').first().click();
+      await expect.poll(() => page.evaluate(() => window.Orbit.state.openTaskId)).toBe(id);
+      await expect(page.locator('#drawer')).toHaveAttribute('data-task', id);
+    }
+  };
+  const rowIds = (page, n) => page.evaluate((n) => [...document.querySelectorAll('#view .tr[data-id]:not(.sub)')].map((r) => r.dataset.id).slice(0, n), n);
+  const backTo = async (page, id) => {
+    await page.goBack();
+    await expect.poll(() => page.evaluate(() => window.Orbit.state.openTaskId)).toBe(id);
+  };
+
+  test('แผงงาน: พิมพ์ชื่องาน B แล้วกดย้อนกลับไปงาน A — ชื่อลงงาน B ไม่ทับงาน A · ช่องฟิลด์ก็เหมือนกัน', async ({ page }) => {
+    const [a, b] = await rowIds(page, 2);
+    const names = () => page.evaluate((x) => x.map((i) => window.Store.task(i).name), [a, b]);
+    const [aName] = await names();
+    const ti = page.locator('#drawer .dw-title');
+
+    await openInTurn(page, [a, b]);
+    await ti.focus();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('ชื่อใหม่ของบี');
+    await backTo(page, a);
+    await expect(ti).toHaveValue(aName);
+    expect(await names()).toEqual([aName, 'ชื่อใหม่ของบี']);
+    await page.evaluate(() => { document.activeElement.blur(); window.Orbit.render(); });
+    expect(await names()).toEqual([aName, 'ชื่อใหม่ของบี']);
+
+    /* ฟิลด์ตัวเลขของงาน — ผ่านตัวจัดการ change เดียวกัน */
+    const budget = () => page.evaluate((x) => x.map((i) => window.Store.fieldValue(i, 'f_budget')), [a, b]);
+    const [aBudget] = await budget();
+    await openInTurn(page, [b]);
+    const more = page.locator('#drawer [data-act="dw-more-fields"]');
+    if (await more.count()) await more.first().click();
+    const num = page.locator('#drawer [data-act="edit-field"][data-field="f_budget"]');
+    await num.fill('98765');
+    await backTo(page, a);
+    expect(await budget()).toEqual([aBudget, 98765]);
+
+    /* ย้อนกลับจนแผงปิด แล้วเปิดงานอื่น — ข้อความที่ค้างในแผงที่ปิดไปต้องไม่ไปลงงานที่เปิดทีหลัง */
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/list'; });
+    await expect.poll(() => page.evaluate(() => window.Orbit.state.openTaskId)).toBeNull();
+    await openInTurn(page, [b]);
+    await ti.focus();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('ค้างในแผงที่ปิด');
+    await page.goBack();
+    await expect.poll(() => page.evaluate(() => window.Orbit.state.openTaskId)).toBeNull();
+    await page.evaluate((i) => { window.location.hash = '#/project/p_launch/list/' + i; }, a);
+    await expect.poll(() => page.evaluate(() => window.Orbit.state.openTaskId)).toBe(a);
+    expect((await names())[0]).toBe(aName);
+    await expect(ti).toHaveValue(aName);
+  });
+
+  test('ตัวเลือกวันที่และหน้าต่างลำดับก่อนหลังของงาน B: แก้แล้วลงงาน B แม้แผงงานเปิดงาน A อยู่', async ({ page }) => {
+    const [a, b] = await rowIds(page, 2);
+    await page.evaluate((x) => x.forEach((i) => window.Store.updateTask(i, { recur: { freq: 'daily', interval: 1, days: [] } })), [a, b]);
+    const recur = () => page.evaluate((x) => x.map((i) => window.Store.task(i).recur.interval), [a, b]);
+
+    /* ทำซ้ำทุกกี่รอบ — พิมพ์ในตัวเลือกวันที่ของ B แล้วกดย้อนกลับ ตัวเลือกยังเปิดอยู่ */
+    await openInTurn(page, [a, b]);
+    await page.locator('#drawer [data-act="dp-open"]').first().click();
+    await page.locator('.dp-pop [data-dpo="recur"]').click();
+    await page.locator('.dp-pop [data-act="edit-recur-n"]').fill('5');
+    await backTo(page, a);
+    await page.evaluate(() => document.activeElement.blur());
+    expect(await recur()).toEqual([1, 5]);
+    await page.keyboard.press('Escape');
+
+    /* ลำดับก่อนหลังของ B เปิดจากเมนูของแถว ขณะแผงงานเปิดงาน A */
+    const [owner, blocker, other] = await page.evaluate(() => {
+      const S = window.Store;
+      const ids = [...document.querySelectorAll('#view .tr[data-id]:not(.sub)')].map((r) => r.dataset.id);
+      const own = ids.find((i) => (S.task(i).dependsOn || []).length);
+      return [own, S.task(own).dependsOn[0].id, ids.find((i) => i !== own && !(S.task(i).dependsOn || []).length)];
+    });
+    const types = () => page.evaluate((x) => x.map((i) => (window.Store.task(i).dependsOn || []).map((d) => [d.id, d.type])), [owner, other]);
+    const before = await types();
+    await openInTurn(page, [other]);
+    await page.locator('#view .tr[data-id="' + owner + '"] .td-name').first().click({ button: 'right' });
+    await page.locator('.pop [data-act="dep-open"]').click();
+    await page.locator('#modal .dep-sel[data-id="' + owner + '"][data-blocker="' + blocker + '"]').selectOption('SS');
+    expect(await types()).toEqual([before[0].map((d) => (d[0] === blocker ? [blocker, 'SS'] : d)), before[1]]);
+  });
+
+  test('ปุ่ม "+ เพิ่มงาน" บนแถบเครื่องมือ (รายการ/บอร์ด): วาดใหม่แล้วแถวเดิม ข้อความ เคอร์เซอร์ โฟกัสอยู่ครบ ไม่สร้างงานเอง · Enter/ออกจากช่องได้งานเดียวบนสุด · Esc ไม่สร้าง', async ({ page }) => {
+    const [sec] = await secIds(page);
+    for (const view of ['list', 'board']) {
+      const typed = 'พิมพ์ค้างใน ' + view;
+      await goView(page, view, view === 'list' ? '#view .tr' : '.board .card');
+      const row = page.locator('#view .tr-new');
+      const inp = row.locator('input');
+      const above = () => page.evaluate(() => { const n = document.querySelector('#view .tr-new').nextElementSibling; return n && n.dataset.id; });
+      await page.locator('[data-act="quick-add"]').first().click();
+      await expect(inp).toBeFocused();
+      const first = await above();
+      expect(await renderNow(page), view).toEqual({ same: true, value: '', a: 0, b: 0 });
+      await page.keyboard.type(typed);
+      await caret(page, 2, 5);
+      const kept = { same: true, value: typed, a: 2, b: 5 };
+      expect(await renderNow(page), view).toEqual(kept);
+      expect(await fromElsewhere(page), view).toEqual(kept);
+      expect(await fromElsewhere(page, 'add'), view).toEqual(kept);
+      await expect(row).toHaveCount(1);
+      expect(await above(), view).toBe(first);                               // ยังอยู่เหนืองานเดิม
+      expect(await named(page, typed)).toBe(0);
+
+      /* Enter = งานเดียวบนสุดของเซกชัน แล้วแถวว่างเปิดต่อใต้งานนั้น */
+      await page.keyboard.press('Enter');
+      expect(await named(page, typed)).toBe(1);
+      expect((await inSec(page, sec))[0]).toBe(typed);
+      await expect(row).toHaveCount(1);
+      await expect(inp).toBeFocused();
+      await expect(inp).toHaveValue('');
+
+      /* แถวที่เปิดต่อ (ใต้งานล่าสุด) ก็อยู่ครบ · ออกจากช่อง = บันทึกตามเดิม งานเดียว ลำดับเดิม */
+      await page.keyboard.type(typed + ' สอง');
+      expect((await fromElsewhere(page)).same, view).toBe(true);
+      await page.evaluate(() => document.activeElement.blur());
+      expect(await named(page, typed + ' สอง')).toBe(1);
+      expect((await inSec(page, sec)).slice(0, 2)).toEqual([typed, typed + ' สอง']);
+      await expect(row).toHaveCount(0);
+
+      /* Esc หลังวาดใหม่ = ปิดจริง ไม่ถูกเปิดคืน ไม่สร้างงาน */
+      await page.locator('[data-act="quick-add"]').first().click();
+      await page.keyboard.type('ไม่เอาแล้ว');
+      expect((await renderNow(page)).same, view).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(row).toHaveCount(0);
+      await page.evaluate(() => window.Orbit.render());
+      await expect(row).toHaveCount(0);
+      expect(await named(page, 'ไม่เอาแล้ว')).toBe(0);
+    }
+  });
+
+  test('แถวเพิ่มงานบนแถบเครื่องมือ: งานที่อ้างถูกลบหรือย้ายเซกชันระหว่างพิมพ์ — แถวกับข้อความยังอยู่ งานลงเซกชันเดิมบนสุด', async ({ page }) => {
+    const [sec, sec2] = await secIds(page);
+    for (const how of ['ลบ', 'ย้าย']) {
+      await goView(page, 'list', '#view .tr');
+      await page.locator('[data-act="quick-add"]').first().click();
+      await page.keyboard.type('งานหลัง' + how);
+      const same = await page.evaluate(([how, sec2]) => {
+        const S = window.Store, el = document.activeElement;
+        const ref = document.querySelector('#view .tr-new').nextElementSibling.dataset.id;
+        if (how === 'ลบ') S.deleteTask(ref); else S.moveTask(ref, 'p_launch', sec2, null);
+        return document.activeElement === el && el.isConnected && el.value;
+      }, [how, sec2]);
+      expect(same).toBe('งานหลัง' + how);
+      await page.keyboard.press('Enter');
+      expect((await inSec(page, sec))[0]).toBe('งานหลัง' + how);
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  test('งานของฉันแบบรายการ "+ เพิ่มงาน": วาดใหม่แล้วช่องเดิม ข้อความ เคอร์เซอร์ โฟกัสอยู่ครบ ไม่สร้างงานเอง · Enter/ออกจากช่องได้งานเดียว · Esc ไม่สร้าง', async ({ page }) => {
+    await page.evaluate(() => { window.Store.mtSetView({ mode: 'list', group: 'sections' }); window.location.hash = '#/mytasks'; });
+    const btn = page.locator('.mt-list [data-act="mt-add"]').first();
+    await expect(btn).toBeVisible();
+    const inp = page.locator('.mt-list .inline-add-input');
+    await btn.click();
+    expect(await renderNow(page)).toEqual({ same: true, value: '', a: 0, b: 0 });
+    await page.keyboard.type('งานของฉันค้าง');
+    await caret(page, 3, 6);
+    const kept = { same: true, value: 'งานของฉันค้าง', a: 3, b: 6 };
+    expect(await renderNow(page)).toEqual(kept);
+    expect(await fromElsewhere(page)).toEqual(kept);
+    expect(await fromElsewhere(page, 'add')).toEqual(kept);
+    await expect(inp).toHaveCount(1);
+    await expect(btn).toBeHidden();                                          // ปุ่มไม่โผล่ซ้อนช่องพิมพ์
+    expect(await named(page, 'งานของฉันค้าง')).toBe(0);
+
+    /* Enter = งานเดียว แล้วช่องว่างเปิดต่อช่องเดียว */
+    await page.keyboard.press('Enter');
+    expect(await named(page, 'งานของฉันค้าง')).toBe(1);
+    await expect(inp).toHaveCount(1);
+    await expect(inp).toBeFocused();
+    await expect(inp).toHaveValue('');
+
+    /* ออกจากช่อง = บันทึกตามเดิม งานเดียว */
+    await page.keyboard.type('งานที่สอง');
+    expect((await renderNow(page)).same).toBe(true);
+    await page.evaluate(() => document.activeElement.blur());
+    expect(await named(page, 'งานที่สอง')).toBe(1);
+    await expect(inp).toHaveCount(0);
+    await expect(btn).toBeVisible();
+
+    await btn.click();
+    await page.keyboard.type('ไม่เอาแล้ว');
+    expect((await renderNow(page)).same).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(inp).toHaveCount(0);
+    await expect(btn).toBeFocused();
+    await page.evaluate(() => window.Orbit.render());
+    await expect(inp).toHaveCount(0);
+    expect(await named(page, 'ไม่เอาแล้ว')).toBe(0);
+  });
 });
