@@ -662,6 +662,176 @@ test.describe('smoke', () => {
     expect(box.minH).toBeGreaterThanOrEqual(44);
   });
 
+  test('แกนต์: เลื่อนดูโปรเจกต์ยาว ชื่องานข้างแท่งไม่ลอยทับช่องชื่องานด้านซ้าย', async ({ page }) => {
+    await page.evaluate(() => {
+      const S = window.Store, d = (n) => { const t = new Date(S.today() + 'T00:00:00'); t.setDate(t.getDate() + n); return S.iso(t); };
+      const tasks = Array.from({ length: 12 }, (_, i) => ({ k: 'k' + i, name: 'งานชื่อยาวเพื่อดูการทับกัน ' + i, start: d(-200 + i * 20), due: d(-190 + i * 20) }));
+      const p = S.createPlannedProject({ name: 'แกนต์ยาว', sections: [{ name: 'ก', tasks }] });
+      window.location.hash = '#/project/' + p.id + '/gantt';
+    });
+    await expect(page.locator('.g-barlabel', { hasText: 'การทับกัน 0' })).toHaveCount(1);
+    const over = await page.evaluate(() => {
+      let s = document.querySelector('.gantt-body');
+      while (s && s.scrollWidth <= s.clientWidth + 20) s = s.parentElement;
+      const labels = Array.prototype.slice.call(document.querySelectorAll('.g-barlabel'));
+      labels.forEach((e) => { e.style.pointerEvents = 'auto'; });              // ให้ elementFromPoint เห็นชื่องาน
+      let bad = 0, behind = 0;
+      for (let x = 0; x <= s.scrollWidth - s.clientWidth; x += 60) {
+        s.scrollLeft = x;
+        const edge = document.querySelector('.g-left').getBoundingClientRect().right;
+        labels.forEach((e) => {
+          const r = e.getBoundingClientRect();
+          if (r.left > edge - 10 || r.right < edge - 60) return;
+          behind++;
+          if (document.elementFromPoint(Math.max(r.left, edge - 40) + 4, r.top + r.height / 2) === e) bad++;
+        });
+      }
+      return { bad, checked: behind > 0 };
+    });
+    expect(over).toEqual({ bad: 0, checked: true });
+  });
+
+  /* ---------- NPD Project Builder ---------- (รูปแบบงานแต่งขึ้น ไม่ใช่ขั้นตอนจริง) */
+  const NPD_FMT = {
+    launch: 'z.go', brands: ['แบรนด์ก'], types: [{ id: 'a', n: 'หลอด', d: 10 }, { id: 'b', n: 'กระปุก', d: 40 }],
+    comps: [
+      { id: 'x', n: 'สูตร', req: 1, gate: 'z.make', s: [
+        { id: 'x.1', n: 'คิดสูตร', d: 5, p: 'AA', a: [] }, { id: 'x.2', n: 'ทดสอบสูตร', d: 3, p: 'BB', a: ['x.1'] }] },
+      { id: 'p', n: 'แพ็กเกจ', req: 1, typed: 1, gate: 'z.make', s: [{ id: 'p.1', n: 'ผลิตแพ็กเกจ', d: 1, p: 'CC', a: [], pt: 1 }] },
+      { id: 'o', n: 'กล่อง', gate: 'z.make', s: [{ id: 'o.1', n: 'ทำกล่อง', d: 30, p: 'CC', a: [] }] },
+      { id: 'z', n: 'ผลิตและเปิดตัว', req: 1, gate: 'z.go', s: [
+        { id: 'z.make', n: 'ผลิต', d: 4, p: 'DD', a: ['x.2'] }, { id: 'z.go', n: 'เปิดตัว', d: 1, p: 'DD', a: ['z.make'] }] }
+    ]
+  };
+  const npdOpen = async (page) => {
+    await page.locator('#sidebar [data-act="new-project"]').click();
+    await page.locator('#modal [data-act="npd-open"]').click();
+  };
+  const npdSeed = async (page) => {
+    await page.evaluate((f) => window.Store.saveNpdFormat(f), NPD_FMT);
+    await npdOpen(page);
+    await expect(page.locator('#npdForm')).toBeVisible();
+  };
+
+  test('NPD Project Builder: นำเข้ารูปแบบงานครั้งแรก กรอกข้อมูล เห็นวันทันที แล้วสร้างเป็นโปรเจกต์ ย้อนกลับได้', async ({ page }) => {
+    await npdOpen(page);
+    await expect(page.locator('#npdForm')).toHaveCount(0);                     // ยังไม่มีรูปแบบงานในข้อมูลทีม
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#npdImport').click()]);
+    await chooser.setFiles({ name: 'f.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(NPD_FMT)) });
+    await expect(page.locator('#npdForm')).toBeVisible();
+    await expect(page.locator('#npdMake')).toBeDisabled();                     // ยังไม่ใส่ชื่อสินค้า
+    await page.locator('#npd-prod').fill('ครีมทดสอบ');
+    await page.locator('#npd-sku').fill('2SKU');
+    await expect(page.locator('#npdName')).toHaveText(/^\d\d_ครีมทดสอบ_2SKU$/);
+    await expect(page.locator('#npdCount')).toHaveText('5');
+    /* ค่าเริ่มต้น = วันเปิดตัวเร็วที่สุดที่ทำทัน จึงไม่มีคำเตือน · เปลี่ยนประเภทให้นานขึ้น = เตือน กดเลื่อนแล้วหาย */
+    await expect(page.locator('#npdFit')).toHaveCount(0);
+    await page.locator('#npd-type').selectOption('b');
+    await expect(page.locator('#npdPlan')).toContainText('แพ็กเกจ (กระปุก)');
+    await page.locator('#npdFit').click();
+    await expect(page.locator('#npdFit')).toHaveCount(0);
+    /* พิมพ์จำนวนวันแล้วกดติ๊กงานอื่นต่อทันที ทั้งสองอย่างต้องติด (วาดใหม่ต้องไม่กลืนคลิก) */
+    await page.locator('[id="npdD-x.1"]').fill('9');
+    await page.locator('[id="npdK-x.2"]').click();
+    await expect(page.locator('[id="npdD-x.1"]')).toHaveValue('9');
+    await expect(page.locator('[id="npdK-x.2"]')).not.toBeChecked();
+    await expect(page.locator('#npdCount')).toHaveText('4');
+    /* Tab ไปช่องวันถัดไปแล้วพิมพ์ = แทนเลขเดิม ไม่ใช่ต่อท้าย */
+    await page.locator('[id="npdD-x.1"]').fill('8');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('[id="npdK-p.1"]')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('41');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('[id="npdD-p.1"]')).toHaveValue('41');
+    await page.locator('#npdC-o').check();
+    await expect(page.locator('#npdCount')).toHaveText('5');
+    /* พิมพ์ชื่อแล้วกดสร้างเลย */
+    await page.locator('#npd-oem').fill('OEM1');
+    await page.locator('#npdMake').click();
+    await expect(page.locator('#modalBackdrop.open')).toHaveCount(0);
+    const made = await page.evaluate(() => {
+      const S = window.Store, p = S.db.projects[S.db.projects.length - 1], t = S.tasksInProject(p.id).map((x) => x.task);
+      const by = (n) => t.filter((x) => x.name === n)[0];
+      return { name: p.name.slice(2), secs: p.sections.map((s) => s.name), n: t.length, ms: by('เปิดตัว').type,
+        wait: by('ผลิต').dependsOn.map((d) => S.task(d.id).name).sort(), opened: window.location.hash.indexOf('#/project/' + p.id) === 0,
+        late: t.filter((x) => (x.startOn || x.dueOn) < S.today()).length };
+    });
+    expect(made).toEqual({ name: '_ครีมทดสอบ_2SKU_OEM1', secs: ['สูตร', 'แพ็กเกจ (กระปุก)', 'กล่อง', 'ผลิตและเปิดตัว'], n: 5, ms: 'milestone',
+      wait: ['คิดสูตร', 'ผลิตแพ็กเกจ', 'ทำกล่อง'].sort(), opened: true, late: 0 });
+    await page.keyboard.press('Control+z');                                    // ปุ่มในข้อความแจ้งอาจถูกข้อความอื่นแทน
+    expect(await page.evaluate(() => window.Store.db.projects.filter((p) => /ครีมทดสอบ/.test(p.name)).length)).toBe(0);
+  });
+
+  test('NPD Project Builder: เลือกวันเปิดตัวจากปฏิทินแล้วแผนเปลี่ยนตาม · ผู้รับผิดชอบตาม PIC · จอ 375px ไม่ล้น', async ({ page }) => {
+    await npdSeed(page);
+    const before = await page.locator('#npdStart').textContent();
+    await page.locator('#npd-launchBtn').click();
+    await page.locator('.dp-pop input').first().fill('15/3/2571');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#npd-launch')).toHaveValue('2028-03-15');
+    await expect(page.locator('#npdStart')).not.toHaveText(before);
+    await expect(page.locator('#npd-yy')).toHaveValue('28');
+    await page.locator('#npdTab-people').click();
+    const who = await page.evaluate(() => window.Store.orgPeople()[1].id);
+    await page.locator('#npdW-0').selectOption(who);
+    await page.locator('#npdWsave').click();
+    await page.locator('#npdTab-build').click();
+    await page.locator('#npd-assign').check();
+    await page.locator('#npd-prod').fill('มอบหมาย');
+    await page.setViewportSize({ width: 375, height: 812 });
+    for (const tab of ['build', 'format', 'people']) {
+      await page.locator('#npdTab-' + tab).click();
+      const over = await page.evaluate(() => Array.prototype.filter.call(document.querySelectorAll('#modal *'),
+        (e) => e.offsetParent && e.getBoundingClientRect().right > 376).map((e) => e.id || e.className));
+      expect(over, tab).toEqual([]);
+    }
+    await page.locator('#npdTab-build').click();
+    await page.locator('#npdMake').click();
+    await expect(page.locator('#modalBackdrop.open')).toHaveCount(0);
+    const got = await page.evaluate(() => {
+      const S = window.Store, p = S.db.projects[S.db.projects.length - 1];
+      return S.tasksInProject(p.id).filter((x) => x.task.assigneeId).map((x) => [x.task.name, x.task.assigneeId]);
+    });
+    expect(got).toEqual([['คิดสูตร', who]]);
+  });
+
+  test('NPD Project Builder: แก้รูปแบบงาน เพิ่มงาน เลือกงานที่ต้องรอ กันวงกลม บันทึกแล้วแผนใช้ค่าใหม่ · สมาชิกแก้ไม่ได้', async ({ page }) => {
+    await npdSeed(page);
+    await page.locator('#npdTab-format').click();
+    await expect(page.locator('#npdSave')).toBeDisabled();
+    await page.locator('.npd-fc[data-comp="x"] summary').click();
+    await page.locator('[id="npdQ-x.1"]').fill('12');
+    await page.locator('#npdA-x').click();                                      // กดเพิ่มงานทันทีหลังพิมพ์
+    await expect(page.locator('[id="npdQ-x.1"]')).toHaveValue('12');
+    await page.keyboard.type('งานเพิ่ม');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.npd-fc[data-comp="x"] .npd-e:not(.hd)')).toHaveCount(3);
+    /* x.1 รอ x.2 ทั้งที่ x.2 รอ x.1 = วงกลม บันทึกไม่ได้ */
+    await page.locator('[id="npdB-pre-x.1"]').click();
+    await page.locator('[id="npdR-x.2"]').check();
+    await page.locator('#npdSave').click();
+    await expect(page.locator('#npdBar .bad')).toContainText('วงกลม');
+    await page.locator('[id="npdR-x.2"]').uncheck();
+    await page.locator('#npdPreOk').click();
+    await page.locator('#npdSave').click();
+    await expect(page.locator('#npdSave')).toBeDisabled();
+    const saved = await page.evaluate(() => window.Store.npdFormat().comps[0].s.map((t) => [t.n, t.d]));
+    expect(saved).toEqual([['คิดสูตร', 12], ['ทดสอบสูตร', 3], ['งานเพิ่ม', 7]]);
+    /* ย้อนกลับขณะหน้าต่างเปิดอยู่ = เห็นค่าเดิมทันที · ทำซ้ำได้ */
+    await page.keyboard.press('Control+z');
+    await expect(page.locator('[id="npdQ-x.1"]')).toHaveValue('5');
+    await page.locator('[id="npdQ-x.1"]').fill('12');
+    await page.locator('#npdSave').click();
+    await page.locator('#npdTab-build').click();
+    await expect(page.locator('[id="npdD-x.1"]')).toHaveValue('12');
+    await page.evaluate(() => { const S = window.Store; S.db.users.filter((u) => u.id === S.db.currentUserId)[0].role = 'member'; });
+    await page.locator('#npdTab-format').click();
+    await expect(page.locator('#npdSave')).toHaveCount(0);
+    await expect(page.locator('[id="npdQ-x.1"]')).toBeDisabled();
+  });
+
   test('เพิ่มงานในแถวเพิ่ม -> เปิดแผงงาน -> ติ๊กเสร็จ -> ย้อนกลับ', async ({ page }) => {
     const title = 'งานทดสอบ smoke ' + Date.now();
     await page.locator('#view .add-row[data-act="inline-add"]').first().click();

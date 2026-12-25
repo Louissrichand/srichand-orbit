@@ -829,7 +829,7 @@ kbd {
   position: sticky; left: 0; z-index: 3; flex: 0 0 auto;
   background: var(--bg); border-right: 1px solid var(--line);
 }
-.g-right { flex: 0 0 auto; position: relative; }
+.g-right { flex: 0 0 auto; position: relative; z-index: 0; }   /* กรอบซ้อนของตัวเอง — ชื่องานข้างแท่ง (z 3) ไม่ลอยทับช่องชื่องานด้านซ้ายตอนเลื่อน */
 
 .g-lhead, .g-lrow {
   display: grid; grid-template-columns: var(--gtpl, 22px 1fr 118px 170px);
@@ -888,7 +888,7 @@ button.g-caret:hover { background: var(--bg-inset); color: var(--fg); }
 .g-addbtn:hover { color: var(--accent); }
 
 .g-rhead {
-  position: sticky; top: 0; z-index: 2; height: 44px;
+  position: sticky; top: 0; z-index: 10; height: 44px;   /* เหนือชื่องาน แท่ง และจุดโยงลำดับ (≤ 9) */
   background: var(--bg-sunk); border-bottom: 1px solid var(--line);
 }
 .g-band { display: flex; height: 22px; }
@@ -7621,3 +7621,128 @@ body.compact .g-bar { height: 18px; }
 body.compact .g-barlabel { font-size: 10.5px; line-height: 19px; }
 body.compact .g-base { height: 4px; }
 body.compact .g-sched::after { top: 5px; }
+
+/* ======================================================================
+ * ธ.ค. 2026 — NPD Project Builder (.npd-*) หน้าต่างเต็มจอ 3 แท็บ
+ * ====================================================================== */
+.npd-top { padding-left: 16px; }
+.npd-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.npd-empty { margin: auto; max-width: 460px; padding: 32px; text-align: center; }
+.npd-empty p { color: var(--fg-soft); line-height: 1.6; margin: 8px 0 18px; }
+.npd-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(320px, 380px) minmax(0, 1fr); }
+.npd-form { overflow: auto; padding: 20px 24px 32px; border-right: 1px solid var(--line); }
+.npd-plan { overflow: auto; padding: 20px 28px 32px; min-width: 0; }
+.npd-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.npd-form .field input, .npd-form .field select, .npd-form .dp-field { height: 38px; }
+.npd-form .dp-field { width: 100%; }
+.npd-seg { display: flex; }
+.npd-seg button { flex: 1; min-height: 34px; }
+.npd-tools .npd-seg button { flex: none; }
+.npd-cmps { border: 0; margin: 0; padding: 0; min-width: 0; }
+.npd-cmps legend { font-size: 13px; color: var(--fg-soft); padding: 0; margin-bottom: 5px; }
+.npd-cmp { display: flex; align-items: center; gap: 9px; padding: 5px 0; font-size: 13.5px; cursor: pointer; }
+.npd-cmp input, .npd-t > input[type="checkbox"], .npd-e > input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); flex: none; margin: 0; }
+.npd-cmp span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.npd-cmp em { font-style: normal; font-size: 12px; color: var(--fg-soft); white-space: nowrap; }
+.npd-gofmt { margin: 6px 0 14px; }
+.modal .npd-h3 { font-size: 14px; margin: 18px 0 6px; }
+.npd-form .chk + .field { margin-top: 10px; }
+.npd-bar {
+  flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 24px; min-height: 58px;
+  border-top: 1px solid var(--line); background: var(--bg-raise);
+}
+.npd-bar > span { flex: 1; min-width: 0; font-size: 13px; color: var(--fg-soft); }
+.npd-bar .btn[disabled] { opacity: .5; }
+.npd-bar > span.bad { color: var(--danger); }
+/* ข้อความแจ้งด้านล่างลอยเหนือแถบปุ่ม ไม่บังปุ่มสร้าง/บันทึก */
+body:has(#modalBackdrop.open .npd-bar) .toast { bottom: 74px; }
+.modal .npd-plan h2, .modal .npd-page h2 { font-size: 20px; margin: 0 0 12px; overflow-wrap: anywhere; }
+.npd-keys { display: flex; gap: 32px; flex-wrap: wrap; margin-bottom: 14px; }
+.npd-keys small { display: block; font-size: 12px; color: var(--fg-soft); }
+.npd-keys b { font-size: 18px; font-weight: 600; }
+.npd-k b { color: var(--accent-dk); }
+.npd-warn { background: var(--warn-bg); border-radius: var(--radius); padding: 9px 12px; font-size: 13px; line-height: 1.6; margin: 0 0 14px; color: var(--fg); }
+.npd-warn svg { vertical-align: -2px; color: var(--warn-fg); }
+.npd-warn .as-link { color: var(--accent-dk); text-decoration: underline; }
+.npd-kinds { display: flex; gap: 6px 18px; flex-wrap: wrap; font-size: 12px; color: var(--fg-soft); margin-bottom: 10px; }
+.npd-kinds span::before { content: ''; display: inline-block; width: 12px; height: 8px; border-radius: 3px; margin-right: 6px; background: var(--npd-c); }
+.npd-kinds .k1, .npd-t.crit { --npd-c: var(--accent); }
+.npd-kinds .k2, .npd-t { --npd-c: var(--fg-faint); }
+.npd-kinds .k3::before { width: 2px; height: 11px; vertical-align: -1px; background: var(--danger); }
+.npd-ax, .npd-t { display: grid; grid-template-columns: 18px minmax(170px, 1.3fr) 62px 140px minmax(120px, 1.6fr); gap: 10px; align-items: center; }
+.npd-ax { position: sticky; top: -20px; z-index: 1; background: var(--bg-raise); font-size: 12px; color: var(--fg-soft); padding: 7px 0; border-bottom: 1px solid var(--line); }
+.npd-m { position: relative; height: 15px; }
+.npd-m span { position: absolute; white-space: nowrap; }
+.modal .npd-sec h3 { font-size: 14px; margin: 16px 0 4px; display: flex; gap: 8px; align-items: baseline; }
+.npd-sec h3 small, .npd-fc summary small { font-weight: 400; font-size: 12px; color: var(--fg-soft); }
+.npd-t { min-height: 38px; font-size: 13.5px; border-bottom: 1px solid var(--line-soft); }
+.npd-t .nm { min-width: 0; overflow-wrap: anywhere; padding: 4px 0; line-height: 1.4; }
+.npd-t .nm em { font-style: normal; font-size: 12px; color: var(--fg-soft); margin-left: 7px; }
+.npd-t input[type="number"], .npd-e input:not([type="checkbox"]), .npd-ty input {
+  width: 100%; min-width: 0; height: 30px; padding: 3px 7px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-size: 13px;
+}
+.npd-t input[type="number"]:disabled, .npd-e input:disabled, .npd-ty input:disabled { background: var(--bg-sunk); color: var(--fg-soft); }
+.npd-t time { font-size: 12.5px; color: var(--fg-soft); }
+.npd-t.late time { color: var(--danger); }
+.npd-t.off .nm { color: var(--fg-soft); text-decoration: line-through; }
+.npd-t.off .nm em { display: inline-block; }
+.npd-t .tr { position: relative; height: 12px; }
+.npd-t .tr s { position: absolute; top: 1px; height: 10px; min-width: 4px; border-radius: 4px; background: var(--npd-c); }
+.npd-t .tr u { position: absolute; right: 0; top: -13px; height: 38px; width: 2px; background: var(--danger); opacity: .55; }
+.npd-page { flex: 1; min-height: 0; overflow: auto; padding: 22px max(24px, calc(50% - 520px)) 40px; }
+.npd-narrow { padding-inline: max(24px, calc(50% - 320px)); }
+.npd-lead { color: var(--fg-soft); font-size: 13.5px; line-height: 1.6; margin: 0 0 16px; }
+.npd-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+.npd-tools .grow { flex: 1; }
+.npd-fc { border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 8px; background: var(--bg-raise); }
+.npd-fc summary { display: flex; gap: 10px; align-items: baseline; padding: 11px 14px; cursor: pointer; font-size: 14px; font-weight: 600; }
+.npd-fc summary::before { content: '›'; font-weight: 400; color: var(--fg-soft); transition: transform .12s; }
+.npd-fc[open] summary::before { transform: rotate(90deg); }
+.npd-fb { padding: 4px 14px 14px; }
+.npd-cn { max-width: 380px; }
+.npd-note { font-size: 12.5px; color: var(--fg-soft); margin: 0 0 8px; }
+.npd-e { display: grid; grid-template-columns: minmax(150px, 2fr) 64px minmax(80px, 110px) minmax(110px, 1.5fr) 52px 100px; gap: 8px; align-items: center; padding: 4px 0; }
+.npd-e.hd { font-size: 12px; color: var(--fg-soft); }
+.npd-e > small { font-size: 11.5px; color: var(--fg-soft); }
+.npd-e > input[type="checkbox"] { justify-self: center; }
+.npd-e input.est, .npd-ty input.est { border-color: var(--warn); background: var(--warn-bg); }
+.npd-pre { height: 30px; padding: 3px 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--bg); color: var(--fg); font-size: 12.5px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.npd-ib { display: flex; }
+.npd-prebox { border: 1px solid var(--accent); border-radius: var(--radius); padding: 10px 12px; margin: 4px 0 10px; }
+.npd-prelist { max-height: 230px; overflow: auto; margin-bottom: 10px; columns: 260px 2; }
+.npd-prelist b { display: block; font-size: 12.5px; margin: 6px 0 2px; break-after: avoid; }
+.npd-prelist .chk { break-inside: avoid; font-size: 13px; }
+.npd-fa { display: flex; justify-content: space-between; padding-top: 8px; }
+.npd-del { color: var(--danger); }
+.npd-new { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 18px 0; }
+.modal .npd-new .field { margin: 0; flex: 1 1 220px; }
+.npd-new .btn { height: 38px; }
+.npd-types { margin-top: 20px; max-width: 420px; }
+.npd-ty { display: grid; grid-template-columns: 1fr 80px 32px; gap: 8px; align-items: center; padding: 3px 0; }
+.npd-types .as-link { margin-top: 8px; }
+.npd-pp { display: grid; grid-template-columns: minmax(90px, 150px) 1fr; gap: 14px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
+.npd-pp label { font-size: 13.5px; font-weight: 600; }
+.npd-pp select { height: 36px; padding: 4px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg); color: var(--fg); min-width: 0; }
+@media (max-width: 860px) {
+  .npd-split { display: block; overflow: auto; }
+  .npd-form, .npd-plan { overflow: visible; }
+  .npd-form { border-right: 0; border-bottom: 1px solid var(--line); }
+  .npd-ax { display: none; }
+  .npd-t { grid-template-columns: 18px minmax(0, 1fr) 62px; gap: 4px 10px; padding: 6px 0; }
+  .npd-t time { grid-column: 2 / 4; }
+  .npd-t .tr { display: none; }
+  .npd-e { grid-template-columns: minmax(0, 1fr) 64px 80px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+  .npd-e.hd { display: none; }
+  .npd-e .npd-pre { grid-column: 1 / 2; }
+  .npd-e .npd-ib { grid-column: 1 / 4; justify-content: flex-end; }
+}
+@media (max-width: 620px) {
+  .npd-top { padding: 8px; gap: 4px; }
+  .npd-top .ab-ic, .npd-seg button { min-width: 40px; min-height: 44px; }
+  .npd-form, .npd-plan, .npd-page { padding: 16px; }
+  .npd-bar { flex-wrap: wrap; padding: 10px 16px; }
+  .npd-bar > span { flex: 1 1 100%; }
+  .npd-bar .btn { flex: 1; min-height: 44px; justify-content: center; }
+  .npd-keys { gap: 14px 24px; }
+  body:has(#modalBackdrop.open .npd-bar) .toast { bottom: 118px; }
+}
