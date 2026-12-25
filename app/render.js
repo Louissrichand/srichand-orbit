@@ -6107,6 +6107,7 @@
     'settings.createProject': 'ได้ตั้งคนที่สร้างโปรเจกต์ได้เป็น',        // adm-share E
     'settings.createTeam': 'ได้ตั้งคนที่สร้างทีมได้เป็น',
     'settings.goals': 'ได้เปลี่ยนการตั้งค่าเป้าหมาย',
+    'settings.npd': 'ได้บันทึกรูปแบบงาน NPD (จำนวน component)', 'settings.npdPeople': 'ได้จับคู่ผู้รับผิดชอบตาม PIC (จำนวน PIC)',
     'settings.holidays': 'ได้ตั้งวันหยุด (จำนวนวัน)',
     /* 4b */
     'user.capacity': 'ได้ตั้งความจุงาน', 'time.submit': 'ได้ส่งไทม์ชีต', 'time.recall': 'ได้ดึงไทม์ชีตกลับ',

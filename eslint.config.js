@@ -57,7 +57,7 @@ module.exports = [
         ...globals.node, ...globals.browser,
         test: 'writable', eq: 'readonly', ok: 'readonly', throws: 'readonly', fresh: 'readonly', S: 'writable',
         taskNamed: 'readonly', nextDow: 'readonly', asRole: 'readonly',
-        Store: 'readonly', I18N: 'readonly', OrbitGuard: 'readonly', OrbitFlags: 'readonly', OrbitConfig: 'writable', ORBIT_VERSION: 'readonly'
+        Store: 'readonly', I18N: 'readonly', OrbitGuard: 'readonly', OrbitFlags: 'readonly', OrbitNpd: 'readonly', OrbitConfig: 'writable', ORBIT_VERSION: 'readonly'
       }
     },
     rules: { ...light, 'no-unused-vars': 'off' }
