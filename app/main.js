@@ -11926,10 +11926,14 @@
     return map;
   })();
 
-  /** งานที่คำสั่งนี้กำลังจะแก้ ใช้ตรวจสิทธิ์ของโปรเจกต์ที่งานชิ้นนั้นอยู่ */
+  /** งานที่คำสั่งนี้กำลังจะแก้ ใช้ตรวจสิทธิ์ของโปรเจกต์ที่งานชิ้นนั้นอยู่ และบอกว่าช่องที่เพิ่งแก้เป็นของงานไหน
+   *  ช่องในแผงงาน/ตัวเลือกวันที่ = งานที่ช่องนั้นถูกวาดมา ไม่ใช่ state.openTaskId: ตอนสลับงาน (ปุ่มย้อนกลับ)
+   *  openTaskId เป็นงานใหม่ไปแล้วก่อนช่องเก่าถูกถอด ข้อความที่พิมพ์ค้างจึงเคยไปทับงานใหม่ */
   function actTaskId(el) {
     var d = el.dataset.id;
     if (d && d.indexOf('t_') === 0) return d;
+    if ($drawer.contains(el)) return $drawer.dataset.task || null;
+    if (dp && dp.cfg.tid && dp.pop.contains(el)) return dp.cfg.tid;
     return state.openTaskId || null;
   }
 
@@ -17391,9 +17395,8 @@
       return;
     }
 
-    if (!state.openTaskId) return;
-    var id = state.openTaskId;
-    var t = S.task(id);
+    var id = actTaskId(el);
+    var t = id && S.task(id);
     if (!t) return;
 
     switch (act) {

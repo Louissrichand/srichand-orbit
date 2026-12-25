@@ -289,4 +289,91 @@ test.describe('วาดใหม่ระหว่างพิมพ์', () =>
     await page.locator('#view .tr[data-id="' + other + '"] .td-name').first().click();
     await expect(ti).toHaveValue(await page.evaluate((i) => window.Store.task(i).name, other));
   });
+
+  /* เปิดงานจากแถวในรายการทีละงาน (ประวัติเบราว์เซอร์: งานแรก → งานที่สอง) */
+  const openInTurn = async (page, ids) => {
+    for (const id of ids) {
+      await page.locator('#view .tr[data-id="' + id + '"] .td-name').first().click();
+      await expect.poll(() => page.evaluate(() => window.Orbit.state.openTaskId)).toBe(id);
+      await expect(page.locator('#drawer')).toHaveAttribute('data-task', id);
+    }
+  };
+  const rowIds = (page, n) => page.evaluate((n) => [...document.querySelectorAll('#view .tr[data-id]:not(.sub)')].map((r) => r.dataset.id).slice(0, n), n);
+  const backTo = async (page, id) => {
+    await page.goBack();
+    await expect.poll(() => page.evaluate(() => window.Orbit.state.openTaskId)).toBe(id);
+  };
+
+  test('แผงงาน: พิมพ์ชื่องาน B แล้วกดย้อนกลับไปงาน A — ชื่อลงงาน B ไม่ทับงาน A · ช่องฟิลด์ก็เหมือนกัน', async ({ page }) => {
+    const [a, b] = await rowIds(page, 2);
+    const names = () => page.evaluate((x) => x.map((i) => window.Store.task(i).name), [a, b]);
+    const [aName] = await names();
+    const ti = page.locator('#drawer .dw-title');
+
+    await openInTurn(page, [a, b]);
+    await ti.focus();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('ชื่อใหม่ของบี');
+    await backTo(page, a);
+    await expect(ti).toHaveValue(aName);
+    expect(await names()).toEqual([aName, 'ชื่อใหม่ของบี']);
+    await page.evaluate(() => { document.activeElement.blur(); window.Orbit.render(); });
+    expect(await names()).toEqual([aName, 'ชื่อใหม่ของบี']);
+
+    /* ฟิลด์ตัวเลขของงาน — ผ่านตัวจัดการ change เดียวกัน */
+    const budget = () => page.evaluate((x) => x.map((i) => window.Store.fieldValue(i, 'f_budget')), [a, b]);
+    const [aBudget] = await budget();
+    await openInTurn(page, [b]);
+    const more = page.locator('#drawer [data-act="dw-more-fields"]');
+    if (await more.count()) await more.first().click();
+    const num = page.locator('#drawer [data-act="edit-field"][data-field="f_budget"]');
+    await num.fill('98765');
+    await backTo(page, a);
+    expect(await budget()).toEqual([aBudget, 98765]);
+
+    /* ย้อนกลับจนแผงปิด แล้วเปิดงานอื่น — ข้อความที่ค้างในแผงที่ปิดไปต้องไม่ไปลงงานที่เปิดทีหลัง */
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/list'; });
+    await expect.poll(() => page.evaluate(() => window.Orbit.state.openTaskId)).toBeNull();
+    await openInTurn(page, [b]);
+    await ti.focus();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('ค้างในแผงที่ปิด');
+    await page.goBack();
+    await expect.poll(() => page.evaluate(() => window.Orbit.state.openTaskId)).toBeNull();
+    await page.evaluate((i) => { window.location.hash = '#/project/p_launch/list/' + i; }, a);
+    await expect.poll(() => page.evaluate(() => window.Orbit.state.openTaskId)).toBe(a);
+    expect((await names())[0]).toBe(aName);
+    await expect(ti).toHaveValue(aName);
+  });
+
+  test('ตัวเลือกวันที่และหน้าต่างลำดับก่อนหลังของงาน B: แก้แล้วลงงาน B แม้แผงงานเปิดงาน A อยู่', async ({ page }) => {
+    const [a, b] = await rowIds(page, 2);
+    await page.evaluate((x) => x.forEach((i) => window.Store.updateTask(i, { recur: { freq: 'daily', interval: 1, days: [] } })), [a, b]);
+    const recur = () => page.evaluate((x) => x.map((i) => window.Store.task(i).recur.interval), [a, b]);
+
+    /* ทำซ้ำทุกกี่รอบ — พิมพ์ในตัวเลือกวันที่ของ B แล้วกดย้อนกลับ ตัวเลือกยังเปิดอยู่ */
+    await openInTurn(page, [a, b]);
+    await page.locator('#drawer [data-act="dp-open"]').first().click();
+    await page.locator('.dp-pop [data-dpo="recur"]').click();
+    await page.locator('.dp-pop [data-act="edit-recur-n"]').fill('5');
+    await backTo(page, a);
+    await page.evaluate(() => document.activeElement.blur());
+    expect(await recur()).toEqual([1, 5]);
+    await page.keyboard.press('Escape');
+
+    /* ลำดับก่อนหลังของ B เปิดจากเมนูของแถว ขณะแผงงานเปิดงาน A */
+    const [owner, blocker, other] = await page.evaluate(() => {
+      const S = window.Store;
+      const ids = [...document.querySelectorAll('#view .tr[data-id]:not(.sub)')].map((r) => r.dataset.id);
+      const own = ids.find((i) => (S.task(i).dependsOn || []).length);
+      return [own, S.task(own).dependsOn[0].id, ids.find((i) => i !== own && !(S.task(i).dependsOn || []).length)];
+    });
+    const types = () => page.evaluate((x) => x.map((i) => (window.Store.task(i).dependsOn || []).map((d) => [d.id, d.type])), [owner, other]);
+    const before = await types();
+    await openInTurn(page, [other]);
+    await page.locator('#view .tr[data-id="' + owner + '"] .td-name').first().click({ button: 'right' });
+    await page.locator('.pop [data-act="dep-open"]').click();
+    await page.locator('#modal .dep-sel[data-id="' + owner + '"][data-blocker="' + blocker + '"]').selectOption('SS');
+    expect(await types()).toEqual([before[0].map((d) => (d[0] === blocker ? [blocker, 'SS'] : d)), before[1]]);
+  });
 });
