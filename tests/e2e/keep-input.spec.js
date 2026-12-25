@@ -376,4 +376,73 @@ test.describe('วาดใหม่ระหว่างพิมพ์', () =>
     await page.locator('#modal .dep-sel[data-id="' + owner + '"][data-blocker="' + blocker + '"]').selectOption('SS');
     expect(await types()).toEqual([before[0].map((d) => (d[0] === blocker ? [blocker, 'SS'] : d)), before[1]]);
   });
+
+  test('ปุ่ม "+ เพิ่มงาน" บนแถบเครื่องมือ (รายการ/บอร์ด): วาดใหม่แล้วแถวเดิม ข้อความ เคอร์เซอร์ โฟกัสอยู่ครบ ไม่สร้างงานเอง · Enter/ออกจากช่องได้งานเดียวบนสุด · Esc ไม่สร้าง', async ({ page }) => {
+    const [sec] = await secIds(page);
+    for (const view of ['list', 'board']) {
+      const typed = 'พิมพ์ค้างใน ' + view;
+      await goView(page, view, view === 'list' ? '#view .tr' : '.board .card');
+      const row = page.locator('#view .tr-new');
+      const inp = row.locator('input');
+      const above = () => page.evaluate(() => { const n = document.querySelector('#view .tr-new').nextElementSibling; return n && n.dataset.id; });
+      await page.locator('[data-act="quick-add"]').first().click();
+      await expect(inp).toBeFocused();
+      const first = await above();
+      expect(await renderNow(page), view).toEqual({ same: true, value: '', a: 0, b: 0 });
+      await page.keyboard.type(typed);
+      await caret(page, 2, 5);
+      const kept = { same: true, value: typed, a: 2, b: 5 };
+      expect(await renderNow(page), view).toEqual(kept);
+      expect(await fromElsewhere(page), view).toEqual(kept);
+      expect(await fromElsewhere(page, 'add'), view).toEqual(kept);
+      await expect(row).toHaveCount(1);
+      expect(await above(), view).toBe(first);                               // ยังอยู่เหนืองานเดิม
+      expect(await named(page, typed)).toBe(0);
+
+      /* Enter = งานเดียวบนสุดของเซกชัน แล้วแถวว่างเปิดต่อใต้งานนั้น */
+      await page.keyboard.press('Enter');
+      expect(await named(page, typed)).toBe(1);
+      expect((await inSec(page, sec))[0]).toBe(typed);
+      await expect(row).toHaveCount(1);
+      await expect(inp).toBeFocused();
+      await expect(inp).toHaveValue('');
+
+      /* แถวที่เปิดต่อ (ใต้งานล่าสุด) ก็อยู่ครบ · ออกจากช่อง = บันทึกตามเดิม งานเดียว ลำดับเดิม */
+      await page.keyboard.type(typed + ' สอง');
+      expect((await fromElsewhere(page)).same, view).toBe(true);
+      await page.evaluate(() => document.activeElement.blur());
+      expect(await named(page, typed + ' สอง')).toBe(1);
+      expect((await inSec(page, sec)).slice(0, 2)).toEqual([typed, typed + ' สอง']);
+      await expect(row).toHaveCount(0);
+
+      /* Esc หลังวาดใหม่ = ปิดจริง ไม่ถูกเปิดคืน ไม่สร้างงาน */
+      await page.locator('[data-act="quick-add"]').first().click();
+      await page.keyboard.type('ไม่เอาแล้ว');
+      expect((await renderNow(page)).same, view).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(row).toHaveCount(0);
+      await page.evaluate(() => window.Orbit.render());
+      await expect(row).toHaveCount(0);
+      expect(await named(page, 'ไม่เอาแล้ว')).toBe(0);
+    }
+  });
+
+  test('แถวเพิ่มงานบนแถบเครื่องมือ: งานที่อ้างถูกลบหรือย้ายเซกชันระหว่างพิมพ์ — แถวกับข้อความยังอยู่ งานลงเซกชันเดิมบนสุด', async ({ page }) => {
+    const [sec, sec2] = await secIds(page);
+    for (const how of ['ลบ', 'ย้าย']) {
+      await goView(page, 'list', '#view .tr');
+      await page.locator('[data-act="quick-add"]').first().click();
+      await page.keyboard.type('งานหลัง' + how);
+      const same = await page.evaluate(([how, sec2]) => {
+        const S = window.Store, el = document.activeElement;
+        const ref = document.querySelector('#view .tr-new').nextElementSibling.dataset.id;
+        if (how === 'ลบ') S.deleteTask(ref); else S.moveTask(ref, 'p_launch', sec2, null);
+        return document.activeElement === el && el.isConnected && el.value;
+      }, [how, sec2]);
+      expect(same).toBe('งานหลัง' + how);
+      await page.keyboard.press('Enter');
+      expect((await inSec(page, sec))[0]).toBe('งานหลัง' + how);
+      await page.keyboard.press('Escape');
+    }
+  });
 });

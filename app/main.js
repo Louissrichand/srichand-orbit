@@ -3259,7 +3259,8 @@
    * การเขียนทับหน้าถอดช่องออก เบราว์เซอร์จึงยิง blur ทันที = เดิมข้อความที่พิมพ์ค้างกลายเป็นงานจริง หรือหายไปทั้งช่อง
    * รายการเดิมรอดเฉพาะตอนสลับทีละแถว (paintListView) จำนวนแถวเปลี่ยนเมื่อไรก็วาดทั้งหน้าและโดนเหมือนกัน
    * แก้แบบเดียวกับแถวเพิ่มงานย่อย: ย้ายช่องเดิมไปหน้าใหม่ · addMoving = ถูกถอดเพราะวาดใหม่ ไม่ใช่คนออกจากช่อง
-   * addDone = กด Enter แล้ว ช่องถัดไปเปิดเอง (resumeInlineAdd) · addPut(ปุ่ม) = วางช่องเข้ากับปุ่มในหน้าใหม่ */
+   * addDone = กด Enter แล้ว ช่องถัดไปเปิดเอง (resumeInlineAdd) · addPut(ปุ่ม) = วางช่องเข้ากับปุ่มในหน้าใหม่
+   * addFind = แถวที่ไม่ได้ผูกกับปุ่ม (openAddRow) หาที่วางเอง แล้วส่งต่อให้ addPut */
   function addPlace() { var r = state.route; return [r.type, r.id, r.view, r.sv || ''].join('/'); }
   function captureAdds() {
     var at = addPlace();
@@ -3274,7 +3275,7 @@
     list.forEach(function (k) {
       var i = k.inp;
       if (!i.isConnected) {
-        var b = $view.querySelector('[data-act="' + i.addAct + '"][data-section="' + cssEsc(i.dataset.section) + '"]');
+        var b = i.addFind ? i.addFind() : $view.querySelector('[data-act="' + i.addAct + '"][data-section="' + cssEsc(i.dataset.section) + '"]');
         if (b) i.addPut(b);              // ไม่มีปุ่มแล้ว = เพิ่มงานตรงนี้ไม่ได้แล้ว (เซกชันถูกลบ สิทธิ์เพิ่งเปลี่ยน)
         if (i.isConnected) {
           if (k.focus) i.focus({ preventScroll: true });
@@ -5412,6 +5413,19 @@
       refSec = mm && mm.membership.sectionId;
     }
     inp.dataset.section = refSec || '';
+    /* หน้าวาดใหม่ระหว่างพิมพ์ — แถวเดิมกลับไปอยู่ติดงานที่อ้าง · งานนั้นหายไปหรือย้ายเซกชันแล้ว = บนสุดของเซกชันเดิม */
+    inp.addAt = addPlace();
+    inp.addFind = function () {
+      var stay = o.refId && S.projectsOfTask(o.refId).some(function (x) { return x.project.id === pid && x.membership.sectionId === refSec; });
+      var ref = stay && $view.querySelector('.tr[data-id="' + cssEsc(o.refId) + '"]:not(.sub), .card[data-id="' + cssEsc(o.refId) + '"]');
+      if (ref) return { host: ref.parentNode, before: o.above ? ref : ref.nextSibling };
+      var host = $view.querySelector('.sec-body[data-section="' + cssEsc(refSec) + '"], .col-body[data-section="' + cssEsc(refSec) + '"]');
+      if (!host) return null;
+      var top = host.querySelector('.tr[data-id]:not(.sub), .card[data-id]');
+      o = { refId: top ? top.getAttribute('data-id') : null, above: true, secId: refSec };
+      return { host: host, before: host.firstChild };
+    };
+    inp.addPut = function (p) { p.host.insertBefore(box, p.before); };
     inp.focus();
     var narrow = global.matchMedia && global.matchMedia('(max-width:700px)').matches;
     try { box.scrollIntoView({ block: narrow ? 'center' : 'nearest' }); } catch (e) { /* ignore */ }
@@ -5441,7 +5455,7 @@
       ev.preventDefault();
       var v = inp.value.trim();
       if (!v) { finish(); return; }
-      done = true;
+      done = inp.addDone = true;
       var t = save(v);
       if (t) {
         state.cursor = t.id;
@@ -5450,10 +5464,10 @@
       } else { done = false; finish(); }     // Sprint 1B — ถูกปฏิเสธ เก็บช่องพิมพ์ทิ้ง ไม่ค้างไว้
     });
     inp.addEventListener('blur', function () {
-      if (done) return;
+      if (done || inp.addMoving) return;
       var v = inp.value.trim();
       if (!v) { setTimeout(finish, 0); return; }
-      done = true;                            // คลิกที่อื่น/Tab ทั้งที่มีข้อความ = บันทึก
+      done = inp.addDone = true;                            // คลิกที่อื่น/Tab ทั้งที่มีข้อความ = บันทึก
       var t = save(v);
       if (t) state.cursor = t.id; else { done = false; finish(); }
     });
