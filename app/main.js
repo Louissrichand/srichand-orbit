@@ -849,6 +849,7 @@
       if (!ae || !ae.classList || !ae.classList.contains('rte') || !$view.contains(ae) || !ae.dataset.key) return null;
       return { key: ae.dataset.key, html: ae.innerHTML, off: global.RichText.caretOffsets(ae) };
     })();
+    var keepAdds = captureAdds();
     persistView();
     if (listKey) paintListView(body + R.bulkbar(state.sel), listKey);
     else {
@@ -872,6 +873,7 @@
       var ne3 = $view.querySelector('.rte[data-key="' + keepEd.key + '"]');
       if (ne3) { ne3.innerHTML = keepEd.html; ne3.focus(); global.RichText.setOffsets(ne3, keepEd.off); }
     }
+    restoreAdds(keepAdds);
     resumeInlineAdd();
     if (keepMtAdd && !$view.querySelector('.mt-new-card')) restoreMtNewCard(keepMtAdd);
     restoreGanttScroll();
@@ -1823,6 +1825,27 @@
     k.inp.setSelectionRange(k.a, k.b, k.dir);
   }
 
+  /** เขียนแผงงานใหม่ · กำลังแก้ชื่องานอยู่ = เปลี่ยนทุกอย่างรอบช่องชื่อ ไม่ถอดช่องออก (แบบช่องค้นหา paintTopbar)
+   *  ถอดออกแล้วเบราว์เซอร์ยิง change ทันที ชื่อที่พิมพ์ค้างถูกบันทึกกลางคัน แต่ช่องใหม่โชว์ชื่อเก่า */
+  function paintDrawer(html, sameTask) {
+    var ti = document.activeElement, nti = null;
+    if (sameTask && ti && ti.classList.contains('dw-title') && $drawer.contains(ti)) {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      nti = tmp.querySelector(':scope > .dw-body > .dw-title');
+    }
+    if (!nti) { $drawer.innerHTML = html; return; }
+    var name = nti.value, a = ti.selectionStart, b = ti.selectionEnd, dir = ti.selectionDirection, nbody = nti.parentNode;
+    swapAround(ti, nti);
+    swapAround(ti.parentNode, nbody);
+    ti.readOnly = nti.readOnly;
+    if (ti.defaultValue === name) return;
+    /* ชื่อเปลี่ยนจากที่อื่น: ยังไม่ได้แก้อะไร = โชว์ชื่อใหม่ · พิมพ์ค้างอยู่ = ข้อความที่พิมพ์อยู่ต่อ ออกจากช่องแล้วค่อยบันทึก */
+    if (ti.value === ti.defaultValue) ti.value = name;
+    ti.defaultValue = name;
+    ti.setSelectionRange(a, b, dir);
+  }
+
   var drawerRendering = false;
 
   /** ส่งจากช่องพิมพ์ช่องไหนก็ได้ — ความเห็นใหม่ คำตอบในเธรด หรือบันทึกการแก้ความเห็น */
@@ -2101,11 +2124,11 @@
       if (state.editStory && !S.story(state.editStory)) state.editStory = null;
       drawerRendering = true;
       global.RichText.closeMention();
-      $drawer.innerHTML = R.drawer(state.openTaskId,
+      paintDrawer(R.drawer(state.openTaskId,
         { actTab: state.actTab, actSort: state.actSort, actAll: state.actAll,
           wide: state.dwWide, moreFields: state.dwMore, pMore: state.dwPMore, fsOn: state.dwFS, fq: state.dwFQ,
           draft: getDraft, pending: cfList, uploading: cfUploading, openThreads: state.openThreads, subView: state.subView,
-          editStory: state.editStory, flashStory: state.flashStory });
+          editStory: state.editStory, flashStory: state.flashStory }), sameTask);
       drawerRendering = false;
       $drawer.insertAdjacentHTML('afterbegin', dwResizeHandle());
       $drawer.dataset.task = state.openTaskId;
@@ -3232,6 +3255,36 @@
     if (pop && pop.isConnected) pop.innerHTML = subViewPop();
   }
 
+  /* ช่องเพิ่มงานที่เปิดค้างอยู่ในหน้าโปรเจกต์ (inlineAdd / inlineAddTop — บอร์ด รายการ แกนต์) ตอนหน้าวาดใหม่จากเรื่องอื่น
+   * การเขียนทับหน้าถอดช่องออก เบราว์เซอร์จึงยิง blur ทันที = เดิมข้อความที่พิมพ์ค้างกลายเป็นงานจริง หรือหายไปทั้งช่อง
+   * รายการเดิมรอดเฉพาะตอนสลับทีละแถว (paintListView) จำนวนแถวเปลี่ยนเมื่อไรก็วาดทั้งหน้าและโดนเหมือนกัน
+   * แก้แบบเดียวกับแถวเพิ่มงานย่อย: ย้ายช่องเดิมไปหน้าใหม่ · addMoving = ถูกถอดเพราะวาดใหม่ ไม่ใช่คนออกจากช่อง
+   * addDone = กด Enter แล้ว ช่องถัดไปเปิดเอง (resumeInlineAdd) · addPut(ปุ่ม) = วางช่องเข้ากับปุ่มในหน้าใหม่ */
+  function addPlace() { var r = state.route; return [r.type, r.id, r.view, r.sv || ''].join('/'); }
+  function captureAdds() {
+    var at = addPlace();
+    return Array.prototype.filter.call($view.querySelectorAll('.inline-add-input'), function (i) {
+      return i.addPut && !i.addDone && i.addAt === at;
+    }).map(function (i) {
+      i.addMoving = true;
+      return { inp: i, focus: document.activeElement === i, a: i.selectionStart, b: i.selectionEnd, dir: i.selectionDirection };
+    });
+  }
+  function restoreAdds(list) {
+    list.forEach(function (k) {
+      var i = k.inp;
+      if (!i.isConnected) {
+        var b = $view.querySelector('[data-act="' + i.addAct + '"][data-section="' + cssEsc(i.dataset.section) + '"]');
+        if (b) i.addPut(b);              // ไม่มีปุ่มแล้ว = เพิ่มงานตรงนี้ไม่ได้แล้ว (เซกชันถูกลบ สิทธิ์เพิ่งเปลี่ยน)
+        if (i.isConnected) {
+          if (k.focus) i.focus({ preventScroll: true });
+          i.setSelectionRange(k.a, k.b, k.dir);
+        }
+      }
+      i.addMoving = false;
+    });
+  }
+
   function inlineAdd(btn, sectionId) {
     var projectId = state.route.id;
     var input = document.createElement('input');
@@ -3242,15 +3295,21 @@
     input.placeholder = L('ชื่องาน แล้วกด Enter (วางหลายบรรทัด = หลายงาน)');
     input.setAttribute('aria-label', L('ชื่องานใหม่'));
     input.style.cssText = 'border:1px solid var(--accent);background:var(--bg);margin:4px 0';
-    btn.style.display = 'none';
-    btn.parentNode.insertBefore(input, btn);
+    var hint = document.createElement('div');
+    input.addAt = addPlace();
+    input.addAct = btn.getAttribute('data-act');
+    input.addPut = function (b) {
+      btn = b;
+      btn.style.display = 'none';
+      btn.parentNode.insertBefore(input, btn);
+      btn.parentNode.insertBefore(hint, btn);
+    };
+    input.addPut(btn);
     input.focus();
 
     /* Sprint 3 — ตัวอย่างก่อนกด Enter: พิมพ์ "ส่งสไลด์ @สมชาย ศุกร์" แล้วเห็นว่าระบบจะใส่ใครและวันไหน (ไม่เจอ = ไม่โชว์อะไร) */
-    var hint = document.createElement('div');
     hint.className = 'inline-add-hint';
     hint.hidden = true;
-    input.parentNode.insertBefore(hint, btn);
     input.addEventListener('input', function () {
       var q = S.quickAdd(input.value.trim(), projectId), bits = [];
       if (q.assigneeId) { var qu = S.user(q.assigneeId); if (qu) bits.push(L('มอบให้ {who}', { who: qu.name })); }
@@ -3261,6 +3320,7 @@
     });
 
     function done() {
+      if (input.addMoving) return;
       var v = input.value.trim();
       input.value = '';
       input.remove();
@@ -3275,7 +3335,9 @@
         input.value = '';
         if (v) {
           state.reopenAddIn = sectionId;
+          input.addDone = true;
           boardQuickCreate(v, projectId, sectionId, btn);
+          input.addDone = false;                 // สร้างไม่ได้ (ไม่มีสิทธิ์) ช่องเดิมยังใช้ต่อ
         }
       } else if (e.key === 'Escape') {
         input.value = '';
@@ -3286,12 +3348,17 @@
     input.addEventListener('blur', done);
   }
 
+  /** ที่วางช่องเพิ่มงานบนสุดของปุ่ม + นี้ (null = คอลัมน์/เซกชันถูกย่อ) */
+  function topAddHost(btn) {
+    var col = btn.closest('.col'), sec = btn.closest('.tbl-sec');
+    return col ? col.querySelector(':scope > .col-body') : sec && sec.nextElementSibling && sec.nextElementSibling.classList.contains('sec-body') ? sec.nextElementSibling : null;
+  }
+
   /* ธ.ค. 2026 — ปุ่ม + บนหัวคอลัมน์บอร์ด/หัวเซกชันรายการ (แบบ Asana) = ช่องพิมพ์งานใหม่บนสุดของเซกชัน
    * Enter = สร้างงานไว้บนสุด แล้วช่องเปิดค้างให้พิมพ์งานถัดไป (งานถัดไปอยู่ใต้งานที่เพิ่งสร้าง) · Esc/ออกจากช่อง = ปิด */
   function inlineAddTop(btn, sectionId) {
     var projectId = state.route.id;
-    var col = btn.closest('.col'), sec = btn.closest('.tbl-sec');
-    var host = col ? col.querySelector(':scope > .col-body') : sec && sec.nextElementSibling && sec.nextElementSibling.classList.contains('sec-body') ? sec.nextElementSibling : null;
+    var col = btn.closest('.col'), host = topAddHost(btn);
     if (!host) { inlineAdd(btn, sectionId); return; }
     var old = host.querySelector(':scope > .top-add');
     if (old) { var oi = old.querySelector('input'); if (oi) oi.focus(); return; }
@@ -3305,7 +3372,14 @@
     input.placeholder = L('ชื่องาน แล้วกด Enter');
     input.setAttribute('aria-label', L('ชื่องานใหม่'));
     box.appendChild(input);
-    host.insertBefore(box, host.firstChild);
+    input.addAt = addPlace();
+    input.addAct = 'inline-add-top';
+    input.addPut = function (b) {
+      var h = topAddHost(b);
+      btn = b;
+      if (h) h.insertBefore(box, h.firstChild);
+    };
+    input.addPut(btn);
     if (col) host.scrollTop = 0;
     input.focus();
     var closed = false;
@@ -3321,19 +3395,21 @@
         var last = state.topAddLast && state.topAddLast.sec === sectionId && S.task(state.topAddLast.id) ? state.topAddLast.id : null;
         var q = S.quickAdd(v, projectId), t;
         state.reopenAddTop = sectionId;
+        input.addDone = true;
         if (q.sectionId && q.sectionId !== sectionId) t = S.createTask(q, projectId, q.sectionId);
         else {
           var ref = last || ((S.tasksInSection(projectId, sectionId)[0] || {}).task || {}).id;
           t = ref ? S.createTaskNear(q, projectId, ref, !last) : S.createTask(q, projectId, sectionId);
         }
         state.reopenAddTop = null;
+        input.addDone = false;
         state.topAddLast = t && t.id ? { sec: sectionId, id: t.id } : null;
       } else if (e.key === 'Escape') {
         e.preventDefault(); e.stopPropagation();
         close(); if (btn.isConnected) btn.focus();
       }
     });
-    input.addEventListener('blur', function () { if (!input.value.trim()) close(); });
+    input.addEventListener('blur', function () { if (!input.addMoving && !input.value.trim()) close(); });
   }
 
   function resumeInlineAdd() {

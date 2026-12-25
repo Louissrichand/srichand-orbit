@@ -124,4 +124,169 @@ test.describe('วาดใหม่ระหว่างพิมพ์', () =>
     await expect(page.locator('#drawer .sub-add-ph')).toBeVisible();
     expect(await page.evaluate(([p]) => window.Store.subtasks(p).length, [pid])).toBe(n);
   });
+
+  /* แก้งานอื่น / มีคนเพิ่มงาน จากที่อื่น — ทางเดียวกับข้อมูลซิงก์เข้า (commit → วาดทั้งหน้า) แล้วรายงานสภาพช่องที่โฟกัส */
+  const fromElsewhere = (page, how) => page.evaluate((how) => {
+    const S = window.Store, el = document.activeElement, open = window.Orbit.state.openTaskId;
+    if (how === 'add') S.createTask({ name: 'งานจากคนอื่น' }, 'p_launch', S.project('p_launch').sections[1].id);
+    else {
+      const other = S.db.tasks.find((t) => t.id !== open && !t.parentId && !t.completed && S.projectsOfTask(t.id).some((x) => x.project.id === 'p_launch'));
+      S.updateTask(other.id, { name: other.name + ' ·' });
+    }
+    const now = document.activeElement;
+    return { same: now === el && el.isConnected, value: now.value, a: now.selectionStart, b: now.selectionEnd };
+  }, how);
+  const named = (page, name) => page.evaluate((n) => window.Store.db.tasks.filter((t) => t.name === n).length, name);
+  const caret = (page, a, b) => page.evaluate(([a, b]) => document.activeElement.setSelectionRange(a, b), [a, b]);
+  const goView = async (page, view, ready) => {
+    await page.evaluate((v) => { window.location.hash = '#/project/p_launch/' + v; }, view);
+    await expect(page.locator(ready).first()).toBeVisible();
+  };
+  const secIds = (page) => page.evaluate(() => window.Store.project('p_launch').sections.map((s) => s.id));
+  const inSec = (page, sec) => page.evaluate((s) => window.Store.tasksInSection('p_launch', s).map((x) => x.task.name), sec);
+
+  test('บอร์ด "+ เพิ่มงาน" ท้ายคอลัมน์: วาดใหม่แล้วช่องเดิม ข้อความ เคอร์เซอร์ โฟกัสอยู่ครบ ไม่สร้างงานเอง · ออกจากช่อง/Enter ได้งานเดียว · Esc ไม่สร้าง', async ({ page }) => {
+    await goView(page, 'board', '.board .card');
+    const [sec] = await secIds(page);
+    const btn = page.locator('.board [data-act="inline-add"][data-section="' + sec + '"]');
+    const inp = page.locator('.board .inline-add-input');
+    await btn.click();
+    expect(await renderNow(page)).toEqual({ same: true, value: '', a: 0, b: 0 });           // เพิ่งเปิดช่อง ยังไม่พิมพ์
+    await page.keyboard.type('งานค้าง พรุ่งนี้');
+    await caret(page, 2, 4);
+    const kept = { same: true, value: 'งานค้าง พรุ่งนี้', a: 2, b: 4 };
+    expect(await renderNow(page)).toEqual(kept);
+    expect(await fromElsewhere(page)).toEqual(kept);
+    expect(await fromElsewhere(page, 'add')).toEqual(kept);
+    await expect(inp).toHaveCount(1);
+    await expect(btn).toBeHidden();                                                          // ปุ่มไม่โผล่ซ้อนช่องพิมพ์
+    await expect(page.locator('.board .inline-add-hint')).toBeVisible();                     // ตัวอย่าง "ส่งวันไหน" ยังอยู่
+    expect(await named(page, 'งานค้าง')).toBe(0);
+
+    /* ออกจากช่อง = บันทึกตามเดิม งานเดียว ลงท้ายคอลัมน์เดิม */
+    await page.evaluate(() => document.activeElement.blur());
+    expect(await named(page, 'งานค้าง')).toBe(1);
+    expect((await inSec(page, sec)).pop()).toBe('งานค้าง');
+    await expect(inp).toHaveCount(0);
+    await expect(btn).toBeVisible();
+
+    /* Enter หลังวาดใหม่ = งานเดียว แล้วช่องว่างเปิดต่อช่องเดียว · Esc ปิดจริง */
+    await btn.click();
+    await page.keyboard.type('งานสอง');
+    expect((await renderNow(page)).same).toBe(true);
+    await page.keyboard.press('Enter');
+    await expect(inp).toHaveCount(1);
+    await expect(inp).toBeFocused();
+    await expect(inp).toHaveValue('');
+    expect(await named(page, 'งานสอง')).toBe(1);
+    await page.keyboard.type('ไม่เอาแล้ว');
+    expect((await renderNow(page)).same).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(inp).toHaveCount(0);
+    await expect(btn).toBeFocused();
+    await page.evaluate(() => window.Orbit.render());
+    await expect(inp).toHaveCount(0);
+    expect(await named(page, 'ไม่เอาแล้ว')).toBe(0);
+  });
+
+  test('บอร์ด + บนหัวคอลัมน์: วาดใหม่แล้วช่องเดิม ข้อความ เคอร์เซอร์ โฟกัสอยู่ครบ · ข้อความค้างที่ไม่ได้โฟกัสก็ไม่หาย · Enter ขึ้นบนสุดตามลำดับ', async ({ page }) => {
+    await goView(page, 'board', '.board .card');
+    const [sec] = await secIds(page);
+    const btn = page.locator('.board [data-act="inline-add-top"][data-section="' + sec + '"]');
+    const box = page.locator('.board .top-add');
+    const inp = box.locator('input');
+    await btn.click();
+    expect(await renderNow(page)).toEqual({ same: true, value: '', a: 0, b: 0 });
+    await page.keyboard.type('หัวคอลัมน์');
+    await caret(page, 1, 3);
+    const kept = { same: true, value: 'หัวคอลัมน์', a: 1, b: 3 };
+    expect(await renderNow(page)).toEqual(kept);
+    expect(await fromElsewhere(page)).toEqual(kept);
+    expect(await fromElsewhere(page, 'add')).toEqual(kept);
+    await expect(box).toHaveCount(1);
+    expect(await page.evaluate(() => document.querySelector('.board .top-add').previousElementSibling)).toBeNull();   // ยังอยู่บนสุดของคอลัมน์
+
+    /* ออกจากช่องทั้งที่มีข้อความ = ช่องยังเปิดค้าง (พฤติกรรมเดิม) วาดใหม่แล้วไม่หายและไม่แย่งโฟกัส */
+    await page.evaluate(() => { document.activeElement.blur(); window.Orbit.render(); });
+    await expect(inp).toHaveValue('หัวคอลัมน์');
+    await expect(inp).not.toBeFocused();
+    expect(await named(page, 'หัวคอลัมน์')).toBe(0);
+
+    /* พิมพ์ต่อสองงาน มีวาดใหม่คั่น — งานที่สองอยู่ใต้งานแรก */
+    await inp.focus();
+    await page.keyboard.press('Enter');
+    await expect(inp).toHaveCount(1);
+    await expect(inp).toBeFocused();
+    await page.keyboard.type('งานถัดไป');
+    expect((await renderNow(page)).same).toBe(true);
+    await page.keyboard.press('Enter');
+    expect((await inSec(page, sec)).slice(0, 2)).toEqual(['หัวคอลัมน์', 'งานถัดไป']);
+    await expect(inp).toHaveValue('');
+    await page.keyboard.press('Escape');
+    await expect(box).toHaveCount(0);
+    await page.evaluate(() => window.Orbit.render());
+    await expect(box).toHaveCount(0);
+  });
+
+  test('ช่องเพิ่มงานในรายการและแกนต์: มีคนเพิ่มงานจากที่อื่น (จำนวนแถวเปลี่ยน = วาดใหม่ทั้งหน้า) ช่องยังอยู่ครบ ไม่สร้างงานเอง', async ({ page }) => {
+    const [sec] = await secIds(page);
+    for (const [view, act] of [['list', 'inline-add'], ['list', 'inline-add-top'], ['gantt', 'inline-add']]) {
+      await goView(page, view, view === 'list' ? '#view .tr' : '#view .g-addbtn');
+      await page.locator('#view [data-act="' + act + '"][data-section="' + sec + '"]').first().click();
+      await page.keyboard.type('พิมพ์ค้าง');
+      await caret(page, 2, 5);
+      const kept = { same: true, value: 'พิมพ์ค้าง', a: 2, b: 5 };
+      expect(await fromElsewhere(page, 'add'), view + ' ' + act).toEqual(kept);
+      expect(await fromElsewhere(page), view + ' ' + act).toEqual(kept);
+      await expect(page.locator('#view .inline-add-input')).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#view .inline-add-input')).toHaveCount(0);
+      expect(await named(page, 'พิมพ์ค้าง')).toBe(0);
+    }
+  });
+
+  test('ชื่องานในแผงงาน: วาดใหม่แล้วช่องเดิม ข้อความ เคอร์เซอร์ โฟกัสอยู่ครบ ยังไม่บันทึกจนออกจากช่อง · ส่วนอื่นของแผงวาดใหม่ตามปกติ', async ({ page }) => {
+    await page.locator('#view .tr[data-id] .td-name').first().click();
+    const ti = page.locator('#drawer .dw-title');
+    await expect(ti).toBeVisible();
+    const id = await page.evaluate(() => window.Orbit.state.openTaskId);
+    const nameOf = () => page.evaluate((i) => window.Store.task(i).name, id);
+    const old = await nameOf();
+
+    /* โฟกัสอยู่แต่ยังไม่แก้ แล้วคนอื่นเปลี่ยนชื่อ = เห็นชื่อใหม่ */
+    await ti.focus();
+    await page.evaluate((i) => window.Store.updateTask(i, { name: 'ชื่อจากคนอื่น' }), id);
+    await expect(ti).toBeFocused();
+    await expect(ti).toHaveValue('ชื่อจากคนอื่น');
+
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('ชื่อที่กำลังพิมพ์');
+    await caret(page, 4, 7);
+    const kept = { same: true, value: 'ชื่อที่กำลังพิมพ์', a: 4, b: 7 };
+    expect(await renderNow(page)).toEqual(kept);
+    expect(await fromElsewhere(page)).toEqual(kept);
+    expect(await nameOf()).toBe('ชื่อจากคนอื่น');                         // ยังไม่ออกจากช่อง = ยังไม่บันทึก
+
+    /* ส่วนอื่นของแผงยังวาดใหม่ · คนอื่นแก้งานเดียวกันระหว่างพิมพ์ ข้อความที่พิมพ์ไม่ถูกทับ */
+    await page.evaluate(([i, n]) => window.Store.updateTask(i, { name: n }), [id, old]);
+    await expect(page.locator('#drawer .dw-mini-name')).toHaveText(old);
+    await expect(page.locator('#drawer .dw-title')).toHaveCount(1);
+    await expect(page.locator('#drawer .dw-head')).toHaveCount(1);
+    await expect(page.locator('#drawer .dw-foot')).toHaveCount(1);
+    await expect(ti).toBeFocused();
+    await expect(ti).toHaveValue('ชื่อที่กำลังพิมพ์');
+
+    /* พิมพ์ต่อตรงที่ค้าง แล้วออกจากช่อง = บันทึกข้อความเต็ม */
+    await page.keyboard.type('x');
+    await expect(ti).toHaveValue('ชื่อxกำลังพิมพ์');
+    await page.evaluate(() => document.activeElement.blur());
+    await expect.poll(nameOf).toBe('ชื่อxกำลังพิมพ์');
+    await expect(ti).toHaveValue('ชื่อxกำลังพิมพ์');
+
+    /* เปิดงานอื่น = ช่องของงานใหม่ ไม่มีข้อความเก่าติดไป */
+    await ti.focus();
+    const other = await page.evaluate((i) => [...document.querySelectorAll('#view .tr[data-id]')].map((r) => r.dataset.id).find((x) => x !== i), id);
+    await page.locator('#view .tr[data-id="' + other + '"] .td-name').first().click();
+    await expect(ti).toHaveValue(await page.evaluate((i) => window.Store.task(i).name, other));
+  });
 });
