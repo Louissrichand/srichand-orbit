@@ -445,4 +445,47 @@ test.describe('วาดใหม่ระหว่างพิมพ์', () =>
       await page.keyboard.press('Escape');
     }
   });
+
+  test('งานของฉันแบบรายการ "+ เพิ่มงาน": วาดใหม่แล้วช่องเดิม ข้อความ เคอร์เซอร์ โฟกัสอยู่ครบ ไม่สร้างงานเอง · Enter/ออกจากช่องได้งานเดียว · Esc ไม่สร้าง', async ({ page }) => {
+    await page.evaluate(() => { window.Store.mtSetView({ mode: 'list', group: 'sections' }); window.location.hash = '#/mytasks'; });
+    const btn = page.locator('.mt-list [data-act="mt-add"]').first();
+    await expect(btn).toBeVisible();
+    const inp = page.locator('.mt-list .inline-add-input');
+    await btn.click();
+    expect(await renderNow(page)).toEqual({ same: true, value: '', a: 0, b: 0 });
+    await page.keyboard.type('งานของฉันค้าง');
+    await caret(page, 3, 6);
+    const kept = { same: true, value: 'งานของฉันค้าง', a: 3, b: 6 };
+    expect(await renderNow(page)).toEqual(kept);
+    expect(await fromElsewhere(page)).toEqual(kept);
+    expect(await fromElsewhere(page, 'add')).toEqual(kept);
+    await expect(inp).toHaveCount(1);
+    await expect(btn).toBeHidden();                                          // ปุ่มไม่โผล่ซ้อนช่องพิมพ์
+    expect(await named(page, 'งานของฉันค้าง')).toBe(0);
+
+    /* Enter = งานเดียว แล้วช่องว่างเปิดต่อช่องเดียว */
+    await page.keyboard.press('Enter');
+    expect(await named(page, 'งานของฉันค้าง')).toBe(1);
+    await expect(inp).toHaveCount(1);
+    await expect(inp).toBeFocused();
+    await expect(inp).toHaveValue('');
+
+    /* ออกจากช่อง = บันทึกตามเดิม งานเดียว */
+    await page.keyboard.type('งานที่สอง');
+    expect((await renderNow(page)).same).toBe(true);
+    await page.evaluate(() => document.activeElement.blur());
+    expect(await named(page, 'งานที่สอง')).toBe(1);
+    await expect(inp).toHaveCount(0);
+    await expect(btn).toBeVisible();
+
+    await btn.click();
+    await page.keyboard.type('ไม่เอาแล้ว');
+    expect((await renderNow(page)).same).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(inp).toHaveCount(0);
+    await expect(btn).toBeFocused();
+    await page.evaluate(() => window.Orbit.render());
+    await expect(inp).toHaveCount(0);
+    expect(await named(page, 'ไม่เอาแล้ว')).toBe(0);
+  });
 });

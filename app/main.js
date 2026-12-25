@@ -3255,7 +3255,8 @@
     if (pop && pop.isConnected) pop.innerHTML = subViewPop();
   }
 
-  /* ช่องเพิ่มงานที่เปิดค้างอยู่ในหน้าโปรเจกต์ (inlineAdd / inlineAddTop — บอร์ด รายการ แกนต์) ตอนหน้าวาดใหม่จากเรื่องอื่น
+  /* ช่องเพิ่มงานที่เปิดค้างอยู่ในหน้าโปรเจกต์ (inlineAdd / inlineAddTop / openAddRow — บอร์ด รายการ แกนต์)
+   * และงานของฉันแบบรายการ (mtInlineAdd · แบบบอร์ดใช้ keepMtAdd) ตอนหน้าวาดใหม่จากเรื่องอื่น
    * การเขียนทับหน้าถอดช่องออก เบราว์เซอร์จึงยิง blur ทันที = เดิมข้อความที่พิมพ์ค้างกลายเป็นงานจริง หรือหายไปทั้งช่อง
    * รายการเดิมรอดเฉพาะตอนสลับทีละแถว (paintListView) จำนวนแถวเปลี่ยนเมื่อไรก็วาดทั้งหน้าและโดนเหมือนกัน
    * แก้แบบเดียวกับแถวเพิ่มงานย่อย: ย้ายช่องเดิมไปหน้าใหม่ · addMoving = ถูกถอดเพราะวาดใหม่ ไม่ใช่คนออกจากช่อง
@@ -3275,7 +3276,7 @@
     list.forEach(function (k) {
       var i = k.inp;
       if (!i.isConnected) {
-        var b = i.addFind ? i.addFind() : $view.querySelector('[data-act="' + i.addAct + '"][data-section="' + cssEsc(i.dataset.section) + '"]');
+        var b = i.addFind ? i.addFind() : $view.querySelector('[data-act="' + i.addAct + '"][data-section="' + cssEsc(i.dataset.mtsec || i.dataset.section) + '"]');
         if (b) i.addPut(b);              // ไม่มีปุ่มแล้ว = เพิ่มงานตรงนี้ไม่ได้แล้ว (เซกชันถูกลบ สิทธิ์เพิ่งเปลี่ยน)
         if (i.isConnected) {
           if (k.focus) i.focus({ preventScroll: true });
@@ -5077,7 +5078,7 @@
     input.setAttribute('aria-label', L('ชื่องานใหม่'));
     var closed = false;
     function done() {
-      if (closed) return;
+      if (closed || input.addMoving) return;
       closed = true;
       var v = input.value.trim(), dates = box.mtDates ? box.mtDates() : null;
       input.value = '';
@@ -5091,10 +5092,17 @@
       input.placeholder = L('ชื่องาน แล้วกด Enter');
     } else {
       input.style.cssText = 'border:1px solid var(--accent);background:var(--bg);margin:4px 0';
-      btn.style.display = 'none';
       input.addEventListener('blur', done);
+      input.addAt = addPlace();
+      input.addAct = 'mt-add';
     }
-    btn.parentNode.insertBefore(box, btn);
+    var put = function (b) {
+      btn = b;
+      if (!onBoard) btn.style.display = 'none';
+      btn.parentNode.insertBefore(box, btn);
+    };
+    if (!onBoard) input.addPut = put;
+    put(btn);
     try { box.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ }
     input.focus();
     input.addEventListener('keydown', function (e) {
@@ -5102,7 +5110,12 @@
         e.preventDefault();
         var v = input.value.trim();
         input.value = '';
-        if (v) { state.reopenMtAdd = secId; S.mtCreateTasks([v], secId, box.mtDates ? box.mtDates() : null); }
+        if (v) {
+          state.reopenMtAdd = secId;
+          input.addDone = true;
+          S.mtCreateTasks([v], secId, box.mtDates ? box.mtDates() : null);
+          input.addDone = false;                 // สร้างไม่ได้ (ไม่มีสิทธิ์) ช่องเดิมยังใช้ต่อ
+        }
       } else if (e.key === 'Escape') {
         input.value = '';
         done();
