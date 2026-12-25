@@ -829,7 +829,7 @@ kbd {
   position: sticky; left: 0; z-index: 3; flex: 0 0 auto;
   background: var(--bg); border-right: 1px solid var(--line);
 }
-.g-right { flex: 0 0 auto; position: relative; }
+.g-right { flex: 0 0 auto; position: relative; z-index: 0; }   /* กรอบซ้อนของตัวเอง — ชื่องานข้างแท่ง (z 3) ไม่ลอยทับช่องชื่องานด้านซ้ายตอนเลื่อน */
 
 .g-lhead, .g-lrow {
   display: grid; grid-template-columns: var(--gtpl, 22px 1fr 118px 170px);
@@ -888,7 +888,7 @@ button.g-caret:hover { background: var(--bg-inset); color: var(--fg); }
 .g-addbtn:hover { color: var(--accent); }
 
 .g-rhead {
-  position: sticky; top: 0; z-index: 2; height: 44px;
+  position: sticky; top: 0; z-index: 10; height: 44px;   /* เหนือชื่องาน แท่ง และจุดโยงลำดับ (≤ 9) */
   background: var(--bg-sunk); border-bottom: 1px solid var(--line);
 }
 .g-band { display: flex; height: 22px; }

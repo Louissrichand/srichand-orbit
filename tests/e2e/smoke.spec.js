@@ -662,6 +662,35 @@ test.describe('smoke', () => {
     expect(box.minH).toBeGreaterThanOrEqual(44);
   });
 
+  test('แกนต์: เลื่อนดูโปรเจกต์ยาว ชื่องานข้างแท่งไม่ลอยทับช่องชื่องานด้านซ้าย', async ({ page }) => {
+    await page.evaluate(() => {
+      const S = window.Store, d = (n) => { const t = new Date(S.today() + 'T00:00:00'); t.setDate(t.getDate() + n); return S.iso(t); };
+      const tasks = Array.from({ length: 12 }, (_, i) => ({ k: 'k' + i, name: 'งานชื่อยาวเพื่อดูการทับกัน ' + i, start: d(-200 + i * 20), due: d(-190 + i * 20) }));
+      const p = S.createPlannedProject({ name: 'แกนต์ยาว', sections: [{ name: 'ก', tasks }] });
+      window.location.hash = '#/project/' + p.id + '/gantt';
+    });
+    await expect(page.locator('.g-barlabel', { hasText: 'การทับกัน 0' })).toHaveCount(1);
+    const over = await page.evaluate(() => {
+      let s = document.querySelector('.gantt-body');
+      while (s && s.scrollWidth <= s.clientWidth + 20) s = s.parentElement;
+      const labels = Array.prototype.slice.call(document.querySelectorAll('.g-barlabel'));
+      labels.forEach((e) => { e.style.pointerEvents = 'auto'; });              // ให้ elementFromPoint เห็นชื่องาน
+      let bad = 0, behind = 0;
+      for (let x = 0; x <= s.scrollWidth - s.clientWidth; x += 60) {
+        s.scrollLeft = x;
+        const edge = document.querySelector('.g-left').getBoundingClientRect().right;
+        labels.forEach((e) => {
+          const r = e.getBoundingClientRect();
+          if (r.left > edge - 10 || r.right < edge - 60) return;
+          behind++;
+          if (document.elementFromPoint(Math.max(r.left, edge - 40) + 4, r.top + r.height / 2) === e) bad++;
+        });
+      }
+      return { bad, checked: behind > 0 };
+    });
+    expect(over).toEqual({ bad: 0, checked: true });
+  });
+
   /* ---------- NPD Project Builder ---------- (รูปแบบงานแต่งขึ้น ไม่ใช่ขั้นตอนจริง) */
   const NPD_FMT = {
     launch: 'z.go', brands: ['แบรนด์ก'], types: [{ id: 'a', n: 'หลอด', d: 10 }, { id: 'b', n: 'กระปุก', d: 40 }],
