@@ -1471,7 +1471,32 @@
       ex.canSave = S.can('structure') && S.canInProject(state.route.id, 'edit');
       html += R.viewToolbar(state.route.id, tv, ex);
     }
-    $topbar.innerHTML = html;
+    paintTopbar(html);
+  }
+  /* กำลังพิมพ์ในช่องค้นหาอยู่แล้วหน้าวาดใหม่จากเรื่องอื่น (ตัวเตือนที่ตั้งเวลาไว้ ข้อมูลซิงก์เข้า) — เปลี่ยนทุกอย่างรอบช่องค้นหา
+   * แต่ไม่แตะตัวช่องเลย โฟกัส เคอร์เซอร์ และข้อความที่ยังไม่ทันค้นจึงอยู่ครบ (ถอดออกแล้วใส่คืนไม่ได้ โฟกัสหลุดและมือถือจะหุบช่อง) */
+  function paintTopbar(html) {
+    var si = document.activeElement;
+    var box = si && si.id === 'searchInput' && $topbar.contains(si) ? si.closest('.tb-row > .search') : null;
+    var tmp = document.createElement('div'), nbox = null;
+    if (box) {
+      tmp.innerHTML = html;
+      nbox = tmp.querySelector(':scope > .tb-row > .search');
+    }
+    if (!nbox) { $topbar.innerHTML = html; return; }
+    var q = nbox.querySelector('#searchInput').value, row = nbox.parentNode;
+    swapAround(box, nbox);                       // ในแถวบนสุด: ปุ่มเมนู ชื่อหน้า ปุ่มต่าง ๆ
+    swapAround(box.parentNode, row);             // ใต้แถวบนสุด: แท็บมุมมอง แถบเครื่องมือ
+    /* ไปหน้าอื่นแล้ว (เช่นกดย้อนกลับ) คำค้นเก่าไม่ค้าง — ยกเว้นที่เพิ่งพิมพ์และกำลังรอค้น (searchTimer) */
+    if (!searchTimer && si.value.trim() !== q.trim()) si.value = q;
+  }
+  /** แทนพี่น้องทั้งหมดของ cur ด้วยพี่น้องของ next โดย cur ไม่ถูกถอดออกจากหน้า */
+  function swapAround(cur, next) {
+    while (cur.previousSibling) cur.previousSibling.remove();
+    while (cur.nextSibling) cur.nextSibling.remove();
+    while (next.previousSibling) cur.before(next.parentNode.firstChild);
+    while (next.nextSibling) cur.parentNode.appendChild(next.nextSibling);
+    cur.className = next.className;
   }
 
   /** วาดแถบเครื่องมือ เนื้อหา และแผงตัวเลือกใหม่หลังแก้มุมมอง (ไม่แตะแถบข้างกับแผงงาน) */
@@ -1781,6 +1806,23 @@
     global.RichText.setOffsets(ne, keep.off);
   }
 
+  /** แถว "เพิ่มงานย่อย" ที่เปิดค้างอยู่ — ย้ายแถวเดิมทั้งแถวเข้าแผงที่วาดใหม่ (ไม่สร้างใหม่) ข้อความ วัน คน
+   *  และปฏิทิน/รายชื่อที่เปิดค้างจึงยังผูกกับแถวเดิม · subDone = กด Enter/Esc/ออกจากแถวแล้ว ไม่ต้องคืน */
+  function captureSubNew() {
+    var row = $drawer.querySelector('.sub-new');
+    if (!row || row.subDone) return null;
+    var ae = document.activeElement, inp = row.querySelector('input');
+    return { row: row, inp: inp, focus: row.contains(ae) ? ae : null, a: inp.selectionStart, b: inp.selectionEnd, dir: inp.selectionDirection };
+  }
+  function restoreSubNew(k) {
+    var ph = k && $drawer.querySelector('.sub-add-ph[data-id="' + cssEsc(k.inp.dataset.id) + '"]');
+    if (!ph) return;                 // เพิ่มงานย่อยไม่ได้แล้ว (เช่นสิทธิ์เพิ่งเปลี่ยน)
+    ph.hidden = true;
+    ph.parentNode.insertBefore(k.row, ph);
+    if (k.focus) k.focus.focus({ preventScroll: true });
+    k.inp.setSelectionRange(k.a, k.b, k.dir);
+  }
+
   var drawerRendering = false;
 
   /** ส่งจากช่องพิมพ์ช่องไหนก็ได้ — ความเห็นใหม่ คำตอบในเธรด หรือบันทึกการแก้ความเห็น */
@@ -2055,6 +2097,7 @@
       var body = $drawer.querySelector('.dw-body');
       var sameTask = $drawer.dataset.task === state.openTaskId;
       var scroll = body && sameTask ? body.scrollTop : 0;
+      var keepSub = sameTask ? captureSubNew() : null;
       if (state.editStory && !S.story(state.editStory)) state.editStory = null;
       drawerRendering = true;
       global.RichText.closeMention();
@@ -2074,6 +2117,7 @@
       global.A11y.patch($drawer);
       autoGrow($drawer.querySelector('.dw-title'));
       var nb = $drawer.querySelector('.dw-body');
+      restoreSubNew(keepSub);
       if (nb) nb.scrollTop = scroll;
       dwWatchTitle(nb);
       restoreEditor(keep);
@@ -3129,6 +3173,7 @@
     var done = false;
     var fin = function (save, again) {
       if (done) return; done = true;
+      row.subDone = true;                         // วาดใหม่หลังจากนี้ไม่ต้องคืนแถวนี้ (captureSubNew)
       var v = inp.value.trim();
       if (save && v) {
         var a = subQuick(parentId, v);            // "@ชื่อ วันที่" ที่พิมพ์มาก่อนค่าในวงประ
