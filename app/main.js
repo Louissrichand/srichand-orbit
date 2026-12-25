@@ -3673,6 +3673,7 @@
     };
     return '<div class="segmented np-modes" role="group" aria-label="' + esc(L('เริ่มโปรเจกต์จาก')) + '">' +
       b('blank', 'np-blank', 'plus', L('โปรเจกต์เปล่า')) + b('tpl', 'np-step', 'grid', L('ใช้เทมเพลต')) +
+      (S.canCreateProject() ? b('npd', 'npd-open', 'calendar', 'NPD') : '') +
       (S.isAdmin() && S.canCreateProject() ? b('imp', 'np-import', 'upload', L('นำเข้า')) : '') + '</div>';
   }
 
@@ -6151,8 +6152,8 @@
 
   function dateFull(iso) { var p = String(iso).split('-'); return (+p[2]) + ' ' + global.I18N.monthsShort()[+p[1] - 1] + ' ' + global.I18N.year(+p[0]); }
   /** ช่องวันที่ในหน้าต่าง: ปุ่มแสดงวันแบบของแอป (พ.ศ.) กดแล้วเปิดตัวเลือกวันที่ตัวเดียวกับงาน ค่าเก็บใน input ซ่อน id เดิม (YYYY-MM-DD) */
-  function dateFieldHtml(id, iso) {
-    return '<input type="hidden" id="' + esc(id) + '" value="' + esc(iso || '') + '">' +
+  function dateFieldHtml(id, iso, act) {          // act = ส่งเหตุการณ์ change ของช่องนี้ให้ตัวจัดการชื่อนั้น (ตัวสร้างแผน NPD)
+    return '<input type="hidden" id="' + esc(id) + '"' + (act ? ' data-act="' + esc(act) + '"' : '') + ' value="' + esc(iso || '') + '">' +
       '<button type="button" class="inp dp-field" id="' + esc(id) + 'Btn" data-act="dp-field" data-for="' + esc(id) + '">' +
       I('calendar', 14) + '<span>' + esc(iso ? dateFull(iso) : L('เลือกวันที่')) + '</span></button>';
   }
@@ -12297,6 +12298,7 @@
             var sp = dfBtn.querySelector('span');
             if (sp) sp.textContent = p.due ? dateFull(p.due) : L('เลือกวันที่');
             dfBtn.focus();
+            if (dfIn.dataset.act) dfIn.dispatchEvent(new Event('change', { bubbles: true }));
           }
         });
         break;
@@ -18873,7 +18875,10 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     after: function (fn) { EXT.after.push(fn); },
     openRoute: function (fn) { var prev = EXT.openRoute; EXT.openRoute = function (r) { return fn(r) || (prev ? prev(r) : false); }; },
     deep: function (type) { EXT.deep.push(type); },
-    hook: function (name, fn) { EXT.hooks[name] = fn; }
+    hook: function (name, fn) { EXT.hooks[name] = fn; },
+    /* ตัวสร้างแผน NPD (npd.js) */
+    dateFieldHtml: dateFieldHtml, labelModal: labelModal, npToPortfolio: npToPortfolio,
+    npBlank: function () { if (state.np) { state.np.step = 'form'; state.np.imp = false; npOpen(); } else npStart(); }
   };
   (global.OrbitExt || []).forEach(function (init) {
     try { init(EXT_API); } catch (err) { console.error('เริ่มส่วนขยายไม่สำเร็จ', err); }

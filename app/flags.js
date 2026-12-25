@@ -11,7 +11,7 @@
   'use strict';
 
   /* ต้องตรงกับ VERSION ใน sw.js (มีเทสต์เช็กให้) */
-  var VERSION = 'v9';
+  var VERSION = 'v10';
 
   var DEFAULTS = { automations: true, gantt: true, portfolios: true, asanaImport: true, mcpWrites: true,
     /* ฟีเจอร์ที่ซ่อนไว้เพราะทีมยังไม่ได้ใช้ (ธ.ค. 2026) — ไม่ขึ้นในเมนู แถบข้าง หรือแท็บเลย ข้อมูลเดิมยังอยู่ครบ

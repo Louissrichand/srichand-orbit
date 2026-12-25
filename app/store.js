@@ -12982,6 +12982,174 @@
     return out;
   }
 
+  /* ---------- ตัวสร้างแผน NPD (app/npd.js) ----------
+   * db.settings.npd (ช่องไม่บังคับ SCHEMA คงเดิม) = { launch, comps: [comp], types: [{ id, n, d, est }], people: { PIC: userId },
+   *   brands: [ชื่อ], starter: [{ n, d, p, a }] (งานตั้งต้นของ component ใหม่), by, at }
+   * comp = { id, n, req, on, typed, gate, s: [งาน], f: [งาน] | ไม่มี }   s = แบบกระชับ · f = แบบละเอียด (ไม่มี = ใช้ s ทั้งสองแบบ)
+   * งาน  = { id, n, d (วัน), p (PIC), a: [รหัสงานที่ต้องเสร็จก่อน], g (ต้องเสร็จก่อนงานนี้), off, pt (วันตามประเภทแพ็กเกจ), est }
+   * รูปแบบงานจริงของบริษัทอยู่ในข้อมูลทีมเท่านั้น — ห้ามใส่ค่าตั้งต้นในโค้ด (repo เป็นสาธารณะ) */
+  var NPD_ID = /^[A-Za-z0-9][\w.-]{0,59}$/;
+  function npdClean(raw) {
+    var err = function (m) { return { ok: false, err: m }; };
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.comps) || !raw.comps.length) return err('ไฟล์นี้ไม่ใช่รูปแบบงาน NPD');
+    if (raw.comps.length > 60) return err('มี component มากเกินไป');
+    var str = function (v, n) { return String(v === null || v === undefined ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n); };
+    var days = function (v) { v = Math.round(+v); return v >= 1 ? Math.min(999, v) : 1; };
+    var bad = '', comps = [], cids = Object.create(null);
+    var list = function (rows) {
+      return (Array.isArray(rows) ? rows : []).slice(0, 200).map(function (t) {
+        var o = { id: String((t && t.id) || ''), n: str(t && t.n, 200) || 'งานใหม่', d: days(t && t.d), p: str(t && t.p, 40),
+          a: (t && Array.isArray(t.a) ? t.a : []).map(String).filter(function (x, i, l) { return NPD_ID.test(x) && l.indexOf(x) === i; }) };
+        if (!NPD_ID.test(o.id)) bad = bad || o.n;
+        if (t && NPD_ID.test(String(t.g || ''))) o.g = String(t.g);
+        ['off', 'pt', 'est'].forEach(function (k) { if (t && t[k]) o[k] = 1; });
+        return o;
+      });
+    };
+    raw.comps.forEach(function (c) {
+      var o = { id: String((c && c.id) || ''), n: str(c && c.n, 120) || 'Component', gate: String((c && c.gate) || ''), s: list(c && c.s) };
+      if (!NPD_ID.test(o.id) || cids[o.id]) bad = bad || o.n;
+      cids[o.id] = true;
+      ['req', 'on', 'typed'].forEach(function (k) { if (c && c[k]) o[k] = 1; });
+      if (c && Array.isArray(c.f)) o.f = list(c.f);
+      comps.push(o);
+    });
+    if (bad) return err('รหัสงานไม่ถูกต้องหรือซ้ำ');
+    var launch = String(raw.launch || ''), all = Object.create(null);
+    /* แต่ละแบบ (กระชับ/ละเอียด) รหัสงานห้ามซ้ำ และต้องมีงานวันเปิดตัวใน component ที่มีทุกโปรเจกต์ */
+    var okAll = ['s', 'f'].every(function (m) {
+      var seen = Object.create(null), found = false, uniq = true;
+      comps.forEach(function (c) {
+        ((m === 'f' && c.f) || c.s).forEach(function (t) {
+          if (seen[t.id]) uniq = false;
+          seen[t.id] = all[t.id] = true;
+          if (t.id === launch && c.req) { found = true; delete t.off; delete t.pt; }
+        });
+      });
+      if (!uniq) bad = 'รหัสงานไม่ถูกต้องหรือซ้ำ';
+      else if (!found) bad = 'ไม่พบงานวันเปิดตัวสินค้าในรูปแบบนี้';
+      return uniq && found;
+    });
+    if (!okAll) return err(bad);
+    comps.forEach(function (c) {
+      if (!all[c.gate]) c.gate = launch;
+      [c.s, c.f || []].forEach(function (l) {
+        l.forEach(function (t) {
+          t.a = t.a.filter(function (x) { return all[x] && x !== t.id; });
+          if (t.g && (!all[t.g] || t.g === t.id)) delete t.g;
+        });
+      });
+    });
+    var tn = Object.create(null);
+    var types = (Array.isArray(raw.types) ? raw.types : []).slice(0, 60).map(function (t, i) {
+      var id = String((t && t.id) || '');
+      var o = { id: NPD_ID.test(id) && !tn[id] ? id : 'ty' + i + Math.random().toString(36).slice(2, 7), n: str(t && t.n, 60), d: days(t && t.d) };
+      tn[o.id] = true;
+      if (t && t.est) o.est = 1;
+      return o;
+    }).filter(function (t) { return t.n; });
+    if (!types.length) types = [{ id: 'ty0', n: 'ทั่วไป', d: 30, est: 1 }];
+    return { ok: true, fmt: {
+      launch: launch, comps: comps, types: types,
+      brands: (Array.isArray(raw.brands) ? raw.brands : []).map(function (x) { return str(x, 60); }).filter(Boolean).slice(0, 40),
+      starter: (Array.isArray(raw.starter) ? raw.starter : []).slice(0, 20).map(function (x) { return { n: str(x && x.n, 200) || 'งานใหม่', d: days(x && x.d), p: str(x && x.p, 40), a: (x && Array.isArray(x.a) ? x.a : []).map(String).filter(function (y) { return all[y] && y !== launch; }) }; })
+    } };
+  }
+  function npdFormat() {
+    var f = db && db.settings && db.settings.npd;
+    return f && typeof f === 'object' && Array.isArray(f.comps) && f.comps.length ? f : null;
+  }
+  /** บันทึกรูปแบบงาน (ผู้ดูแลระบบ) — ไม่แตะการจับคู่ PIC เดิม · คืน { ok, err } */
+  function saveNpdFormat(raw) {
+    if (!adminOnly()) return { ok: false, err: '' };
+    var r = npdClean(raw);
+    if (!r.ok) return r;
+    snapshot('บันทึกรูปแบบงาน NPD');
+    db.settings = db.settings || {};
+    var old = npdFormat();
+    r.fmt.people = old && old.people ? old.people : {};
+    r.fmt.by = db.currentUserId;
+    r.fmt.at = new Date().toISOString();
+    db.settings.npd = r.fmt;
+    audit('settings.npd', null, String(r.fmt.comps.length));
+    commit();
+    return { ok: true };
+  }
+  /** จับคู่ PIC → คน (ผู้ดูแลระบบ) */
+  function saveNpdPeople(map) {
+    var f = npdFormat();
+    if (!f || !adminOnly()) return false;
+    var out = {};
+    Object.keys(map || {}).forEach(function (k) {
+      var u = map[k] && user(map[k]), key = String(k).slice(0, 40);
+      if (u && u.active !== false && key && key !== '__proto__') out[key] = u.id;
+    });
+    if (deq(out, f.people || {})) return true;
+    snapshot('บันทึกผู้รับผิดชอบตาม PIC');
+    f.people = out;
+    audit('settings.npdPeople', null, String(Object.keys(out).length));
+    commit();
+    return true;
+  }
+
+  /**
+   * สร้างโปรเจกต์จากแผนที่คำนวณวันไว้แล้ว (ตัวสร้างแผน NPD)
+   * o = { name, icon, description, start, due, visibility, workDays,
+   *       sections: [{ name, tasks: [{ k, name, notes, start, due, ms, who, pre: [k] }] }] }
+   * ทั้งหมดเป็นจุดย้อนกลับเดียว · คนที่ได้รับมอบหมายได้แจ้งเตือนคนละหนึ่งรายการ ไม่ใช่งานละรายการ
+   */
+  function createPlannedProject(o) {
+    if (!canCreateProject()) { denied('create-project'); return null; }
+    var DAY = /^\d{4}-\d\d-\d\d$/;
+    var day = function (x) { return DAY.test(x || '') ? x : null; };
+    var secs = ((o && o.sections) || []).filter(function (s) { return s && (s.tasks || []).length; });
+    var name = String((o && o.name) || '').trim().slice(0, 120);
+    if (!name || !secs.length) return null;
+    var out = null;
+    batch('สร้างโปรเจกต์ “{p}” จากแผน NPD', { p: name }, function () {
+      var p = createProjectRaw({ name: name, icon: o.icon || '🧴', description: String(o.description || ''),
+        sections: secs.map(function (s) { return String(s.name || '').trim().slice(0, 120) || 'ค้างอยู่'; }),
+        startOn: day(o.start), dueOn: day(o.due) });
+      if (o.workDays === 'mon-fri') p.workDays = 'mon-fri';
+      if (o.visibility === 'private') {
+        p.visibility = 'private';
+        setMemberRaw(p.id, db.currentUserId, 'admin');
+      }
+      var ids = Object.create(null), made = [], given = Object.create(null);
+      secs.forEach(function (s, si) {
+        s.tasks.forEach(function (x, i) {
+          var u = x.who ? user(x.who) : null, due = day(x.due), st = day(x.start);
+          var who = u && u.active !== false ? u.id : null;
+          var t = blankTask({ name: String(x.name || '').trim().slice(0, 500) || 'งานใหม่', notes: String(x.notes || ''),
+            type: x.ms ? 'milestone' : 'task', assigneeId: who, startOn: x.ms || !due || !st || st >= due ? null : st, dueOn: due,
+            createdBy: db.currentUserId, followers: who && who !== db.currentUserId ? [who, db.currentUserId] : [db.currentUserId] });
+          db.tasks.push(t);
+          db.memberships.push({ id: uid('m'), taskId: t.id, projectId: p.id, sectionId: p.sections[si].id, position: i + 1 });
+          ids[x.k] = t.id;
+          made.push([t, x.pre || []]);
+          if (who) given[who] = (given[who] || 0) + 1;
+        });
+      });
+      made.forEach(function (m) {
+        m[1].forEach(function (k) {
+          if (ids[k] && ids[k] !== m[0].id) m[0].dependsOn.push({ id: ids[k], type: 'FS' });
+        });
+      });
+      /* โปรเจกต์ปิด: คนที่ได้รับมอบหมายต้องเปิดโปรเจกต์ได้ (ไม่เกินเพดานของบทบาท) */
+      if (p.visibility === 'private') Object.keys(given).forEach(function (u) {
+        if (u !== db.currentUserId) setMemberRaw(p.id, u, accessCap(u) === 'view' ? 'view' : 'edit');
+      });
+      dropIndex();
+      made.forEach(function (m) { log(m[0].id, 'สร้างจากแผน NPD', null, m[0].followers); });
+      Object.keys(given).forEach(function (u) {
+        notifyOnly(null, [u], 'มอบหมาย {n} งานให้คุณใน {p}', 'assigned', { n: given[u], p: p.name }, false, { projectId: p.id, route: 'p-overview' });
+      });
+      audit('project.create', p.name, 'จากแผน NPD');
+      out = p;
+    });
+    return out;
+  }
+
   /* ---------- รายงานสถานะแบบบล็อก ----------
    * statusLog[] = { id, state, title, text (สรุป), blocks: [{ k, title, text }], hl: [{ k, … ภาพ ณ ตอนรายงาน }], period, by, at }
    * ไฮไลต์เก็บเป็นภาพนิ่งตอนรายงาน (ตัวเลขไม่เปลี่ยนตามงานทีหลัง) project.statusLayout จำบล็อก/ไฮไลต์ล่าสุด */
@@ -16097,6 +16265,7 @@
     canSaveTemplate: canSaveTemplate, saveProjectTemplate: saveProjectTemplate,
     updateProjectTemplate: updateProjectTemplate, setTemplateAccess: setTemplateAccess,
     deleteProjectTemplate: deleteProjectTemplate, useProjectTemplate: useProjectTemplate,
+    npdFormat: npdFormat, npdClean: npdClean, saveNpdFormat: saveNpdFormat, saveNpdPeople: saveNpdPeople, createPlannedProject: createPlannedProject,
     workdaysBetween: workdaysBetween,
     STATUS_BLOCKS: STATUS_BLOCKS, STATUS_HL: STATUS_HL, STATUS_PERIODS: STATUS_PERIODS,
     statusLayoutOf: statusLayoutOf, statusHighlights: statusHighlights, postStatusUpdate: postStatusUpdate,
