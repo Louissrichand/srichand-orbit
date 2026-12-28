@@ -9570,7 +9570,7 @@
   function dpRefresh(ev) {
     var a = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
     if (!dp || !dp.open || !a) return;
-    setTimeout(function () { if (dp && dp.pop && document.body.contains(dp.pop)) dpRender(); }, 0);
+    setTimeout(function () { if (dp && dp.pop && document.body.contains(dp.pop)) dpRender(true); }, 0);      // กล่องยืด (แถววันของรายสัปดาห์) = ดันกลับเข้าจอ
   }
   function dpClick(ev) {
     if (ev.target.closest && ev.target.closest('.dp-extra [data-act]')) return;      // วันของรายสัปดาห์/หยุดทำซ้ำ — ตัวจัดการกลางทำงานเอง (dpRefresh วาดซ้ำให้)

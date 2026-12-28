@@ -15,6 +15,11 @@ test.describe('บั๊กเล็ก: ปุ่มย้อนกลับ �
     page.on('console', (m) => {
       if (m.type() === 'error' && !IGNORED.test(m.text())) problems.push('console.error: ' + m.text());
     });
+    /* ตัวเตือน 2.5 วินาทีหลังเปิดแอปไม่วิ่งเอง — เทสต์สั่ง Orbit.reminders() ตรงจังหวะที่ต้องการ ไม่ขึ้นกับความเร็วเครื่อง */
+    await page.addInitScript(() => {
+      const st = window.setTimeout;
+      window.setTimeout = function (fn, ms, ...rest) { return ms === 2500 ? 0 : st.call(window, fn, ms, ...rest); };
+    });
     await page.goto('/?demo=1#/project/p_launch/list');
     await expect(page.locator('#view .tr').first()).toBeVisible();
   });
@@ -39,7 +44,7 @@ test.describe('บั๊กเล็ก: ปุ่มย้อนกลับ �
     await page.evaluate(() => window.Orbit.reminders());                     // เตือนของข้อมูลตัวอย่างให้หมดก่อน
     const id = await newTask(page, 'งานที่จะติ๊กเสร็จ');
     await newTask(page, 'งานครบกำหนดพรุ่งนี้', { dueOn: await page.evaluate(() => window.Store.addDays(window.Store.today(), 1)) });
-    await page.evaluate((x) => { window.location.hash = '#/task/' + x; }, id);
+    await page.locator('#view .tr[data-id="' + id + '"] .td-name').first().click();
     await page.locator('#drawer.open .dw-done-btn').click();
     const undo = page.locator('#toast.show [data-act="undo"]');
     await expect(undo).toBeVisible();
@@ -68,7 +73,7 @@ test.describe('บั๊กเล็ก: ปุ่มย้อนกลับ �
 
   test('ทำซ้ำรายสัปดาห์ในตัวเลือกวันที่: กดเลือก/เลิกเลือกวันได้หลายวัน ตัวเลือกไม่ปิด · หยุดทำซ้ำได้', async ({ page }) => {
     const id = await newTask(page, 'ประชุมประจำ', { dueOn: '2027-01-04' });   // วันจันทร์
-    await page.evaluate((x) => { window.location.hash = '#/task/' + x; }, id);
+    await page.locator('#view .tr[data-id="' + id + '"] .td-name').first().click();
     await page.locator('#drawer.open [data-act="dp-open"]').first().click();
     const pop = page.locator('.dp-pop');
     await pop.locator('[data-dpo="recur"]').click();
@@ -86,6 +91,15 @@ test.describe('บั๊กเล็ก: ปุ่มย้อนกลับ �
     await day(3).click();
     await expect(day(3)).toHaveAttribute('aria-pressed', 'false');
     expect(await days()).toEqual(start.concat([5]).sort());
+
+    /* เรียงแถวเดียว 7 วัน อ่านออกทั้งวันที่เลือกและไม่เลือก กล่องไม่ตกขอบจอ */
+    const look = await pop.evaluate((el) => {
+      const b = Array.prototype.slice.call(el.querySelectorAll('.recur-day')), r = el.getBoundingClientRect();
+      return { n: b.length, rows: new Set(b.map((x) => Math.round(x.getBoundingClientRect().top))).size,
+        unreadable: b.filter((x) => { const c = getComputedStyle(x); return c.color === c.backgroundColor; }).length,
+        inView: r.top >= 0 && r.bottom <= window.innerHeight };
+    });
+    expect(look).toEqual({ n: 7, rows: 1, unreadable: 0, inView: true });
 
     /* คีย์บอร์ด: โฟกัสอยู่ที่ปุ่มวันเดิมหลังวาดใหม่ กดซ้ำได้ */
     await day(5).focus();
