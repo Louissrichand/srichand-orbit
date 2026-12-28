@@ -40,27 +40,34 @@ test.describe('บั๊กเล็ก: ปุ่มย้อนกลับ �
     return { name: t.name, completed: t.completed, dueOn: t.dueOn || null, recur: t.recur || null };
   }, id);
 
-  test('แจ้งเตือนใหม่เข้ามาระหว่างที่ปุ่มย้อนกลับยังอยู่: ปุ่มไม่ถูกทับ กดแล้วย้อนได้ แล้วข้อความแจ้งเตือนค่อยขึ้นตามมา', async ({ page }) => {
+  /* ติ๊กงานเสร็จ (มีปุ่มย้อนกลับ) แล้วตัวเตือนสร้างแจ้งเตือนใหม่ทันที คืนรหัสงานที่ติ๊ก */
+  const doneThenNotice = async (page) => {
     await page.evaluate(() => window.Orbit.reminders());                     // เตือนของข้อมูลตัวอย่างให้หมดก่อน
     const id = await newTask(page, 'งานที่จะติ๊กเสร็จ');
     await newTask(page, 'งานครบกำหนดพรุ่งนี้', { dueOn: await page.evaluate(() => window.Store.addDays(window.Store.today(), 1)) });
     await page.locator('#view .tr[data-id="' + id + '"] .td-name').first().click();
     await page.locator('#drawer.open .dw-done-btn').click();
-    const undo = page.locator('#toast.show [data-act="undo"]');
-    await expect(undo).toBeVisible();
-
+    await expect(page.locator('#toast.show [data-act="undo"]')).toBeVisible();
     const added = await page.evaluate(() => {
       const n = window.Store.unreadCount(window.Store.me().id);
       window.Orbit.reminders();
       return window.Store.unreadCount(window.Store.me().id) - n;
     });
     expect(added, 'ตัวเตือนต้องสร้างรายการใหม่จริง').toBeGreaterThan(0);
-    await expect(undo).toBeVisible();
-    await undo.click();
-    await expect.poll(async () => (await task(page, id)).completed).toBe(false);
+    await expect(page.locator('#toast.show [data-act="undo"]')).toBeVisible();
+    return id;
+  };
 
-    /* ไม่หายไปเลย — ขึ้นหลังข้อความเดิมปิด */
-    await expect(page.locator('#toast.show [data-act="go-inbox"]')).toBeVisible({ timeout: 15000 });
+  test('แจ้งเตือนใหม่เข้ามาระหว่างที่ปุ่มย้อนกลับยังอยู่: ปุ่มไม่ถูกทับ กดแล้วย้อนได้', async ({ page }) => {
+    const id = await doneThenNotice(page);
+    await page.locator('#toast.show [data-act="undo"]').click();
+    await expect.poll(async () => (await task(page, id)).completed).toBe(false);
+  });
+
+  test('แจ้งเตือนใหม่ที่รอปุ่มย้อนกลับอยู่ไม่หาย: ขึ้นเองหลังข้อความเดิมปิด', async ({ page }) => {
+    const id = await doneThenNotice(page);
+    await expect(page.locator('#toast.show [data-act="go-inbox"]')).toBeVisible({ timeout: 15000 });     // ข้อความเดิมค้าง 9 วินาที
+    expect((await task(page, id)).completed).toBe(true);
   });
 
   test('แจ้งเตือนใหม่ตอนไม่มีข้อความค้างอยู่: ขึ้นทันทีเหมือนเดิม', async ({ page }) => {
