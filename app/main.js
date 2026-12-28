@@ -9459,6 +9459,7 @@
     if (hadFocus) {
       if (fae.dataset && fae.dataset.dpi) fsel = '.dp-i[data-dpi="' + fae.dataset.dpi + '"]';
       else if (fae.classList.contains('dp-d')) fsel = 'day';
+      else if (fae.classList.contains('recur-day')) fsel = '.recur-day[data-d="' + fae.dataset.d + '"]';
       else ['data-dpn', 'data-dpo', 'data-dpt', 'data-dpc'].forEach(function (k) {
         if (!fsel && fae.hasAttribute(k)) fsel = '[' + k + '="' + fae.getAttribute(k) + '"]';
       });
@@ -9568,6 +9569,7 @@
     setTimeout(function () { if (dp && dp.pop && document.body.contains(dp.pop)) dpRender(); }, 0);
   }
   function dpClick(ev) {
+    if (ev.target.closest && ev.target.closest('.dp-extra [data-act]')) return;      // วันของรายสัปดาห์/หยุดทำซ้ำ — ตัวจัดการกลางทำงานเอง (dpRefresh วาดซ้ำให้)
     ev.stopPropagation();
     /* คลิกในช่องวันเริ่ม/กำหนดส่ง = เลือกช่องนั้น (focusin ก็ทำแล้ว แต่บางเครื่องคลิกช่องที่โฟกัสอยู่แล้วจะไม่เกิด focusin) */
     var fi = ev.target && ev.target.dataset ? ev.target.dataset.dpi : '';
@@ -13440,7 +13442,7 @@
         toast(L('หยุดทำซ้ำแล้ว'), L('ย้อนกลับ'), 'undo');
         break;
       case 'recur-day': {
-        var rt0 = S.task(state.openTaskId);
+        var rt0 = S.task(actTaskId(el));
         if (!rt0 || !rt0.recur) break;
         var rd = (rt0.recur.days || []).slice(), dnum = +el.dataset.d;
         var at0 = rd.indexOf(dnum);
