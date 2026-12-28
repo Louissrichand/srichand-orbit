@@ -747,6 +747,9 @@ test.describe('smoke', () => {
     await expect(page.locator('[id="npdD-p.1"]')).toHaveValue('41');
     await page.locator('#npdC-o').check();
     await expect(page.locator('#npdCount')).toHaveText('5');
+    /* 41 วันยาวกว่าที่เลื่อนไว้ 1 วัน — บางวันของสัปดาห์จึงไม่ทัน (จันทร์ พฤหัส เสาร์ อาทิตย์) เลื่อนวันเปิดตัวตามก่อน */
+    if (await page.locator('#npdFit').count()) await page.locator('#npdFit').click();
+    await expect(page.locator('#npdFit')).toHaveCount(0);
     /* พิมพ์ชื่อแล้วกดสร้างเลย */
     await page.locator('#npd-oem').fill('OEM1');
     await page.locator('#npdMake').click();

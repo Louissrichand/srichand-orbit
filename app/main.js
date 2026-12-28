@@ -183,7 +183,7 @@
     clearTimeout(toastTimer);
     toastLeft = ms;
     toastStart = Date.now();
-    toastTimer = setTimeout(function () { $toast.classList.remove('show'); }, ms);
+    toastTimer = setTimeout(function () { $toast.classList.remove('show'); if (inboxHeld) noticeNewInbox(); }, ms);
   }
   /* ข้อความแจ้งเป็น live region (index.html: role=status) — ข้อความผิดพลาด/ไม่มีสิทธิ์ สลับเป็น role=alert ให้อ่านทันที
    * kind: 'err' บังคับเป็นข้อผิดพลาด · ไม่ส่ง = เดาจากถ้อยคำ */
@@ -2159,6 +2159,10 @@
       markReqMiss();
       watchDwFoot();
     } else {
+      /* ปิดแผงทั้งที่ช่องยังโฟกัสอยู่ (ปุ่มย้อนกลับของเบราว์เซอร์ Esc) — ออกจากช่องก่อนลืมว่าแผงเป็นของงานไหน
+       * ชื่อ/ฟิลด์ที่พิมพ์ค้างจึงบันทึกลงงานนั้น เหมือนรายละเอียดงานที่บันทึกตอนปิดแผงอยู่แล้ว */
+      var cae = document.activeElement;
+      if ($drawer.dataset.task && cae && cae !== $drawer && $drawer.contains(cae)) cae.blur();
       document.body.classList.remove('dw-open');
       delete $drawer.dataset.task;
       $drawer.classList.remove('open');
@@ -5540,12 +5544,16 @@
   }
 
   /* แจ้งว่ามีรายการใหม่เข้ากล่องแจ้งเตือน (เช่นซิงก์มาจากเพื่อนร่วมทีม)
-   * ห้ามรบกวนอยู่ = ไม่เด้ง ตัวเลขที่แถบซ้ายก็ถูกซ่อนไว้ด้วย */
+   * ห้ามรบกวนอยู่ = ไม่เด้ง ตัวเลขที่แถบซ้ายก็ถูกซ่อนไว้ด้วย
+   * ข้อความที่มีปุ่มค้างอยู่ (ย้อนกลับ เปิดงาน) = รอให้ปิดก่อน ไม่ทับปุ่มที่คนกำลังจะกด (armToast เรียกซ้ำตอนปิด) */
+  var inboxHeld = false;
   var lastUnread = { uid: null, n: 0 };
   function noticeNewInbox() {
     var who = S.db.currentUserId;
     var n = S.unreadCount(who);
     if (!lastUnread) lastUnread = { uid: null, n: 0 };
+    inboxHeld = lastUnread.uid === who && n > lastUnread.n && $toast.matches('.show.has-act') && !$toast.querySelector('[data-act="go-inbox"]');
+    if (inboxHeld) return;
     if (lastUnread.uid === who && n > lastUnread.n && !S.isDnd() && state.route.type !== 'inbox') {
       toast(L('มีการแจ้งเตือนใหม่ {n} รายการ', { n: n - lastUnread.n }), L('เปิดดู'), 'go-inbox');
     }
@@ -9455,6 +9463,7 @@
     if (hadFocus) {
       if (fae.dataset && fae.dataset.dpi) fsel = '.dp-i[data-dpi="' + fae.dataset.dpi + '"]';
       else if (fae.classList.contains('dp-d')) fsel = 'day';
+      else if (fae.classList.contains('recur-day')) fsel = '.recur-day[data-d="' + fae.dataset.d + '"]';
       else ['data-dpn', 'data-dpo', 'data-dpt', 'data-dpc'].forEach(function (k) {
         if (!fsel && fae.hasAttribute(k)) fsel = '[' + k + '="' + fae.getAttribute(k) + '"]';
       });
@@ -9561,9 +9570,10 @@
   function dpRefresh(ev) {
     var a = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
     if (!dp || !dp.open || !a) return;
-    setTimeout(function () { if (dp && dp.pop && document.body.contains(dp.pop)) dpRender(); }, 0);
+    setTimeout(function () { if (dp && dp.pop && document.body.contains(dp.pop)) dpRender(true); }, 0);      // กล่องยืด (แถววันของรายสัปดาห์) = ดันกลับเข้าจอ
   }
   function dpClick(ev) {
+    if (ev.target.closest && ev.target.closest('.dp-extra [data-act]')) return;      // วันของรายสัปดาห์/หยุดทำซ้ำ — ตัวจัดการกลางทำงานเอง (dpRefresh วาดซ้ำให้)
     ev.stopPropagation();
     /* คลิกในช่องวันเริ่ม/กำหนดส่ง = เลือกช่องนั้น (focusin ก็ทำแล้ว แต่บางเครื่องคลิกช่องที่โฟกัสอยู่แล้วจะไม่เกิด focusin) */
     var fi = ev.target && ev.target.dataset ? ev.target.dataset.dpi : '';
@@ -13436,7 +13446,7 @@
         toast(L('หยุดทำซ้ำแล้ว'), L('ย้อนกลับ'), 'undo');
         break;
       case 'recur-day': {
-        var rt0 = S.task(state.openTaskId);
+        var rt0 = S.task(actTaskId(el));
         if (!rt0 || !rt0.recur) break;
         var rd = (rt0.recur.days || []).slice(), dnum = +el.dataset.d;
         var at0 = rd.indexOf(dnum);
