@@ -2159,6 +2159,10 @@
       markReqMiss();
       watchDwFoot();
     } else {
+      /* ปิดแผงทั้งที่ช่องยังโฟกัสอยู่ (ปุ่มย้อนกลับของเบราว์เซอร์ Esc) — ออกจากช่องก่อนลืมว่าแผงเป็นของงานไหน
+       * ชื่อ/ฟิลด์ที่พิมพ์ค้างจึงบันทึกลงงานนั้น เหมือนรายละเอียดงานที่บันทึกตอนปิดแผงอยู่แล้ว */
+      var cae = document.activeElement;
+      if ($drawer.dataset.task && cae && cae !== $drawer && $drawer.contains(cae)) cae.blur();
       document.body.classList.remove('dw-open');
       delete $drawer.dataset.task;
       $drawer.classList.remove('open');
