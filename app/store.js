@@ -2003,34 +2003,81 @@
    * ที่พิมพ์มาครึ่งชั่วโมงหายไปโดยไม่มีใครรู้ — เก็บฝั่งที่ไม่ได้ใช้ไว้เสมอ แล้วแจ้งคนเขียน
    *   หน้าเอกสาร     เป็นเวอร์ชันหนึ่งในประวัติ (กู้คืนได้จากปุ่มเวอร์ชัน)
    *   รายละเอียดงาน  เป็นบันทึกในความเคลื่อนไหวของงาน (คัดลอกกลับได้) */
+  var KEPT_NOTE = 'แก้รายละเอียดพร้อมกับคนอื่น ข้อความชุดนี้ไม่ได้ถูกใช้ เก็บไว้ให้คัดลอก:\n{v}';
+  /* พิมพ์พร้อมกันต่อเนื่อง ซิงก์ทุกไม่กี่วินาที = ชนทุกรอบ — ข้อความรุ่นถัดไปของคนเดิมทับรุ่นก่อนที่แทบเหมือนกัน ไม่กองเป็นสิบ */
+  function sameDraft(a, b, at) {
+    if (!(Date.now() - Date.parse(at) < 60 * 60 * 1000)) return false;
+    var n = Math.min(a.length, b.length), p = 0, s = 0;
+    while (p < n && a[p] === b[p]) p++;
+    while (s < n - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+    return p + s >= a.length * 0.9;
+  }
+  function tellLost(d, uid0, taskId, projectId, route, key, title) {
+    if (!uid0 || !Array.isArray(d.notifications) || !(d.users || []).some(function (u) { return u && u.id === uid0; })) return;
+    var same = d.notifications.filter(function (n) {
+      return n && n.userId === uid0 && n.key === key && (n.taskId || null) === (taskId || null) && (n.route || null) === (route || null) && !n.read && !n.archived;
+    })[0];
+    if (same) return;                        // ยังไม่ได้อ่านอันก่อน
+    d.notifications.push({
+      id: uid('n'), userId: uid0, taskId: taskId || null, projectId: projectId || null, route: route || null,
+      text: fill(key, { t: title }), kind: 'mention', key: key, params: { t: title },
+      actorName: null, actorId: null, bookmarked: false,
+      createdAt: new Date().toISOString(), read: false, archived: false, snoozeUntil: null
+    });
+  }
+  /** เก็บรายละเอียดงานชุดที่ไม่ได้ใช้ไว้ในความเคลื่อนไหวของงาน แล้วแจ้งคนเขียน (by) */
+  function keepNote(d, t, by, txt, tell) {
+    var prev = d.stories.filter(function (s) {
+      return s && s.taskId === t.id && s.text === KEPT_NOTE && s.actorId === by && s.params && sameDraft(String(s.params.v || ''), txt, s.createdAt);
+    })[0];
+    if (prev) prev.params = { v: txt };
+    else d.stories.push({ id: uid('st'), taskId: t.id, actorId: by, type: 'log', text: KEPT_NOTE, params: { v: txt }, createdAt: new Date().toISOString() });
+    if (tell !== false) tellLost(d, by, t.id, null, null, 'มีคนแก้รายละเอียดของ “{t}” พร้อมกับคุณ ข้อความของคุณเก็บไว้ในความเคลื่อนไหวของงาน', t.name || '');
+  }
+  /** บรีฟไม่มีประวัติ — ชุดที่ไม่ได้ใช้เก็บเป็นหน้าส่วนตัวของคนเขียน แล้วแจ้งพร้อมลิงก์ */
+  function keepBrief(d, p, by, txt) {
+    if (!by || !(d.users || []).some(function (u) { return u && u.id === by; })) return;
+    var title = fill('บรีฟที่ไม่ได้ใช้: {p}', { p: p.name || '' }).slice(0, 200);
+    d.pages = Array.isArray(d.pages) ? d.pages : [];
+    var x = d.pages.filter(function (g) {
+      return g && g.private && g.owner === by && g.title === title && sameDraft(String(g.body || ''), txt, g.at);
+    })[0];
+    if (x) x.body = txt;
+    else {
+      x = normalizePage({ id: uid('pg'), title: title, icon: '📄', body: txt, by: by, at: new Date().toISOString() });
+      x.owner = by; x.private = true;
+      d.pages.push(x);
+    }
+    tellLost(d, by, null, p.id, 'page:' + x.id, 'มีคนแก้บรีฟของ “{t}” พร้อมกับคุณ ข้อความของคุณเก็บไว้ในหน้าส่วนตัวของคุณ', p.name || '');
+  }
+  /** คนที่แก้รายละเอียดล่าสุดในรุ่นนั้น */
+  function lastNoteBy(stories, taskId) {
+    var hit = null;
+    (stories || []).forEach(function (s) {
+      if (s && s.taskId === taskId && s.type === 'log' && s.text === 'แก้ไขรายละเอียด' && (!hit || String(s.createdAt) >= String(hit.createdAt))) hit = s;
+    });
+    return hit && hit.actorId;
+  }
+  /** บันทึกรายละเอียดที่พิมพ์ในแผงงาน · was = ข้อความที่เก็บอยู่ตอนเริ่มพิมพ์ — มีคนแก้ระหว่างนั้น เก็บของเขาไว้
+   *  @returns true เมื่อเก็บข้อความของคนอื่นไว้ */
+  function saveNotes(id, md, was) {
+    var t = task(id);
+    if (!t || md === (t.notes || '')) return false;
+    var other = t.notes || '', by = lastNoteBy(db.stories, id);
+    var clash = was != null && other !== was && !!other.trim() && String(md).indexOf(other.trim()) < 0;
+    updateTask(id, { notes: md });
+    if (!clash || t.notes === other) return false;          // t.notes เท่าเดิม = ไม่มีสิทธิ์แก้
+    keepNote(db, t, by, other, by !== db.currentUserId);
+    dropIndex();
+    commit();
+    return true;
+  }
   function keepLostText(d, base, mine, theirs) {
     function byId(list) { var o = {}; (Array.isArray(list) ? list : []).forEach(function (x) { if (x && x.id) o[x.id] = x; }); return o; }
     function lost(b, m, t, k) {          // ข้อความฝั่งที่ไม่ได้ใช้ (null = ไม่มีอะไรหาย)
       var bv = (b && b[k]) || '', mv = m[k] || '', tv = t[k] || '';
       if (mv === tv || bv === mv || bv === tv) return null;
       return { mine: mv, theirs: tv };
-    }
-    /* พิมพ์พร้อมกันต่อเนื่อง ซิงก์ทุกไม่กี่วินาที = ชนทุกรอบ — ข้อความรุ่นถัดไปของคนเดิมทับรุ่นก่อนที่แทบเหมือนกัน ไม่กองเป็นสิบ */
-    var HOUR = 60 * 60 * 1000;
-    function newer(a, b, at) {
-      if (!(Date.now() - Date.parse(at) < HOUR)) return false;
-      var n = Math.min(a.length, b.length), p = 0, s = 0;
-      while (p < n && a[p] === b[p]) p++;
-      while (s < n - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
-      return p + s >= a.length * 0.9;
-    }
-    function tell(uid0, taskId, projectId, route, key, title) {
-      if (!uid0 || !Array.isArray(d.notifications) || !byId(d.users)[uid0]) return;
-      var same = d.notifications.filter(function (n) {
-        return n && n.userId === uid0 && n.key === key && (n.taskId || null) === (taskId || null) && (n.route || null) === (route || null) && !n.read && !n.archived;
-      })[0];
-      if (same) return;                        // ยังไม่ได้อ่านอันก่อน
-      d.notifications.push({
-        id: uid('n'), userId: uid0, taskId: taskId || null, projectId: projectId || null, route: route || null,
-        text: fill(key, { t: title }), kind: 'mention', key: key, params: { t: title },
-        actorName: null, actorId: null, bookmarked: false,
-        createdAt: new Date().toISOString(), read: false, archived: false, snoozeUntil: null
-      });
     }
     var B = byId(base.tasks), M = byId(mine.tasks), T = byId(theirs.tasks);
     d.tasks.forEach(function (t) {
@@ -2040,16 +2087,7 @@
       var side = t.notes === x.mine ? theirs : mine, txt = t.notes === x.mine ? x.theirs : x.mine;
       if (!txt.trim() || (t.notes || '').indexOf(txt.trim()) >= 0) return;
       var by = side === mine ? (mine.currentUserId || db && db.currentUserId || null) : null;
-      if (!by) (side.stories || []).forEach(function (s) {      // คนเขียนฝั่งนั้น = คนที่แก้รายละเอียดล่าสุดในรุ่นนั้น
-        if (s && s.taskId === t.id && s.type === 'log' && s.text === 'แก้ไขรายละเอียด') by = s.actorId;
-      });
-      var KEPT = 'แก้รายละเอียดพร้อมกับคนอื่น ข้อความชุดนี้ไม่ได้ถูกใช้ เก็บไว้ให้คัดลอก:\n{v}';
-      var prev = d.stories.filter(function (s) {
-        return s && s.taskId === t.id && s.text === KEPT && s.actorId === by && s.params && newer(String(s.params.v || ''), txt, s.createdAt);
-      })[0];
-      if (prev) prev.params = { v: txt };
-      else d.stories.push({ id: uid('st'), taskId: t.id, actorId: by, type: 'log', text: KEPT, params: { v: txt }, createdAt: new Date().toISOString() });
-      tell(by, t.id, null, null, 'มีคนแก้รายละเอียดของ “{t}” พร้อมกับคุณ ข้อความของคุณเก็บไว้ในความเคลื่อนไหวของงาน', t.name || '');
+      keepNote(d, t, by || lastNoteBy(side.stories, t.id), txt);
     });
     function pages(list, bl, ml, tl, pid) {
       var b = byId(bl), m = byId(ml), t = byId(tl);
@@ -2062,16 +2100,19 @@
         var who = o.editedBy || o.by || null, at = o.editedAt || o.at || new Date().toISOString();
         if ((pg.versions || []).some && pg.versions.some(function (v) { return v && v.body === o.body && v.by === who; })) return;      // อยู่ในประวัติแล้ว
         pg.versions = (Array.isArray(pg.versions) ? pg.versions : []).filter(function (v) {      // clash = เก็บจากการชน (ไม่บังคับ) ไม่ใช่เวอร์ชันที่คนบันทึก
-          return !(v && v.clash && v.by === who && newer(String(v.body || ''), o.body, v.at));
+          return !(v && v.clash && v.by === who && sameDraft(String(v.body || ''), o.body, v.at));
         }).concat([{ at: at, by: who, title: o.title || '', body: o.body, clash: true }]).slice(-PAGE_VERSIONS);
-        tell(o.editedBy || o.by, null, pid, 'page:' + pg.id,
+        tellLost(d, o.editedBy || o.by, null, pid, 'page:' + pg.id,
           'มีคนแก้หน้า “{t}” พร้อมกับคุณ ข้อความของคุณเก็บไว้ในประวัติเวอร์ชัน', pg.title || L('ไม่มีชื่อ'));
       });
     }
     pages(d.pages, base.pages, mine.pages, theirs.pages, null);
     var bp = byId(base.projects), mp = byId(mine.projects), tp = byId(theirs.projects);
     d.projects.forEach(function (p) {
-      if (mp[p.id] && tp[p.id]) pages(p.pages, (bp[p.id] || {}).pages, mp[p.id].pages, tp[p.id].pages, p.id);
+      if (!mp[p.id] || !tp[p.id]) return;
+      pages(p.pages, (bp[p.id] || {}).pages, mp[p.id].pages, tp[p.id].pages, p.id);
+      var x = lost(bp[p.id], mp[p.id], tp[p.id], 'brief'), o = x && (p.brief === x.mine ? tp : mp)[p.id];
+      if (o && (o.brief || '').trim() && (p.brief || '').indexOf(o.brief.trim()) < 0) keepBrief(d, p, o.briefBy, o.brief);
     });
   }
 
@@ -14255,13 +14296,15 @@
   }
 
   /* ---------- บรีฟโปรเจกต์ ---------- */
-  function setBrief(pid, md) {
+  /** was = บรีฟตอนเริ่มพิมพ์ — มีคนแก้ระหว่างนั้น เก็บของเขาไว้ */
+  function setBrief(pid, md, was) {
     var p = project(pid);
     if (!p || !canEditOverview(pid)) return false;
     md = String(md || '').slice(0, 60000);
     if (md === p.brief) return false;
     var before = p.brief;
     snapshot('แก้บรีฟโปรเจกต์');
+    if (was != null && before !== was && (before || '').trim() && md.indexOf(before.trim()) < 0) keepBrief(db, p, p.briefBy, before);
     p.brief = md;
     p.briefBy = db.currentUserId;
     p.briefAt = new Date().toISOString();
@@ -16841,7 +16884,7 @@
     setBaseline: setBaseline, clearBaseline: clearBaseline,
     sortItems: sortItems, projectStats: projectStats,
 
-    quickAdd: quickAdd, searchDocs: searchDocs, createTask: createTask, createTasks: createTasks, updateTask: updateTask, deleteTask: deleteTask,
+    quickAdd: quickAdd, searchDocs: searchDocs, createTask: createTask, createTasks: createTasks, updateTask: updateTask, saveNotes: saveNotes, deleteTask: deleteTask,
     deleteTasks: deleteTasks, duplicateTask: duplicateTask, moveTask: moveTask, reorderSubtask: reorderSubtask,
     DUP_KEYS: DUP_KEYS, assignCopies: assignCopies, mergeDuplicate: mergeDuplicate,
     createFollowUp: createFollowUp, setParent: setParent, promoteSubtask: promoteSubtask,

@@ -861,7 +861,7 @@
     var keepEd = (function () {
       var ae = document.activeElement;
       if (!ae || !ae.classList || !ae.classList.contains('rte') || !$view.contains(ae) || !ae.dataset.key) return null;
-      return { ed: ae, key: ae.dataset.key, html: ae.innerHTML, off: global.RichText.caretOffsets(ae) };
+      return { ed: ae, key: ae.dataset.key, html: ae.innerHTML, off: global.RichText.caretOffsets(ae), same: edUntouched(ae) };
     })();
     var keepAdds = captureAdds();
     persistView();
@@ -888,7 +888,7 @@
     markPageAnchors();
     if (keepEd) {
       var ne3 = $view.querySelector('.rte[data-key="' + keepEd.key + '"]');
-      if (ne3) { ne3.innerHTML = keepEd.html; ne3.focus(); global.RichText.setOffsets(ne3, keepEd.off); }
+      if (ne3) edRestore(ne3, keepEd);
       else setTimeout(function () { saveEditorNow(keepEd.ed); }, 0);      // ไปหน้าอื่นทั้งที่ยังพิมพ์ค้าง — บันทึกแทนการออกจากช่อง
     }
     restoreAdds(keepAdds);
@@ -1815,15 +1815,13 @@
   function captureEditor() {
     var ae = document.activeElement;
     if (!ae || !ae.classList || !ae.classList.contains('rte') || !$drawer.contains(ae)) return null;
-    return { key: ae.dataset.key, html: ae.innerHTML, off: global.RichText.caretOffsets(ae) };
+    return { key: ae.dataset.key, html: ae.innerHTML, off: global.RichText.caretOffsets(ae), same: edUntouched(ae) };
   }
   function restoreEditor(keep) {
     if (!keep) return;
     var ne = $drawer.querySelector('.rte[data-key="' + keep.key + '"]');
     if (!ne) return;
-    ne.innerHTML = keep.html;
-    ne.focus();
-    global.RichText.setOffsets(ne, keep.off);
+    edRestore(ne, keep);
   }
 
   /** แถว "เพิ่มงานย่อย" ที่เปิดค้างอยู่ — ย้ายแถวเดิมทั้งแถวเข้าแผงที่วาดใหม่ (ไม่สร้างใหม่) ข้อความ วัน คน
@@ -1966,15 +1964,60 @@
   }, true);
   function afterClick(fn) { if (mouseIsDown) afterMouse.push(fn); else fn(); }
 
+  /* ข้อความตอนเริ่มโฟกัส { key, text: ที่เก็บอยู่ตอนนั้น, md: ที่อยู่ในช่องตอนนั้น }
+   * เคอร์เซอร์อยู่ในช่องแล้วข้อความของคนอื่นซิงก์เข้ามา: เดิมออกจากช่องแล้วข้อความเก่าในช่องเขียนทับของเขาเงียบ ๆ แม้ไม่ได้พิมพ์อะไร
+   *   ยังไม่ได้พิมพ์  = ไม่บันทึก ช่องโชว์ข้อความใหม่ (restoreEditor)
+   *   พิมพ์ไว้แล้ว    = ใช้ของเรา ข้อความของเขาเก็บไว้ (รายละเอียดงาน: ในความเคลื่อนไหว · หน้าเอกสาร: ในเวอร์ชัน · บรีฟ: หน้าส่วนตัวของเขา) */
+  var edBase = null, edRestoring = false;
+  function edSaves(ed) { return !!(ed && ed.classList && ed.classList.contains('rte') && ed.dataset.save); }
+  function edText(ed) { return ed.dataset.save === 'notes' ? global.RichText.fromNode(ed) : global.RichText.fromNode(ed, { blocks: true }); }
+  function edStored(ed) {
+    var id = ed.dataset.id, l;
+    if (ed.dataset.save === 'notes') return (S.task(id) || {}).notes || '';
+    if (ed.dataset.save === 'brief') return (S.project(id) || {}).brief || '';
+    l = S.pageLoc(id);
+    return l ? l.page.body || '' : '';
+  }
+  function edBaseOf(ed) { return edBase && edBase.key === ed.dataset.key ? edBase : null; }
+  /* ไม่มี edBase ทั้งที่ช่องยังเป็น activeElement = สลับไปหน้าต่างอื่น (บันทึกไปแล้วตอนออก) */
+  function edUntouched(ed) { var b = edSaves(ed) && edBaseOf(ed); return edSaves(ed) && (!b || b.md === edText(ed)); }
+  document.addEventListener('focusin', function (e) {
+    if (edSaves(e.target) && !edRestoring) edBase = { key: e.target.dataset.key, text: edStored(e.target), md: edText(e.target) };
+  });
+  document.addEventListener('beforeinput', function (e) {
+    if (edSaves(e.target) && !edBaseOf(e.target)) edBase = { key: e.target.dataset.key, text: edStored(e.target), md: edText(e.target) };
+  });
+  /** โฟกัสช่องที่วาดใหม่ — พิมพ์ค้างอยู่ใส่ข้อความคืน (ยังนับจากตอนเริ่มพิมพ์) ยังไม่ได้พิมพ์ = โชว์ข้อความใหม่ที่คนอื่นเพิ่งแก้ */
+  function edRestore(ne, keep) {
+    if (!keep.same) ne.innerHTML = keep.html;
+    edRestoring = !keep.same;
+    ne.focus();
+    edRestoring = false;
+    global.RichText.setOffsets(ne, keep.off);
+  }
+  /** ข้อความที่ต้องบันทึกจากช่องนี้ { md, was: ข้อความที่เก็บอยู่ตอนเริ่มพิมพ์ } · null = ไม่มีอะไรให้บันทึก */
+  function edPending(ed) {
+    var b = edBaseOf(ed), md = edText(ed);
+    return md === edStored(ed) || (b && md === b.md) ? null : { md: md, was: b ? b.text : null };
+  }
+
+  function putNotes(tid, p) {
+    if (!S.task(tid)) return;
+    if (S.saveNotes(tid, p.md, p.was)) toast(L('มีคนแก้รายละเอียดระหว่างที่คุณพิมพ์ ข้อความของเขาเก็บไว้ในความเคลื่อนไหวของงาน'));
+  }
+  function putBrief(pid, p) {
+    var now = (S.project(pid) || {}).brief || '', over = p.was != null && now !== p.was && now.trim() && p.md.indexOf(now.trim()) < 0;
+    if (!S.setBrief(pid, p.md, p.was)) return;
+    toast(over ? L('บันทึกบรีฟแล้ว มีคนแก้ระหว่างที่คุณพิมพ์ ข้อความของเขาเก็บไว้ในหน้าส่วนตัวของเขา') : L('บันทึกบรีฟแล้ว'), L('ย้อนกลับ'), 'undo');
+  }
+
   function saveNotes(ed) {
     if (drawerRendering) return;
-    var tid = ed.dataset.id;
-    var t = S.task(tid);
-    if (!t) return;
-    var md = global.RichText.fromNode(ed);
-    if (md === (t.notes || '')) return;
+    var tid = ed.dataset.id, p = S.task(tid) && edPending(ed);
+    if (edBaseOf(ed)) edBase = null;
+    if (!p) return;
     if (!allowed('edit-notes', ed)) return;
-    afterClick(function () { if (S.task(tid)) S.updateTask(tid, { notes: md }); });
+    afterClick(function () { putNotes(tid, p); });
   }
 
   document.addEventListener('focusout', function (e) {
@@ -1984,15 +2027,14 @@
 
   /** บันทึกตัวแก้ไขทันที ไม่รอให้ออกจากช่อง (รายละเอียดงาน หน้าเอกสาร สมุดโน้ต บรีฟ) */
   function saveEditorNow(ed) {
-    var kind = ed && ed.classList && ed.classList.contains('rte') ? ed.dataset.save : null, id = kind && ed.dataset.id, md;
+    if (!edSaves(ed)) return;
+    var kind = ed.dataset.save, id = ed.dataset.id;
     if (kind === 'page') { savePageEditor(ed); return; }
-    if (kind === 'notes' && S.task(id) && S.can('write', id)) {
-      md = global.RichText.fromNode(ed);
-      if (md !== (S.task(id).notes || '')) S.updateTask(id, { notes: md });
-    } else if (kind === 'brief' && S.project(id) && S.canInProject(id, 'edit')) {
-      md = global.RichText.fromNode(ed, { blocks: true });
-      if (md !== (S.project(id).brief || '')) S.setBrief(id, md);
-    }
+    var p = edPending(ed);
+    if (edBaseOf(ed)) edBase = null;
+    if (!p) return;
+    if (kind === 'notes' && S.task(id) && S.can('write', id)) putNotes(id, p);
+    else if (kind === 'brief' && S.project(id) && S.canInProject(id, 'edit')) putBrief(id, p);
   }
   /* รีเฟรชหรือปิดแท็บไม่ยิง focusout — เดิมข้อความที่พิมพ์ในช่องรายละเอียดหายเงียบ ๆ
    * ลงทะเบียนก่อนตัวเตือน "ยังส่งขึ้นไม่เสร็จ" (ท้ายไฟล์) การแก้นี้จึงนับเป็นงานที่ยังไม่ได้ส่งด้วย */
@@ -9996,12 +10038,11 @@
   document.addEventListener('focusout', function (e) {
     var ed = e.target;
     if (viewPainting || !ed || !ed.classList || !ed.classList.contains('rte') || ed.dataset.save !== 'brief') return;
-    var pid = ed.dataset.id, p = S.project(pid);
+    var pid = ed.dataset.id, p = S.project(pid) && edPending(ed);
+    if (edBaseOf(ed)) edBase = null;
     if (!p) return;
-    var md = global.RichText.fromNode(ed, { blocks: true });
-    if (md === (p.brief || '')) return;
     if (!allowed('brief-save', ed)) return;
-    afterClick(function () { if (S.setBrief(pid, md)) toast(L('บันทึกบรีฟแล้ว'), L('ย้อนกลับ'), 'undo'); });
+    afterClick(function () { putBrief(pid, p); });
   });
 
   /** คำสั่งคลิกของชิ้นงาน 3c — คืน true เมื่อจัดการแล้ว (ตรวจสิทธิ์ผ่าน allowed() มาก่อนแล้ว) */
@@ -10283,14 +10324,18 @@
     if (!ed || !ed.dataset || ed.dataset.save !== 'page') return false;
     var id = ed.dataset.id, l = S.pageLoc(id);
     if (!l) return false;
-    var md = global.RichText.fromNode(ed, { blocks: true });
-    if (md === l.page.body) return false;
-    return S.savePage(id, { body: md });
+    var p = edPending(ed), b = edBaseOf(ed);
+    if (!p) return false;
+    if (b) { b.md = p.md; b.text = p.md; }            // บันทึกระหว่างพิมพ์ก็มี — นับจากข้อความล่าสุดที่บันทึก
+    return S.savePage(id, { body: p.md });
   }
   document.addEventListener('focusout', function (e) {
     var ed = e.target;
     if (viewPainting || !ed || !ed.classList || !ed.classList.contains('rte') || ed.dataset.save !== 'page') return;
-    afterClick(function () { savePageEditor(ed); });
+    afterClick(function () {
+      savePageEditor(ed);
+      if (edBaseOf(ed) && document.activeElement !== ed) edBase = null;
+    });
   });
   /* ข้อความที่เลือกในหน้า — ปุ่ม "ความเห็น" / "สร้างงาน" ใช้ค่านี้ (กดปุ่มแล้วการเลือกอาจหายไป) */
   document.addEventListener('selectionchange', function () {
