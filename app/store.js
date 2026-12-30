@@ -66,6 +66,11 @@
       (new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
   }
 
+  /** วันที่จริงรูป YYYY-MM-DD (ไฟล์กลางแก้มือหรือนำเข้าได้ ค่าในช่องวันที่จึงไม่แน่ว่าเป็นวันที่) */
+  function isDay(s) {
+    return typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(new Date(s + 'T00:00:00').getTime());
+  }
+
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   /* ตรวจเทคนิค S3 — ค่าสีถูกต่อเข้า style="…" ในหลายหน้าจอ (ไทม์ไลน์ Gantt แผนที่กลยุทธ์)
@@ -265,14 +270,14 @@
 
   /** รองรับข้อมูลเก่าที่ dependsOn เก็บแค่ id */
   function normalizeDeps(list) {
-    return (list || []).map(function (d) {
+    return (Array.isArray(list) ? list : []).map(function (d) {
       return (typeof d === "string") ? { id: d, type: "FS" } : d;
     }).filter(function (d) { return d && d.id; });
   }
 
   /** เดิมตัวเลือกเป็นข้อความล้วน ตอนนี้เก็บสีมาด้วย */
   function normalizeOptions(list) {
-    return (list || []).map(function (o, i) {
+    return (Array.isArray(list) ? list : []).filter(Boolean).map(function (o, i) {
       if (typeof o === 'string') {
         return { name: o, color: OPTION_COLORS[i % OPTION_COLORS.length] };
       }
@@ -511,6 +516,43 @@
 
   /* ---------- migration ---------- */
 
+  /* ไฟล์กลางเป็น JSON ก้อนเดียวที่ทุกเครื่องโหลด ค่าชนิดผิดจุดเดียว (แก้มือ เขียนไม่ครบ นำเข้าจากที่อื่น)
+   * เคยทำให้ migrate พัง แล้วทุกคนในทีมเปิดแอปไม่ได้จนกว่าจะมีคนแก้ไฟล์ — ทำรูปให้ถูกก่อนแตะข้อมูล
+   * ช่องที่ต้องเป็นรายการแต่ไม่ใช่ = รายการว่าง · สมาชิกที่ไม่ใช่วัตถุ = ทิ้ง · ค่าที่ถูกอยู่แล้วไม่แตะ */
+  function objList(v, key) {
+    if (!Array.isArray(v)) return [];
+    return v.every(function (x) { return plainObj(x) && (!key || x[key]); }) ? v
+      : v.filter(function (x) { return plainObj(x) && (!key || x[key]); });
+  }
+  function fixList(o, k, key) { if (o[k] !== undefined && o[k] !== null) o[k] = objList(o[k], key); }
+  function fixMap(o, k) { if (o[k] !== undefined && o[k] !== null && !plainObj(o[k])) o[k] = null; }
+  function fixShapes(d) {
+    ['projects', 'tasks', 'users'].forEach(function (c) { d[c] = objList(d[c], 'id'); });
+    ['memberships', 'stories', 'fieldValues', 'notifications', 'taskTemplates', 'audit', 'projectMembers', 'portfolios',
+      'trash', 'removedUsers', 'fieldLib', 'goals', 'teams', 'pages', 'reports', 'projectTemplates', 'autoRuns', 'permAlerts'
+    ].forEach(function (c) { fixList(d, c); });
+    fixMap(d, 'deletedIds');
+    fixMap(d, 'personal');
+    d.users.forEach(function (u) { fixMap(u, 'prefs'); fixMap(u, 'away'); });
+    d.projects.forEach(function (p) {
+      ['sections', 'fields', 'types', 'forms', 'taskTemplates', 'pages'].forEach(function (k) { fixList(p, k, 'id'); });
+      ['savedViews', 'automations', 'autoRuns', 'statusLog', 'messages', 'resources', 'accessRequests', 'dash', 'teams']
+        .forEach(function (k) { fixList(p, k); });
+      ['status', 'depShift', 'colWidths', 'baseline', 'statusLayout', 'roles'].forEach(function (k) { fixMap(p, k); });
+      (p.savedViews || []).forEach(function (v) { fixMap(v, 'view'); });
+      (p.automations || []).forEach(function (a) { fixList(a, 'paths'); fixList(a, 'els'); });
+    });
+    d.tasks.forEach(function (t) {
+      ['attachments', 'time'].forEach(function (k) { fixList(t, k); });
+      fixMap(t, 'recur');
+    });
+    (d.portfolios || []).forEach(function (f) {
+      fixList(f, 'statusLog');
+      if (f.projectIds && !Array.isArray(f.projectIds)) f.projectIds = [];
+    });
+    (d.trash || []).forEach(function (x) { fixMap(x, 'data'); });
+  }
+
   function migrate(d) {
     if (!d || !d.projects || !d.tasks) return seed();
     if (!d.version || d.version < 2) {
@@ -543,9 +585,7 @@
     ['users', 'memberships', 'stories', 'fieldValues', 'notifications', 'taskTemplates'].forEach(function (k) {
       if (!Array.isArray(d[k])) d[k] = [];
     });
-    d.projects = d.projects.filter(function (p) { return p && typeof p === 'object' && p.id; });
-    d.tasks = d.tasks.filter(function (t) { return t && typeof t === 'object' && t.id; });
-    d.users = d.users.filter(function (u) { return u && typeof u === 'object' && u.id; });
+    fixShapes(d);
     d.projects.forEach(function (p) {
       if (!Array.isArray(p.sections)) p.sections = [];
       if (!Array.isArray(p.fields)) p.fields = [];
@@ -995,8 +1035,9 @@
      * ถ้าไม่ตัด เครื่องที่รับจะยกคนที่ส่งล่าสุดเป็นผู้ดูแล) */
     var me0 = db && db.currentUserId;
     var incoming = obj && obj.currentUserId;
+    var next = migrate(stripLocal(obj));     // พังตรงนี้ได้ (ไฟล์เสีย) ต้องยังไม่แตะ db และธงข้างล่าง ไม่งั้นงานหลังจากนั้นไม่ถูกส่งขึ้นอีกเลย
     suppressRemote = true;
-    db = migrate(stripLocal(obj));
+    db = next;
     db.currentUserId = chooseMe(db, me0, incoming);
     dropIndex();
     commit();
@@ -16584,8 +16625,8 @@
   }
   /** วันทำงานในช่วงของงาน (ไม่มีวันทำงานเลย = ใช้ทุกวันในช่วง) */
   function taskDays(t) {
-    var s = t.startOn || t.dueOn, e = t.dueOn || t.startOn;
-    if (!s) return [];
+    var s = isDay(t.startOn) ? t.startOn : t.dueOn, e = isDay(t.dueOn) ? t.dueOn : t.startOn;
+    if (!isDay(s) || !isDay(e)) return [];         // วันที่เสีย (ไฟล์แก้มือ/นำเข้า) — addDays คืนค่าเดิมวนไม่จบ หน้าค้างทั้งแท็บ
     if (s > e) { var x = s; s = e; e = x; }
     if (daysBetween(s, e) > 400) s = addDays(e, -400);
     var mode = taskWorkMode(t), days = [], all = [];
