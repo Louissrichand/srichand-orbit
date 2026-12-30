@@ -738,6 +738,9 @@
     return fl && !global.OrbitFlags.on(fl) ? fl : null;
   }
 
+  /* กำลังเขียนทับหน้าหลัก: ช่องที่พิมพ์อยู่ถูกถอด เบราว์เซอร์จึงยิง focusout ทั้งที่คนไม่ได้ออกจากช่อง
+   * เดิมตัวบันทึกหน้า/บรีฟทำงานซ้อนกลางการวาด = วาดซ้อนวาด โฟกัสหลุด ข้อความช่วงหลังหาย และขึ้นการ์ด "ส่วนนี้มีปัญหา" */
+  var viewPainting = false;
   function renderViewBodyRaw() {
     var r = state.route;
     var body = '', listKey = null;
@@ -848,17 +851,20 @@
     var keepEd = (function () {
       var ae = document.activeElement;
       if (!ae || !ae.classList || !ae.classList.contains('rte') || !$view.contains(ae) || !ae.dataset.key) return null;
-      return { key: ae.dataset.key, html: ae.innerHTML, off: global.RichText.caretOffsets(ae) };
+      return { ed: ae, key: ae.dataset.key, html: ae.innerHTML, off: global.RichText.caretOffsets(ae) };
     })();
     var keepAdds = captureAdds();
     persistView();
-    if (listKey) paintListView(body + R.bulkbar(state.sel), listKey);
-    else {
-      rowCache = null;
-      $view.innerHTML = body + R.bulkbar(state.sel);
-      dropDeniedAffordances($view);
-      enhanceA11y($view);
-    }
+    viewPainting = true;
+    try {
+      if (listKey) paintListView(body + R.bulkbar(state.sel), listKey);
+      else {
+        rowCache = null;
+        $view.innerHTML = body + R.bulkbar(state.sel);
+        dropDeniedAffordances($view);
+        enhanceA11y($view);
+      }
+    } finally { viewPainting = false; }
     if (keepNote) {
       var nn = $view.querySelector('.hnote');
       if (nn) {
@@ -873,6 +879,7 @@
     if (keepEd) {
       var ne3 = $view.querySelector('.rte[data-key="' + keepEd.key + '"]');
       if (ne3) { ne3.innerHTML = keepEd.html; ne3.focus(); global.RichText.setOffsets(ne3, keepEd.off); }
+      else setTimeout(function () { saveEditorNow(keepEd.ed); }, 0);      // ไปหน้าอื่นทั้งที่ยังพิมพ์ค้าง — บันทึกแทนการออกจากช่อง
     }
     restoreAdds(keepAdds);
     resumeInlineAdd();
@@ -1963,6 +1970,22 @@
     var ed = e.target;
     if (ed && ed.classList && ed.classList.contains('rte') && ed.dataset.save === 'notes') saveNotes(ed);
   });
+
+  /** บันทึกตัวแก้ไขทันที ไม่รอให้ออกจากช่อง (รายละเอียดงาน หน้าเอกสาร สมุดโน้ต บรีฟ) */
+  function saveEditorNow(ed) {
+    var kind = ed && ed.classList && ed.classList.contains('rte') ? ed.dataset.save : null, id = kind && ed.dataset.id, md;
+    if (kind === 'page') { savePageEditor(ed); return; }
+    if (kind === 'notes' && S.task(id) && S.can('write', id)) {
+      md = global.RichText.fromNode(ed);
+      if (md !== (S.task(id).notes || '')) S.updateTask(id, { notes: md });
+    } else if (kind === 'brief' && S.project(id) && S.canInProject(id, 'edit')) {
+      md = global.RichText.fromNode(ed, { blocks: true });
+      if (md !== (S.project(id).brief || '')) S.setBrief(id, md);
+    }
+  }
+  /* รีเฟรชหรือปิดแท็บไม่ยิง focusout — เดิมข้อความที่พิมพ์ในช่องรายละเอียดหายเงียบ ๆ
+   * ลงทะเบียนก่อนตัวเตือน "ยังส่งขึ้นไม่เสร็จ" (ท้ายไฟล์) การแก้นี้จึงนับเป็นงานที่ยังไม่ได้ส่งด้วย */
+  global.addEventListener('beforeunload', function () { saveEditorNow(document.activeElement); });
 
   /* ช่องความเห็นเก็บร่างทุกครั้งที่พิมพ์ */
   document.addEventListener('input', function (e) {
@@ -9854,7 +9877,7 @@
   /* บรีฟโปรเจกต์ บันทึกตอนออกจากช่อง (หลังปล่อยเมาส์ ให้ปุ่มที่กดทำงานก่อน) */
   document.addEventListener('focusout', function (e) {
     var ed = e.target;
-    if (!ed || !ed.classList || !ed.classList.contains('rte') || ed.dataset.save !== 'brief') return;
+    if (viewPainting || !ed || !ed.classList || !ed.classList.contains('rte') || ed.dataset.save !== 'brief') return;
     var pid = ed.dataset.id, p = S.project(pid);
     if (!p) return;
     var md = global.RichText.fromNode(ed, { blocks: true });
@@ -10148,7 +10171,7 @@
   }
   document.addEventListener('focusout', function (e) {
     var ed = e.target;
-    if (!ed || !ed.classList || !ed.classList.contains('rte') || ed.dataset.save !== 'page') return;
+    if (viewPainting || !ed || !ed.classList || !ed.classList.contains('rte') || ed.dataset.save !== 'page') return;
     afterClick(function () { savePageEditor(ed); });
   });
   /* ข้อความที่เลือกในหน้า — ปุ่ม "ความเห็น" / "สร้างงาน" ใช้ค่านี้ (กดปุ่มแล้วการเลือกอาจหายไป) */

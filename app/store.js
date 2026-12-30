@@ -2945,8 +2945,13 @@
   /* หน้าเอกสารพิมพ์แล้วบันทึกเอง ไม่มีจุดย้อนกลับ (ใช้ประวัติเวอร์ชันแทน) แต่จุดย้อนกลับเก็บข้อมูลทั้งก้อน
    * กด Ctrl+Z ย้อนการเปลี่ยนชื่องาน ข้อความที่พิมพ์ในหน้าหลังจากนั้นจึงหายไปด้วย ของทุกคน
    * จดลำดับการบันทึกหน้าไว้ แล้วพาหน้าที่บันทึกหลังจุดย้อนกลับข้ามไปด้วย */
-  var editSeq = 0, pageSeq = {};
+  var editSeq = 0, pageSeq = {}, noteSeq = 0;
   function keepPagesAcross(prev, seq) {
+    var pn = prev && isObj(prev.personal) ? prev.personal[db.currentUserId] : null;
+    if (pn && noteSeq > (seq || 0) && pn.notepad !== personalOf().notepad) personalOf().notepad = pn.notepad;
+    var read = {};
+    ((prev && prev.notifications) || []).forEach(function (n) { if (n.read) read[n.id] = true; });
+    (db.notifications || []).forEach(function (n) { if (read[n.id]) n.read = true; });
     var ids = Object.keys(pageSeq).filter(function (id) { return pageSeq[id] > (seq || 0); });
     if (!prev || !ids.length) return;
     function find(d, id) {
@@ -4185,6 +4190,7 @@
     var v = String(text || '').slice(0, NOTEPAD_MAX);
     if (p.notepad === v) return false;
     p.notepad = v;
+    noteSeq = ++editSeq;
     commit();
     return true;
   }
