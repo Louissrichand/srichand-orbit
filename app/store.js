@@ -14329,8 +14329,8 @@
     p.brief = md;
     p.briefBy = db.currentUserId;
     p.briefAt = new Date().toISOString();
-    var was = parseMentions(before);
-    var now = parseMentions(md).filter(function (u) { return was.indexOf(u) < 0; });
+    var had = parseMentions(before);
+    var now = parseMentions(md).filter(function (u) { return had.indexOf(u) < 0; });
     if (now.length) notifyOnly(null, now, 'พูดถึงคุณในบรีฟของ {p}', 'mention', { p: p.name }, false,
       { projectId: pid, route: 'p-overview' });
     commit();
