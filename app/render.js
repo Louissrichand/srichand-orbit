@@ -695,8 +695,8 @@
         (dndOn ? I('moon', 15) : I('more')) + '</button>';
     } else if (route.type === 'portfolio') {
       h += followBtn('portfolio', route.id);          // Sprint 2B
-      if (S.pfCan()) h += '<button class="btn btn-primary" data-act="pf-add" data-pf="' + esc(route.id) + '">' +
-           L('+ เพิ่มเข้าพอร์ต') + '</button>';
+      if (S.pfCan()) h += '<button class="btn btn-primary" data-act="pf-add" data-pf="' + esc(route.id) + '" aria-label="' +
+           esc(L('+ เพิ่มเข้าพอร์ต')) + '">+<span class="m2a-hide">' + esc(L('+ เพิ่มเข้าพอร์ต').replace(/^\+/, '')) + '</span></button>';
       h += '<button class="btn btn-ghost" data-act="pf-menu" data-id="' + esc(route.id) +
            '" title="' + L('เมนูพอร์ตโฟลิโอ') + '">' + I('more') + '</button>';
     } else if (route.type === 'team') {

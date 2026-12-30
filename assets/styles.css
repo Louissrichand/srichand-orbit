@@ -6099,7 +6099,9 @@ button.hstat { font: inherit; }
 /* UX#13 — ข้อจำกัดของอัตโนมัติพับไว้ */
 .au-limits { margin-top: 12px; font-size: 12.5px; color: var(--fg-soft); }
 .au-limits summary { cursor: pointer; }
-@media (max-width: 700px) { .tb-customize span { display: none; } }
+@media (max-width: 1024px) { .tb-customize span { display: none; } }
+/* มือถือมีปุ่ม + ที่แถบล่าง (ใส่โปรเจกต์ที่เปิดอยู่ให้) — ปุ่มบนหัวเบียดจนทับป้ายสถานะ กดสถานะแล้วไปโดนปุ่มอื่น */
+@media (max-width: 700px) { .tb-row > .btn[data-act="quick-add"] { display: none; } }
 /* UX#11 — แถบข้ายแถวเดียว 240px (รางไอคอนโผล่เฉพาะตอนยุบ/เปิดแผงงานบนจอแคบ) */
 .sidebar:has(.sb-single) { width: var(--sidebar-w); flex-basis: var(--sidebar-w); }
 .sidebar:has(.sb-single) .sb-rail { display: none; }
@@ -6872,7 +6874,7 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
 .dw-req-msg { flex-basis: 100%; font-size: 12px; color: var(--danger); padding: 0 0 4px 2px; }
 
 /* ข้อ 11 — หัวโปรเจกต์: ช่องค้นหาทั้งองค์กรหุบเป็นแว่นขยาย คลิกหรือกด / แล้วกางออก · เมนู ⋯ มีเมนูย่อย */
-@media (min-width: 861px) {
+@media (min-width: 861px), (min-width: 701px) and (min-height: 501px) {
   .search.search-compact { width: 34px; height: 32px; padding: 0; justify-content: center; flex: none; cursor: pointer; }
   .search.search-compact:not(:focus-within) input { position: absolute; inset: 0; opacity: 0; cursor: pointer; padding: 0; }
   .search.search-compact:not(:focus-within) .search-adv { display: none; }
