@@ -3017,11 +3017,13 @@
    * กด Ctrl+Z ย้อนการเปลี่ยนชื่องาน ข้อความที่พิมพ์ในหน้าหลังจากนั้นจึงหายไปด้วย ของทุกคน
    * จดลำดับการบันทึกหน้าไว้ แล้วพาหน้าที่บันทึกหลังจุดย้อนกลับข้ามไปด้วย */
   var editSeq = 0, pageSeq = {}, noteSeq = 0;
-  function keepPagesAcross(prev, seq) {
+  /* ขั้นที่เปลี่ยนสถานะอ่านแล้วเอง — ย้อนแล้วต้องกลับเป็นยังไม่อ่าน */
+  var READ_STEPS = { 'อ่านทั้งหมด': 1, 'เก็บการแจ้งเตือนทั้งหมด': 1, 'เก็บการแจ้งเตือน': 1 };
+  function keepPagesAcross(prev, seq, label) {
     var pn = prev && isObj(prev.personal) ? prev.personal[db.currentUserId] : null;
     if (pn && noteSeq > (seq || 0) && pn.notepad !== personalOf().notepad) personalOf().notepad = pn.notepad;
     var read = {};
-    ((prev && prev.notifications) || []).forEach(function (n) { if (n.read) read[n.id] = true; });
+    if (!READ_STEPS[label]) ((prev && prev.notifications) || []).forEach(function (n) { if (n.read) read[n.id] = true; });
     (db.notifications || []).forEach(function (n) { if (read[n.id]) n.read = true; });
     var ids = Object.keys(pageSeq).filter(function (id) { return pageSeq[id] > (seq || 0); });
     if (!prev || !ids.length) return;
@@ -3076,7 +3078,7 @@
     db = decodeDb(s.data);
     if (me0) db.currentUserId = me0;
     keepAuditAcross(prev);
-    keepPagesAcross(prev, s.seq);
+    keepPagesAcross(prev, s.seq, s.label);
     noteGone(prev);
     dropIndex();
     commit();
@@ -3096,7 +3098,7 @@
     db = decodeDb(s.data);
     if (me0) db.currentUserId = me0;
     keepAuditAcross(prev);
-    keepPagesAcross(prev, s.seq);
+    keepPagesAcross(prev, s.seq, s.label);
     noteGone(prev);
     dropIndex();
     commit();
