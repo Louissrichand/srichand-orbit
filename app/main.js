@@ -4567,15 +4567,29 @@
     return { uid: me.id, name: me.name || '', pronouns: me.pronouns || '', title: me.title || '', dept: me.dept || '',
              about: me.about || '', color: me.color };
   }
-  function setValues() { return myDraft && myDraft.uid === (S.me() || {}).id ? myDraft : setSaved(); }
+  /** ค่าที่บันทึกไว้ล่าสุด ทับด้วยช่องที่แก้ — ร่างเก็บเฉพาะช่องที่แก้ ช่องอื่นที่ผู้ดูแลเพิ่งเปลี่ยนจึงไม่ถูกเขียนทับ */
+  function setValues() {
+    var o = setSaved();
+    if (myDraft && myDraft.uid === o.uid) Object.keys(myDraft).forEach(function (k) { if (myDraft[k] != null) o[k] = myDraft[k]; });
+    return o;
+  }
+  function setEdit(k, v) {
+    var uid = (S.me() || {}).id;
+    if (!myDraft || myDraft.uid !== uid) myDraft = { uid: uid };
+    myDraft[k] = v;
+  }
+  function inDraft(k) { return !!myDraft && myDraft.uid === (S.me() || {}).id && myDraft[k] != null; }
   function setCapture() {
     var nm = document.getElementById('prName'), ho = document.getElementById('setHolidays');
     if (nm && $modal.contains(nm)) {
-      myDraft = setValues();
-      Object.keys(PR_FIELDS).forEach(function (k) { myDraft[k] = document.getElementById(PR_FIELDS[k]).value; });
-      myDraft.color = pickedColor(myDraft.color);
+      Object.keys(PR_FIELDS).forEach(function (k) {
+        var el = document.getElementById(PR_FIELDS[k]);
+        if (el.value !== el.defaultValue || inDraft(k)) setEdit(k, el.value);
+      });
+      var on = $modal.querySelector('#pColors .on');
+      if (on && (on.dataset.color !== on.parentNode.dataset.was || inDraft('color'))) setEdit('color', on.dataset.color);
     }
-    if (ho && $modal.contains(ho) && ho.value !== ho.defaultValue) { myDraft = setValues(); myDraft.holidays = ho.value; }
+    if (ho && $modal.contains(ho) && (ho.value !== ho.defaultValue || inDraft('holidays'))) setEdit('holidays', ho.value);
   }
   function holDirty() { return !!myDraft && myDraft.holidays != null && myDraft.holidays.trim() !== S.holidaysText().trim(); }
   function proDirty() {
@@ -4589,7 +4603,7 @@
     Object.keys(PR_FIELDS).forEach(function (k) { v[k] = String(d[k]).trim(); });
     if (!v.name) { toast(L('ใส่ชื่อก่อน')); return false; }
     S.updateProfile(v);
-    if (myDraft) SET_PROFILE.forEach(function (k) { myDraft[k] = v[k]; });
+    if (myDraft) SET_PROFILE.forEach(function (k) { delete myDraft[k]; });
     toast(L('บันทึกโปรไฟล์แล้ว'));
     return true;
   }
@@ -8932,7 +8946,7 @@
       h += '</div></div>';
 
       h += '<label class="opt-lbl">' + L('สีประจำตัว') + '</label>' +
-        '<div class="swatch-pick" id="pColors">';
+        '<div class="swatch-pick" id="pColors" data-was="' + R.esc(dv.color || '') + '">';
       S.PALETTE.forEach(function (c) {
         h += '<button type="button" data-color="' + c + '" class="' +
           (c === dv.color ? 'on' : '') + '" style="background:' + c + '"></button>';
