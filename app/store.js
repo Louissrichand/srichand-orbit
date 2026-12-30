@@ -11185,7 +11185,9 @@
   function bulkAddToProject(ids, projectId, sectionId) {
     var list = rootsOnly(ids);
     if (!project(projectId) || !list.length) return 0;
-    if (!canCreateTask(projectId)) { denied('create'); return 0; }   // Sprint 1B — บอกครั้งเดียว ไม่ใช่ทีละงาน
+    var may = canCreateTask(projectId) ? list.filter(function (id) { return can('write', id); }) : [];
+    if (!may.length) { denied('create'); return 0; }   // Sprint 1B — บอกครั้งเดียว ไม่ใช่ทีละงาน
+    list = may;                                         // งานที่ดูได้อย่างเดียวไม่เข้า และไม่ถูกนับ
     return batch('เพิ่ม {n} งานเข้าโปรเจกต์', { n: list.length }, function () {
       list.forEach(function (id) { addTaskToProject(id, projectId, sectionId); });
       return list.length;
