@@ -1887,8 +1887,8 @@
     delete out.currentUserId;              // D1 — ตัวตนเป็นของเครื่อง replaceDb ใส่คืนเอง
     if (base) keepLostText(out, base, local, remote);
     dropTwins(out, remote);
-    fixTwinCodes(out, local, remote);
     rescueTasks(out, base, local, remote);
+    fixTwinCodes(out, local, remote);          // หลังงานที่ถูกลบกลับมา รหัสของงานนั้นอาจชนกับงานใหม่
     fixDateOrder(out, local, remote);
     lastMergeInfo.repaired = repairRefs(out);
     return out;
@@ -1975,14 +1975,15 @@
       var b = x && x.data;
       [b, b && b.bundle].forEach(function (y) { ((y && y.fieldValues) || []).forEach(function (v) { if (v) upTo(v.fieldId, v.value); }); });
     });
-    (theirs.fieldValues || []).forEach(function (v) { if (v) pub[v.taskId + '|' + v.fieldId] = true; });
+    (theirs.fieldValues || []).forEach(function (v) { if (v && typeof v.value === 'number') pub[v.taskId + '|' + v.fieldId] = v.value; });
     d.projects.forEach(function (p) {
       (p.fields || []).forEach(function (f) {
         if (!f || f.type !== 'id') return;
         var rows = (d.fieldValues || []).filter(function (v) { return v && v.fieldId === f.id && typeof v.value === 'number'; });
         var top = rows.reduce(function (m, v) { return Math.max(m, v.value); }, 0), used = {};
         f.next = Math.max(f.next || 1, top + 1, (past[f.id] || 0) + 1);
-        rows.forEach(function (v) { if (pub[v.taskId + '|' + v.fieldId]) used[v.value] = true; });
+        /* งานเดียวกันที่สองคนเพิ่มเข้าโปรเจกต์พร้อมกันได้คนละเลข — ใช้เลขที่ไฟล์กลางแจกไปแล้ว */
+        rows.forEach(function (v) { var n = pub[v.taskId + '|' + v.fieldId]; if (n) used[v.value = n] = true; });
         rows.forEach(function (v) {
           if (pub[v.taskId + '|' + v.fieldId]) return;
           if (used[v.value]) {
