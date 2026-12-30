@@ -1880,6 +1880,7 @@
     dropTwins(out, remote);
     fixTwinCodes(out, remote);
     rescueTasks(out, base, local, remote);
+    fixDateOrder(out, local, remote);
     lastMergeInfo.repaired = repairRefs(out);
     return out;
   }
@@ -1927,6 +1928,15 @@
     });
     d.tasks = d.tasks.filter(function (t) { if (gone[t.id]) { d.deletedIds['tasks/' + t.id] = now; return false; } return true; });
     d.projects.forEach(function (p) { if (swap[p.remindTask]) p.remindTask = swap[p.remindTask]; });
+  }
+
+  /** คนหนึ่งเลื่อนวันเริ่ม อีกคนเลื่อนกำหนดส่ง รวมแล้ววันเริ่มเลยกำหนดส่ง — ยึดกำหนดส่ง */
+  function fixDateOrder(d, a, b) {
+    var bad = d.tasks.filter(function (t) { return t.startOn && t.dueOn && t.startOn > t.dueOn; });
+    if (!bad.length) return;
+    var old = {};
+    [a, b].forEach(function (x) { (x.tasks || []).forEach(function (t) { if (t && t.startOn && t.dueOn && t.startOn > t.dueOn) old[t.id] = true; }); });
+    bad.forEach(function (t) { if (!old[t.id]) t.startOn = t.dueOn; });
   }
 
   /** รหัสงาน (REQ-11) ออกเลขในเครื่องที่สร้างงาน สองคนสร้างพร้อมกันได้เลขเดียวกัน — งานที่ยังไม่อยู่ในไฟล์กลางได้เลขใหม่ */
@@ -6305,6 +6315,11 @@
         }
       }
       if (!Object.keys(patch).length) return t;      // ไม่เหลืออะไรให้แก้ ไม่ต้องมีจุดย้อนกลับเปล่า ๆ
+    }
+    /* วันเริ่มต้องไม่เลยกำหนดส่ง — ตั้งกำหนดส่งหลายงานพร้อมกัน อัตโนมัติ และการลากวาง แก้ทีละฝั่งได้ ฝั่งที่ไม่ได้แก้เลื่อนตาม */
+    if ('dueOn' in patch || 'startOn' in patch) {
+      var ns = 'startOn' in patch ? patch.startOn : t.startOn, nd = 'dueOn' in patch ? patch.dueOn : t.dueOn;
+      if (ns && nd && ns > nd) { if ('dueOn' in patch) patch.startOn = nd; else patch.dueOn = ns; }
     }
     /* ป้ายจุดย้อนกลับบอกว่าแก้อะไรของงานไหน — ข้อความหลังกดย้อนกลับเดิมขึ้นแค่ "ย้อนกลับแล้ว: แก้ไขงาน"
      * ไม่รู้ว่าอะไรถูกคืนค่า (เลือกจากช่องที่แก้ ช่องที่คนสังเกตก่อน) */
