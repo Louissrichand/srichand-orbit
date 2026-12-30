@@ -18609,10 +18609,16 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     try { e.dataTransfer.setData('text/plain', drag.id); } catch (err) { /* ie */ }
   });
 
-  document.addEventListener('dragend', function () {
+  function endDrag() {
     drag.id = null;
     if (drag.late) { drag.late = false; onData(); }
     clearDragMarks();
+  }
+  document.addEventListener('dragend', endDrag);
+  /* แถวที่ลากถูกถอดออกจากหน้า (วาดใหม่กลางการลาก) = dragend มาไม่ถึง หน้าจอจะไม่วาดอีกเลย
+   * ระหว่างลากจริงเบราว์เซอร์ไม่ส่ง pointer event ได้รับเมื่อไหร่ = ปล่อยไปแล้ว */
+  ['pointerdown', 'pointermove'].forEach(function (ev) {
+    document.addEventListener(ev, function () { if (drag.id && !document.querySelector('.dragging')) endDrag(); }, true);
   });
 
   function clearDragMarks() {
@@ -19042,7 +19048,11 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
   }
 
   /* ข้อมูลถูกแทนทั้งก้อนจากส่วนกลาง — ต้องวาดใหม่ ไม่งั้นหน้าจอค้างที่ของเก่า */
-  global.addEventListener('orbit:replaced', function () { renderAll(); noticeNewInbox(); });
+  global.addEventListener('orbit:replaced', function () {
+    if (drag.id) { drag.late = true; return; }              // กำลังลากอยู่ — วาดตอนปล่อย เหมือน S.onChange
+    renderAll();
+    noticeNewInbox();
+  });
 
   /* ปิดหน้าต่างระหว่างที่ยังส่งไม่เสร็จ = งานหาย ต้องรีบส่งก่อน */
   global.addEventListener('beforeunload', function (e) {
