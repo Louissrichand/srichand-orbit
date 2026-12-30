@@ -2858,9 +2858,27 @@
     }).join(',') + '}');
   }
   var UNDO_MAX = 25;
+  /* หน้าเอกสารพิมพ์แล้วบันทึกเอง ไม่มีจุดย้อนกลับ (ใช้ประวัติเวอร์ชันแทน) แต่จุดย้อนกลับเก็บข้อมูลทั้งก้อน
+   * กด Ctrl+Z ย้อนการเปลี่ยนชื่องาน ข้อความที่พิมพ์ในหน้าหลังจากนั้นจึงหายไปด้วย ของทุกคน
+   * จดลำดับการบันทึกหน้าไว้ แล้วพาหน้าที่บันทึกหลังจุดย้อนกลับข้ามไปด้วย */
+  var editSeq = 0, pageSeq = {};
+  function keepPagesAcross(prev, seq) {
+    var ids = Object.keys(pageSeq).filter(function (id) { return pageSeq[id] > (seq || 0); });
+    if (!prev || !ids.length) return;
+    function find(d, id) {
+      var hit = null;
+      [d].concat(d.projects || []).forEach(function (h) { (h.pages || []).forEach(function (x) { if (x && x.id === id) hit = x; }); });
+      return hit;
+    }
+    ids.forEach(function (id) {
+      var a = find(prev, id), b = find(db, id);
+      if (!a || !b) return;
+      ['title', 'body', 'versions', 'vAt', 'editedBy', 'editedAt', 'imgs'].forEach(function (k) { b[k] = a[k]; });
+    });
+  }
   function snapshot(label, params) {
     if (batchDepth) return;            // ชุดคำสั่งเดียวกันย้อนกลับได้ในครั้งเดียว
-    undoStack.push({ label: label, params: params || null, data: encodeDb(db) });
+    undoStack.push({ label: label, params: params || null, data: encodeDb(db), seq: ++editSeq });
     while (undoStack.length > UNDO_MAX) undoStack.shift();
     redoStack.length = 0;              // QA-A — ทำอะไรใหม่หลังย้อนกลับ = ล้างประวัติทำซ้ำ
   }
@@ -2892,12 +2910,14 @@
     var s = undoStack.pop();
     if (!s) return null;
     autoQueue.length = 0;
-    redoStack.push({ label: s.label, params: s.params, data: encodeDb(db) });   // QA-A
+    redoStack.push({ label: s.label, params: s.params, data: encodeDb(db), seq: ++editSeq });   // QA-A
     var me0 = db.currentUserId;                // D1 — ย้อนกลับไม่เปลี่ยนตัวคน
     var prev = db;
     db = decodeDb(s.data);
     if (me0) db.currentUserId = me0;
     keepAuditAcross(prev);
+    keepPagesAcross(prev, s.seq);
+    noteGone(prev);
     dropIndex();
     commit();
     lastUndo = { label: s.label, params: s.params };
@@ -2910,12 +2930,14 @@
     var s = redoStack.pop();
     if (!s) return null;
     autoQueue.length = 0;
-    undoStack.push({ label: s.label, params: s.params, data: encodeDb(db) });
+    undoStack.push({ label: s.label, params: s.params, data: encodeDb(db), seq: ++editSeq });
     var me0 = db.currentUserId;                // D1
     var prev = db;
     db = decodeDb(s.data);
     if (me0) db.currentUserId = me0;
     keepAuditAcross(prev);
+    keepPagesAcross(prev, s.seq);
+    noteGone(prev);
     dropIndex();
     commit();
     lastUndo = { label: s.label, params: s.params };
@@ -7560,6 +7582,7 @@
     var f = portfolio(id);
     if (!f) return null;
     if (Object.keys(patch).some(function (k) { return k !== 'status'; }) && !pfCan()) return null;
+    snapshot('แก้พอร์ตโฟลิโอ');
     Object.keys(patch).forEach(function (k) { f[k] = patch[k]; });
     commit();
     return f;
@@ -7751,6 +7774,7 @@
       /* M2 รอบสอง — ชื่อ สี ไอคอน คำอธิบาย วัน มุมมองเริ่มต้น การเลื่อนวันตาม วันทำงาน = แก้โครงสร้างโปรเจกต์
        * (เจ้าของ/ผู้ดูแลโปรเจกต์/ผู้ดูแลระบบ เหมือนหน้าต่างตั้งค่าโปรเจกต์) สมาชิก "แก้ไขได้" ล้างสถานะได้อย่างเดียว */
       if (Object.keys(plain).some(function (k) { return k !== 'status'; }) && !canStructureProject(id)) { denied('structure'); return null; }
+      snapshot('แก้โปรเจกต์');
       Object.keys(plain).forEach(function (k) { p[k] = plain[k]; });
       commit();
     }
@@ -7829,7 +7853,8 @@
 
   function archiveProject(id, archived) {
     var p = project(id);
-    if (!p || !canStructureProject(id)) return;
+    if (!p || !canStructureProject(id) || !!p.archived === !!archived) return;
+    snapshot(archived ? 'เก็บโปรเจกต์เข้าคลัง' : 'เอากลับจากคลัง');
     p.archived = !!archived;
     commit();
   }
@@ -8074,6 +8099,7 @@
     p.sections.forEach(function (s, idx) { if (s.id === sectionId) i = idx; });
     var j = i + delta;
     if (i < 0 || j < 0 || j >= p.sections.length) return;
+    snapshot('ย้ายลำดับเซกชัน');
     var tmp = p.sections[i];
     p.sections[i] = p.sections[j];
     p.sections[j] = tmp;
@@ -14539,6 +14565,7 @@
     var now2 = parseMentions(body).filter(function (u) { return was.indexOf(u) < 0; });
     x.title = title; x.body = body;
     x.editedBy = db.currentUserId; x.editedAt = new Date(now).toISOString();
+    pageSeq[id] = ++editSeq;
     if (now2.length && !x.private) notifyOnly(null, now2, 'พูดถึงคุณในหน้า “{t}”', 'mention', { t: title || L('ไม่มีชื่อ') }, false,
       { projectId: l.project ? l.project.id : null, route: 'page:' + id });
     commit();
