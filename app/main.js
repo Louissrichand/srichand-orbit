@@ -14556,7 +14556,7 @@
             if (cres.fields) bits.push(L('ฟิลด์ใหม่ {n}', { n: cres.fields }));
             if (cres.subtasks) bits.push(L('งานย่อย {n}', { n: cres.subtasks }));
             if (cres.deps) bits.push(L('ลำดับก่อนหลัง {n}', { n: cres.deps }));
-            if (cres.kept) bits.push(L('อ่านเป็นตัวเลขหรือวันที่ไม่ได้ {n} ช่อง เก็บไว้ในรายละเอียดของงาน', { n: cres.kept }));
+            if (cres.kept) bits.push(L('มี {n} ช่องที่ใช้ค่าในไฟล์ไม่ได้ เก็บค่าเดิมไว้ในรายละเอียดของงาน', { n: cres.kept }));
             toast(bits.join(' · '), L('ย้อนกลับ'), 'undo');
             return (cres.ids || []).map(S.task);
           } catch (err) {

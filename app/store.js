@@ -10683,23 +10683,51 @@
 
   /** วันที่จากไฟล์ — 2026-11-25, 2026/11/25, 25/11/2026 หรือ 25/11/2569 (พ.ศ.) */
   function csvDate(v) {
-    var s = String(v || '').trim();
+    var s = String(v || '').replace(/[๐-๙]/g, function (c) { return c.charCodeAt(0) - 0x0E50; })
+      .replace(/^วันที่\s*/, '').replace(/[\sT,]+\d{1,2}[:.]\d{2}(?::\d{2})?\s*(?:น\.?|am|pm)?$/i, '').trim();      // "5/1/2570 14:30" ใช้แค่วันที่
     /* ตรวจเทคนิค B4 — คืนเฉพาะวันที่มีอยู่จริง (31/02 = ไม่มีวัน ไม่ใช่ 3 มี.ค.)
      * แบบ วัน/เดือน/ปี เป็นค่าเริ่มต้น ถ้าตัวที่สองเกิน 12 แปลว่าไฟล์เป็นแบบอเมริกา (เดือน/วัน/ปี) เช่นไฟล์ Asana ภาษาอังกฤษ */
     function mk(y, mo, d) {
       y = +y; mo = +mo; d = +d;
+      if (y < 100) {                       // ปีสองหลัก (27 หรือ 70) — ค.ศ. หรือ พ.ศ. อันที่ใกล้ปีนี้กว่า ห่างเกิน 10 ปีถือว่าอ่านไม่ออก
+        var cy = new Date().getFullYear(), ad = 2000 + y, be = 1957 + y;
+        y = Math.abs(ad - cy) <= Math.abs(be - cy) ? ad : be;
+        if (Math.abs(y - cy) > 10) return null;
+      }
       if (y > 2400) y -= 543;
       var dt = new Date(y, mo - 1, d);
       return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d ? iso(dt) : null;
     }
+    if (/^\d{4}-\d\d-\d\dT.*Z$/.test(String(v || '').trim())) return dayOf(String(v).trim());      // เวลาเต็มจากไฟล์ที่ Orbit ส่งออกเอง
     var m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
     if (m) return mk(m[1], m[2], m[3]);
-    m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+    m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/);
     if (m) {
       if (+m[2] > 12 && +m[1] <= 12) return mk(m[3], m[1], m[2]);     // 11/25/2026
       return mk(m[3], m[2], m[1]);                                     // 25/11/2026 หรือ 25/11/2569
     }
+    /* ชื่อเดือน: 6 ม.ค. 2570 · 6 มกราคม พ.ศ. 2570 · 6-Jan-27 (Excel อังกฤษ) · January 6, 2027 — ไม่มีปี = ไม่เดา */
+    m = s.match(/^(\d{1,2})[\s\-/.]*([ก-๙][ก-๙.]*|[a-z]+)[\s\-/.,]*(?:พ\.?ศ\.?\s*)?(\d{4}|\d{2})$/i);
+    if (m && csvMonth(m[2])) return mk(m[3], csvMonth(m[2]), m[1]);
+    m = s.match(/^([a-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})$/i);
+    if (m && csvMonth(m[1])) return mk(m[3], csvMonth(m[1]), m[2]);
     return null;
+  }
+  var EN_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  /** เลขเดือน 1–12 จากชื่อเต็มหรือย่อ ไทย/อังกฤษ (จุดมีหรือไม่มีก็ได้) ไม่ใช่ชื่อเดือน = 0 */
+  function csvMonth(w) {
+    var k = String(w).toLowerCase().replace(/\./g, ''), i = QA_MON_FULL.indexOf(k);
+    if (i < 0) i = QA_MON_SHORT.map(function (x) { return x.replace(/\./g, ''); }).indexOf(k);
+    if (i < 0 && /^[a-z]{3,}$/.test(k)) i = EN_MONTHS.map(function (x) { return x.indexOf(k) === 0; }).indexOf(true);
+    return i + 1;
+  }
+  /** ความสำคัญ/ชนิดงานจากไฟล์ — รับทั้งรหัส (high) และคำที่แอปแสดง (สูง) ว่าง = '' อ่านไม่ออก = null */
+  var CSV_PRIO = { 'ด่วน': 'urgent', 'ด่วนที่สุด': 'urgent', 'ปานกลาง': 'medium', normal: 'medium', 'ปกติ': 'medium', '-': 'none', 'ไม่มี': 'none' };
+  function csvPick(list, v, more) {
+    var k = String(v || '').trim().toLowerCase();
+    if (!k) return '';
+    var hit = list.filter(function (x) { return x.id === k || x.label === k; })[0];
+    return hit ? hit.id : (more && Object.prototype.hasOwnProperty.call(more, k) ? more[k] : null);
   }
 
   /** อ่านตัวเลขจากช่องในไฟล์ — คืน null เมื่อไม่แน่ใจว่าเป็นเลขอะไร (ผู้เรียกเก็บข้อความเดิมไว้ให้คนดู)
@@ -10819,22 +10847,41 @@
           }
           secId = secByName[key];
         }
-        var prio = cell(row, col.priority).toLowerCase();
-        if (['urgent', 'high', 'medium', 'low'].indexOf(prio) < 0) prio = 'none';
-        var type = cell(row, col.type).toLowerCase();
-        if (['task', 'milestone', 'approval'].indexOf(type) < 0) type = 'task';
+        /* ค่าที่อ่านไม่ออกหรือไม่ตรงกับอะไรในแอป เก็บข้อความเดิมไว้ในรายละเอียดของงาน (เหมือนฟิลด์ตัวเลข/วันที่) — เดิมทิ้งเงียบ ๆ */
+        var lost = [];
+        var keep = function (tgt) { lost.push(String(head[col[tgt]] || '').trim() + ': ' + cell(row, col[tgt]).slice(0, 200)); };
+        var dateOf = function (tgt) {
+          var raw = cell(row, col[tgt]), d = csvDate(raw);
+          if (raw && !d) keep(tgt);
+          return d;
+        };
+        var prio = csvPick(PRIORITIES, cell(row, col.priority), CSV_PRIO);
+        if (prio === null) keep('priority');
+        prio = prio || 'none';
+        var type = csvPick(TASK_TYPES, cell(row, col.type));
+        if (type === null) keep('type');
+        type = type || 'task';
         var assignee = who(cell(row, col.assigneeEmail)) || who(cell(row, col.assignee));
         var noteTxt = cell(row, col.notes);
         if (opts && opts.asana && !assignee) {            // Asana — คนที่ไม่ตรงกับสมาชิกองค์กร เก็บชื่อไว้ในรายละเอียด
           var orig = cell(row, col.assignee) || cell(row, col.assigneeEmail);
           if (orig) noteTxt = (noteTxt ? noteTxt + '\n\n' : '') + 'ผู้รับผิดชอบเดิมใน Asana: ' + orig;
+        } else if (!assignee) {
+          if (cell(row, col.assignee)) keep('assignee');
+          else if (cell(row, col.assigneeEmail)) keep('assigneeEmail');
         }
-        var fol = csvList(cell(row, col.collaborators)).map(who).filter(Boolean);
-        var doneAt = csvDate(cell(row, col.completed));
+        var folIn = csvList(cell(row, col.collaborators)), fol = folIn.map(who).filter(Boolean);
+        if (fol.length < folIn.length) keep('collaborators');
+        var doneAt = dateOf('completed'), startAt = dateOf('start'), dueAt = dateOf('due');
+        if (startAt && dueAt && startAt > dueAt) { keep('start'); startAt = dueAt; }      // เริ่มหลังกำหนดส่ง — กฎเดียวกับสร้างงานในแอป
+        if (lost.length) {
+          noteTxt = (noteTxt ? noteTxt + '\n\n' : '') + lost.join('\n');
+          res.kept += lost.length;
+        }
         var t = blankTask({
           name: name.slice(0, 500), notes: noteTxt,
           assigneeId: assignee,
-          startOn: csvDate(cell(row, col.start)), dueOn: csvDate(cell(row, col.due)),
+          startOn: startAt, dueOn: dueAt,
           priority: prio, type: type,
           tags: csvList(cell(row, col.tags)),
           createdBy: db.currentUserId
