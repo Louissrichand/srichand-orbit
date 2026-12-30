@@ -4558,6 +4558,74 @@
     return true;
   }
 
+  /* หน้าต่างตั้งค่าของฉัน: ชื่อ ตำแหน่ง แนะนำตัว และวันหยุดที่พิมพ์ค้าง — สลับแท็บหรือเปลี่ยนรูปแล้วยังอยู่ ปิดทั้งที่ยังไม่บันทึกถามก่อน
+   * (แบบเดียวกับร่างของตั้งค่าโปรเจกต์ด้านบน) settingsModal() เรียก setCapture() ก่อนวาดทับทุกครั้ง */
+  var myDraft = null;
+  var PR_FIELDS = { name: 'prName', pronouns: 'prPron', title: 'prTitle', dept: 'prDept', about: 'prAbout' };
+  function setSaved() {
+    var me = S.me() || {};
+    return { uid: me.id, name: me.name || '', pronouns: me.pronouns || '', title: me.title || '', dept: me.dept || '',
+             about: me.about || '', color: me.color };
+  }
+  function setValues() { return myDraft && myDraft.uid === (S.me() || {}).id ? myDraft : setSaved(); }
+  function setCapture() {
+    var nm = document.getElementById('prName'), ho = document.getElementById('setHolidays');
+    if (nm && $modal.contains(nm)) {
+      myDraft = setValues();
+      Object.keys(PR_FIELDS).forEach(function (k) { myDraft[k] = document.getElementById(PR_FIELDS[k]).value; });
+      myDraft.color = pickedColor(myDraft.color);
+    }
+    if (ho && $modal.contains(ho) && ho.value !== ho.defaultValue) { myDraft = setValues(); myDraft.holidays = ho.value; }
+  }
+  function holDirty() { return !!myDraft && myDraft.holidays != null && myDraft.holidays.trim() !== S.holidaysText().trim(); }
+  function proDirty() {
+    var o = setSaved(), d = setValues();
+    return SET_PROFILE.some(function (k) { return String(d[k] || '').trim() !== String(o[k] || '').trim(); });
+  }
+  var SET_PROFILE = Object.keys(PR_FIELDS).concat('color');
+  function saveProfile() {
+    setCapture();
+    var d = setValues(), v = { color: d.color };
+    Object.keys(PR_FIELDS).forEach(function (k) { v[k] = String(d[k]).trim(); });
+    if (!v.name) { toast(L('ใส่ชื่อก่อน')); return false; }
+    S.updateProfile(v);
+    if (myDraft) SET_PROFILE.forEach(function (k) { myDraft[k] = v[k]; });
+    toast(L('บันทึกโปรไฟล์แล้ว'));
+    return true;
+  }
+  function setGuardClose() {
+    if (!$modal.querySelector('[data-act="open-settings"]')) return false;
+    setCapture();
+    var pro = proDirty();
+    if (!pro && !holDirty()) { myDraft = null; return false; }
+    var back = function () { state.setTab = pro ? 'profile' : 'general'; openModal(settingsModal(state.setTab), true); };
+    askChoice(L('ยังไม่ได้บันทึกการตั้งค่า'), L('สิ่งที่พิมพ์ไว้จะหายไปถ้าปิดตอนนี้'), (pro ? [
+      { label: L('บันทึก'), primary: true, run: function () {
+        if (!saveProfile()) { back(); return; }
+        renderAll();
+        if (holDirty()) { pro = false; back(); } else myDraft = null;
+      } }] : []).concat([
+      { label: L('กลับไปแก้ต่อ'), primary: !pro, run: back },
+      { label: L('ทิ้งการแก้ไข'), run: function () { myDraft = null; } }
+    ]), { back: back });
+    return true;
+  }
+
+  /** ปิดหน้าต่างรายงานสถานะทั้งที่เขียนไว้แล้ว — ถามก่อน (เดิมกด Esc หรือคลิกนอกหน้าต่าง ข้อความหายหมด) */
+  function sbGuardClose() {
+    var s = state.sb;
+    if (!s || !$modal.querySelector('.sb-grid')) return false;
+    if (!String(s.title || '').trim() && !s.blocks.some(function (b) { return String(b.text || '').trim(); })) return false;
+    var back = function () { state.sb = s; openModal(statusBuilderHtml(), true); };
+    askChoice(L('ยังไม่ได้ส่งรายงานสถานะ'), L('สิ่งที่พิมพ์ไว้จะหายไปถ้าปิดตอนนี้'), [
+      { label: L('กลับไปเขียนต่อ'), primary: true, run: back },
+      { label: L('ทิ้งรายงาน'), run: function () { state.sb = null; } }
+    ], { back: back });
+    return true;
+  }
+  /** ทุกทางที่ปิดหน้าต่าง (Esc คลิกนอกหน้าต่าง ปุ่มยกเลิก) ผ่านตัวนี้ คืน true = กำลังถามอยู่ ยังไม่ปิด */
+  function mdGuardClose() { return psGuardClose() || setGuardClose() || sbGuardClose(); }
+
   function projectSettingsModal(projectId, tab) {
     var p = S.project(projectId);
     if (!p) return '';
@@ -8794,6 +8862,8 @@
 
   function settingsModal(tab) {
     var me = S.me();
+    setCapture();                       // ช่องที่พิมพ์ค้างของแท็บที่กำลังถูกวาดทับ
+    var dv = setValues();
     tab = tab || 'general';
 
     var tabs = SET_TABS;
@@ -8818,7 +8888,7 @@
         /* ตรวจเทคนิค B1 — วันหยุดราชการที่ใช้เลื่อนงานที่รออยู่และนับวันทำงาน ผู้ดูแลเพิ่มปีถัดไปเองได้ */
         h += '<label class="opt-lbl" for="setHolidays">' + L('วันหยุดราชการ') + '</label>' +
           '<p class="opt-note" style="margin-top:0">' + esc(L('บรรทัดละวัน เช่น 2028-01-03 ชดเชยวันขึ้นปีใหม่ (ปี พ.ศ. ได้) ใช้ข้ามวันตอนเลื่อนงานที่รออยู่ และนับวันทำงาน ลบทั้งหมดแล้วบันทึก = กลับไปใช้วันหยุดตั้งต้นปี 2026–2027')) + '</p>' +
-          '<textarea id="setHolidays" class="inp" rows="6" style="width:100%;font-family:var(--mono, monospace)">' + esc(S.holidaysText()) + '</textarea>' +
+          '<textarea id="setHolidays" class="inp" rows="6" style="width:100%;font-family:var(--mono, monospace)">' + esc(dv.holidays != null ? dv.holidays : S.holidaysText()) + '</textarea>' +
           '<div class="modal-acts" style="justify-content:flex-start"><button class="btn btn-sm" data-act="save-holidays">' + L('บันทึกวันหยุด') + '</button></div>';
       }
       h += '<div class="opt-sep"></div>';
@@ -8865,22 +8935,22 @@
         '<div class="swatch-pick" id="pColors">';
       S.PALETTE.forEach(function (c) {
         h += '<button type="button" data-color="' + c + '" class="' +
-          (me && c === me.color ? 'on' : '') + '" style="background:' + c + '"></button>';
+          (c === dv.color ? 'on' : '') + '" style="background:' + c + '"></button>';
       });
       h += '</div><p class="prj-note" style="margin-top:6px">' +
         L('ใช้เป็นพื้นหลังตัวย่อชื่อ ตอนที่ยังไม่ได้ใส่รูป และเป็นสีของคุณบนไทม์ไลน์') + '</p>';
 
       h += '<div class="prj-2col" style="margin-top:8px">';
       h += '<div class="field"><label>' + L('ชื่อที่แสดง') + '</label>' +
-        '<input id="prName" value="' + R.esc(me ? me.name : '') + '"></div>';
+        '<input id="prName" value="' + R.esc(dv.name) + '"></div>';
       h += '<div class="field"><label>' + L('คำสรรพนาม') + '</label>' +
-        '<input id="prPron" value="' + R.esc((me && me.pronouns) || '') +
+        '<input id="prPron" value="' + R.esc(dv.pronouns) +
         '" placeholder="' + L('เช่น เขา/เธอ หรือ he/him') + '"></div>';
       h += '<div class="field"><label>' + L('ตำแหน่งงาน') + '</label>' +
-        '<input id="prTitle" value="' + R.esc((me && me.title) || '') +
+        '<input id="prTitle" value="' + R.esc(dv.title) +
         '" placeholder="' + L('เช่น ผู้จัดการฝ่ายพัฒนาธุรกิจ') + '"></div>';
       h += '<div class="field"><label>' + L('ฝ่ายหรือทีม') + '</label>' +
-        '<input id="prDept" value="' + R.esc((me && me.dept) || '') +
+        '<input id="prDept" value="' + R.esc(dv.dept) +
         '" placeholder="' + L('เช่น พัฒนาธุรกิจ') + '"></div>';
       h += '<div class="field"><label>' + L('อีเมล') + '</label>' +
         '<input value="' + R.esc(me ? me.email : '') + '" disabled></div>';
@@ -8888,7 +8958,7 @@
       h += '<div class="field"><label>' + L('เกี่ยวกับฉัน') + '</label>' +
         '<textarea id="prAbout" rows="3" placeholder="' +
         L('ทำอะไรอยู่ ถนัดเรื่องไหน ติดต่อยังไงเร็วที่สุด') + '">' +
-        R.esc((me && me.about) || '') + '</textarea></div>';
+        R.esc(dv.about) + '</textarea></div>';
       h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
         '<button class="btn btn-primary" data-act="save-profile">' + L('บันทึก') + '</button></div>';
     }
@@ -12189,7 +12259,7 @@
     }
 
     if ($scrim && e.target === $scrim) { closeSidebar(); return; }
-    if (e.target === $mdBack) { if (!psGuardClose()) closeModal(); return; }     // Sprint 1C — ถามก่อนทิ้งร่างตั้งค่าโปรเจกต์
+    if (e.target === $mdBack) { if (!mdGuardClose()) closeModal(); return; }     // Sprint 1C — ถามก่อนทิ้งร่างตั้งค่าโปรเจกต์
     if (e.target === $dwBack) { closeDrawer(); return; }
     if (e.target === $optBack) { closeOpts(); return; }
     if (!el) return;
@@ -16943,6 +17013,8 @@
         break;
       case 'save-holidays': {          // ตรวจเทคนิค B1
         var hol = S.setHolidays((document.getElementById('setHolidays') || {}).value || '');
+        var holEl = document.getElementById('setHolidays');
+        if (hol && hol.ok && holEl) { holEl.defaultValue = holEl.value; if (myDraft) myDraft.holidays = null; }      // บันทึกแล้ว ไม่ใช่ร่างค้าง
         if (hol && hol.ok) { toast(L('บันทึกวันหยุดแล้ว {n} วัน', { n: hol.n })); openModal(settingsModal(state.setTab), true); }
         else if (hol && hol.bad && hol.bad.length) toast(L('อ่านบรรทัดนี้ไม่ออก: {l}', { l: hol.bad[0] }));
         break;
@@ -16989,19 +17061,10 @@
         break;
 
       case 'save-profile': {
-        var nmP = document.getElementById('prName').value.trim();
-        if (!nmP) { toast(L('ใส่ชื่อก่อน')); break; }
-        S.updateProfile({
-          name: nmP,
-          pronouns: document.getElementById('prPron').value.trim(),
-          title: document.getElementById('prTitle').value.trim(),
-          dept: document.getElementById('prDept').value.trim(),
-          about: document.getElementById('prAbout').value.trim(),
-          color: pickedColor(S.me().color)
-        });
-        closeModal();
+        if (!saveProfile()) break;
+        if (holDirty()) { state.setTab = 'general'; openModal(settingsModal('general'), true); }      // วันหยุดที่พิมพ์ค้างอีกแท็บยังไม่ได้บันทึก
+        else { myDraft = null; closeModal(); }
         renderAll();
-        toast(L('บันทึกโปรไฟล์แล้ว'));
         break;
       }
 
@@ -17033,7 +17096,7 @@
         break;
 
       case 'undo': doUndo(); break;
-      case 'close-modal': if (!psGuardClose()) closeModal(); break;     // Sprint 1C
+      case 'close-modal': if (!mdGuardClose()) closeModal(); break;     // Sprint 1C
     }
   });
 
@@ -17969,7 +18032,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       /* เมนูลอยที่เปิดจากในหน้าต่างอยู่บนหน้าต่าง (openModal ปิดเมนูเก่าหมดแล้ว) — Esc ปิดเมนูก่อน ไม่ปิดทั้งหน้าต่างทิ้งเมนูค้าง */
       if ($mdBack.classList.contains('open') && document.querySelector('.pop')) { closePops(); return; }
       if ($mdBack.classList.contains('open') && abEsc()) return;      // ธ.ค. 2026 — ตัวสร้างอัตโนมัติ: เมนู → แผงขวา → หน้าต่าง
-      if ($mdBack.classList.contains('open')) { if (!psGuardClose()) closeModal(); return; }     // Sprint 1C
+      if ($mdBack.classList.contains('open')) { if (!mdGuardClose()) closeModal(); return; }     // Sprint 1C
       if (document.querySelector('.pop')) { closePops(); return; }
       if (optOpen()) { closeOpts(); return; }
       if (document.getElementById('sidebar').classList.contains('open')) { closeSidebar(); return; }
