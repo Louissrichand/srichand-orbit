@@ -5309,10 +5309,7 @@
         s += '</select>';
       } else if (f.type === 'number') {
         /* ช่องกรอกเป็นตัวเลขล้วน รูปแบบที่ตั้งไว้ (฿ % หน่วย) โชว์ไว้ข้าง ๆ */
-        var dec = f.format && f.format.decimals != null ? f.format.decimals : null;
-        s += '<div class="fld-inline"><input class="inp" type="number" step="' +
-          (dec == null ? 'any' : (dec ? (1 / Math.pow(10, dec)).toFixed(dec) : '1')) +
-          '" placeholder="–" data-act="edit-field" data-field="' + esc(f.id) + '" value="' + esc(v == null ? '' : v) +
+        s += '<div class="fld-inline"><input class="inp" type="text" inputmode="decimal" data-num="1" placeholder="–" data-act="edit-field" data-field="' + esc(f.id) + '" value="' + esc(v == null ? '' : v) +
           '" style="flex:1">' + (v !== null && v !== undefined && v !== '' && f.format
             ? '<span class="num-fmt">' + esc(S.formatNumber(f, v)) + '</span>' : '') + '</div>';
       } else {

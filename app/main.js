@@ -2394,11 +2394,20 @@
       });
       return;
     }
-    var itype = f.type === 'number' ? 'number' : 'text';
-    inlineInput(cell, itype, cur == null ? '' : cur, function (v) {
-      if (f.type === 'number') S.setFieldValue(tid, fid, v === '' ? null : Number(v));
-      else S.setFieldValue(tid, fid, v || null);
+    inlineInput(cell, 'text', cur == null ? '' : cur, function (v) {
+      if (f.type !== 'number') S.setFieldValue(tid, fid, v || null);
+      else if ((v = readNum(v)) !== undefined) S.setFieldValue(tid, fid, v);
     });
+    if (f.type === 'number') cell.querySelector('.cell-input').inputMode = 'decimal';
+  }
+  /** ข้อความในช่องตัวเลข → จำนวน | null (ว่าง) | undefined (อ่านไม่ออก แจ้งแล้ว ผู้เรียกคงค่าเดิมไว้)
+   *  รับ 1,500.50 และ ฿2,000 แบบเดียวกับนำเข้า CSV — ช่องตัวเลขของเบราว์เซอร์คืนค่าว่างเมื่อพิมพ์ 15-20 ค่าเดิมจึงถูกลบเงียบ ๆ */
+  function readNum(v) {
+    if (!String(v == null ? '' : v).trim()) return null;
+    var n = S.parseNumber(v);
+    if (n !== null) return n;
+    toast(L('อ่าน “{v}” เป็นตัวเลขไม่ได้ จึงใช้ค่าเดิม', { v: String(v).trim().slice(0, 40) }), null, null, 'err');
+    return undefined;
   }
 
   /** วางช่องกรอกทับเซลล์ชั่วคราว บันทึกเมื่อกด Enter หรือคลิกที่อื่น */
@@ -8527,8 +8536,8 @@
         return u.active !== false;
       }).map(function (u) { return '<option value="' + R.esc(u.id) + '">' + R.esc(u.name) + '</option>'; }).join('') + '</select>';
     }
-    return '<input id="bfVal" class="inp" type="' + (f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text') +
-      '"' + (f.type === 'number' ? ' step="any"' : '') + '>';
+    return '<input id="bfVal" class="inp" type="' + (f.type === 'date' ? 'date' : 'text') +
+      '"' + (f.type === 'number' ? ' inputmode="decimal"' : '') + '>';
   }
 
   function bulkFieldModal(fid) {
@@ -14197,7 +14206,10 @@
         } else {
           var bfi = document.getElementById('bfVal');
           bfv = bfi ? bfi.value : '';
-          if (bff.type === 'number') bfv = bfv === '' ? null : Number(bfv);
+          if (bff.type === 'number') {
+            bfv = readNum(bfv);
+            if (bfv === undefined) break;
+          }
         }
         var bfn = S.bulkSetField(selectedIds(), bff.id, bfv);
         closeModal();
@@ -17502,7 +17514,10 @@
         break;
       case 'edit-field': {
         var val = el.value;
-        if (el.type === 'number') val = val === '' ? null : Number(val);
+        if (el.dataset.num) {
+          val = readNum(val);
+          if (val === undefined) { var ov = S.fieldValue(id, el.dataset.field); el.value = ov == null ? '' : ov; break; }
+        }
         S.setFieldValue(id, el.dataset.field, val);
         break;
       }
