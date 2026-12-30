@@ -892,6 +892,7 @@
       else setTimeout(function () { saveEditorNow(keepEd.ed); }, 0);      // ไปหน้าอื่นทั้งที่ยังพิมพ์ค้าง — บันทึกแทนการออกจากช่อง
     }
     restoreAdds(keepAdds);
+    restoreInline();
     resumeInlineAdd();
     restoreGanttScroll();
     restoreBoardScroll(prevCols);
@@ -2452,7 +2453,7 @@
     inlineInput(cell, 'text', cur == null ? '' : cur, function (v) {
       if (f.type !== 'number') S.setFieldValue(tid, fid, v || null);
       else if ((v = readNum(v)) !== undefined) S.setFieldValue(tid, fid, v);
-    });
+    }, { find: function () { return $view.querySelector('[data-act="edit-cell"][data-cell="field"][data-id="' + cssEsc(tid) + '"][data-field="' + cssEsc(fid) + '"]'); } });
     if (f.type === 'number') cell.querySelector('.cell-input').inputMode = 'decimal';
   }
   /** ข้อความในช่องตัวเลข → จำนวน | null (ว่าง) | undefined (อ่านไม่ออก แจ้งแล้ว ผู้เรียกคงค่าเดิมไว้)
@@ -2466,7 +2467,23 @@
   }
 
   /** วางช่องกรอกทับเซลล์ชั่วคราว บันทึกเมื่อกด Enter หรือคลิกที่อื่น */
-  function inlineInput(cell, type, value, onSave) {
+  /* หน้าวาดใหม่ระหว่างพิมพ์ (ข้อมูลของคนอื่นเข้ามา ตัวเตือนตามเวลา): เดิมช่องปิดเอง ตัวอักษรที่พิมพ์ต่อหลุดไปเป็นคีย์ลัด
+   *   o.find = หาเซลล์เดิมในหน้าที่วาดใหม่ เพื่อเปิดช่องต่อจากที่พิมพ์ไว้ · o.end = เรียกเมื่อช่องปิดไม่ว่าบันทึกหรือยกเลิก */
+  var inlNow = null;
+  function restoreInline() {
+    var k = inlNow;
+    if (!k || k.inp.isConnected) return;
+    inlNow = null;
+    k.drop();
+    var cell = k.o.find && k.o.find(), v = k.inp.value;
+    if (!cell) { if (v !== k.was) setTimeout(function () { k.onSave(v); }, 0); return; }      // เซลล์ไม่อยู่ในหน้าแล้ว — บันทึกแทนการออกจากช่อง
+    var ni = inlineInput(cell, k.inp.type, v, k.onSave, k.o, k.was);
+    ni.inputMode = k.inp.inputMode;
+    try { ni.setSelectionRange(k.inp.selectionStart, k.inp.selectionEnd); } catch (e) { /* ช่องเปลี่ยนชนิด */ }
+  }
+  function inlineInput(cell, type, value, onSave, o, was) {
+    o = o || {};
+    if (was === undefined) was = String(value);
     var old = cell.innerHTML;
     cell.innerHTML = '';
     var inp = document.createElement('input');
@@ -2482,12 +2499,15 @@
 
     var done = false;
     function finish(save) {
-      if (done) return;
+      if (done || (viewPainting && o.find)) return;          // กำลังวาดหน้าใหม่ — restoreInline() ตัดสินหลังวาดเสร็จ
       done = true;
+      if (inlNow && inlNow.inp === inp) inlNow = null;
       var v = inp.value;
       cell.innerHTML = old;
-      if (save) onSave(v);
+      if (o.end) o.end();
+      if (save && v !== was) onSave(v);                      // ไม่ได้พิมพ์อะไร — ไม่เขียนทับชื่อที่คนอื่นเพิ่งแก้
     }
+    inlNow = { inp: inp, was: was, onSave: onSave, o: o, drop: function () { done = true; } };
     inp.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter') { ev.preventDefault(); finish(true); }
       else if (ev.key === 'Escape') { ev.preventDefault(); finish(false); }
@@ -2495,6 +2515,7 @@
     });
     inp.addEventListener('click', function (ev) { ev.stopPropagation(); });
     inp.addEventListener('blur', function () { finish(true); });
+    return inp;
   }
 
   /* ---------- Sprint 1C — ช่องวันที่ทุกช่องรับปี พ.ศ. ได้ และไม่ยอมเก็บปีที่ผิดรูป ----------
@@ -15010,7 +15031,7 @@
         inlineInput(riHost, 'text', riSec.name, function (v) {
           v = (v || '').trim();
           if (v && v !== riSec.name) S.renameSection(riPid, riSec.id, v);
-        });
+        }, { find: function () { var x = $view.querySelector('[data-act="sec-rename-inline"][data-section="' + cssEsc(riSec.id) + '"]'); return x && x.parentNode; } });
         break;
       }
       case 'rename-section': {
@@ -18916,12 +18937,13 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     var t = S.task(tid);
     if (!t) return;
     if (!S.can('write', tid)) { denyToast(); return; }
-    var card = nm.closest('.card');
-    if (card) card.setAttribute('draggable', 'false');
-    inlineInput(nm, 'text', t.name, function (v) {
+    var drag = function (el, on) { var c = el.closest('.card'); if (c) c.setAttribute('draggable', on); return el; };
+    inlineInput(drag(nm, 'false'), 'text', t.name, function (v) {
       v = (v || '').trim();
-      if (card) card.setAttribute('draggable', 'true');
-      if (v && v !== t.name) S.updateTask(tid, { name: v });
+      if (v && S.task(tid) && v !== S.task(tid).name) S.updateTask(tid, { name: v });
+    }, {
+      find: function () { var x = $view.querySelector('[data-dbl="rename"][data-id="' + cssEsc(tid) + '"]'); return x && drag((nm = x), 'false'); },
+      end: function () { drag(nm, 'true'); }                 // กด Esc แล้วการ์ดลากได้เหมือนเดิม
     });
   }
 
