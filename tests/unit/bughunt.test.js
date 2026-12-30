@@ -168,6 +168,32 @@ function crew(n) {
   });
 });
 
+test('รวมข้อมูล: กู้งานหรือโปรเจกต์คืน ระหว่างที่เพื่อนเพิ่งเขียนความเห็นหรือเพิ่มงานในนั้น — ของเพื่อนกลับมาด้วย', function () {
+  var id = S.tasksInProject('p_launch')[0].task.id, w = crew(2), old, neu;
+  w.edit(0, function () { old = S.addComment(id, 'ความเห็นเก่า').id; }); w.sync(0); w.sync(1);
+  w.edit(1, function () { S.deleteTask(id); }); w.sync(1);
+  w.edit(0, function () { S.addComment(id, 'ความเห็นของเพื่อน'); }); w.sync(0);
+  ok(!S.task(id), 'งานอยู่ในถังขยะ');
+  w.edit(1, function () { ok(S.restoreTrash(S.db.trash[S.db.trash.length - 1].id).ok); S.deleteComment(old); }); w.sync(1); w.sync(0);
+  ok(S.task(id));
+  ok(S.db.stories.some(function (s) { return s.taskId === id && s.text === 'ความเห็นของเพื่อน'; }), 'ความเห็นของเพื่อนอยู่');
+  ok(!S.db.stories.some(function (s) { return s.id === old; }), 'ความเห็นที่ลบหลังกู้คืนไม่กลับมา');
+
+  w.edit(1, function () { S.deleteProject('p_ops'); }); w.sync(1);
+  w.edit(0, function () { neu = S.createTask({ name: 'งานของเพื่อน' }, 'p_ops', sec0('p_ops')).id; }); w.sync(0);
+  ok(!S.task(neu), 'อยู่ในถังขยะพร้อมโปรเจกต์');
+  w.edit(1, function () { ok(S.restoreTrash(S.db.trash.filter(function (x) { return x.kind === 'project'; })[0].id).ok); }); w.sync(1); w.sync(0);
+  ok(S.project('p_ops') && S.task(neu), 'งานของเพื่อนกลับมา');
+  eq(homes(neu), 1);
+});
+
+test('รวมข้อมูล: งานถูกลบถาวร ระหว่างที่อีกคนเขียนความเห็น — ไม่เหลือความเห็นค้างในไฟล์ที่ไม่มีงาน', function () {
+  var id = S.tasksInProject('p_launch')[0].task.id;
+  twoPeople(null, function () { S.deleteTask(id); S.purgeTrash(S.db.trash[S.db.trash.length - 1].id); }, function () { S.addComment(id, 'ความเห็น'); });
+  ok(!S.task(id));
+  eq(S.db.stories.filter(function (s) { return s.taskId === id; }).length, 0);
+});
+
 test('รวมข้อมูล: สองคนเขียนบรีฟโปรเจกต์พร้อมกัน — ชุดที่ไม่ได้ใช้เก็บเป็นหน้าส่วนตัวของคนเขียน และแจ้งคนนั้นคนเดียว', function () {
   var me = S.db.currentUserId;
   twoPeople(function () { S.setBrief('p_launch', 'บรีฟเดิม'); },

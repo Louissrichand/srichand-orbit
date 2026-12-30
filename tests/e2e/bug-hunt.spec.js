@@ -221,6 +221,48 @@ test.describe('ไล่บั๊กละเอียด', () => {
     await expect(row(page, ids[1])).toContainText('แก้หลังลาก');
   });
 
+  test('เปลี่ยนชื่อการ์ดและคอลัมน์บนบอร์ด: ข้อมูลเข้ามาระหว่างพิมพ์ — ช่องยังเปิด พิมพ์ต่อได้ · Esc แล้วการ์ดลากได้', async ({ page }) => {
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/board'; });
+    const card = page.locator('.board .card').nth(1), id = await card.getAttribute('data-id');
+    const other = await page.locator('.board .card').nth(2).getAttribute('data-id');
+    const change = (n) => arrive(page, (d, a) => { d.tasks.find((t) => t.id === a[0]).name = a[1]; }, [other, n]);
+    await card.hover();
+    await card.locator('.card-pen').click();
+    const inp = page.locator('.board .card .nm input');
+    await inp.fill('ชื่อ');
+    await change('เพื่อนแก้ 1');
+    await expect(page.locator('.board')).toContainText('เพื่อนแก้ 1');
+    await expect(inp).toBeFocused();
+    await page.keyboard.type('ใหม่');
+    await expect(inp).toHaveValue('ชื่อใหม่');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate((x) => window.Store.task(x).name, id)).toBe('ชื่อใหม่');
+
+    /* เปิดช่องแล้วไม่ได้พิมพ์ เพื่อนเปลี่ยนชื่องานเดียวกัน — ไม่เขียนชื่อเก่าทับ */
+    await card.hover();
+    await card.locator('.card-pen').click();
+    await arrive(page, (d, a) => { d.tasks.find((t) => t.id === a).name = 'ชื่อจากเพื่อน'; }, id);
+    await expect(inp).toBeFocused();
+    await page.locator('#topbar').click({ position: { x: 5, y: 5 } });
+    await expect(inp).toHaveCount(0);
+    expect(await page.evaluate((x) => window.Store.task(x).name, id)).toBe('ชื่อจากเพื่อน');
+
+    await card.hover();
+    await card.locator('.card-pen').click();
+    await inp.press('Escape');
+    await expect(card).toHaveAttribute('draggable', 'true');
+
+    await page.locator('#view .col-head [data-act="sec-rename-inline"][data-section="s_l2"]').click();
+    const col = page.locator('#view .col-head .cell-input');
+    await col.fill('คอลัมน์');
+    await change('เพื่อนแก้ 2');
+    await expect(page.locator('.board')).toContainText('เพื่อนแก้ 2');
+    await expect(col).toBeFocused();
+    await page.keyboard.type('ใหม่');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => window.Store.section('p_launch', 's_l2').name)).toBe('คอลัมน์ใหม่');
+  });
+
   test('โปรไฟล์: ผู้ดูแลเปลี่ยนแผนกระหว่างที่หน้าต่างตั้งค่าเปิดอยู่ — บันทึกช่องอื่นไม่ทับแผนก', async ({ page }) => {
     const act = (a, tab) => page.evaluate(([x, t]) => { const b = document.createElement('button'); b.dataset.act = x; if (t) b.dataset.tab = t; document.body.appendChild(b); b.click(); b.remove(); }, [a, tab]);
     await act('open-settings', 'profile');
