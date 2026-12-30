@@ -2812,7 +2812,7 @@
   var CSV_COLS = [
     'Task ID', 'Name', 'Section/Column', 'Assignee', 'Assignee Email',
     'Start Date', 'Due Date', 'Priority', 'Type', 'Completed At',
-    'Tags', 'Blocked By', 'Notes'
+    'Tags', 'Blocked By', 'Notes', 'Parent task'
   ];
 
   function projectCsv(projectId) {
@@ -2827,22 +2827,24 @@
     function cellText(t, f) { return fieldText(f, fieldValue(t.id, f.id)); }
     var lines = [CSV_COLS.concat(fields.map(function (f) { return f.name; }))
       .map(csvCell).join(',')];
-    tasksInProject(projectId).forEach(function (x) {
-      var t = x.task;
+    /* งานย่อยออกเป็นแถวของตัวเองต่อจากงานหลัก มีชื่องานหลักในคอลัมน์ Parent task (แบบไฟล์ของ Asana) — เดิมหายไปจากไฟล์ทั้งหมด */
+    var row = function (t, sec, par, g) {
       var u = user(t.assigneeId);
       var blockers = (t.dependsOn || []).map(function (d) {
         var b = task(d.id);
         return b ? b.name + ' (' + (d.type || 'FS') + ')' : '';
       }).filter(Boolean).join(' · ');
       lines.push([
-        t.id, t.name, secName[x.membership.sectionId] || '',
+        t.id, t.name, sec,
         u ? u.name : '', u ? u.email : '',
         t.startOn || '', t.dueOn || '',
         t.priority === 'none' ? '' : t.priority,
         t.type, t.completedAt || '',
-        (t.tags || []).join(' · '), blockers, plainText(t.notes)
+        (t.tags || []).join(' · '), blockers, plainText(t.notes), par
       ].concat(fields.map(function (f) { return cellText(t, f); })).map(csvCell).join(','));
-    });
+      if (g < 8) subtasks(t.id).forEach(function (s) { row(s, '', t.name, g + 1); });
+    };
+    tasksInProject(projectId).forEach(function (x) { row(x.task, secName[x.membership.sectionId] || '', '', 0); });
     /* ลงบันทึกไว้ด้วย การเอางานทั้งโปรเจกต์ออกไปเป็นไฟล์คือการนำข้อมูลออกนอกระบบ
      * ผู้ดูแลต้องตอบได้ว่าใครเอาอะไรออกไปเมื่อไร */
     audit('project.export', p.name, 'ส่งออก {n} งานเป็น CSV', { n: lines.length - 1 });
@@ -10564,6 +10566,40 @@
     return null;
   }
 
+  /** อ่านตัวเลขจากช่องในไฟล์ — คืน null เมื่อไม่แน่ใจว่าเป็นเลขอะไร (ผู้เรียกเก็บข้อความเดิมไว้ให้คนดู)
+   *  เดิมลบทุกตัวที่ไม่ใช่ตัวเลขทิ้ง (500) จึงกลายเป็น 500, 1e3 เป็น 13, "5 m2" เป็น 52, "1.234,50" เป็น 1.2345 */
+  function csvNumber(raw) {
+    var s = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim(), neg = false;
+    var m = s.match(/^\((.*)\)$/);                                   // (500) = ติดลบแบบบัญชี
+    if (m) { neg = true; s = m[1].trim(); }
+    m = s.match(/^([^\d]*?)(\d{1,3}(?: \d{3})+(?!\d)(?:[.,]\d+)?|\d[\d.,]*|\.\d+)(.*)$/);
+    if (!m) return null;
+    var pre = m[1].trim(), num = m[2].replace(/ /g, '').replace(/[.,]+$/, ''), rest = m[3];
+    var sign = (pre.match(/[-−]/g) || []).length;
+    if (sign > 1 || (sign && neg)) return null;
+    if (sign) { neg = true; pre = pre.replace(/[-−]/, '').trim(); }
+    /* ตัวอักษรติดกับเลข (Q3, v2) ไม่ใช่จำนวน ยกเว้นหน่วยเงิน */
+    if (/[A-Za-zก-ฺเ-๙]$/.test(m[1]) && !/^(thb|usd|eur|gbp|jpy|cny|rmb|sgd|บาท)$/i.test(pre)) return null;
+    var ex = rest.match(/^e([+-]?\d{1,2})(?![\w.])/i);
+    if (ex) rest = rest.slice(ex[0].length);
+    if (/(^|[\s\-−–—~\/:x×*])\d/i.test(rest)) return null;            // 10-20, 3 x 4, 12/5, 10:30
+    var c = num.lastIndexOf(','), d = num.lastIndexOf('.');
+    if (c >= 0 && d >= 0) {
+      var dec = c > d ? ',' : '.', th = c > d ? '.' : ',';             // ตัวท้ายสุดคือจุดทศนิยม
+      if (num.split(dec).length > 2) return null;
+      num = num.split(th).join('').replace(dec, '.');
+    } else if (c >= 0) {
+      if (/^\d+,\d{1,2}$/.test(num)) num = num.replace(',', '.');      // 12,5 แบบยุโรป
+      else if (/^\d{1,3}(,\d{2,3})*,\d{3}$/.test(num)) num = num.replace(/,/g, '');
+      else return null;
+    } else if (num.split('.').length > 2) {
+      if (!/^\d{1,3}(\.\d{3})+$/.test(num)) return null;
+      num = num.replace(/\./g, '');
+    }
+    var n = Number(num + (ex ? 'e' + ex[1] : ''));
+    return isFinite(n) ? (neg ? -n : n) : null;
+  }
+
   function csvList(v) {
     return String(v || '').split(/\s*[·,;]\s*/).map(function (x) {
       return x.replace(/\s*\((FS|SS|FF|SF)\)\s*$/, '').trim();
@@ -10588,7 +10624,7 @@
     var col = {};
     map.forEach(function (tgt, k) { if (tgt && tgt !== 'ignore' && !(tgt in col)) col[tgt] = k; });
     if (!('name' in col)) throw new Error('ต้องเลือกคอลัมน์ที่เป็นชื่องาน');
-    var res = { tasks: 0, sections: 0, fields: 0, subtasks: 0, deps: 0 };
+    var res = { tasks: 0, sections: 0, fields: 0, subtasks: 0, deps: 0, kept: 0 };
 
     batch('นำเข้างานจาก CSV', null, function () {
       var byName = {}, byMail = {};
@@ -10630,7 +10666,7 @@
         }
       });
 
-      var made = [];
+      var made = [], posAt = {};        // ถามตำแหน่งท้ายคอลัมน์ครั้งเดียวต่อเซกชัน — เดิมถามทุกแถว ไฟล์ 4,000 แถวใช้เวลาเกือบนาที
       for (var r = 1; r < rows.length; r++) {
         var row = rows[r];
         var name = cell(row, col.name);
@@ -10669,17 +10705,20 @@
         });
         fol.forEach(function (u) { if (t.followers.indexOf(u) < 0) t.followers.push(u); });
         if (doneAt) { t.completed = true; t.completedAt = doneAt; }
+        posAt[secId] = secId in posAt ? posAt[secId] + 1 : nextPosition(projectId, secId);
         db.tasks.push(t);
-        db.memberships.push({ id: uid('m'), taskId: t.id, projectId: projectId, sectionId: secId,
-          position: nextPosition(projectId, secId) });
+        db.memberships.push({ id: uid('m'), taskId: t.id, projectId: projectId, sectionId: secId, position: posAt[secId] });
         fieldCols.forEach(function (fc) {
           var raw = cell(row, fc.k);
           if (!raw) return;
           var f = fc.f, val = null;
-          if (f.type === 'number') {
-            var n = parseFloat(raw.replace(/[^\d.\-]/g, ''));
-            val = isNaN(n) ? null : n;
-          } else if (f.type === 'date') val = csvDate(raw);
+          if (f.type === 'number' || f.type === 'date') {
+            val = f.type === 'number' ? csvNumber(raw) : csvDate(raw);
+            if (val === null) {                   // อ่านไม่ออก — เก็บข้อความเดิมไว้ในรายละเอียด ไม่เดาแล้วใส่เลขผิด
+              t.notes = (t.notes ? t.notes + '\n\n' : '') + f.name + ': ' + raw.slice(0, 200);
+              res.kept++;
+            }
+          }
           else if (f.type === 'person') val = who(raw);
           else if (f.type === 'select' || f.type === 'multi') {
             var picks = f.type === 'multi' ? csvList(raw) : [raw];
@@ -10721,6 +10760,22 @@
         }
         return nameMap[k4] || null;
       }
+      /* รายชื่องานในช่องเดียว — ชื่องานมีเครื่องหมายจุลภาคได้ ("ถ่ายรูป, ตัดต่อ") จับชื่อที่ยาวที่สุดที่มีอยู่จริงก่อน
+       * แล้วค่อยตัดที่จุลภาค  "(SS)" ท้ายชื่อ = ชนิดความสัมพันธ์จากไฟล์ที่ส่งออกจากแอปนี้ */
+      function linkList(v) {
+        var out = [];
+        String(v || '').split(/\s*·\s*/).forEach(function (part) {
+          var bits = part.split(/([,;])/);           // [ชื่อ, ตัวคั่น, ชื่อ, …]
+          for (var i = 0; i < bits.length; i += 2) {
+            for (var j = bits.length - 1; j >= i; j -= 2) {
+              var s = bits.slice(i, j + 1).join('').trim(), ty = s.match(/\s*\((FS|SS|FF|SF)\)$/);
+              var b = s && (byTaskName(s) || (ty && byTaskName(s.slice(0, -ty[0].length))));
+              if (b) { out.push({ t: b, type: ty ? ty[1] : 'FS' }); i = j; break; }
+            }
+          }
+        });
+        return out;
+      }
       made.forEach(function (x) {
         curIx = x.ix;
         var par = byTaskName(cell(x.row, col.parent));
@@ -10729,19 +10784,19 @@
           db.memberships = db.memberships.filter(function (m) { return m.taskId !== x.t.id; });
           res.subtasks++;
         }
-        csvList(cell(x.row, col.blockedBy)).forEach(function (n) {
-          var b = byTaskName(n);
-          if (b && b.id !== x.t.id && !x.t.dependsOn.some(function (d) { return d.id === b.id; }) &&
+        linkList(cell(x.row, col.blockedBy)).forEach(function (n) {
+          var b = n.t;
+          if (b.id !== x.t.id && !x.t.dependsOn.some(function (d) { return d.id === b.id; }) &&
               !dependsOnDeep(b.id, x.t.id)) {
-            x.t.dependsOn.push({ id: b.id, type: 'FS' });
+            x.t.dependsOn.push({ id: b.id, type: n.type });
             res.deps++;
           }
         });
-        csvList(cell(x.row, col.dependents)).forEach(function (n) {
-          var d = byTaskName(n);
-          if (d && d.id !== x.t.id && !d.dependsOn.some(function (y) { return y.id === x.t.id; }) &&
+        linkList(cell(x.row, col.dependents)).forEach(function (n) {
+          var d = n.t;
+          if (d.id !== x.t.id && !d.dependsOn.some(function (y) { return y.id === x.t.id; }) &&
               !dependsOnDeep(x.t.id, d.id)) {
-            d.dependsOn.push({ id: x.t.id, type: 'FS' });
+            d.dependsOn.push({ id: x.t.id, type: n.type });
             res.deps++;
           }
         });
