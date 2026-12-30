@@ -10799,6 +10799,9 @@
   /** ลิงก์จากกล่องแจ้งเตือน 'team:<id>[:แท็บ]' 'portfolio:<id>[:แท็บ]' 'goal:<id>' */
   function openRoute4a(r) {
     if (EXT.openRoute && EXT.openRoute(r)) return true;          // 4b — ไทม์ชีต รายงาน
+    /* มีคนพูดถึงในหน้าเอกสาร หรือข้อความที่เก็บไว้ในหน้า — เดิมพาไปแค่โปรเจกต์ หรือกดแล้วไม่มีอะไรเกิดขึ้น */
+    var pg = /^page:(.+)$/.exec(String(r || '')), pl = pg && S.canSeePage(pg[1]) && S.pageLoc(pg[1]);
+    if (pl) { clearSel(); pageRoute(pl.project ? pl.project.id : null, pg[1]); return true; }
     var m = /^(team|portfolio|goal):([^:]+)(?::(\w+))?$/.exec(String(r || ''));
     if (!m) return false;
     if (m[1] === 'team') { if (S.team(m[2])) goTeam(m[2], m[3]); return true; }
