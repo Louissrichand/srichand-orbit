@@ -286,11 +286,12 @@
     if (authResponseInHash()) return;
     var want = buildHash();
     if (global.location.hash === want) return;
+    if (state.navHash && global.location.hash === state.navHash) return;      // คนเพิ่งกดย้อนกลับ/ไปข้างหน้า hashchange กำลังมา — ไม่เขียนหน้าเดิมทับ
     state.suppressHash = true;
     /* จำที่อยู่ที่แอปเขียนเอง — hashchange ของมันมาหลัง setTimeout ได้ (ลำดับระหว่างคิวไม่แน่นอนตอนเครื่องยุ่ง)
      * เดิมตอนนั้นตัวรับวาดทั้งแอปใหม่ทับระหว่างพิมพ์ค้นหา (ช่องค้นหาด้านบนถูกสร้างใหม่) */
     global.location.hash = want;
-    state.syncedHash = global.location.hash;          // ค่าที่เบราว์เซอร์เก็บจริง (ตัวอักษรไทยถูกเข้ารหัส %E0…)
+    state.seenHash = state.syncedHash = global.location.hash;          // ค่าที่เบราว์เซอร์เก็บจริง (ตัวอักษรไทยถูกเข้ารหัส %E0…)
     setTimeout(function () { state.suppressHash = false; }, 0);
   }
 
@@ -426,7 +427,15 @@
     return null;
   }
 
+  /* ย้อนกลับ/ไปข้างหน้า: ที่อยู่เปลี่ยนแล้ว (popstate) แต่ hashchange ตามมาทีหลังอีกคิว ถ้าหน้าวาดใหม่คั่นกลาง (ซิงก์ ตัวเตือน)
+   * syncHash เคยเขียนที่อยู่เดิมทับ = กดย้อนกลับแล้วไม่ไปไหน · seenHash = ที่อยู่ที่แอปรับรู้แล้ว (ที่อยู่ไม่เปลี่ยน = ไม่มี hashchange ให้รอ) */
+  global.addEventListener('popstate', function () {
+    var h = global.location.hash;
+    state.navHash = !state.suppressHash && h !== state.seenHash && readHash() ? h : null;
+  });
   global.addEventListener('hashchange', function () {
+    state.navHash = null;
+    state.seenHash = global.location.hash;
     var mine = !!state.syncedHash && global.location.hash === state.syncedHash;      // ที่อยู่ที่แอปเพิ่งเขียนเอง (syncHash)
     if (!mine) state.syncedHash = null;              // ผู้ใช้ย้อนกลับ/ไปข้างหน้า/วางลิงก์ — ลืมค่าที่จำไว้
     if (state.suppressHash || mine) return;
@@ -740,14 +749,6 @@
     var note = document.activeElement && document.activeElement.classList &&
       document.activeElement.classList.contains('hnote') ? document.activeElement : null;
     var keepNote = note ? { v: note.value, a: note.selectionStart, b: note.selectionEnd, top: note.scrollTop } : null;
-    /* การ์ดว่างที่กำลังพิมพ์บนบอร์ดงานของฉัน — หน้าวาดใหม่จากเรื่องอื่น (เช็กเตือนกำหนดส่ง ข้อมูลซิงก์เข้า)
-     * ต้องไม่ทำการ์ดหาย: จำคอลัมน์ ข้อความ วันที่ แล้วเปิดคืนหลังวาด */
-    var keepMtAdd = (function () {
-      var c = r.type === 'mytasks' ? $view.querySelector('.mt-new-card') : null;
-      var i = c && c.querySelector('input');
-      if (!i || (document.activeElement !== i && !i.value.trim())) return null;
-      return { sec: i.dataset.mtsec, top: !!i.dataset.mttop, v: i.value, start: c.mtStart || '', due: c.mtDue || '', a: i.selectionStart, b: i.selectionEnd };
-    })();
 
     var hideFlag = hiddenRouteFlag(r);
     if (hideFlag) {
@@ -875,7 +876,6 @@
     }
     restoreAdds(keepAdds);
     resumeInlineAdd();
-    if (keepMtAdd && !$view.querySelector('.mt-new-card')) restoreMtNewCard(keepMtAdd);
     restoreGanttScroll();
     restoreBoardScroll(prevCols);
     watchBoardMore();
@@ -3260,12 +3260,13 @@
   }
 
   /* ช่องเพิ่มงานที่เปิดค้างอยู่ในหน้าโปรเจกต์ (inlineAdd / inlineAddTop / openAddRow — บอร์ด รายการ แกนต์)
-   * และงานของฉันแบบรายการ (mtInlineAdd · แบบบอร์ดใช้ keepMtAdd) ตอนหน้าวาดใหม่จากเรื่องอื่น
+   * และงานของฉัน (mtInlineAdd / mtInlineAddTop — รายการ และการ์ดว่างบนบอร์ด) ตอนหน้าวาดใหม่จากเรื่องอื่น
    * การเขียนทับหน้าถอดช่องออก เบราว์เซอร์จึงยิง blur ทันที = เดิมข้อความที่พิมพ์ค้างกลายเป็นงานจริง หรือหายไปทั้งช่อง
    * รายการเดิมรอดเฉพาะตอนสลับทีละแถว (paintListView) จำนวนแถวเปลี่ยนเมื่อไรก็วาดทั้งหน้าและโดนเหมือนกัน
    * แก้แบบเดียวกับแถวเพิ่มงานย่อย: ย้ายช่องเดิมไปหน้าใหม่ · addMoving = ถูกถอดเพราะวาดใหม่ ไม่ใช่คนออกจากช่อง
    * addDone = กด Enter แล้ว ช่องถัดไปเปิดเอง (resumeInlineAdd) · addPut(ปุ่ม) = วางช่องเข้ากับปุ่มในหน้าใหม่
-   * addFind = แถวที่ไม่ได้ผูกกับปุ่ม (openAddRow) หาที่วางเอง แล้วส่งต่อให้ addPut */
+   * addFind = หาที่วางเอง แล้วส่งต่อให้ addPut (openAddRow ไม่ได้ผูกกับปุ่ม · การ์ดบนบอร์ดงานของฉันต้องอยู่บอร์ดเท่านั้น)
+   * addBox = การ์ดทั้งใบของช่อง: ย้ายไปทั้งใบ ปฏิทินที่เปิดจากการ์ดจึงยังแก้วันของการ์ดใบเดิม (เดิมสร้างการ์ดใหม่ วันที่ที่เลือกหายเงียบ ๆ) */
   function addPlace() { var r = state.route; return [r.type, r.id, r.view, r.sv || ''].join('/'); }
   function captureAdds() {
     var at = addPlace();
@@ -3273,7 +3274,8 @@
       return i.addPut && !i.addDone && i.addAt === at;
     }).map(function (i) {
       i.addMoving = true;
-      return { inp: i, focus: document.activeElement === i, a: i.selectionStart, b: i.selectionEnd, dir: i.selectionDirection };
+      var ae = document.activeElement;
+      return { inp: i, focus: (i.addBox || i).contains(ae) ? ae : null, a: i.selectionStart, b: i.selectionEnd, dir: i.selectionDirection };
     });
   }
   function restoreAdds(list) {
@@ -3283,7 +3285,7 @@
         var b = i.addFind ? i.addFind() : $view.querySelector('[data-act="' + i.addAct + '"][data-section="' + cssEsc(i.dataset.mtsec || i.dataset.section) + '"]');
         if (b) i.addPut(b);              // ไม่มีปุ่มแล้ว = เพิ่มงานตรงนี้ไม่ได้แล้ว (เซกชันถูกลบ สิทธิ์เพิ่งเปลี่ยน)
         if (i.isConnected) {
-          if (k.focus) i.focus({ preventScroll: true });
+          if (k.focus) k.focus.focus({ preventScroll: true });
           i.setSelectionRange(k.a, k.b, k.dir);
         }
       }
@@ -5011,22 +5013,12 @@
     return box;
   }
 
-  /** เปิดการ์ดว่างคืนหลังหน้าวาดใหม่ — ข้อความ เคอร์เซอร์ และวันที่ที่เลือกไว้อยู่ครบ */
-  function restoreMtNewCard(k) {
-    var sel = k.top ? '[data-act="mt-col-add"]' : '.mt-board [data-act="mt-add"]';
-    var btn = null;
-    Array.prototype.some.call($view.querySelectorAll(sel), function (b) {
-      if (b.getAttribute('data-section') === k.sec) { btn = b; return true; }
-      return false;
-    });
-    if (!btn) return;
-    if (k.top) mtInlineAddTop(btn, k.sec); else mtInlineAdd(btn, k.sec);
-    var c = $view.querySelector('.mt-new-card');
-    var i = c && c.querySelector('input');
-    if (!i) return;
-    i.value = k.v;
-    if ((k.start || k.due) && c.mtSetDates) c.mtSetDates(k.start, k.due);
-    try { i.setSelectionRange(k.a, k.b); } catch (e) { /* ช่องเปลี่ยนชนิด */ }
+  /** การ์ดว่างบนบอร์ดงานของฉันรอดตอนหน้าวาดใหม่ (captureAdds) — ย้ายการ์ดใบเดิมกลับเข้าคอลัมน์เดิม ทั้งข้อความ วันที่ และปฏิทินที่เปิดอยู่ */
+  function mtKeepCard(input, box, act, put) {
+    input.addAt = addPlace();
+    input.addBox = box;
+    input.addPut = put;
+    input.addFind = function () { return $view.querySelector('.mt-board [data-act="' + act + '"][data-section="' + cssEsc(input.dataset.mtsec) + '"]'); };
   }
 
   /** + บนหัวคอลัมน์บอร์ดงานของฉัน — การ์ดว่างบนสุดของคอลัมน์ (แบบ inlineAddTop ของโปรเจกต์)
@@ -5047,7 +5039,12 @@
     var closed = false;
     function close() { if (closed) return; closed = true; box.remove(); state.mtTopLast = null; }
     var box = mtNewCard(input, 'top-add', function () { if (!input.value.trim()) close(); });
-    host.insertBefore(box, host.firstChild);
+    mtKeepCard(input, box, 'mt-col-add', function (b) {
+      btn = b;
+      host = b.closest('.col').querySelector(':scope > .col-body');
+      host.insertBefore(box, host.firstChild);
+    });
+    input.addPut(btn);
     host.scrollTop = 0;
     input.focus();
     input.addEventListener('keydown', function (e) {
@@ -5058,8 +5055,10 @@
         input.value = '';
         var last = state.mtTopLast && state.mtTopLast.sec === secId && S.task(state.mtTopLast.id) ? state.mtTopLast.id : null;
         state.reopenMtTop = secId;          // การวาดใหม่เกิดทันทีตอนสร้าง — เปิดช่องคืนหลังวาด
+        input.addDone = true;
         var made = S.mtCreateTasks([v], secId, box.mtDates(), last ? { after: last } : { top: true });
         state.reopenMtTop = null;
+        input.addDone = false;              // สร้างไม่ได้ (ไม่มีสิทธิ์) การ์ดเดิมยังใช้ต่อ
         state.mtTopLast = made[0] ? { sec: secId, id: made[0].id } : null;
       } else if (e.key === 'Escape') {
         e.preventDefault(); e.stopPropagation();
@@ -5105,7 +5104,8 @@
       if (!onBoard) btn.style.display = 'none';
       btn.parentNode.insertBefore(box, btn);
     };
-    if (!onBoard) input.addPut = put;
+    if (onBoard) mtKeepCard(input, box, 'mt-add', put);
+    else input.addPut = put;
     put(btn);
     try { box.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ }
     input.focus();

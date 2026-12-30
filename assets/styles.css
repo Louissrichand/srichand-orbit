@@ -7008,7 +7008,8 @@ ul.audit li > div { min-width: 0; overflow-wrap: anywhere; }
 
 /* WCAG 2.5.8 — ปุ่มไอคอน/ปุ่มข้อความเล็ก (× ปิดแท็บ, ลูกศรพับ, + ในแถบข้าง, ปุ่มในแผงงาน, อีโมจิ, เรียง, ลิงก์ข้อความในภาพรวม/Gantt …)
  * ขยายพื้นที่กดเป็นอย่างน้อย 24×24 px ด้วย ::after ที่มองไม่เห็น — ขนาดที่ตาเห็นและเลย์เอาต์ไม่เปลี่ยน · จอสัมผัส 44 px */
-:is(.at-x, .sb-sec-tog, .sb-label button, .sb-labelbtn, .search-adv, .tb-tab-caret, .sec-caret, .sub-caret, .dw-caret, .dw-psec,
+/* :where = น้ำหนักศูนย์ ปุ่มที่กำหนดตำแหน่งเองอยู่แล้ว (× ล้างวันที่ ในช่องวันที่ · ล้างช่องค้นหาคน) ไม่ถูกดึงกลับลงมาต่อท้ายช่อง */
+:where(.at-x, .sb-sec-tog, .sb-label button, .sb-labelbtn, .search-adv, .tb-tab-caret, .sec-caret, .sub-caret, .dw-caret, .dw-psec,
   .sub-open, .sub-date, .rx-add, .rx-chip, .dw-actsort, .as-link, .cf-x, .dp-x, .th-menu, .tb-star, .asg-x, .asg-clear, .addcol,
   .dw-acttab, .x[data-act], .cmt-more, .nm-btn, .card-edit, .card-av, [data-act="ms-show"], .ms-nm, .calx-dbtn,
   .asg-cell, .chip.tag[data-act], .btn-sm[data-act="move-section"]) { position: relative; }
