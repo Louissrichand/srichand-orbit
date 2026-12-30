@@ -6235,6 +6235,7 @@
     (index().memByTask[rootOf(t).id] || []).forEach(function (m) {
       var p = project(m.projectId);
       ((p && p.requiredFields) || []).forEach(function (fid) {
+        if (!(p.fields || []).some(function (f) { return f.id === fid; })) return;     // เอาฟิลด์ออกจากโปรเจกต์แล้ว ไม่มีช่องให้กรอก
         var def = fieldDef(fid), fv = db.fieldValues.filter(function (v) { return v.taskId === taskId && v.fieldId === fid; })[0];
         var empty = !fv || fv.value === null || fv.value === '' || (fv.value && fv.value.length === 0 && typeof fv.value !== 'number');
         if (def && empty && out.indexOf(def.name) < 0) out.push(def.name);
@@ -7966,7 +7967,7 @@
   function duplicateProject(id, opts) {
     if (!opts || typeof opts !== 'object') opts = { tasks: !!opts };
     var src = project(id);
-    if (!src) return null;
+    if (!src || !projectAccess(id)) return null;
     if (!canCreateProject()) { denied('create-project'); return null; }     // adm-share E
     snapshot('คัดลอกโปรเจกต์');
     var p = clone(src);
@@ -8013,6 +8014,8 @@
     p.colWidths = remapJson(src.colWidths || {}, idMap);
     p.remindKey = null;
     p.remindTask = null;
+    /* ฟิลด์ที่ต้องกรอกก่อนทำเสร็จ ชี้ไปฟิลด์ของสำเนา — เดิมชี้ฟิลด์ของต้นฉบับ งานในสำเนาจึงติ๊กเสร็จไม่ได้ทั้งที่กรอกครบ */
+    p.requiredFields = (src.requiredFields || []).map(function (f) { return fieldMap[f]; }).filter(Boolean);
 
     /* เลื่อนวัน: วันแรกสุดของโปรเจกต์เดิม (วันเริ่มโปรเจกต์ หรือวันแรกของงานทุกชิ้น) → วันเริ่มใหม่ */
     var srcTop = opts.tasks ? tasksInProject(id) : [];
@@ -8030,6 +8033,12 @@
     db.projects.push(p);
     dropIndex();
     audit("project.duplicate", p.name, "คัดลอกจากโปรเจกต์เดิม");
+    /* รายชื่อสมาชิกไม่ไปกับสำเนา — โปรเจกต์ปิดที่คนคัดลอกไม่ใช่เจ้าของ เดิมกดคัดลอกแล้วเปิดสำเนาของตัวเองไม่ได้ */
+    var mine = user(db.currentUserId);
+    if (mine && !projectAccess(p.id)) {
+      setMemberRaw(p.id, mine.id, 'admin');
+      audit('project.member', p.name, mine.name + ' → ' + (mine.role === 'guest' ? 'edit' : 'admin'), null, 'pm:' + p.id + '|' + mine.id);
+    }
 
     var taskMap = {}, pairs = [];
     var copyTask = function (t, parentNew, g) {
