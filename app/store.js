@@ -2332,8 +2332,8 @@
       d[c] = (d[c] || []).filter(function (r) {
         if (!r || !r.taskId || T[r.taskId]) return true;
         var b = bundleOf(trashOf(r.taskId));
-        if (!b) return true;
-        upsert(b[c] = b[c] || [], r);
+        if (!b && !d.deletedIds['tasks/' + r.taskId]) return true;
+        if (b) upsert(b[c] = b[c] || [], r);         // ไม่มีห่อ = งานถูกลบถาวรแล้ว ไม่เหลือแถวค้างในไฟล์
         d.deletedIds[c + '/' + entKey(r)] = Math.max(Date.now(), (r._m || 0) + 1);
         return false;
       });
