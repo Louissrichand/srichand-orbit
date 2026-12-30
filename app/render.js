@@ -81,7 +81,8 @@
     /* Sprint 1C — ได้เวลาเต็ม (2026-11-27T03:10:00Z) มาก็ใช้แค่ส่วนวันที่ ไม่งั้นเทียบ "วันนี้" ไม่ติด */
     if (/^\d{4}-\d\d-\d\dT/.test(String(isoStr))) isoStr = String(isoStr).slice(0, 10);
     var p = String(isoStr).split('-');
-    if (p.length !== 3) return String(isoStr);
+    /* ไฟล์กลางแก้มือได้ ค่าที่ไม่ใช่วันที่จึงอาจเป็นข้อความอะไรก็ได้ และผลของฟังก์ชันนี้ถูกต่อเข้า HTML ตรง ๆ */
+    if (!/^\d{4}-\d\d?-\d\d?$/.test(String(isoStr))) return esc(String(isoStr));
     var t = S.today();
     if (isoStr === t) return L('วันนี้');
     if (isoStr === S.addDays(t, 1)) return L('พรุ่งนี้');
@@ -1508,7 +1509,7 @@
       h += '<span class="sec-acts">';
       if (g.isSection && canAddT && !collapsed) {
         h += '<button class="btn btn-sm btn-ghost sec-plus" data-act="inline-add-top" data-section="' + esc(g.key) + '" title="' +
-          L('เพิ่มงานบนสุดของเซกชัน') + '" aria-label="' + L('เพิ่มงานใน {s}', { s: groupLabel(g) }) + '">' + I('plus', 14) + '</button>';
+          L('เพิ่มงานบนสุดของเซกชัน') + '" aria-label="' + esc(L('เพิ่มงานใน {s}', { s: groupLabel(g) })) + '">' + I('plus', 14) + '</button>';
       }
       h += '<button class="btn btn-sm btn-ghost" data-act="sec-menu" data-key="' + esc(g.key || '_') + '"' +
         (g.isSection ? ' data-section="' + esc(g.key) + '"' : '') + ' title="' + L('ตัวเลือกเพิ่มเติม') + '">' +
@@ -1597,7 +1598,7 @@
       '<span class="n">' + g.items.length.toLocaleString('en-US') + '</span>' + bolt + '<span class="acts">';
     if (g.isSection && canAdd) {
       h += '<button class="btn btn-sm btn-ghost" data-act="inline-add-top" data-section="' + esc(g.key) + '" title="' +
-        L('เพิ่มงานบนสุดของคอลัมน์') + '" aria-label="' + L('เพิ่มงานใน {s}', { s: groupLabel(g) }) + '">' + I('plus', 14) + '</button>';
+        L('เพิ่มงานบนสุดของคอลัมน์') + '" aria-label="' + esc(L('เพิ่มงานใน {s}', { s: groupLabel(g) })) + '">' + I('plus', 14) + '</button>';
     }
     h += '<button class="btn btn-sm btn-ghost" data-act="sec-menu" data-key="' + esc(g.key || '_') + '"' +
       (g.isSection ? ' data-section="' + esc(g.key) + '"' : '') + ' data-board="1" title="' +
@@ -6610,7 +6611,7 @@
       h += '<div class="audit-filter">';
       h += '<button class="chip' + (!f.group ? ' on' : '') + '" data-act="audit-group" data-g="">' + L('ทั้งหมด') + '</button>';
       groups.forEach(function (g) {
-        h += '<button class="chip' + (f.group === g ? ' on' : '') + '" data-act="audit-group" data-g="' + esc(g) + '">' + L(auditGroupLabel(g)) + '</button>';
+        h += '<button class="chip' + (f.group === g ? ' on' : '') + '" data-act="audit-group" data-g="' + esc(g) + '">' + esc(L(auditGroupLabel(g))) + '</button>';
       });
       h += '<input class="audit-q" id="auditQ" data-act="audit-q" type="search" placeholder="' +
         L('ค้นหาในบันทึก…') + '" aria-label="' + L('ค้นหาในบันทึก…') + '" value="' + esc(f.q || '') + '">';
