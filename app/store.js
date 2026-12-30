@@ -3409,6 +3409,39 @@
    * @param opts     { mode, scope, workDays }
    * @returns        รายชื่อ id ของงานที่ถูกขยับตาม
    */
+  /* โหมดกินระยะห่าง: ไล่จากต้นสายไปปลายสาย งานหนึ่งดันตัวที่ตามหลังมันหลังจากทุกงานที่มันรอนิ่งแล้ว จึงผ่านงานละครั้งเดียว
+   * (งานที่รอสองสาย ได้วันตามสายที่ยาวกว่า) เส้นที่ย้อนกลับไปหางานที่ผ่านไปแล้ว = ลำดับวน ข้าม ไม่งั้นดันกันเองไม่จบ */
+  function pushChain(startId, work, writable, moved) {
+    var waits = {};
+    db.tasks.forEach(function (t) {
+      if (t.completed || t.id === startId) return;
+      var had = {};
+      (t.dependsOn || []).forEach(function (d) {
+        if (had[d.id]) return;
+        had[d.id] = true;
+        (waits[d.id] = waits[d.id] || []).push({ t: t, type: d.type || 'FS' });
+      });
+    });
+    var order = [], met = {}, path = [{ id: startId, i: 0 }];
+    met[startId] = true;
+    while (path.length) {
+      var top = path[path.length - 1], nx = (waits[top.id] || [])[top.i++];
+      if (!nx) { order.push(path.pop().id); continue; }
+      if (!met[nx.t.id]) { met[nx.t.id] = true; path.push({ id: nx.t.id, i: 0 }); }
+    }
+    var past = {};
+    order.reverse().forEach(function (id) {
+      past[id] = true;
+      var cur = (id === startId || moved[id]) && task(id);
+      if (!cur) return;
+      (waits[id] || []).forEach(function (w) {
+        if (past[w.t.id] || !writable(w.t)) return;
+        var by = requiredShift(cur, w.t, w.type);
+        if (by > 0 && slide(w.t, by, work)) moved[w.t.id] = true;
+      });
+    });
+  }
+
   function autoSchedule(startId, delta, opts) {
     opts = opts || {};
     var mode = opts.mode || 'consume';
@@ -3422,15 +3455,15 @@
     var writable = function (t) { return free || can('write', t.id); };
 
     var moved = {}, guard = 0;
-    var queue = [startId];
+    var queue = mode === 'consume' ? [] : [startId];
     var seen = {};
     seen[startId] = true;
+    if (mode === 'consume') pushChain(startId, work, writable, moved);
 
     while (queue.length && guard++ < 20000) {
       var id = queue.shift();
       var cur = task(id);
       if (!cur) continue;
-      if (mode === 'consume') seen[id] = false;      // ขยับซ้ำได้ — งานที่รอสองสาย สายยาวมาถึงทีหลังต้องดันตัวที่ตามหลังมันอีกรอบ
 
       /* eslint-disable no-loop-func */
       /* งานที่รอ id นี้อยู่ = อยู่ข้างหน้า */
@@ -3439,19 +3472,14 @@
         var dep = (t.dependsOn || []).filter(function (d) { return d.id === id; })[0];
         if (!dep) return;
         /* โหมดรักษาระยะห่างขยับด้วยระยะคงที่ ถ้างานหนึ่งรอสองงานที่อยู่ในสายเดียวกัน
-         * แล้วขยับซ้ำ มันจะเลื่อนไปไกลเป็นสองเท่า จึงต้องขยับได้ครั้งเดียวต่อรอบ
-         * ส่วนโหมดกินระยะห่างคำนวณใหม่ทุกครั้งอยู่แล้ว ขยับซ้ำก็ได้ผลลัพธ์เดิม */
-        if (mode === 'maintain' && moved[t.id]) return;
-        var by = mode === 'maintain' ? delta : requiredShift(cur, t, dep.type || 'FS');
-        if (mode === 'consume' && by <= 0) return;
-        if (!by) return;
-        var did = slide(t, by, work);
-        if (did) moved[t.id] = true;
-        if (!seen[t.id] && (did || mode !== 'consume')) { seen[t.id] = true; queue.push(t.id); }
+         * แล้วขยับซ้ำ มันจะเลื่อนไปไกลเป็นสองเท่า จึงต้องขยับได้ครั้งเดียวต่อรอบ */
+        if (moved[t.id] || !delta) return;
+        if (slide(t, delta, work)) moved[t.id] = true;
+        if (!seen[t.id]) { seen[t.id] = true; queue.push(t.id); }
       });
 
       /* งานที่ id นี้รออยู่ = อยู่ข้างหลัง ขยับเฉพาะโหมดรักษาระยะห่างแบบทั้งสองทาง */
-      if (mode === 'maintain' && scope === 'all') {
+      if (scope === 'all') {
         (cur.dependsOn || []).forEach(function (d) {
           var b = task(d.id);
           if (!b || b.completed || b.id === startId || moved[b.id] || !writable(b)) return;
@@ -6678,11 +6706,12 @@
     });
     b.stories.forEach(function (s) { if (back[s.taskId] && !haveS[s.id]) db.stories.push(s); });
     b.fieldValues.forEach(function (v) { if (back[v.taskId] && !haveV[v.taskId + '|' + v.fieldId]) db.fieldValues.push(v); });
-    b.deps.forEach(function (x) {
-      var t = db.tasks.filter(function (y) { return y.id === x.taskId; })[0];
-      if (t && !t.dependsOn.some(function (d) { return d.id === x.dep.id; })) t.dependsOn.push(x.dep);
-    });
     dropIndex();
+    b.deps.forEach(function (x) {
+      var t = task(x.taskId);
+      /* ระหว่างที่งานอยู่ในถังขยะ มีคนผูกลำดับกลับทางไว้แล้ว ใส่เส้นเดิมคืนจะวน — ยึดเส้นที่ผูกทีหลัง */
+      if (t && !t.dependsOn.some(function (d) { return d.id === x.dep.id; }) && !dependsOnDeep(x.dep.id, t.id)) t.dependsOn.push(x.dep);
+    });
     relinkRefs(b.links);            // D13
     /* ตรวจรอบ 2 D14 — ของที่กู้กลับมาอาจชี้ไปหาสิ่งที่ไม่มีแล้ว (คนถูกลบ งานที่ต้องรอถูกลบถาวร)
      * และงานที่โปรเจกต์ถูกลบถาวรจะไม่อยู่ที่ไหนเลย — ไม่มีใครหาเจอ ให้ไปลง "งานของฉัน" ของคนที่กู้ */
