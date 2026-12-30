@@ -1894,11 +1894,25 @@
     (theirs.tasks || []).forEach(function (t) { if (t) pub[t.id] = true; });
     d.tasks.forEach(function (t) { if (t.once) (by[t.once] = by[t.once] || []).push(t); });
     var gone = {}, swap = {};
-    var sig = function (t, g) {
-      return JSON.stringify([['name', 'notes', 'assigneeId', 'startOn', 'dueOn', 'priority', 'completed', 'tags', 'attachments'].map(function (f) { return t[f] || null; }),
+    /* ต่างกันได้แค่สิ่งที่ผูกกับเครื่องที่สร้าง ที่เหลือต่างเมื่อไหร่ = มีคนทำงานต่อในนั้นแล้ว */
+    var OWN = { id: 1, parentId: 1, once: 1, createdAt: 1, createdBy: 1, assignedAt: 1, assignedBy: 1, followers: 1, _m: 1 };
+    var sig = function (t, g, by) {
+      return JSON.stringify([
+        Object.keys(t).filter(function (k) {
+          return !OWN[k] && t[k] && !(typeof t[k] === 'object' && !Object.keys(t[k]).length);
+        }).sort().map(function (k) { return [k, t[k]]; }),
+        (t.followers || []).filter(function (u) { return !by[u]; }).sort(),        // คนที่ติ๊กเสร็จเป็นผู้ติดตามเอง
+        (d.memberships || []).filter(function (m) { return m && m.taskId === t.id; }).map(function (m) { return m.projectId + '|' + m.sectionId; }).sort(),
         (d.fieldValues || []).filter(function (v) { return v && v.taskId === t.id && !ids[v.fieldId]; })
           .map(function (v) { return v.fieldId + '=' + JSON.stringify(v.value); }).sort(),
-        g > 8 ? [] : d.tasks.filter(function (x) { return x.parentId === t.id; }).map(function (x) { return sig(x, g + 1); }).sort()]);
+        g > 8 ? [] : d.tasks.filter(function (x) { return x.parentId === t.id; }).map(function (x) { return sig(x, g + 1, by); }).sort()]);
+    };
+    /* มีความเห็นในงานหรืองานย่อย หรือมีงานอื่นรออยู่ */
+    var used = function (t) {
+      var set = {};
+      (function add(id, g) { set[id] = true; if (g < 9) d.tasks.forEach(function (x) { if (x.parentId === id && !set[x.id]) add(x.id, g + 1); }); })(t.id, 0);
+      return (d.stories || []).some(function (s) { return s && set[s.taskId] && s.type === 'comment'; }) ||
+        d.tasks.some(function (x) { return !set[x.id] && (x.dependsOn || []).some(function (y) { return y && set[y.id]; }); });
     };
     var ids = {};                     // รหัสงานต่างกันได้ (ออกเลขคนละเครื่อง)
     d.projects.forEach(function (p) { (p.fields || []).forEach(function (f) { if (f && f.type === 'id') ids[f.id] = true; }); });
@@ -1907,7 +1921,9 @@
       var list = by[k].slice().sort(function (a, b) { return (pub[b.id] ? 1 : 0) - (pub[a.id] ? 1 : 0) || (a.id < b.id ? -1 : 1); });
       var keep = list[0];
       list.slice(1).forEach(function (t) {
-        if (pub[t.id] || sig(t, 0) !== sig(keep, 0) || (d.stories || []).some(function (s) { return s && s.taskId === t.id && s.type === 'comment'; })) return;
+        var by2 = {};
+        by2[t.createdBy] = by2[keep.createdBy] = true;
+        if (pub[t.id] || sig(t, 0, by2) !== sig(keep, 0, by2) || used(t)) return;
         gone[t.id] = true;
         swap[t.id] = keep.id;
       });
