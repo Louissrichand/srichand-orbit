@@ -188,6 +188,15 @@
   /* ข้อความแจ้งเป็น live region (index.html: role=status) — ข้อความผิดพลาด/ไม่มีสิทธิ์ สลับเป็น role=alert ให้อ่านทันที
    * kind: 'err' บังคับเป็นข้อผิดพลาด · ไม่ส่ง = เดาจากถ้อยคำ */
   var TOAST_ERR = /ไม่สำเร็จ|ไม่มีสิทธิ์|ทำไม่ได้|ทำสิ่งนี้ไม่ได้|ผิดพลาด|ล้มเหลว|failed|couldn.t|can.t|cannot|error|permission/i;
+  /* จุดย้อนกลับที่ปุ่มในข้อความแจ้งชี้ (null = ไม่มีปุ่มย้อนกลับ) — แก้อย่างอื่นต่อแล้วปุ่มนั้นหายไป
+   * เดิมปุ่มข้าง "ย้ายไปถังขยะแล้ว" ย้อนสิ่งที่ทำทีหลังแทน งานที่ลบยังไม่กลับมา */
+  var toastUndo = null;
+  function toastStale() {
+    if (toastUndo === null || S.undoMark() === toastUndo) return;
+    toastUndo = null;
+    Array.prototype.forEach.call($toast.querySelectorAll('[data-act="undo"], .toast-kbd'), function (x) { x.remove(); });
+    $toast.classList.remove('has-act');
+  }
   function toast(msg, actionLabel, actionAttr, kind) {
     var err = kind === 'err' || (kind !== 'ok' && TOAST_ERR.test(String(msg || '')));
     $toast.setAttribute('role', err ? 'alert' : 'status');
@@ -196,6 +205,7 @@
     $toast.innerHTML = '<span class="toast-msg">' + R.esc(msg) + '</span>' +
       (actionLabel ? ' <button data-act="' + actionAttr + '">' + R.esc(actionLabel) + '</button>' + kbd : '');
     $toast.classList.toggle('has-act', !!actionLabel);
+    toastUndo = actionAttr === 'undo' ? S.undoMark() : null;
     /* แถบแก้หลายงานอยู่ตำแหน่งเดียวกับกล่องแจ้งเตือน (ล่างกลางจอ) — ข้อความ "ทำไม่ได้เพราะ…" ทับปุ่มในแถบ
      * มีแถบอยู่ = ยกกล่องแจ้งเตือนขึ้นไปเหนือแถบ (styles.css .toast.above-bulk) */
     var bb = document.querySelector('.bulkbar');
@@ -285,12 +295,13 @@
   function syncHash() {
     if (authResponseInHash()) return;
     var want = buildHash();
-    if (global.location.hash === want) return;
+    if (global.location.hash === want) { state.seenHash = want; return; }      // กดลิงก์ที่ชี้หน้าเดิม = ไม่มี hashchange ให้รอ
+    if (state.navHash && global.location.hash === state.navHash) return;      // คนเพิ่งกดย้อนกลับ/ไปข้างหน้า hashchange กำลังมา — ไม่เขียนหน้าเดิมทับ
     state.suppressHash = true;
     /* จำที่อยู่ที่แอปเขียนเอง — hashchange ของมันมาหลัง setTimeout ได้ (ลำดับระหว่างคิวไม่แน่นอนตอนเครื่องยุ่ง)
      * เดิมตอนนั้นตัวรับวาดทั้งแอปใหม่ทับระหว่างพิมพ์ค้นหา (ช่องค้นหาด้านบนถูกสร้างใหม่) */
     global.location.hash = want;
-    state.syncedHash = global.location.hash;          // ค่าที่เบราว์เซอร์เก็บจริง (ตัวอักษรไทยถูกเข้ารหัส %E0…)
+    state.seenHash = state.syncedHash = global.location.hash;          // ค่าที่เบราว์เซอร์เก็บจริง (ตัวอักษรไทยถูกเข้ารหัส %E0…)
     setTimeout(function () { state.suppressHash = false; }, 0);
   }
 
@@ -426,7 +437,15 @@
     return null;
   }
 
+  /* ย้อนกลับ/ไปข้างหน้า: ที่อยู่เปลี่ยนแล้ว (popstate) แต่ hashchange ตามมาทีหลังอีกคิว ถ้าหน้าวาดใหม่คั่นกลาง (ซิงก์ ตัวเตือน)
+   * syncHash เคยเขียนที่อยู่เดิมทับ = กดย้อนกลับแล้วไม่ไปไหน · seenHash = ที่อยู่ที่แอปรับรู้แล้ว (ที่อยู่ไม่เปลี่ยน = ไม่มี hashchange ให้รอ) */
+  global.addEventListener('popstate', function () {
+    var h = global.location.hash;
+    state.navHash = !state.suppressHash && h !== state.seenHash && readHash() ? h : null;
+  });
   global.addEventListener('hashchange', function () {
+    state.navHash = null;
+    state.seenHash = global.location.hash;
     var mine = !!state.syncedHash && global.location.hash === state.syncedHash;      // ที่อยู่ที่แอปเพิ่งเขียนเอง (syncHash)
     if (!mine) state.syncedHash = null;              // ผู้ใช้ย้อนกลับ/ไปข้างหน้า/วางลิงก์ — ลืมค่าที่จำไว้
     if (state.suppressHash || mine) return;
@@ -729,6 +748,9 @@
     return fl && !global.OrbitFlags.on(fl) ? fl : null;
   }
 
+  /* กำลังเขียนทับหน้าหลัก: ช่องที่พิมพ์อยู่ถูกถอด เบราว์เซอร์จึงยิง focusout ทั้งที่คนไม่ได้ออกจากช่อง
+   * เดิมตัวบันทึกหน้า/บรีฟทำงานซ้อนกลางการวาด = วาดซ้อนวาด โฟกัสหลุด ข้อความช่วงหลังหาย และขึ้นการ์ด "ส่วนนี้มีปัญหา" */
+  var viewPainting = false;
   function renderViewBodyRaw() {
     var r = state.route;
     var body = '', listKey = null;
@@ -740,14 +762,6 @@
     var note = document.activeElement && document.activeElement.classList &&
       document.activeElement.classList.contains('hnote') ? document.activeElement : null;
     var keepNote = note ? { v: note.value, a: note.selectionStart, b: note.selectionEnd, top: note.scrollTop } : null;
-    /* การ์ดว่างที่กำลังพิมพ์บนบอร์ดงานของฉัน — หน้าวาดใหม่จากเรื่องอื่น (เช็กเตือนกำหนดส่ง ข้อมูลซิงก์เข้า)
-     * ต้องไม่ทำการ์ดหาย: จำคอลัมน์ ข้อความ วันที่ แล้วเปิดคืนหลังวาด */
-    var keepMtAdd = (function () {
-      var c = r.type === 'mytasks' ? $view.querySelector('.mt-new-card') : null;
-      var i = c && c.querySelector('input');
-      if (!i || (document.activeElement !== i && !i.value.trim())) return null;
-      return { sec: i.dataset.mtsec, top: !!i.dataset.mttop, v: i.value, start: c.mtStart || '', due: c.mtDue || '', a: i.selectionStart, b: i.selectionEnd };
-    })();
 
     var hideFlag = hiddenRouteFlag(r);
     if (hideFlag) {
@@ -847,17 +861,20 @@
     var keepEd = (function () {
       var ae = document.activeElement;
       if (!ae || !ae.classList || !ae.classList.contains('rte') || !$view.contains(ae) || !ae.dataset.key) return null;
-      return { key: ae.dataset.key, html: ae.innerHTML, off: global.RichText.caretOffsets(ae) };
+      return { ed: ae, key: ae.dataset.key, html: ae.innerHTML, off: global.RichText.caretOffsets(ae), same: edUntouched(ae) };
     })();
     var keepAdds = captureAdds();
     persistView();
-    if (listKey) paintListView(body + R.bulkbar(state.sel), listKey);
-    else {
-      rowCache = null;
-      $view.innerHTML = body + R.bulkbar(state.sel);
-      dropDeniedAffordances($view);
-      enhanceA11y($view);
-    }
+    viewPainting = true;
+    try {
+      if (listKey) paintListView(body + R.bulkbar(state.sel), listKey);
+      else {
+        rowCache = null;
+        $view.innerHTML = body + R.bulkbar(state.sel);
+        dropDeniedAffordances($view);
+        enhanceA11y($view);
+      }
+    } finally { viewPainting = false; }
     if (keepNote) {
       var nn = $view.querySelector('.hnote');
       if (nn) {
@@ -871,11 +888,12 @@
     markPageAnchors();
     if (keepEd) {
       var ne3 = $view.querySelector('.rte[data-key="' + keepEd.key + '"]');
-      if (ne3) { ne3.innerHTML = keepEd.html; ne3.focus(); global.RichText.setOffsets(ne3, keepEd.off); }
+      if (ne3) edRestore(ne3, keepEd);
+      else setTimeout(function () { saveEditorNow(keepEd.ed); }, 0);      // ไปหน้าอื่นทั้งที่ยังพิมพ์ค้าง — บันทึกแทนการออกจากช่อง
     }
     restoreAdds(keepAdds);
+    restoreInline();
     resumeInlineAdd();
-    if (keepMtAdd && !$view.querySelector('.mt-new-card')) restoreMtNewCard(keepMtAdd);
     restoreGanttScroll();
     restoreBoardScroll(prevCols);
     watchBoardMore();
@@ -1539,6 +1557,7 @@
       state.openTaskId = null;
       clearSel();
     }
+    if (state.route.type !== 'mytasks') S.mtPeek(null);          // ออกจากงานของฉัน = เลิกตัวกรองชั่วคราวจากชิปหน้าแรก
     applyLang();
     /* WCAG 2.4.3 — ปุ่มที่โฟกัสอยู่ถูกวาดใหม่ (กดแท็บ ติ๊กงาน สลับมุมมอง …) = โฟกัสกลับไปที่ตัวเทียบเท่าในหน้าใหม่ ไม่หลุดไป body */
     var rfa = document.activeElement;
@@ -1797,15 +1816,13 @@
   function captureEditor() {
     var ae = document.activeElement;
     if (!ae || !ae.classList || !ae.classList.contains('rte') || !$drawer.contains(ae)) return null;
-    return { key: ae.dataset.key, html: ae.innerHTML, off: global.RichText.caretOffsets(ae) };
+    return { key: ae.dataset.key, html: ae.innerHTML, off: global.RichText.caretOffsets(ae), same: edUntouched(ae) };
   }
   function restoreEditor(keep) {
     if (!keep) return;
     var ne = $drawer.querySelector('.rte[data-key="' + keep.key + '"]');
     if (!ne) return;
-    ne.innerHTML = keep.html;
-    ne.focus();
-    global.RichText.setOffsets(ne, keep.off);
+    edRestore(ne, keep);
   }
 
   /** แถว "เพิ่มงานย่อย" ที่เปิดค้างอยู่ — ย้ายแถวเดิมทั้งแถวเข้าแผงที่วาดใหม่ (ไม่สร้างใหม่) ข้อความ วัน คน
@@ -1948,21 +1965,81 @@
   }, true);
   function afterClick(fn) { if (mouseIsDown) afterMouse.push(fn); else fn(); }
 
+  /* ข้อความตอนเริ่มโฟกัส { key, text: ที่เก็บอยู่ตอนนั้น, md: ที่อยู่ในช่องตอนนั้น }
+   * เคอร์เซอร์อยู่ในช่องแล้วข้อความของคนอื่นซิงก์เข้ามา: เดิมออกจากช่องแล้วข้อความเก่าในช่องเขียนทับของเขาเงียบ ๆ แม้ไม่ได้พิมพ์อะไร
+   *   ยังไม่ได้พิมพ์  = ไม่บันทึก ช่องโชว์ข้อความใหม่ (restoreEditor)
+   *   พิมพ์ไว้แล้ว    = ใช้ของเรา ข้อความของเขาเก็บไว้ (รายละเอียดงาน: ในความเคลื่อนไหว · หน้าเอกสาร: ในเวอร์ชัน · บรีฟ: หน้าส่วนตัวของเขา) */
+  var edBase = null, edRestoring = false;
+  function edSaves(ed) { return !!(ed && ed.classList && ed.classList.contains('rte') && ed.dataset.save); }
+  function edText(ed) { return ed.dataset.save === 'notes' ? global.RichText.fromNode(ed) : global.RichText.fromNode(ed, { blocks: true }); }
+  function edStored(ed) {
+    var id = ed.dataset.id, l;
+    if (ed.dataset.save === 'notes') return (S.task(id) || {}).notes || '';
+    if (ed.dataset.save === 'brief') return (S.project(id) || {}).brief || '';
+    l = S.pageLoc(id);
+    return l ? l.page.body || '' : '';
+  }
+  function edBaseOf(ed) { return edBase && edBase.key === ed.dataset.key ? edBase : null; }
+  /* ไม่มี edBase ทั้งที่ช่องยังเป็น activeElement = สลับไปหน้าต่างอื่น (บันทึกไปแล้วตอนออก) */
+  function edUntouched(ed) { var b = edSaves(ed) && edBaseOf(ed); return edSaves(ed) && (!b || b.md === edText(ed)); }
+  document.addEventListener('focusin', function (e) {
+    if (edSaves(e.target) && !edRestoring) edBase = { key: e.target.dataset.key, text: edStored(e.target), md: edText(e.target) };
+  });
+  document.addEventListener('beforeinput', function (e) {
+    if (edSaves(e.target) && !edBaseOf(e.target)) edBase = { key: e.target.dataset.key, text: edStored(e.target), md: edText(e.target) };
+  });
+  /** โฟกัสช่องที่วาดใหม่ — พิมพ์ค้างอยู่ใส่ข้อความคืน (ยังนับจากตอนเริ่มพิมพ์) ยังไม่ได้พิมพ์ = โชว์ข้อความใหม่ที่คนอื่นเพิ่งแก้ */
+  function edRestore(ne, keep) {
+    if (!keep.same) ne.innerHTML = keep.html;
+    edRestoring = !keep.same;
+    ne.focus();
+    edRestoring = false;
+    global.RichText.setOffsets(ne, keep.off);
+  }
+  /** ข้อความที่ต้องบันทึกจากช่องนี้ { md, was: ข้อความที่เก็บอยู่ตอนเริ่มพิมพ์ } · null = ไม่มีอะไรให้บันทึก */
+  function edPending(ed) {
+    var b = edBaseOf(ed), md = edText(ed);
+    return md === edStored(ed) || (b && md === b.md) ? null : { md: md, was: b ? b.text : null };
+  }
+
+  function putNotes(tid, p) {
+    if (!S.task(tid)) return;
+    if (S.saveNotes(tid, p.md, p.was)) toast(L('มีคนแก้รายละเอียดระหว่างที่คุณพิมพ์ ข้อความของเขาเก็บไว้ในความเคลื่อนไหวของงาน'));
+  }
+  function putBrief(pid, p) {
+    var now = (S.project(pid) || {}).brief || '', over = p.was != null && now !== p.was && now.trim() && p.md.indexOf(now.trim()) < 0;
+    if (!S.setBrief(pid, p.md, p.was)) return;
+    toast(over ? L('บันทึกบรีฟแล้ว มีคนแก้ระหว่างที่คุณพิมพ์ ข้อความของเขาเก็บไว้ในหน้าส่วนตัวของเขา') : L('บันทึกบรีฟแล้ว'), L('ย้อนกลับ'), 'undo');
+  }
+
   function saveNotes(ed) {
     if (drawerRendering) return;
-    var tid = ed.dataset.id;
-    var t = S.task(tid);
-    if (!t) return;
-    var md = global.RichText.fromNode(ed);
-    if (md === (t.notes || '')) return;
+    var tid = ed.dataset.id, p = S.task(tid) && edPending(ed);
+    if (edBaseOf(ed)) edBase = null;
+    if (!p) return;
     if (!allowed('edit-notes', ed)) return;
-    afterClick(function () { if (S.task(tid)) S.updateTask(tid, { notes: md }); });
+    afterClick(function () { putNotes(tid, p); });
   }
 
   document.addEventListener('focusout', function (e) {
     var ed = e.target;
     if (ed && ed.classList && ed.classList.contains('rte') && ed.dataset.save === 'notes') saveNotes(ed);
   });
+
+  /** บันทึกตัวแก้ไขทันที ไม่รอให้ออกจากช่อง (รายละเอียดงาน หน้าเอกสาร สมุดโน้ต บรีฟ) */
+  function saveEditorNow(ed) {
+    if (!edSaves(ed)) return;
+    var kind = ed.dataset.save, id = ed.dataset.id;
+    if (kind === 'page') { savePageEditor(ed); return; }
+    var p = edPending(ed);
+    if (edBaseOf(ed)) edBase = null;
+    if (!p) return;
+    if (kind === 'notes' && S.task(id) && S.can('write', id)) putNotes(id, p);
+    else if (kind === 'brief' && S.project(id) && S.canInProject(id, 'edit')) putBrief(id, p);
+  }
+  /* รีเฟรชหรือปิดแท็บไม่ยิง focusout — เดิมข้อความที่พิมพ์ในช่องรายละเอียดหายเงียบ ๆ
+   * ลงทะเบียนก่อนตัวเตือน "ยังส่งขึ้นไม่เสร็จ" (ท้ายไฟล์) การแก้นี้จึงนับเป็นงานที่ยังไม่ได้ส่งด้วย */
+  global.addEventListener('beforeunload', function () { saveEditorNow(document.activeElement); });
 
   /* ช่องความเห็นเก็บร่างทุกครั้งที่พิมพ์ */
   document.addEventListener('input', function (e) {
@@ -2241,7 +2318,9 @@
   }
 
   /* หน้าต่างลำดับก่อนหลังที่เปิดอยู่ตามข้อมูลด้วย (ย้อนกลับจากข้อความแจ้ง ซิงก์ เปลี่ยนชนิดการรอ) */
-  S.onChange(function () { renderAll(); noticeNewInbox(); refreshDepModal(); });
+  function onData() { toastStale(); renderAll(); noticeNewInbox(); refreshDepModal(); }
+  /* กำลังลากแถว/การ์ดอยู่ = ยังไม่วาดใหม่ (แถวที่จับอยู่ถูกถอด การลากหลุดกลางทาง) วาดทีเดียวตอนปล่อย — ดู dragend */
+  S.onChange(function () { if (drag.id) drag.late = true; else onData(); });
 
   /* ข้อผิดพลาดที่ไม่มีใครดัก: แจ้งแบบไม่บล็อก (errlog.js จำกัดนาทีละครั้ง) */
   global.OrbitGuard.notify = function (msg) { toast(msg); };
@@ -2371,15 +2450,40 @@
       });
       return;
     }
-    var itype = f.type === 'number' ? 'number' : 'text';
-    inlineInput(cell, itype, cur == null ? '' : cur, function (v) {
-      if (f.type === 'number') S.setFieldValue(tid, fid, v === '' ? null : Number(v));
-      else S.setFieldValue(tid, fid, v || null);
-    });
+    inlineInput(cell, 'text', cur == null ? '' : cur, function (v) {
+      if (f.type !== 'number') S.setFieldValue(tid, fid, v || null);
+      else if ((v = readNum(v)) !== undefined) S.setFieldValue(tid, fid, v);
+    }, { find: function () { return $view.querySelector('[data-act="edit-cell"][data-cell="field"][data-id="' + cssEsc(tid) + '"][data-field="' + cssEsc(fid) + '"]'); } });
+    if (f.type === 'number') cell.querySelector('.cell-input').inputMode = 'decimal';
+  }
+  /** ข้อความในช่องตัวเลข → จำนวน | null (ว่าง) | undefined (อ่านไม่ออก แจ้งแล้ว ผู้เรียกคงค่าเดิมไว้)
+   *  รับ 1,500.50 และ ฿2,000 แบบเดียวกับนำเข้า CSV — ช่องตัวเลขของเบราว์เซอร์คืนค่าว่างเมื่อพิมพ์ 15-20 ค่าเดิมจึงถูกลบเงียบ ๆ */
+  function readNum(v) {
+    if (!String(v == null ? '' : v).trim()) return null;
+    var n = S.parseNumber(v);
+    if (n !== null) return n;
+    toast(L('อ่าน “{v}” เป็นตัวเลขไม่ได้ จึงใช้ค่าเดิม', { v: String(v).trim().slice(0, 40) }), null, null, 'err');
+    return undefined;
   }
 
   /** วางช่องกรอกทับเซลล์ชั่วคราว บันทึกเมื่อกด Enter หรือคลิกที่อื่น */
-  function inlineInput(cell, type, value, onSave) {
+  /* หน้าวาดใหม่ระหว่างพิมพ์ (ข้อมูลของคนอื่นเข้ามา ตัวเตือนตามเวลา): เดิมช่องปิดเอง ตัวอักษรที่พิมพ์ต่อหลุดไปเป็นคีย์ลัด
+   *   o.find = หาเซลล์เดิมในหน้าที่วาดใหม่ เพื่อเปิดช่องต่อจากที่พิมพ์ไว้ · o.end = เรียกเมื่อช่องปิดไม่ว่าบันทึกหรือยกเลิก */
+  var inlNow = null;
+  function restoreInline() {
+    var k = inlNow;
+    if (!k || k.inp.isConnected) return;
+    inlNow = null;
+    k.drop();
+    var cell = k.o.find && k.o.find(), v = k.inp.value;
+    if (!cell) { if (v !== k.was) setTimeout(function () { k.onSave(v); }, 0); return; }      // เซลล์ไม่อยู่ในหน้าแล้ว — บันทึกแทนการออกจากช่อง
+    var ni = inlineInput(cell, k.inp.type, v, k.onSave, k.o, k.was);
+    ni.inputMode = k.inp.inputMode;
+    try { ni.setSelectionRange(k.inp.selectionStart, k.inp.selectionEnd); } catch (e) { /* ช่องเปลี่ยนชนิด */ }
+  }
+  function inlineInput(cell, type, value, onSave, o, was) {
+    o = o || {};
+    if (was === undefined) was = String(value);
     var old = cell.innerHTML;
     cell.innerHTML = '';
     var inp = document.createElement('input');
@@ -2395,12 +2499,15 @@
 
     var done = false;
     function finish(save) {
-      if (done) return;
+      if (done || (viewPainting && o.find)) return;          // กำลังวาดหน้าใหม่ — restoreInline() ตัดสินหลังวาดเสร็จ
       done = true;
+      if (inlNow && inlNow.inp === inp) inlNow = null;
       var v = inp.value;
       cell.innerHTML = old;
-      if (save) onSave(v);
+      if (o.end) o.end();
+      if (save && v !== was) onSave(v);                      // ไม่ได้พิมพ์อะไร — ไม่เขียนทับชื่อที่คนอื่นเพิ่งแก้
     }
+    inlNow = { inp: inp, was: was, onSave: onSave, o: o, drop: function () { done = true; } };
     inp.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter') { ev.preventDefault(); finish(true); }
       else if (ev.key === 'Escape') { ev.preventDefault(); finish(false); }
@@ -2408,6 +2515,7 @@
     });
     inp.addEventListener('click', function (ev) { ev.stopPropagation(); });
     inp.addEventListener('blur', function () { finish(true); });
+    return inp;
   }
 
   /* ---------- Sprint 1C — ช่องวันที่ทุกช่องรับปี พ.ศ. ได้ และไม่ยอมเก็บปีที่ผิดรูป ----------
@@ -3260,12 +3368,13 @@
   }
 
   /* ช่องเพิ่มงานที่เปิดค้างอยู่ในหน้าโปรเจกต์ (inlineAdd / inlineAddTop / openAddRow — บอร์ด รายการ แกนต์)
-   * และงานของฉันแบบรายการ (mtInlineAdd · แบบบอร์ดใช้ keepMtAdd) ตอนหน้าวาดใหม่จากเรื่องอื่น
+   * และงานของฉัน (mtInlineAdd / mtInlineAddTop — รายการ และการ์ดว่างบนบอร์ด) ตอนหน้าวาดใหม่จากเรื่องอื่น
    * การเขียนทับหน้าถอดช่องออก เบราว์เซอร์จึงยิง blur ทันที = เดิมข้อความที่พิมพ์ค้างกลายเป็นงานจริง หรือหายไปทั้งช่อง
    * รายการเดิมรอดเฉพาะตอนสลับทีละแถว (paintListView) จำนวนแถวเปลี่ยนเมื่อไรก็วาดทั้งหน้าและโดนเหมือนกัน
    * แก้แบบเดียวกับแถวเพิ่มงานย่อย: ย้ายช่องเดิมไปหน้าใหม่ · addMoving = ถูกถอดเพราะวาดใหม่ ไม่ใช่คนออกจากช่อง
    * addDone = กด Enter แล้ว ช่องถัดไปเปิดเอง (resumeInlineAdd) · addPut(ปุ่ม) = วางช่องเข้ากับปุ่มในหน้าใหม่
-   * addFind = แถวที่ไม่ได้ผูกกับปุ่ม (openAddRow) หาที่วางเอง แล้วส่งต่อให้ addPut */
+   * addFind = หาที่วางเอง แล้วส่งต่อให้ addPut (openAddRow ไม่ได้ผูกกับปุ่ม · การ์ดบนบอร์ดงานของฉันต้องอยู่บอร์ดเท่านั้น)
+   * addBox = การ์ดทั้งใบของช่อง: ย้ายไปทั้งใบ ปฏิทินที่เปิดจากการ์ดจึงยังแก้วันของการ์ดใบเดิม (เดิมสร้างการ์ดใหม่ วันที่ที่เลือกหายเงียบ ๆ) */
   function addPlace() { var r = state.route; return [r.type, r.id, r.view, r.sv || ''].join('/'); }
   function captureAdds() {
     var at = addPlace();
@@ -3273,7 +3382,8 @@
       return i.addPut && !i.addDone && i.addAt === at;
     }).map(function (i) {
       i.addMoving = true;
-      return { inp: i, focus: document.activeElement === i, a: i.selectionStart, b: i.selectionEnd, dir: i.selectionDirection };
+      var ae = document.activeElement;
+      return { inp: i, focus: (i.addBox || i).contains(ae) ? ae : null, a: i.selectionStart, b: i.selectionEnd, dir: i.selectionDirection };
     });
   }
   function restoreAdds(list) {
@@ -3283,7 +3393,7 @@
         var b = i.addFind ? i.addFind() : $view.querySelector('[data-act="' + i.addAct + '"][data-section="' + cssEsc(i.dataset.mtsec || i.dataset.section) + '"]');
         if (b) i.addPut(b);              // ไม่มีปุ่มแล้ว = เพิ่มงานตรงนี้ไม่ได้แล้ว (เซกชันถูกลบ สิทธิ์เพิ่งเปลี่ยน)
         if (i.isConnected) {
-          if (k.focus) i.focus({ preventScroll: true });
+          if (k.focus) k.focus.focus({ preventScroll: true });
           i.setSelectionRange(k.a, k.b, k.dir);
         }
       }
@@ -4511,6 +4621,88 @@
     return true;
   }
 
+  /* หน้าต่างตั้งค่าของฉัน: ชื่อ ตำแหน่ง แนะนำตัว และวันหยุดที่พิมพ์ค้าง — สลับแท็บหรือเปลี่ยนรูปแล้วยังอยู่ ปิดทั้งที่ยังไม่บันทึกถามก่อน
+   * (แบบเดียวกับร่างของตั้งค่าโปรเจกต์ด้านบน) settingsModal() เรียก setCapture() ก่อนวาดทับทุกครั้ง */
+  var myDraft = null;
+  var PR_FIELDS = { name: 'prName', pronouns: 'prPron', title: 'prTitle', dept: 'prDept', about: 'prAbout' };
+  function setSaved() {
+    var me = S.me() || {};
+    return { uid: me.id, name: me.name || '', pronouns: me.pronouns || '', title: me.title || '', dept: me.dept || '',
+             about: me.about || '', color: me.color };
+  }
+  /** ค่าที่บันทึกไว้ล่าสุด ทับด้วยช่องที่แก้ — ร่างเก็บเฉพาะช่องที่แก้ ช่องอื่นที่ผู้ดูแลเพิ่งเปลี่ยนจึงไม่ถูกเขียนทับ */
+  function setValues() {
+    var o = setSaved();
+    if (myDraft && myDraft.uid === o.uid) Object.keys(myDraft).forEach(function (k) { if (myDraft[k] != null) o[k] = myDraft[k]; });
+    return o;
+  }
+  function setEdit(k, v) {
+    var uid = (S.me() || {}).id;
+    if (!myDraft || myDraft.uid !== uid) myDraft = { uid: uid };
+    myDraft[k] = v;
+  }
+  function inDraft(k) { return !!myDraft && myDraft.uid === (S.me() || {}).id && myDraft[k] != null; }
+  function setCapture() {
+    var nm = document.getElementById('prName'), ho = document.getElementById('setHolidays');
+    if (nm && $modal.contains(nm)) {
+      Object.keys(PR_FIELDS).forEach(function (k) {
+        var el = document.getElementById(PR_FIELDS[k]);
+        if (el.value !== el.defaultValue || inDraft(k)) setEdit(k, el.value);
+      });
+      var on = $modal.querySelector('#pColors .on');
+      if (on && (on.dataset.color !== on.parentNode.dataset.was || inDraft('color'))) setEdit('color', on.dataset.color);
+    }
+    if (ho && $modal.contains(ho) && (ho.value !== ho.defaultValue || inDraft('holidays'))) setEdit('holidays', ho.value);
+  }
+  function holDirty() { return !!myDraft && myDraft.holidays != null && myDraft.holidays.trim() !== S.holidaysText().trim(); }
+  function proDirty() {
+    var o = setSaved(), d = setValues();
+    return SET_PROFILE.some(function (k) { return String(d[k] || '').trim() !== String(o[k] || '').trim(); });
+  }
+  var SET_PROFILE = Object.keys(PR_FIELDS).concat('color');
+  function saveProfile() {
+    setCapture();
+    var d = setValues(), v = { color: d.color };
+    Object.keys(PR_FIELDS).forEach(function (k) { v[k] = String(d[k]).trim(); });
+    if (!v.name) { toast(L('ใส่ชื่อก่อน')); return false; }
+    S.updateProfile(v);
+    if (myDraft) SET_PROFILE.forEach(function (k) { delete myDraft[k]; });
+    toast(L('บันทึกโปรไฟล์แล้ว'));
+    return true;
+  }
+  function setGuardClose() {
+    if (!$modal.querySelector('[data-act="open-settings"]')) return false;
+    setCapture();
+    var pro = proDirty();
+    if (!pro && !holDirty()) { myDraft = null; return false; }
+    var back = function () { state.setTab = pro ? 'profile' : 'general'; openModal(settingsModal(state.setTab), true); };
+    askChoice(L('ยังไม่ได้บันทึกการตั้งค่า'), L('สิ่งที่พิมพ์ไว้จะหายไปถ้าปิดตอนนี้'), (pro ? [
+      { label: L('บันทึก'), primary: true, run: function () {
+        if (!saveProfile()) { back(); return; }
+        renderAll();
+        if (holDirty()) { pro = false; back(); } else myDraft = null;
+      } }] : []).concat([
+      { label: L('กลับไปแก้ต่อ'), primary: !pro, run: back },
+      { label: L('ทิ้งการแก้ไข'), run: function () { myDraft = null; } }
+    ]), { back: back });
+    return true;
+  }
+
+  /** ปิดหน้าต่างรายงานสถานะทั้งที่เขียนไว้แล้ว — ถามก่อน (เดิมกด Esc หรือคลิกนอกหน้าต่าง ข้อความหายหมด) */
+  function sbGuardClose() {
+    var s = state.sb;
+    if (!s || !$modal.querySelector('.sb-grid')) return false;
+    if (!String(s.title || '').trim() && !s.blocks.some(function (b) { return String(b.text || '').trim(); })) return false;
+    var back = function () { state.sb = s; openModal(statusBuilderHtml(), true); };
+    askChoice(L('ยังไม่ได้ส่งรายงานสถานะ'), L('สิ่งที่พิมพ์ไว้จะหายไปถ้าปิดตอนนี้'), [
+      { label: L('กลับไปเขียนต่อ'), primary: true, run: back },
+      { label: L('ทิ้งรายงาน'), run: function () { state.sb = null; } }
+    ], { back: back });
+    return true;
+  }
+  /** ทุกทางที่ปิดหน้าต่าง (Esc คลิกนอกหน้าต่าง ปุ่มยกเลิก) ผ่านตัวนี้ คืน true = กำลังถามอยู่ ยังไม่ปิด */
+  function mdGuardClose() { return psGuardClose() || setGuardClose() || sbGuardClose(); }
+
   function projectSettingsModal(projectId, tab) {
     var p = S.project(projectId);
     if (!p) return '';
@@ -4895,7 +5087,7 @@
 
   /** แผงตัวกรอง / เรียง / จัดกลุ่มของงานของฉัน */
   function mtPop(kind) {
-    var v = S.personalOf().mt.view;
+    var v = S.mtView();
     var h = '';
     function opt(k, val, label, extra) {
       var on = String(v[k]) === String(val);
@@ -5011,22 +5203,12 @@
     return box;
   }
 
-  /** เปิดการ์ดว่างคืนหลังหน้าวาดใหม่ — ข้อความ เคอร์เซอร์ และวันที่ที่เลือกไว้อยู่ครบ */
-  function restoreMtNewCard(k) {
-    var sel = k.top ? '[data-act="mt-col-add"]' : '.mt-board [data-act="mt-add"]';
-    var btn = null;
-    Array.prototype.some.call($view.querySelectorAll(sel), function (b) {
-      if (b.getAttribute('data-section') === k.sec) { btn = b; return true; }
-      return false;
-    });
-    if (!btn) return;
-    if (k.top) mtInlineAddTop(btn, k.sec); else mtInlineAdd(btn, k.sec);
-    var c = $view.querySelector('.mt-new-card');
-    var i = c && c.querySelector('input');
-    if (!i) return;
-    i.value = k.v;
-    if ((k.start || k.due) && c.mtSetDates) c.mtSetDates(k.start, k.due);
-    try { i.setSelectionRange(k.a, k.b); } catch (e) { /* ช่องเปลี่ยนชนิด */ }
+  /** การ์ดว่างบนบอร์ดงานของฉันรอดตอนหน้าวาดใหม่ (captureAdds) — ย้ายการ์ดใบเดิมกลับเข้าคอลัมน์เดิม ทั้งข้อความ วันที่ และปฏิทินที่เปิดอยู่ */
+  function mtKeepCard(input, box, act, put) {
+    input.addAt = addPlace();
+    input.addBox = box;
+    input.addPut = put;
+    input.addFind = function () { return $view.querySelector('.mt-board [data-act="' + act + '"][data-section="' + cssEsc(input.dataset.mtsec) + '"]'); };
   }
 
   /** + บนหัวคอลัมน์บอร์ดงานของฉัน — การ์ดว่างบนสุดของคอลัมน์ (แบบ inlineAddTop ของโปรเจกต์)
@@ -5047,7 +5229,12 @@
     var closed = false;
     function close() { if (closed) return; closed = true; box.remove(); state.mtTopLast = null; }
     var box = mtNewCard(input, 'top-add', function () { if (!input.value.trim()) close(); });
-    host.insertBefore(box, host.firstChild);
+    mtKeepCard(input, box, 'mt-col-add', function (b) {
+      btn = b;
+      host = b.closest('.col').querySelector(':scope > .col-body');
+      host.insertBefore(box, host.firstChild);
+    });
+    input.addPut(btn);
     host.scrollTop = 0;
     input.focus();
     input.addEventListener('keydown', function (e) {
@@ -5058,8 +5245,10 @@
         input.value = '';
         var last = state.mtTopLast && state.mtTopLast.sec === secId && S.task(state.mtTopLast.id) ? state.mtTopLast.id : null;
         state.reopenMtTop = secId;          // การวาดใหม่เกิดทันทีตอนสร้าง — เปิดช่องคืนหลังวาด
+        input.addDone = true;
         var made = S.mtCreateTasks([v], secId, box.mtDates(), last ? { after: last } : { top: true });
         state.reopenMtTop = null;
+        input.addDone = false;              // สร้างไม่ได้ (ไม่มีสิทธิ์) การ์ดเดิมยังใช้ต่อ
         state.mtTopLast = made[0] ? { sec: secId, id: made[0].id } : null;
       } else if (e.key === 'Escape') {
         e.preventDefault(); e.stopPropagation();
@@ -5105,7 +5294,8 @@
       if (!onBoard) btn.style.display = 'none';
       btn.parentNode.insertBefore(box, btn);
     };
-    if (!onBoard) input.addPut = put;
+    if (onBoard) mtKeepCard(input, box, 'mt-add', put);
+    else input.addPut = put;
     put(btn);
     try { box.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ }
     input.focus();
@@ -5813,6 +6003,14 @@
   }
 
   /** เมนูเลือกแท็ก — ของเดิมที่มีอยู่แล้วขึ้นก่อน สร้างใหม่ได้ถ้าพิมพ์คำที่ยังไม่มี */
+  /** เปิดตัวเลือกแท็กที่ปุ่มเมนู ⋯ ของแผงงาน (เมนู "แท็ก…" และ Tab+T) */
+  function openTagPop(id) {
+    var at = (state.openTaskId === id && $drawer && $drawer.querySelector('[data-act="task-menu"]')) ||
+      document.querySelector('[data-act="task-menu"]') || document.body;
+    openPop(at, tagMenu(id, ''));
+    var q = document.getElementById('tagQ');
+    if (q) q.focus();
+  }
   function tagMenu(taskId, q) {
     var t = S.task(taskId);
     if (!t) return '';
@@ -8193,8 +8391,9 @@
     } else if (k === 'i') {
       /* เก็บแล้วเลื่อนไปรายการถัดไปเอง ไล่เก็บได้รวดเดียว */
       state.inbox.cur = ids[i + 1] || ids[i - 1] || null;
-      if (n.archived) S.unarchiveNotification(nid); else S.archiveNotification(nid);
-      toast(n.archived ? L('ย้ายกลับไปกิจกรรมแล้ว') : L('เก็บแล้ว'));
+      var wasArc = !!n.archived;            // จำก่อนแก้ — ค่าในรายการเปลี่ยนทันทีที่สั่ง
+      if (wasArc) S.unarchiveNotification(nid); else S.archiveNotification(nid);
+      toast(wasArc ? L('ย้ายกลับไปกิจกรรมแล้ว') : L('เก็บแล้ว'));
     } else if (k === 'u') {
       S.setNotifRead(nid, !n.read);
     } else if (k === 'enter') {
@@ -8504,8 +8703,8 @@
         return u.active !== false;
       }).map(function (u) { return '<option value="' + R.esc(u.id) + '">' + R.esc(u.name) + '</option>'; }).join('') + '</select>';
     }
-    return '<input id="bfVal" class="inp" type="' + (f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text') +
-      '"' + (f.type === 'number' ? ' step="any"' : '') + '>';
+    return '<input id="bfVal" class="inp" type="' + (f.type === 'date' ? 'date' : 'text') +
+      '"' + (f.type === 'number' ? ' inputmode="decimal"' : '') + '>';
   }
 
   function bulkFieldModal(fid) {
@@ -8740,6 +8939,8 @@
 
   function settingsModal(tab) {
     var me = S.me();
+    setCapture();                       // ช่องที่พิมพ์ค้างของแท็บที่กำลังถูกวาดทับ
+    var dv = setValues();
     tab = tab || 'general';
 
     var tabs = SET_TABS;
@@ -8764,7 +8965,7 @@
         /* ตรวจเทคนิค B1 — วันหยุดราชการที่ใช้เลื่อนงานที่รออยู่และนับวันทำงาน ผู้ดูแลเพิ่มปีถัดไปเองได้ */
         h += '<label class="opt-lbl" for="setHolidays">' + L('วันหยุดราชการ') + '</label>' +
           '<p class="opt-note" style="margin-top:0">' + esc(L('บรรทัดละวัน เช่น 2028-01-03 ชดเชยวันขึ้นปีใหม่ (ปี พ.ศ. ได้) ใช้ข้ามวันตอนเลื่อนงานที่รออยู่ และนับวันทำงาน ลบทั้งหมดแล้วบันทึก = กลับไปใช้วันหยุดตั้งต้นปี 2026–2027')) + '</p>' +
-          '<textarea id="setHolidays" class="inp" rows="6" style="width:100%;font-family:var(--mono, monospace)">' + esc(S.holidaysText()) + '</textarea>' +
+          '<textarea id="setHolidays" class="inp" rows="6" style="width:100%;font-family:var(--mono, monospace)">' + esc(dv.holidays != null ? dv.holidays : S.holidaysText()) + '</textarea>' +
           '<div class="modal-acts" style="justify-content:flex-start"><button class="btn btn-sm" data-act="save-holidays">' + L('บันทึกวันหยุด') + '</button></div>';
       }
       h += '<div class="opt-sep"></div>';
@@ -8808,25 +9009,25 @@
       h += '</div></div>';
 
       h += '<label class="opt-lbl">' + L('สีประจำตัว') + '</label>' +
-        '<div class="swatch-pick" id="pColors">';
+        '<div class="swatch-pick" id="pColors" data-was="' + R.esc(dv.color || '') + '">';
       S.PALETTE.forEach(function (c) {
         h += '<button type="button" data-color="' + c + '" class="' +
-          (me && c === me.color ? 'on' : '') + '" style="background:' + c + '"></button>';
+          (c === dv.color ? 'on' : '') + '" style="background:' + c + '"></button>';
       });
       h += '</div><p class="prj-note" style="margin-top:6px">' +
         L('ใช้เป็นพื้นหลังตัวย่อชื่อ ตอนที่ยังไม่ได้ใส่รูป และเป็นสีของคุณบนไทม์ไลน์') + '</p>';
 
       h += '<div class="prj-2col" style="margin-top:8px">';
       h += '<div class="field"><label>' + L('ชื่อที่แสดง') + '</label>' +
-        '<input id="prName" value="' + R.esc(me ? me.name : '') + '"></div>';
+        '<input id="prName" value="' + R.esc(dv.name) + '"></div>';
       h += '<div class="field"><label>' + L('คำสรรพนาม') + '</label>' +
-        '<input id="prPron" value="' + R.esc((me && me.pronouns) || '') +
+        '<input id="prPron" value="' + R.esc(dv.pronouns) +
         '" placeholder="' + L('เช่น เขา/เธอ หรือ he/him') + '"></div>';
       h += '<div class="field"><label>' + L('ตำแหน่งงาน') + '</label>' +
-        '<input id="prTitle" value="' + R.esc((me && me.title) || '') +
+        '<input id="prTitle" value="' + R.esc(dv.title) +
         '" placeholder="' + L('เช่น ผู้จัดการฝ่ายพัฒนาธุรกิจ') + '"></div>';
       h += '<div class="field"><label>' + L('ฝ่ายหรือทีม') + '</label>' +
-        '<input id="prDept" value="' + R.esc((me && me.dept) || '') +
+        '<input id="prDept" value="' + R.esc(dv.dept) +
         '" placeholder="' + L('เช่น พัฒนาธุรกิจ') + '"></div>';
       h += '<div class="field"><label>' + L('อีเมล') + '</label>' +
         '<input value="' + R.esc(me ? me.email : '') + '" disabled></div>';
@@ -8834,7 +9035,7 @@
       h += '<div class="field"><label>' + L('เกี่ยวกับฉัน') + '</label>' +
         '<textarea id="prAbout" rows="3" placeholder="' +
         L('ทำอะไรอยู่ ถนัดเรื่องไหน ติดต่อยังไงเร็วที่สุด') + '">' +
-        R.esc((me && me.about) || '') + '</textarea></div>';
+        R.esc(dv.about) + '</textarea></div>';
       h += '<div class="modal-acts"><button class="btn" data-act="close-modal">' + L('ยกเลิก') + '</button>' +
         '<button class="btn btn-primary" data-act="save-profile">' + L('บันทึก') + '</button></div>';
     }
@@ -9417,6 +9618,7 @@
     dpFocusInput();
   }
 
+  var dpPainting = false;
   function dpRender(place) {
     if (!dp) return;
     var cfg = dp.cfg, v = cfg.read(), s = v.start || '', e = v.due || '', range = !!cfg.range;
@@ -9468,7 +9670,8 @@
         if (!fsel && fae.hasAttribute(k)) fsel = '[' + k + '="' + fae.getAttribute(k) + '"]';
       });
     }
-    dp.pop.innerHTML = h;
+    dpPainting = true;
+    try { dp.pop.innerHTML = h; } finally { dpPainting = false; }
     dpPaint();
     if (place) keepInView(dp.pop, dp.anchor.getBoundingClientRect());
     if (hadFocus && !dp.pop.contains(document.activeElement)) {
@@ -9598,7 +9801,8 @@
   }
   function dpChange(ev) {
     var el = ev.target;
-    if (!dp || !el.dataset || !el.dataset.dpi) return;
+    /* วาดใหม่ถอดช่องที่พิมพ์อยู่ เบราว์เซอร์ยิง change ซ้ำ — เดิมบันทึกสองครั้ง (ย้อนกลับต้องกดสองที) แล้วพังกลางการวาด */
+    if (!dp || dpPainting || !el.dataset || !el.dataset.dpi) return;
     var k = el.dataset.dpi;
     var cur = dp.cfg.read()[k] || '';
     if (el.value.trim() === dpShow(cur)) return;                 // ไม่ได้แก้ข้อความ (แค่ออกจากช่อง) — ไม่ต้องทำอะไร
@@ -9854,13 +10058,12 @@
   /* บรีฟโปรเจกต์ บันทึกตอนออกจากช่อง (หลังปล่อยเมาส์ ให้ปุ่มที่กดทำงานก่อน) */
   document.addEventListener('focusout', function (e) {
     var ed = e.target;
-    if (!ed || !ed.classList || !ed.classList.contains('rte') || ed.dataset.save !== 'brief') return;
-    var pid = ed.dataset.id, p = S.project(pid);
+    if (viewPainting || !ed || !ed.classList || !ed.classList.contains('rte') || ed.dataset.save !== 'brief') return;
+    var pid = ed.dataset.id, p = S.project(pid) && edPending(ed);
+    if (edBaseOf(ed)) edBase = null;
     if (!p) return;
-    var md = global.RichText.fromNode(ed, { blocks: true });
-    if (md === (p.brief || '')) return;
     if (!allowed('brief-save', ed)) return;
-    afterClick(function () { if (S.setBrief(pid, md)) toast(L('บันทึกบรีฟแล้ว'), L('ย้อนกลับ'), 'undo'); });
+    afterClick(function () { putBrief(pid, p); });
   });
 
   /** คำสั่งคลิกของชิ้นงาน 3c — คืน true เมื่อจัดการแล้ว (ตรวจสิทธิ์ผ่าน allowed() มาก่อนแล้ว) */
@@ -10142,14 +10345,18 @@
     if (!ed || !ed.dataset || ed.dataset.save !== 'page') return false;
     var id = ed.dataset.id, l = S.pageLoc(id);
     if (!l) return false;
-    var md = global.RichText.fromNode(ed, { blocks: true });
-    if (md === l.page.body) return false;
-    return S.savePage(id, { body: md });
+    var p = edPending(ed), b = edBaseOf(ed);
+    if (!p) return false;
+    if (b) { b.md = p.md; b.text = p.md; }            // บันทึกระหว่างพิมพ์ก็มี — นับจากข้อความล่าสุดที่บันทึก
+    return S.savePage(id, { body: p.md });
   }
   document.addEventListener('focusout', function (e) {
     var ed = e.target;
-    if (!ed || !ed.classList || !ed.classList.contains('rte') || ed.dataset.save !== 'page') return;
-    afterClick(function () { savePageEditor(ed); });
+    if (viewPainting || !ed || !ed.classList || !ed.classList.contains('rte') || ed.dataset.save !== 'page') return;
+    afterClick(function () {
+      savePageEditor(ed);
+      if (edBaseOf(ed) && document.activeElement !== ed) edBase = null;
+    });
   });
   /* ข้อความที่เลือกในหน้า — ปุ่ม "ความเห็น" / "สร้างงาน" ใช้ค่านี้ (กดปุ่มแล้วการเลือกอาจหายไป) */
   document.addEventListener('selectionchange', function () {
@@ -10613,6 +10820,9 @@
   /** ลิงก์จากกล่องแจ้งเตือน 'team:<id>[:แท็บ]' 'portfolio:<id>[:แท็บ]' 'goal:<id>' */
   function openRoute4a(r) {
     if (EXT.openRoute && EXT.openRoute(r)) return true;          // 4b — ไทม์ชีต รายงาน
+    /* มีคนพูดถึงในหน้าเอกสาร หรือข้อความที่เก็บไว้ในหน้า — เดิมพาไปแค่โปรเจกต์ หรือกดแล้วไม่มีอะไรเกิดขึ้น */
+    var pg = /^page:(.+)$/.exec(String(r || '')), pl = pg && S.canSeePage(pg[1]) && S.pageLoc(pg[1]);
+    if (pl) { clearSel(); pageRoute(pl.project ? pl.project.id : null, pg[1]); return true; }
     var m = /^(team|portfolio|goal):([^:]+)(?::(\w+))?$/.exec(String(r || ''));
     if (!m) return false;
     if (m[1] === 'team') { if (S.team(m[2])) goTeam(m[2], m[3]); return true; }
@@ -12132,7 +12342,7 @@
     }
 
     if ($scrim && e.target === $scrim) { closeSidebar(); return; }
-    if (e.target === $mdBack) { if (!psGuardClose()) closeModal(); return; }     // Sprint 1C — ถามก่อนทิ้งร่างตั้งค่าโปรเจกต์
+    if (e.target === $mdBack) { if (!mdGuardClose()) closeModal(); return; }     // Sprint 1C — ถามก่อนทิ้งร่างตั้งค่าโปรเจกต์
     if (e.target === $dwBack) { closeDrawer(); return; }
     if (e.target === $optBack) { closeOpts(); return; }
     if (!el) return;
@@ -12207,7 +12417,7 @@
         if (rt === 'profile') { goProfile(id); break; }
         /* UX#16 — ชิปบนหน้าแรกพาไปงานของฉันที่กรองไว้แล้ว (เสร็จสัปดาห์นี้ / เลยกำหนด / ภายใน 7 วัน) */
         var mtf = el.dataset.mtf;
-        if (rt === 'mytasks' && mtf) S.mtSetView(mtf === 'done' ? { show: 'done', due: 'any' } : { show: 'open', due: mtf });
+        S.mtPeek(rt === 'mytasks' && mtf ? { show: mtf === 'done' ? 'done' : 'open', due: mtf === 'done' ? 'any' : mtf, project: '', appr: '' } : null);
         state.route = { type: rt };
         clearSel();
         renderAll();
@@ -13397,11 +13607,7 @@
       case 'task-tags': {
         /* แท็กย้ายออกจากแผงงานมาอยู่ในเมนู ⋯ — ปิดเมนูแล้วเปิดตัวเลือกแท็กเดิมที่ปุ่มเมนูของแผง */
         closeModal();
-        var tgAnchor = (state.openTaskId === id && $drawer && $drawer.querySelector('[data-act="task-menu"]')) ||
-          document.querySelector('[data-act="task-menu"]') || document.body;
-        openPop(tgAnchor, tagMenu(id, ''));
-        var tqj = document.getElementById('tagQ');
-        if (tqj) tqj.focus();
+        openTagPop(id);
         break;
       }
       case 'followup': openModal(followUpModal(id)); break;
@@ -14171,7 +14377,10 @@
         } else {
           var bfi = document.getElementById('bfVal');
           bfv = bfi ? bfi.value : '';
-          if (bff.type === 'number') bfv = bfv === '' ? null : Number(bfv);
+          if (bff.type === 'number') {
+            bfv = readNum(bfv);
+            if (bfv === undefined) break;
+          }
         }
         var bfn = S.bulkSetField(selectedIds(), bff.id, bfv);
         closeModal();
@@ -14430,6 +14639,7 @@
             if (cres.fields) bits.push(L('ฟิลด์ใหม่ {n}', { n: cres.fields }));
             if (cres.subtasks) bits.push(L('งานย่อย {n}', { n: cres.subtasks }));
             if (cres.deps) bits.push(L('ลำดับก่อนหลัง {n}', { n: cres.deps }));
+            if (cres.kept) bits.push(L('มี {n} ช่องที่ใช้ค่าในไฟล์ไม่ได้ เก็บค่าเดิมไว้ในรายละเอียดของงาน', { n: cres.kept }));
             toast(bits.join(' · '), L('ย้อนกลับ'), 'undo');
             return (cres.ids || []).map(S.task);
           } catch (err) {
@@ -14664,7 +14874,7 @@
       }
       case 'mt-set': {
         var mk = el.dataset.k, mval = el.dataset.v;
-        var mv0 = S.personalOf().mt.view;
+        var mv0 = S.mtView();
         var mpatch = {};
         mpatch[mk] = mval;
         if (mk === 'sort') mpatch.dir = (mval === mv0.sort && mval !== 'manual' && mv0.dir === 'asc') ? 'desc' : 'asc';
@@ -14743,7 +14953,7 @@
         if (cxa === 'mt' || cxa === 'all') {
           /* งานของฉันและปฏิทินรวม — งานส่วนตัวของคนสร้าง ลง "เพิ่งได้รับมอบหมาย" */
           askText(L('งานใหม่ ครบกำหนด {d}', { d: R.fmtDate(cdate) }), '', function (v) {
-            if (v) S.mtCreateTasks([v], S.MT_RECENT, { dueOn: cdate });
+            if (v) S.mtCreateTasks([v], S.MT_RECENT, quickParse(v, null, { dueOn: cdate }).attrs);
           }, { ok: L('เพิ่มงาน'), pasteCtx: { mtSection: S.MT_RECENT, extra: { dueOn: cdate } },
                note: cxa === 'all' ? L('งานที่สร้างจากปฏิทินรวมเป็นงานส่วนตัว เห็นเฉพาะคุณจนกว่าจะเพิ่มเข้าโปรเจกต์') : null });
           break;
@@ -14752,7 +14962,9 @@
           var cpid = cxa.slice(2), cp = S.project(cpid);
           if (!cp || !S.canInProject(cpid, 'edit')) { denyToast(); break; }
           askText(L('งานใหม่ ครบกำหนด {d}', { d: R.fmtDate(cdate) }), '', function (v) {
-            if (v) S.createTask({ name: v, dueOn: cdate }, cpid, cp.sections[0].id);
+            if (!v) return;
+            var cq = quickParse(v, cpid, { dueOn: cdate });
+            S.createTask(cq.attrs, cpid, cq.sectionId || cp.sections[0].id);
           }, { ok: L('เพิ่มงาน') });
         }
         break;
@@ -14819,7 +15031,7 @@
         inlineInput(riHost, 'text', riSec.name, function (v) {
           v = (v || '').trim();
           if (v && v !== riSec.name) S.renameSection(riPid, riSec.id, v);
-        });
+        }, { find: function () { var x = $view.querySelector('[data-act="sec-rename-inline"][data-section="' + cssEsc(riSec.id) + '"]'); return x && x.parentNode; } });
         break;
       }
       case 'rename-section': {
@@ -15383,10 +15595,10 @@
         if (S.deleteStatusTemplate(id)) refresh3b(statusBuilderHtml(), true);
         break;
       case 'toggle-archive': {
-        var ap = S.project(id);
-        S.archiveProject(id, !ap.archived);
+        var apWas = !!S.project(id).archived;
+        S.archiveProject(id, !apWas);
         closeModal();
-        toast(ap.archived ? L('เอากลับจากคลังแล้ว') : L('เก็บเข้าคลังแล้ว'));
+        toast(apWas ? L('เอากลับจากคลังแล้ว') : L('เก็บเข้าคลังแล้ว'));
         break;
       }
       case 'dup-project': {
@@ -16884,6 +17096,8 @@
         break;
       case 'save-holidays': {          // ตรวจเทคนิค B1
         var hol = S.setHolidays((document.getElementById('setHolidays') || {}).value || '');
+        var holEl = document.getElementById('setHolidays');
+        if (hol && hol.ok && holEl) { holEl.defaultValue = holEl.value; if (myDraft) myDraft.holidays = null; }      // บันทึกแล้ว ไม่ใช่ร่างค้าง
         if (hol && hol.ok) { toast(L('บันทึกวันหยุดแล้ว {n} วัน', { n: hol.n })); openModal(settingsModal(state.setTab), true); }
         else if (hol && hol.bad && hol.bad.length) toast(L('อ่านบรรทัดนี้ไม่ออก: {l}', { l: hol.bad[0] }));
         break;
@@ -16930,19 +17144,10 @@
         break;
 
       case 'save-profile': {
-        var nmP = document.getElementById('prName').value.trim();
-        if (!nmP) { toast(L('ใส่ชื่อก่อน')); break; }
-        S.updateProfile({
-          name: nmP,
-          pronouns: document.getElementById('prPron').value.trim(),
-          title: document.getElementById('prTitle').value.trim(),
-          dept: document.getElementById('prDept').value.trim(),
-          about: document.getElementById('prAbout').value.trim(),
-          color: pickedColor(S.me().color)
-        });
-        closeModal();
+        if (!saveProfile()) break;
+        if (holDirty()) { state.setTab = 'general'; openModal(settingsModal('general'), true); }      // วันหยุดที่พิมพ์ค้างอีกแท็บยังไม่ได้บันทึก
+        else { myDraft = null; closeModal(); }
         renderAll();
-        toast(L('บันทึกโปรไฟล์แล้ว'));
         break;
       }
 
@@ -16974,7 +17179,7 @@
         break;
 
       case 'undo': doUndo(); break;
-      case 'close-modal': if (!psGuardClose()) closeModal(); break;     // Sprint 1C
+      case 'close-modal': if (!mdGuardClose()) closeModal(); break;     // Sprint 1C
     }
   });
 
@@ -17475,7 +17680,10 @@
         break;
       case 'edit-field': {
         var val = el.value;
-        if (el.type === 'number') val = val === '' ? null : Number(val);
+        if (el.dataset.num) {
+          val = readNum(val);
+          if (val === undefined) { var ov = S.fieldValue(id, el.dataset.field); el.value = ov == null ? '' : ov; break; }
+        }
         S.setFieldValue(id, el.dataset.field, val);
         break;
       }
@@ -17907,7 +18115,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
       /* เมนูลอยที่เปิดจากในหน้าต่างอยู่บนหน้าต่าง (openModal ปิดเมนูเก่าหมดแล้ว) — Esc ปิดเมนูก่อน ไม่ปิดทั้งหน้าต่างทิ้งเมนูค้าง */
       if ($mdBack.classList.contains('open') && document.querySelector('.pop')) { closePops(); return; }
       if ($mdBack.classList.contains('open') && abEsc()) return;      // ธ.ค. 2026 — ตัวสร้างอัตโนมัติ: เมนู → แผงขวา → หน้าต่าง
-      if ($mdBack.classList.contains('open')) { if (!psGuardClose()) closeModal(); return; }     // Sprint 1C
+      if ($mdBack.classList.contains('open')) { if (!mdGuardClose()) closeModal(); return; }     // Sprint 1C
       if (document.querySelector('.pop')) { closePops(); return; }
       if (optOpen()) { closeOpts(); return; }
       if (document.getElementById('sidebar').classList.contains('open')) { closeSidebar(); return; }
@@ -18023,10 +18231,9 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
         }, { ok: L('ลบ') });
       } else if (k === 'd' && !e.shiftKey) {
         withDrawer(function () {
-          var dd = $drawer.querySelector('[data-act="edit-due"]');
-          if (!dd) return;
-          dd.focus();
-          try { if (dd.showPicker) dd.showPicker(); } catch (er) { /* บางเบราว์เซอร์ไม่ให้เปิดเอง */ }
+          var dd = $drawer.querySelector('.dw-datebtn[data-act="dp-open"]');
+          if (dd) dd.click();
+          else denyToast();
         });
       } else if (k === 'a' && !e.shiftKey) {
         withDrawer(function (id) {
@@ -18036,9 +18243,8 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
         });
       } else if (k === 't') {
         withDrawer(function (id) {
-          if (!S.can('comment', id)) { denyToast(); return; }
-          var at = $drawer.querySelector('[data-act="add-tag"]');
-          if (at) at.click();
+          if (!S.can('write', id)) { denyToast(); return; }
+          openTagPop(id);
         });
       } else if (k === 'p' && ft) {
         if (!S.can('write', ft)) { denyToast(); return; }
@@ -18084,14 +18290,14 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
         var qp2 = S.project(state.route.id);
         if (!S.canCreateTask(qp2 && qp2.id)) { denyToast(); return; }     // Sprint 1B — สิทธิ์ของโปรเจกต์ด้วย
         askText(L('ชื่องานใหม่'), '', function (v) {
-          var qt2 = v ? S.createTask({ name: v }, qp2.id, qp2.sections[0].id) : null;
+          var qt2 = v ? quickCreate(v, qp2.id, qp2.sections[0].id) : null;
           if (qt2) openTask(qt2.id);
         }, { ok: L('เพิ่มงาน'), pasteCtx: { projectId: qp2.id, sectionId: qp2.sections[0].id } });
       } else if (k === 'q' && state.route.type === 'mytasks') {
         /* Tab+Q ในงานของฉัน = งานส่วนตัวใหม่ ลง "เพิ่งได้รับมอบหมาย" */
         if (!S.can('write')) { denyToast(); return; }
         askText(L('ชื่องานใหม่'), '', function (v) {
-          var mq = v ? S.mtCreateTasks([v], S.MT_RECENT) : [];
+          var mq = v ? S.mtCreateTasks([v], S.MT_RECENT, quickParse(v, null).attrs) : [];
           if (mq[0]) openTask(mq[0].id);
         }, { ok: L('เพิ่มงาน'), pasteCtx: { mtSection: S.MT_RECENT } });
       } else if (k === 'n' && state.route.type === 'project') {
@@ -18486,9 +18692,16 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     try { e.dataTransfer.setData('text/plain', drag.id); } catch (err) { /* ie */ }
   });
 
-  document.addEventListener('dragend', function () {
+  function endDrag() {
     drag.id = null;
+    if (drag.late) { drag.late = false; onData(); }
     clearDragMarks();
+  }
+  document.addEventListener('dragend', endDrag);
+  /* แถวที่ลากถูกถอดออกจากหน้า (วาดใหม่กลางการลาก) = dragend มาไม่ถึง หน้าจอจะไม่วาดอีกเลย
+   * ระหว่างลากจริงเบราว์เซอร์ไม่ส่ง pointer event ได้รับเมื่อไหร่ = ปล่อยไปแล้ว */
+  ['pointerdown', 'pointermove'].forEach(function (ev) {
+    document.addEventListener(ev, function () { if (drag.id && !document.querySelector('.dragging')) endDrag(); }, true);
   });
 
   function clearDragMarks() {
@@ -18501,7 +18714,23 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
   /** พื้นที่วางของรายการ/บอร์ด — คอลัมน์ของโปรเจกต์ (data-section) หรือกลุ่มตามฟิลด์ (data-gby) */
   function dropZone(target) {
     var zone = target.closest ? target.closest('.col-body, .sec-body') : null;
+    /* รายการ: เซกชันว่าง (สูง 0) หรือยุบอยู่ไม่มีพื้นที่ให้วาง — หัวเซกชันกับแถว "+ เพิ่มงาน" รับแทน */
+    if (!zone && target.closest) {
+      var add = target.closest('.tbl-add'), mt = target.closest('.mt-sec');
+      if (add) zone = add.previousElementSibling;
+      else if (mt) zone = mt.querySelector('.sec-body') || mt;
+      else {
+        zone = target.closest('.tbl-sec');
+        var nb = zone && zone.nextElementSibling;
+        if (nb && nb.classList.contains('sec-body') && nb.querySelector('.tr[data-id]')) return nb.dataset.section || nb.dataset.gby ? nb : null;
+      }
+    }
     return zone && (zone.dataset.section || zone.dataset.gby) ? zone : null;
+  }
+  /** รายการ/บอร์ดของโปรเจกต์ที่เรียงตามคอลัมน์อยู่ — ลำดับที่ลากมองไม่เห็นบนจอ จึงไม่เปลี่ยนลำดับ */
+  function dropSorted() {
+    var r = state.route;
+    return r.type === 'project' && (viewFor(r.id).sort || 'manual') !== 'manual';
   }
 
   document.addEventListener('dragover', function (e) {
@@ -18525,11 +18754,14 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
      * ส่วนกลางแถวคือวางเป็นงานย่อยของแถวนั้น แบบเดียวกับลากไฟล์ลงโฟลเดอร์ */
     var over = e.target.closest('.card, .row, .tr');
     var moreBtn = !over && e.target.closest('.col-more');
+    var secHd = !over && !dropSorted() && e.target.closest('.tbl-sec'), first = secHd && zone !== secHd && zone.querySelector('.tr[data-id]');
+    if (first) first.classList.add('drop-before');         // วางบนหัวเซกชันที่กางอยู่ = ขึ้นบนสุดของเซกชันนั้น
     if (moreBtn) moreBtn.classList.add('drop-before');      // บอร์ดใหญ่ — วางตรงรอยต่อที่ยังไม่โหลด
     if (over && over.dataset.id !== drag.id && !over.classList.contains('sub')) {
       var r = over.getBoundingClientRect();
       var rel = (e.clientY - r.top) / r.height;
       if (over.classList.contains('tr') && rel > 0.28 && rel < 0.72) over.classList.add('drop-into');
+      else if (dropSorted()) { /* ไม่โชว์เส้นแทรก — วางแล้วเรียงตามคอลัมน์เหมือนเดิม */ }
       else if (rel < 0.5) over.classList.add('drop-before');
       else {
         var nx = over.nextElementSibling;
@@ -18585,6 +18817,16 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     if (zone.dataset.gby) sets.push({ by: zone.dataset.gby, key: zone.dataset.gkey || '' });
     else if (toSection) sets.push({ by: 'section', key: toSection });
     if (zone.dataset.lby) sets.push({ by: zone.dataset.lby, key: zone.dataset.lkey || '' });
+    if (dropSorted()) {
+      beforeId = null;
+      var stay = sets.length === 1 && sets[0].by === 'section' && ids.every(function (x) {
+        return S.tasksInSection(pid, sets[0].key).some(function (m) { return m.task.id === x; });
+      });
+      if (stay) {
+        toast(L('เลิกเรียงก่อน จึงจะเลื่อนลำดับเองได้'));
+        return;
+      }
+    }
     if (ids.length === 1 && sets.length === 1 && sets[0].by === 'section') {
       S.moveTask(movingId, pid, sets[0].key, beforeId);
       return;
@@ -18695,12 +18937,13 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     var t = S.task(tid);
     if (!t) return;
     if (!S.can('write', tid)) { denyToast(); return; }
-    var card = nm.closest('.card');
-    if (card) card.setAttribute('draggable', 'false');
-    inlineInput(nm, 'text', t.name, function (v) {
+    var drag = function (el, on) { var c = el.closest('.card'); if (c) c.setAttribute('draggable', on); return el; };
+    inlineInput(drag(nm, 'false'), 'text', t.name, function (v) {
       v = (v || '').trim();
-      if (card) card.setAttribute('draggable', 'true');
-      if (v && v !== t.name) S.updateTask(tid, { name: v });
+      if (v && S.task(tid) && v !== S.task(tid).name) S.updateTask(tid, { name: v });
+    }, {
+      find: function () { var x = $view.querySelector('[data-dbl="rename"][data-id="' + cssEsc(tid) + '"]'); return x && drag((nm = x), 'false'); },
+      end: function () { drag(nm, 'true'); }                 // กด Esc แล้วการ์ดลากได้เหมือนเดิม
     });
   }
 
@@ -18889,7 +19132,11 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
   }
 
   /* ข้อมูลถูกแทนทั้งก้อนจากส่วนกลาง — ต้องวาดใหม่ ไม่งั้นหน้าจอค้างที่ของเก่า */
-  global.addEventListener('orbit:replaced', function () { renderAll(); noticeNewInbox(); });
+  global.addEventListener('orbit:replaced', function () {
+    if (drag.id) { drag.late = true; return; }              // กำลังลากอยู่ — วาดตอนปล่อย เหมือน S.onChange
+    renderAll();
+    noticeNewInbox();
+  });
 
   /* ปิดหน้าต่างระหว่างที่ยังส่งไม่เสร็จ = งานหาย ต้องรีบส่งก่อน */
   global.addEventListener('beforeunload', function (e) {

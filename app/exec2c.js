@@ -366,7 +366,7 @@
       var s = S.projectStats(p.id), o = S.user(p.owner), at = S.statusAt(p);
       h += '<tr><td>' + esc(p.icon + ' ' + p.name) + '</td><td>' + statePill(p.status && p.status.state) + '</td><td class="ps-barcell"><span class="ps-bar"><i style="width:' +
         s.percent + '%"></i></span> ' + s.percent + '%</td><td class="r' + (s.overdue ? ' bad' : '') + '">' + s.overdue + '</td><td>' + esc(p.dueOn ? fmtDate(p.dueOn) : '—') +
-        '</td><td>' + esc(o ? o.name : '—') + '</td><td>' + esc(at ? fmtDate(String(at).slice(0, 10)) : L('ยังไม่รายงาน')) + '</td></tr>';
+        '</td><td>' + esc(o ? o.name : '—') + '</td><td>' + esc(at ? fmtDate(at) : L('ยังไม่รายงาน')) + '</td></tr>';
     });
     h += '</tbody></table></section>';
     return h + '</div>';

@@ -45,6 +45,15 @@
 
   function today() { return iso(new Date()); }
 
+  /** วันที่ตามเวลาเครื่องของเวลาที่เก็บเป็น UTC (2026-12-30T23:30:00Z ในไทยคือ 31 ธ.ค.)
+   *  เดิมตัดเอาตัวอักษรหน้า T ตรง ๆ งานที่ทำก่อน 7 โมงเช้าจึงขึ้นเป็นของเมื่อวาน */
+  function dayOf(ts) {
+    var s = String(ts == null ? '' : ts);
+    if (s.length <= 10) return s;
+    var d = new Date(s);
+    return isNaN(d.getTime()) ? s.slice(0, 10) : iso(d);
+  }
+
   function addDays(isoStr, n) {
     var d = new Date(isoStr + 'T00:00:00');
     d.setDate(d.getDate() + n);
@@ -64,6 +73,11 @@
   function daysBetween(a, b) {
     return Math.round(
       (new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
+  }
+
+  /** วันที่จริงรูป YYYY-MM-DD (ไฟล์กลางแก้มือหรือนำเข้าได้ ค่าในช่องวันที่จึงไม่แน่ว่าเป็นวันที่) */
+  function isDay(s) {
+    return typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(new Date(s + 'T00:00:00').getTime());
   }
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -265,14 +279,14 @@
 
   /** รองรับข้อมูลเก่าที่ dependsOn เก็บแค่ id */
   function normalizeDeps(list) {
-    return (list || []).map(function (d) {
+    return (Array.isArray(list) ? list : []).map(function (d) {
       return (typeof d === "string") ? { id: d, type: "FS" } : d;
     }).filter(function (d) { return d && d.id; });
   }
 
   /** เดิมตัวเลือกเป็นข้อความล้วน ตอนนี้เก็บสีมาด้วย */
   function normalizeOptions(list) {
-    return (list || []).map(function (o, i) {
+    return (Array.isArray(list) ? list : []).filter(Boolean).map(function (o, i) {
       if (typeof o === 'string') {
         return { name: o, color: OPTION_COLORS[i % OPTION_COLORS.length] };
       }
@@ -511,6 +525,43 @@
 
   /* ---------- migration ---------- */
 
+  /* ไฟล์กลางเป็น JSON ก้อนเดียวที่ทุกเครื่องโหลด ค่าชนิดผิดจุดเดียว (แก้มือ เขียนไม่ครบ นำเข้าจากที่อื่น)
+   * เคยทำให้ migrate พัง แล้วทุกคนในทีมเปิดแอปไม่ได้จนกว่าจะมีคนแก้ไฟล์ — ทำรูปให้ถูกก่อนแตะข้อมูล
+   * ช่องที่ต้องเป็นรายการแต่ไม่ใช่ = รายการว่าง · สมาชิกที่ไม่ใช่วัตถุ = ทิ้ง · ค่าที่ถูกอยู่แล้วไม่แตะ */
+  function objList(v, key) {
+    if (!Array.isArray(v)) return [];
+    return v.every(function (x) { return plainObj(x) && (!key || x[key]); }) ? v
+      : v.filter(function (x) { return plainObj(x) && (!key || x[key]); });
+  }
+  function fixList(o, k, key) { if (o[k] !== undefined && o[k] !== null) o[k] = objList(o[k], key); }
+  function fixMap(o, k) { if (o[k] !== undefined && o[k] !== null && !plainObj(o[k])) o[k] = null; }
+  function fixShapes(d) {
+    ['projects', 'tasks', 'users'].forEach(function (c) { d[c] = objList(d[c], 'id'); });
+    ['memberships', 'stories', 'fieldValues', 'notifications', 'taskTemplates', 'audit', 'projectMembers', 'portfolios',
+      'trash', 'removedUsers', 'fieldLib', 'goals', 'teams', 'pages', 'reports', 'projectTemplates', 'autoRuns', 'permAlerts'
+    ].forEach(function (c) { fixList(d, c); });
+    fixMap(d, 'deletedIds');
+    fixMap(d, 'personal');
+    d.users.forEach(function (u) { fixMap(u, 'prefs'); fixMap(u, 'away'); });
+    d.projects.forEach(function (p) {
+      ['sections', 'fields', 'types', 'forms', 'taskTemplates', 'pages'].forEach(function (k) { fixList(p, k, 'id'); });
+      ['savedViews', 'automations', 'autoRuns', 'statusLog', 'messages', 'resources', 'accessRequests', 'dash', 'teams']
+        .forEach(function (k) { fixList(p, k); });
+      ['status', 'depShift', 'colWidths', 'baseline', 'statusLayout', 'roles'].forEach(function (k) { fixMap(p, k); });
+      (p.savedViews || []).forEach(function (v) { fixMap(v, 'view'); });
+      (p.automations || []).forEach(function (a) { fixList(a, 'paths'); fixList(a, 'els'); });
+    });
+    d.tasks.forEach(function (t) {
+      ['attachments', 'time'].forEach(function (k) { fixList(t, k); });
+      fixMap(t, 'recur');
+    });
+    (d.portfolios || []).forEach(function (f) {
+      fixList(f, 'statusLog');
+      if (f.projectIds && !Array.isArray(f.projectIds)) f.projectIds = [];
+    });
+    (d.trash || []).forEach(function (x) { fixMap(x, 'data'); });
+  }
+
   function migrate(d) {
     if (!d || !d.projects || !d.tasks) return seed();
     if (!d.version || d.version < 2) {
@@ -543,9 +594,7 @@
     ['users', 'memberships', 'stories', 'fieldValues', 'notifications', 'taskTemplates'].forEach(function (k) {
       if (!Array.isArray(d[k])) d[k] = [];
     });
-    d.projects = d.projects.filter(function (p) { return p && typeof p === 'object' && p.id; });
-    d.tasks = d.tasks.filter(function (t) { return t && typeof t === 'object' && t.id; });
-    d.users = d.users.filter(function (u) { return u && typeof u === 'object' && u.id; });
+    fixShapes(d);
     d.projects.forEach(function (p) {
       if (!Array.isArray(p.sections)) p.sections = [];
       if (!Array.isArray(p.fields)) p.fields = [];
@@ -995,8 +1044,9 @@
      * ถ้าไม่ตัด เครื่องที่รับจะยกคนที่ส่งล่าสุดเป็นผู้ดูแล) */
     var me0 = db && db.currentUserId;
     var incoming = obj && obj.currentUserId;
+    var next = migrate(stripLocal(obj));     // พังตรงนี้ได้ (ไฟล์เสีย) ต้องยังไม่แตะ db และธงข้างล่าง ไม่งั้นงานหลังจากนั้นไม่ถูกส่งขึ้นอีกเลย
     suppressRemote = true;
-    db = migrate(stripLocal(obj));
+    db = next;
     db.currentUserId = chooseMe(db, me0, incoming);
     dropIndex();
     commit();
@@ -1835,8 +1885,487 @@
     var out = r.doc;
     out.version = Math.max(local.version || 0, remote.version || 0);
     delete out.currentUserId;              // D1 — ตัวตนเป็นของเครื่อง replaceDb ใส่คืนเอง
+    if (base) keepLostText(out, base, local, remote);
+    dropTwins(out, remote);
+    rescueTasks(out, base, local, remote);
+    fixTwinCodes(out, local, remote);          // หลังงานที่ถูกลบกลับมา รหัสของงานนั้นอาจชนกับงานใหม่
+    fixDateOrder(out, local, remote);
     lastMergeInfo.repaired = repairRefs(out);
     return out;
+  }
+
+  /* ---------- ของที่สองเครื่องสร้างซ้ำกันในรอบซิงก์เดียว ----------
+   * task.once (ไม่บังคับ) = กุญแจของงานที่ระบบสร้างให้ (รอบถัดไปของงานทำซ้ำ กฎตามเวลา งานเตือนรายงานสถานะ)
+   * สองเครื่องสร้างด้วยกุญแจเดียวกัน = งานเดียวกัน เก็บอันที่อยู่ในไฟล์กลางแล้ว
+   * อันที่มีคนแก้ต่อหรือแสดงความเห็นไว้แล้วไม่ตัด (ซ้ำดีกว่างานหาย) */
+  function dropTwins(d, theirs) {
+    var by = {}, pub = {};
+    (theirs.tasks || []).forEach(function (t) { if (t) pub[t.id] = true; });
+    d.tasks.forEach(function (t) { if (t.once) (by[t.once] = by[t.once] || []).push(t); });
+    var gone = {}, swap = {};
+    /* ต่างกันได้แค่สิ่งที่ผูกกับเครื่องที่สร้าง ที่เหลือต่างเมื่อไหร่ = มีคนทำงานต่อในนั้นแล้ว */
+    var OWN = { id: 1, parentId: 1, once: 1, createdAt: 1, createdBy: 1, assignedAt: 1, assignedBy: 1, followers: 1, _m: 1 };
+    var sig = function (t, g, by) {
+      return JSON.stringify([
+        Object.keys(t).filter(function (k) {
+          return !OWN[k] && t[k] && !(typeof t[k] === 'object' && !Object.keys(t[k]).length);
+        }).sort().map(function (k) { return [k, t[k]]; }),
+        (t.followers || []).filter(function (u) { return !by[u]; }).sort(),        // คนที่ติ๊กเสร็จเป็นผู้ติดตามเอง
+        (d.memberships || []).filter(function (m) { return m && m.taskId === t.id; }).map(function (m) { return m.projectId + '|' + m.sectionId; }).sort(),
+        (d.fieldValues || []).filter(function (v) { return v && v.taskId === t.id && !ids[v.fieldId]; })
+          .map(function (v) { return v.fieldId + '=' + JSON.stringify(v.value); }).sort(),
+        g > 8 ? [] : d.tasks.filter(function (x) { return x.parentId === t.id; }).map(function (x) { return sig(x, g + 1, by); }).sort()]);
+    };
+    /* มีความเห็นในงานหรืองานย่อย หรือมีงานอื่นรออยู่ */
+    var used = function (t) {
+      var set = {};
+      (function add(id, g) { set[id] = true; if (g < 9) d.tasks.forEach(function (x) { if (x.parentId === id && !set[x.id]) add(x.id, g + 1); }); })(t.id, 0);
+      return (d.stories || []).some(function (s) { return s && set[s.taskId] && s.type === 'comment'; }) ||
+        d.tasks.some(function (x) { return !set[x.id] && (x.dependsOn || []).some(function (y) { return y && set[y.id]; }); });
+    };
+    var ids = {};                     // รหัสงานต่างกันได้ (ออกเลขคนละเครื่อง)
+    d.projects.forEach(function (p) { (p.fields || []).forEach(function (f) { if (f && f.type === 'id') ids[f.id] = true; }); });
+    Object.keys(by).forEach(function (k) {
+      if (by[k].length < 2) return;
+      var list = by[k].slice().sort(function (a, b) { return (pub[b.id] ? 1 : 0) - (pub[a.id] ? 1 : 0) || (a.id < b.id ? -1 : 1); });
+      var keep = list[0];
+      list.slice(1).forEach(function (t) {
+        var by2 = {};
+        by2[t.createdBy] = by2[keep.createdBy] = true;
+        if (pub[t.id] || sig(t, 0, by2) !== sig(keep, 0, by2) || used(t)) return;
+        gone[t.id] = true;
+        swap[t.id] = keep.id;
+      });
+    });
+    if (!Object.keys(gone).length) return;
+    for (var grew = true; grew;) {
+      grew = false;
+      d.tasks.forEach(function (t) { if (t.parentId && gone[t.parentId] && !gone[t.id]) gone[t.id] = grew = true; });
+    }
+    if (!plainObj(d.deletedIds)) d.deletedIds = {};
+    var now = Date.now();
+    ['memberships', 'stories', 'fieldValues', 'notifications'].forEach(function (c) {
+      d[c] = (d[c] || []).filter(function (r) {
+        if (!r || !gone[r.taskId]) return true;
+        d.deletedIds[c + '/' + entKey(r)] = now;
+        return false;
+      });
+    });
+    d.tasks = d.tasks.filter(function (t) { if (gone[t.id]) { d.deletedIds['tasks/' + t.id] = now; return false; } return true; });
+    d.projects.forEach(function (p) { if (swap[p.remindTask]) p.remindTask = swap[p.remindTask]; });
+  }
+
+  /** คนหนึ่งเลื่อนวันเริ่ม อีกคนเลื่อนกำหนดส่ง รวมแล้ววันเริ่มเลยกำหนดส่ง — ยึดกำหนดส่ง */
+  function fixDateOrder(d, a, b) {
+    var bad = d.tasks.filter(function (t) { return t.startOn && t.dueOn && t.startOn > t.dueOn; });
+    if (!bad.length) return;
+    var old = {};
+    [a, b].forEach(function (x) { (x.tasks || []).forEach(function (t) { if (t && t.startOn && t.dueOn && t.startOn > t.dueOn) old[t.id] = true; }); });
+    bad.forEach(function (t) { if (!old[t.id]) t.startOn = t.dueOn; });
+  }
+
+  /** รหัสงาน (REQ-11) ออกเลขในเครื่องที่สร้างงาน สองคนสร้างพร้อมกันได้เลขเดียวกัน — งานที่ยังไม่อยู่ในไฟล์กลางได้เลขใหม่ */
+  function fixTwinCodes(d, mine, theirs) {
+    var pub = {}, past = {};                 // past = เลขที่ออกไปแล้ว รวมของงานในถังขยะ (กู้คืนแล้วต้องไม่ซ้ำ)
+    var upTo = function (fid, n) { if (typeof n === 'number' && n > (past[fid] || 0)) past[fid] = n; };
+    [mine, theirs].forEach(function (x) {
+      (x.projects || []).forEach(function (p) { ((p && p.fields) || []).forEach(function (f) { if (f && f.type === 'id') upTo(f.id, (f.next || 1) - 1); }); });
+    });
+    (d.trash || []).forEach(function (x) {
+      var b = x && x.data;
+      [b, b && b.bundle].forEach(function (y) { ((y && y.fieldValues) || []).forEach(function (v) { if (v) upTo(v.fieldId, v.value); }); });
+    });
+    (theirs.fieldValues || []).forEach(function (v) { if (v && typeof v.value === 'number') pub[v.taskId + '|' + v.fieldId] = v.value; });
+    d.projects.forEach(function (p) {
+      (p.fields || []).forEach(function (f) {
+        if (!f || f.type !== 'id') return;
+        var rows = (d.fieldValues || []).filter(function (v) { return v && v.fieldId === f.id && typeof v.value === 'number'; });
+        var top = rows.reduce(function (m, v) { return Math.max(m, v.value); }, 0), used = {};
+        f.next = Math.max(f.next || 1, top + 1, (past[f.id] || 0) + 1);
+        /* งานเดียวกันที่สองคนเพิ่มเข้าโปรเจกต์พร้อมกันได้คนละเลข — ใช้เลขที่ไฟล์กลางแจกไปแล้ว */
+        rows.forEach(function (v) { var n = pub[v.taskId + '|' + v.fieldId]; if (n) used[v.value = n] = true; });
+        rows.forEach(function (v) {
+          if (pub[v.taskId + '|' + v.fieldId]) return;
+          if (used[v.value]) {
+            v.value = f.next++;
+            (d.stories = d.stories || []).push({ id: uid('st'), taskId: v.taskId, actorId: null, type: 'log',
+              text: 'เปลี่ยนรหัสงานเป็น {v} เพราะมีคนสร้างงานพร้อมกันแล้วได้เลขเดียวกัน', params: { v: (f.prefix || 'ID') + '-' + v.value },
+              createdAt: new Date().toISOString() });
+          }
+          used[v.value] = true;
+        });
+      });
+    });
+  }
+
+  /* ---------- ข้อความที่สองคนเขียนพร้อมกัน ----------
+   * ช่องเดียวกันแก้สองฝั่ง การรวมเลือกฝั่งที่แก้ทีหลัง ชื่อหรือวันที่แก้ใหม่ได้ แต่ข้อความยาว (หน้าเอกสาร รายละเอียดงาน)
+   * ที่พิมพ์มาครึ่งชั่วโมงหายไปโดยไม่มีใครรู้ — เก็บฝั่งที่ไม่ได้ใช้ไว้เสมอ แล้วแจ้งคนเขียน
+   *   หน้าเอกสาร     เป็นเวอร์ชันหนึ่งในประวัติ (กู้คืนได้จากปุ่มเวอร์ชัน)
+   *   รายละเอียดงาน  เป็นบันทึกในความเคลื่อนไหวของงาน (คัดลอกกลับได้) */
+  var KEPT_NOTE = 'แก้รายละเอียดพร้อมกับคนอื่น ข้อความชุดนี้ไม่ได้ถูกใช้ เก็บไว้ให้คัดลอก:\n{v}';
+  /* พิมพ์พร้อมกันต่อเนื่อง ซิงก์ทุกไม่กี่วินาที = ชนทุกรอบ — ข้อความรุ่นถัดไปของคนเดิมทับรุ่นก่อนที่แทบเหมือนกัน ไม่กองเป็นสิบ */
+  function sameDraft(a, b, at) {
+    if (!(Date.now() - Date.parse(at) < 60 * 60 * 1000)) return false;
+    var n = Math.min(a.length, b.length), p = 0, s = 0;
+    while (p < n && a[p] === b[p]) p++;
+    while (s < n - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+    return p + s >= a.length * 0.9;
+  }
+  function tellLost(d, uid0, taskId, projectId, route, key, title) {
+    if (!uid0 || !Array.isArray(d.notifications) || !(d.users || []).some(function (u) { return u && u.id === uid0; })) return;
+    var same = d.notifications.filter(function (n) {
+      return n && n.userId === uid0 && n.key === key && (n.taskId || null) === (taskId || null) && (n.route || null) === (route || null) && !n.read && !n.archived;
+    })[0];
+    if (same) return;                        // ยังไม่ได้อ่านอันก่อน
+    d.notifications.push({
+      id: uid('n'), userId: uid0, taskId: taskId || null, projectId: projectId || null, route: route || null,
+      text: fill(key, { t: title }), kind: 'mention', key: key, params: { t: title },
+      actorName: null, actorId: null, bookmarked: false,
+      createdAt: new Date().toISOString(), read: false, archived: false, snoozeUntil: null
+    });
+  }
+  /** เก็บรายละเอียดงานชุดที่ไม่ได้ใช้ไว้ในความเคลื่อนไหวของงาน แล้วแจ้งคนเขียน (by) */
+  function keepNote(d, t, by, txt, tell) {
+    var prev = d.stories.filter(function (s) {
+      return s && s.taskId === t.id && s.text === KEPT_NOTE && s.actorId === by && s.params && sameDraft(String(s.params.v || ''), txt, s.createdAt);
+    })[0];
+    if (prev) prev.params = { v: txt };
+    else d.stories.push({ id: uid('st'), taskId: t.id, actorId: by, type: 'log', text: KEPT_NOTE, params: { v: txt }, createdAt: new Date().toISOString() });
+    if (tell !== false) tellLost(d, by, t.id, null, null, 'มีคนแก้รายละเอียดของ “{t}” พร้อมกับคุณ ข้อความของคุณเก็บไว้ในความเคลื่อนไหวของงาน', t.name || '');
+  }
+  /** บรีฟไม่มีประวัติ — ชุดที่ไม่ได้ใช้เก็บเป็นหน้าส่วนตัวของคนเขียน แล้วแจ้งพร้อมลิงก์ */
+  function keepBrief(d, p, by, txt) {
+    if (!by || !(d.users || []).some(function (u) { return u && u.id === by; })) return;
+    var title = fill('บรีฟที่ไม่ได้ใช้: {p}', { p: p.name || '' }).slice(0, 200);
+    d.pages = Array.isArray(d.pages) ? d.pages : [];
+    var x = d.pages.filter(function (g) {
+      return g && g.private && g.owner === by && g.title === title && sameDraft(String(g.body || ''), txt, g.at);
+    })[0];
+    if (x) x.body = txt;
+    else {
+      x = normalizePage({ id: uid('pg'), title: title, icon: '📄', body: txt, by: by, at: new Date().toISOString() });
+      x.owner = by; x.private = true;
+      d.pages.push(x);
+    }
+    tellLost(d, by, null, p.id, 'page:' + x.id, 'มีคนแก้บรีฟของ “{t}” พร้อมกับคุณ ข้อความของคุณเก็บไว้ในหน้าส่วนตัวของคุณ', p.name || '');
+  }
+  /** คนที่แก้รายละเอียดล่าสุดในรุ่นนั้น */
+  function lastNoteBy(stories, taskId) {
+    var hit = null;
+    (stories || []).forEach(function (s) {
+      if (s && s.taskId === taskId && s.type === 'log' && s.text === 'แก้ไขรายละเอียด' && (!hit || String(s.createdAt) >= String(hit.createdAt))) hit = s;
+    });
+    return hit && hit.actorId;
+  }
+  /** บันทึกรายละเอียดที่พิมพ์ในแผงงาน · was = ข้อความที่เก็บอยู่ตอนเริ่มพิมพ์ — มีคนแก้ระหว่างนั้น เก็บของเขาไว้
+   *  @returns true เมื่อเก็บข้อความของคนอื่นไว้ */
+  function saveNotes(id, md, was) {
+    var t = task(id);
+    if (!t || md === (t.notes || '')) return false;
+    var other = t.notes || '', by = lastNoteBy(db.stories, id);
+    var clash = was != null && other !== was && !!other.trim() && String(md).indexOf(other.trim()) < 0;
+    updateTask(id, { notes: md });
+    if (!clash || t.notes === other) return false;          // t.notes เท่าเดิม = ไม่มีสิทธิ์แก้
+    keepNote(db, t, by, other, by !== db.currentUserId);
+    dropIndex();
+    commit();
+    return true;
+  }
+  function keepLostText(d, base, mine, theirs) {
+    function byId(list) { var o = {}; (Array.isArray(list) ? list : []).forEach(function (x) { if (x && x.id) o[x.id] = x; }); return o; }
+    function lost(b, m, t, k) {          // ข้อความฝั่งที่ไม่ได้ใช้ (null = ไม่มีอะไรหาย)
+      var bv = (b && b[k]) || '', mv = m[k] || '', tv = t[k] || '';
+      if (mv === tv || bv === mv || bv === tv) return null;
+      return { mine: mv, theirs: tv };
+    }
+    var B = byId(base.tasks), M = byId(mine.tasks), T = byId(theirs.tasks);
+    d.tasks.forEach(function (t) {
+      if (!M[t.id] || !T[t.id]) return;
+      var x = lost(B[t.id], M[t.id], T[t.id], 'notes');
+      if (!x) return;
+      var side = t.notes === x.mine ? theirs : mine, txt = t.notes === x.mine ? x.theirs : x.mine;
+      if (!txt.trim() || (t.notes || '').indexOf(txt.trim()) >= 0) return;
+      var by = side === mine ? (mine.currentUserId || db && db.currentUserId || null) : null;
+      keepNote(d, t, by || lastNoteBy(side.stories, t.id), txt);
+    });
+    function pages(list, bl, ml, tl, pid) {
+      var b = byId(bl), m = byId(ml), t = byId(tl);
+      (Array.isArray(list) ? list : []).forEach(function (pg) {
+        if (!pg || !m[pg.id] || !t[pg.id]) return;
+        var x = lost(b[pg.id], m[pg.id], t[pg.id], 'body');
+        if (!x) return;
+        var o = pg.body === x.mine ? t[pg.id] : m[pg.id];
+        if (!(o.body || '').trim() || (pg.body || '').indexOf(o.body.trim()) >= 0) return;
+        var who = o.editedBy || o.by || null, at = o.editedAt || o.at || new Date().toISOString();
+        if ((pg.versions || []).some && pg.versions.some(function (v) { return v && v.body === o.body && v.by === who; })) return;      // อยู่ในประวัติแล้ว
+        pg.versions = (Array.isArray(pg.versions) ? pg.versions : []).filter(function (v) {      // clash = เก็บจากการชน (ไม่บังคับ) ไม่ใช่เวอร์ชันที่คนบันทึก
+          return !(v && v.clash && v.by === who && sameDraft(String(v.body || ''), o.body, v.at));
+        }).concat([{ at: at, by: who, title: o.title || '', body: o.body, clash: true }]).slice(-PAGE_VERSIONS);
+        tellLost(d, o.editedBy || o.by, null, pid, 'page:' + pg.id,
+          'มีคนแก้หน้า “{t}” พร้อมกับคุณ ข้อความของคุณเก็บไว้ในประวัติเวอร์ชัน', pg.title || L('ไม่มีชื่อ'));
+      });
+    }
+    pages(d.pages, base.pages, mine.pages, theirs.pages, null);
+    var bp = byId(base.projects), mp = byId(mine.projects), tp = byId(theirs.projects);
+    d.projects.forEach(function (p) {
+      if (!mp[p.id] || !tp[p.id]) return;
+      pages(p.pages, (bp[p.id] || {}).pages, mp[p.id].pages, tp[p.id].pages, p.id);
+      var x = lost(bp[p.id], mp[p.id], tp[p.id], 'brief'), o = x && (p.brief === x.mine ? tp : mp)[p.id];
+      if (o && (o.brief || '').trim() && (p.brief || '').indexOf(o.brief.trim()) < 0) keepBrief(d, p, o.briefBy, o.brief);
+    });
+  }
+
+  /* ---------- งานที่การลบกับการแก้ชนกัน ----------
+   * การรวมตัดสินทีละรายการ งานหนึ่งงานจึงอาจรอด (มีคนแก้หลังถูกลบ) โดยที่โปรเจกต์ ความเห็น ค่าฟิลด์ และงานแม่
+   * ของมันหายไปกับการลบ เหลืองานที่ไม่อยู่ที่ไหนเลย ไม่มีใครหาเจอ และถังขยะก็ไม่ยอมกู้เพราะ "งานยังอยู่"
+   * หลังรวมจึงตัดสินเป็นก้อน:
+   *   ลบงาน แต่อีกฝั่งแก้งานนั้น/เพิ่มงานย่อยใต้มัน  → กลับมาทั้งก้อน (งานย่อย โปรเจกต์ ความเห็น ค่าฟิลด์ ลำดับก่อนหลัง)
+   *   ลบโปรเจกต์ แต่อีกฝั่งเพิ่ม/แก้งานในนั้น          → เคารพการลบ งานรุ่นล่าสุดไปอยู่ในถังขยะกับโปรเจกต์ กู้คืนแล้วกลับมาครบ
+   *   ต่างคนต่างเอาออกจนไม่เหลือโปรเจกต์             → ยกเลิกการเอาออกครั้งหลังสุด */
+  function rescueTasks(d, base, mine, theirs) {
+    if (!d || !Array.isArray(d.tasks) || !Array.isArray(d.projects) || !Array.isArray(d.memberships)) return;
+    var ROWS = ['memberships', 'stories', 'fieldValues'];
+    function idx(list) { var o = {}; (Array.isArray(list) ? list : []).forEach(function (x) { if (x && x.id) o[x.id] = x; }); return o; }
+    function tombs(x) { return plainObj(x.deletedIds) ? x.deletedIds : {}; }
+    if (!plainObj(d.deletedIds)) d.deletedIds = {};
+    var sides = [{ doc: mine, T: idx(mine.tasks), cut: tombs(theirs), own: tombs(mine) },
+      { doc: theirs, T: idx(theirs.tasks), cut: tombs(mine), own: tombs(theirs) }];
+    var P = idx(d.projects), T = idx(d.tasks), BT = idx(base && base.tasks);
+    var trash = Array.isArray(d.trash) ? d.trash : (d.trash = []);
+    function bundleOf(x) { return !x || !x.data ? null : x.kind === 'project' ? x.data.bundle : x.kind === 'task' ? x.data : null; }
+    function trashOf(taskId) {           // ห่อถังขยะที่มีงานนี้ (ใหม่สุด)
+      var hit = null;
+      trash.forEach(function (x) {
+        var b = bundleOf(x);
+        if (b && (b.tasks || []).some(function (t) { return t.id === taskId; }) && (!hit || x.deletedAt > hit.deletedAt)) hit = x;
+      });
+      return hit;
+    }
+    function upsert(list, row) {
+      var k = entKey(row);
+      for (var i = 0; i < list.length; i++) if (entKey(list[i]) === k) { list[i] = row; return; }
+      list.push(row);
+    }
+    cutParentCycles(d.tasks);
+
+    /* 1) งานที่รอดจากการลบ และงานแม่ที่หายไปของงานที่ยังอยู่ — เอากลับมาทั้งก้อนที่ถูกลบพร้อมกัน (ป้ายลบเวลาเดียวกัน) */
+    var revived = {};
+    function addTask(t) { t = clone(t); d.tasks.push(t); T[t.id] = t; delete d.deletedIds['tasks/' + t.id]; return t; }
+    function revive(side, id, at) {
+      if (revived[id]) return;
+      revived[id] = true;
+      ROWS.forEach(function (c) {
+        if (!Array.isArray(d[c])) d[c] = [];
+        var have = {};
+        d[c].forEach(function (r) { have[entKey(r)] = true; });
+        (side.doc[c] || []).forEach(function (r) {
+          var k = r && r.taskId === id ? entKey(r) : null;
+          /* ป้ายลบของแถวอาจใหม่กว่าของงาน: ความเห็นที่มาถึงหลังงานถูกลบ ถูกย้ายลงห่อถังขยะทีหลัง (ข้อ 3) */
+          if (k == null || have[k] || !(side.cut[c + '/' + k] >= at)) return;
+          if (c === 'memberships' && !P[r.projectId]) return;
+          d[c].push(clone(r));
+          delete d.deletedIds[c + '/' + k];
+        });
+      });
+      (side.doc.tasks || []).forEach(function (s) {
+        if (!s || s.parentId !== id || (T[s.id] && !side.cut['tasks/' + s.id])) return;
+        if (!T[s.id]) { if (!(side.cut['tasks/' + s.id] >= at)) return; addTask(s); }
+        revive(side, s.id, at);
+      });
+    }
+    var roots = [];
+    d.tasks.slice().forEach(function (t) {
+      sides.forEach(function (side) {
+        var at = side.cut['tasks/' + t.id];
+        if (at && side.T[t.id] && !idxHas(side === sides[0] ? sides[1] : sides[0], t.id)) { revive(side, t.id, at); roots.push(t.id); }
+      });
+      for (var g = 0; t.parentId && !T[t.parentId] && g < 30; g++) {
+        var pid = t.parentId, from = sides.filter(function (s) { return s.T[pid]; })[0];
+        if (!from) break;
+        var up = addTask(from.T[pid]);
+        revive(from, pid, from.cut['tasks/' + pid]);
+        roots.push(pid);
+        t = up;
+      }
+    });
+    function idxHas(side, id) { return !!side.T[id]; }
+    /** เอาของในห่อถังขยะที่ยังไม่มีในข้อมูล กลับมาหางานที่ยังอยู่ (inn) — mem = รวมการอยู่ในโปรเจกต์ของงานนั้น
+     *  ป้ายลบอยู่ฝั่งเดียว = หายไปเพราะห่อนี้ · ลบไว้ทั้งสองฝั่ง = ตั้งใจลบ ไม่เอากลับ */
+    function unwrap(x, inn, mem) {
+      var b = bundleOf(x), fresh = {};
+      if (!b) return;
+      function cuts(k) { return (tombs(mine)[k] ? 1 : 0) + (tombs(theirs)[k] ? 1 : 0); }
+      function home0(t) { return x.kind === 'project' && (b.memberships || []).some(function (m) { return m && m.taskId === t.id && P[m.projectId]; }); }
+      for (var more = true; more;) {
+        more = false;
+        (b.tasks || []).forEach(function (t) {
+          if (!t || T[t.id] || cuts('tasks/' + t.id) !== 1 || !(t.parentId ? inn[t.parentId] || fresh[t.parentId] : home0(t))) return;
+          addTask(t);
+          fresh[t.id] = revived[t.id] = more = true;
+        });
+      }
+      ROWS.forEach(function (c) {
+        var have = {};
+        (d[c] = d[c] || []).forEach(function (r) { have[entKey(r)] = true; });
+        (b[c] || []).forEach(function (r) {
+          if (!r || !(fresh[r.taskId] || inn[r.taskId])) return;
+          var k = entKey(r), n = cuts(c + '/' + k);
+          if (have[k] || n === 2 || (!n && !fresh[r.taskId])) return;
+          if (c === 'memberships' && (!P[r.projectId] || !(mem || fresh[r.taskId]))) return;
+          d[c].push(clone(r));
+          delete d.deletedIds[c + '/' + k];
+        });
+      });
+    }
+    if (roots.length) {
+      var told = {};
+      d.trash = trash = trash.filter(function (x) {
+        var b = x && x.kind === 'task' ? x.data : null;
+        if (!b || !(b.tasks || []).some(function (t) { return revived[t.id]; })) return true;
+        unwrap(x, revived, true);                    // ของที่คนลบมีแต่คนแก้ยังไม่เห็น (งานย่อยและความเห็นที่เพิ่งเพิ่มก่อนลบ)
+        if (!b.tasks.every(function (t) { return T[t.id]; })) return true;
+        (b.deps || []).forEach(function (r) {
+          var w = T[r.taskId];
+          if (w && r.dep && T[r.dep.id] && !(w.dependsOn || []).some(function (y) { return y.id === r.dep.id; })) (w.dependsOn = w.dependsOn || []).push(clone(r.dep));
+        });
+        var top = b.tasks.filter(function (t) { return !t.parentId || !b.tasks.some(function (y) { return y.id === t.parentId; }); })[0] || b.tasks[0];
+        if (top && !told[top.id]) {
+          told[top.id] = true;
+          d.stories.push({ id: uid('st'), taskId: top.id, actorId: x.deletedBy || null, type: 'log',
+            text: 'ลบงานนี้ แต่งานกลับมาเพราะมีคนแก้ต่อหลังจากนั้น', params: null, createdAt: new Date().toISOString() });
+        }
+        d.deletedIds['trash/' + x.id] = Date.now();
+        return false;
+      });
+    }
+
+    /* มีคนกู้คืนจากถังขยะไปแล้ว ระหว่างที่ความเห็นหรืองานที่อีกคนเพิ่งเพิ่มถูกเก็บลงห่อเดียวกัน (ข้อ 2-3) — ของนั้นตามออกมาด้วย */
+    d.trash = trash = trash.filter(function (x) {
+      var b = x && x.kind === 'task' ? x.data : null;
+      if (!b || !(b.tasks || []).length || !b.tasks.every(function (t) { return T[t.id]; })) return true;
+      unwrap(x, T, false);
+      d.deletedIds['trash/' + x.id] = Date.now();
+      return false;
+    });
+    var inBin = idx(trash);
+    [mine, theirs].forEach(function (s) {
+      (Array.isArray(s.trash) ? s.trash : []).forEach(function (x) { if (x && !inBin[x.id]) unwrap(x, T, false); });
+    });
+
+    /* 2) งานหลักที่ไม่เหลือโปรเจกต์ ทั้งที่ก่อนรวมมี */
+    var home = {};
+    d.memberships.forEach(function (m) { if (m && P[m.projectId]) home[m.taskId] = true; });
+    d.tasks.slice().forEach(function (t) {
+      if (t.parentId || home[t.id] || !T[t.id]) return;
+      var had = [];
+      sides.forEach(function (side) {
+        (side.doc.memberships || []).forEach(function (m) {
+          if (m && m.taskId === t.id) had.push({ m: m, at: side.cut['memberships/' + entKey(m)] || 0 });
+        });
+      });
+      if (!had.length) return;                       // งานส่วนตัว ไม่เคยอยู่โปรเจกต์ไหน
+      had.sort(function (a, b) { return b.at - a.at || (entKey(a.m) < entKey(b.m) ? -1 : 1); });
+      var live = had.filter(function (x) { return P[x.m.projectId]; })[0];
+      if (live) {
+        /* ฝั่งที่ยังเห็นงานนี้เป็นงานหลักไม่มีโปรเจกต์และมีคนรับผิดชอบ = ตั้งใจให้เป็นงานส่วนตัว ไม่ยุ่ง */
+        var priv = sides.some(function (side) {
+          var s = side.T[t.id];
+          return s && !s.parentId && s.assigneeId && !(side.doc.memberships || []).some(function (m) { return m && m.taskId === t.id; });
+        });
+        if (priv) return;
+        d.memberships.push(clone(live.m));
+        delete d.deletedIds['memberships/' + entKey(live.m)];
+        home[t.id] = true;
+        return;
+      }
+      var into = null, pm = null;
+      had.forEach(function (x) {
+        trash.forEach(function (z) {
+          if (z && z.kind === 'project' && z.data && z.data.project && z.data.project.id === x.m.projectId && (!into || z.deletedAt > into.deletedAt)) { into = z; pm = x.m; }
+        });
+      });
+      if (into) { moveToTrash(t.id, into, pm); return; }
+      if (!t.assigneeId) {                           // โปรเจกต์ถูกลบถาวรแล้ว — อย่างน้อยอยู่ใน "งานของฉัน" ของคนสร้าง
+        var u = (d.users || []).filter(function (x) { return x.id === t.createdBy && x.active !== false; })[0] ||
+          (d.users || []).filter(function (x) { return x.role === 'admin' && x.active !== false; })[0];
+        if (u) { t.assigneeId = u.id; t.assignedAt = new Date().toISOString(); t.assignedBy = null; }
+      }
+    });
+    function moveToTrash(rootId, item, pm) {
+      var b = item.data.bundle = item.data.bundle || {}, set = {}, grew = true;
+      ['tasks', 'memberships', 'stories', 'fieldValues', 'deps'].forEach(function (k) { if (!Array.isArray(b[k])) b[k] = []; });
+      set[rootId] = true;
+      while (grew) {
+        grew = false;
+        d.tasks.forEach(function (t) { if (t.parentId && set[t.parentId] && !set[t.id]) { set[t.id] = grew = true; } });
+      }
+      var now = Date.now();
+      d.tasks = d.tasks.filter(function (t) {
+        if (!set[t.id]) return true;
+        upsert(b.tasks, t);
+        delete T[t.id];
+        d.deletedIds['tasks/' + t.id] = Math.max(now, (t._m || 0) + 1);
+        return false;
+      });
+      if (!b.memberships.some(function (m) { return m.taskId === rootId; })) b.memberships.push(clone(pm));
+      ROWS.forEach(function (c) {
+        d[c] = (d[c] || []).filter(function (r) {
+          if (!r || !set[r.taskId]) return true;
+          if (c !== 'memberships') upsert(b[c], r);
+          d.deletedIds[c + '/' + entKey(r)] = Math.max(now, (r._m || 0) + 1);
+          return false;
+        });
+      });
+      d.tasks.forEach(function (t) {
+        t.dependsOn = (t.dependsOn || []).filter(function (x) {
+          if (!x || !set[x.id]) return true;
+          b.deps.push({ taskId: t.id, dep: clone(x) });
+          return false;
+        });
+      });
+      item.deletedAt = new Date().toISOString();     // มีของใหม่เข้ามา นับ 30 วันใหม่
+    }
+
+    /* 3) งานที่ถูกลบจริง: สิ่งที่อีกฝั่งเพิ่ม/แก้ไว้ (ความเห็น ค่าฟิลด์ รายละเอียด) ตามไปอยู่ในห่อถังขยะ กู้คืนแล้วไม่หาย */
+    ['stories', 'fieldValues'].forEach(function (c) {
+      d[c] = (d[c] || []).filter(function (r) {
+        if (!r || !r.taskId || T[r.taskId]) return true;
+        var b = bundleOf(trashOf(r.taskId));
+        if (!b && !d.deletedIds['tasks/' + r.taskId]) return true;
+        if (b) upsert(b[c] = b[c] || [], r);         // ไม่มีห่อ = งานถูกลบถาวรแล้ว ไม่เหลือแถวค้างในไฟล์
+        d.deletedIds[c + '/' + entKey(r)] = Math.max(Date.now(), (r._m || 0) + 1);
+        return false;
+      });
+    });
+    sides.forEach(function (side) {
+      Object.keys(side.T).forEach(function (id) {
+        var s = side.T[id], b0 = BT[id];
+        if (T[id] || !b0 || !side.cut['tasks/' + id] || deq(b0, s)) return;
+        var b = bundleOf(trashOf(id)), w = b && b.tasks.filter(function (t) { return t.id === id; })[0];
+        if (w) Object.keys(s).forEach(function (k) { if (!deq(s[k], b0[k]) && deq(w[k], b0[k])) w[k] = clone(s[k]); });
+      });
+    });
+  }
+
+  /** งานแม่วนกัน: เดินขึ้นจากแต่ละงาน เจองานเดิมซ้ำ = วง ตัดที่งานรหัสน้อยสุดในวง คืนจำนวนที่ตัด */
+  function cutParentCycles(tasks) {
+    var byId = {}, n = 0;
+    tasks.forEach(function (t) { byId[t.id] = t; });
+    Object.keys(byId).sort().forEach(function (id) {
+      var path = [], onPath = {}, cur = byId[id];
+      while (cur && cur.parentId) {
+        if (onPath[cur.id]) break;
+        onPath[cur.id] = true;
+        path.push(cur.id);
+        cur = byId[cur.parentId];
+      }
+      if (!cur || !cur.parentId || !onPath[cur.id]) return;
+      var ring = path.slice(path.indexOf(cur.id)).sort();
+      byId[ring[0]].parentId = null;
+      n++;
+    });
+    return n;
   }
   /** ผ่านตัวเติมค่าเริ่มต้นชุดเดียวกับตอนโหลด เพื่อให้สามรุ่นมีรูปเดียวกันก่อนเทียบ */
   function normalizeDoc(obj) { return migrate(stripLocal(clone(obj))); }
@@ -1930,21 +2459,9 @@
     if (fixed) hit('orphan', fixed);
     var byId = {};
     d.tasks.forEach(function (t) { byId[t.id] = t; });
-    /* งานแม่วนกัน: เดินขึ้นจากแต่ละงาน เจองานเดิมซ้ำ = วง ตัดที่งานรหัสน้อยสุดในวง */
     var ids = Object.keys(byId).sort();
-    ids.forEach(function (id) {
-      var path = [], onPath = {}, cur = byId[id];
-      while (cur && cur.parentId) {
-        if (onPath[cur.id]) break;
-        onPath[cur.id] = true;
-        path.push(cur.id);
-        cur = byId[cur.parentId];
-      }
-      if (!cur || !cur.parentId || !onPath[cur.id]) return;
-      var ring = path.slice(path.indexOf(cur.id)).sort();
-      byId[ring[0]].parentId = null;
-      hit('cycle:parent');
-    });
+    var rings = cutParentCycles(d.tasks);
+    if (rings) hit('cycle:parent', rings);
     /* ลำดับก่อนหลัง: ตัดรอตัวเอง รองานที่ไม่มี รอซ้ำ แล้วตัดเส้นที่ปิดวง (DFS เรียงตามรหัส ผลแน่นอน) */
     d.tasks.forEach(function (t) {
       if (!Array.isArray(t.dependsOn) || !t.dependsOn.length) return;
@@ -2060,6 +2577,21 @@
     return out;
   }
 
+  var goneHere = {};       // งานที่หายไปเพราะคนใช้เครื่องนี้กดย้อนกลับ/ทำซ้ำ หรือลบถาวร (ไม่มีในถังขยะให้เทียบ)
+  function noteGone(prev) {
+    var here = {};
+    db.tasks.forEach(function (t) { here[t.id] = true; });
+    (prev.tasks || []).forEach(function (t) { if (!here[t.id]) goneHere[t.id] = true; });
+  }
+  function trashedTaskIds(list) {
+    var o = {};
+    (Array.isArray(list) ? list : []).forEach(function (x) {
+      var b = x && x.data && (x.kind === 'project' ? x.data.bundle : x.kind === 'task' ? x.data : null);
+      ((b && b.tasks) || []).forEach(function (t) { if (t) o[t.id] = true; });
+    });
+    return o;
+  }
+
   /**
    * ตรวจเอกสารที่จะส่งขึ้น เทียบกับรุ่นที่ซิงก์ล่าสุด (baseJson ไม่มีก็ได้)
    * คืน { ok, errors: [ข้อความสั้น], issues: [ปัญหาที่เพิ่งเกิดใหม่] }
@@ -2077,7 +2609,14 @@
     if (b && Array.isArray(b.users) && Array.isArray(d.users) && Array.isArray(b.tasks) && Array.isArray(d.tasks)) {
       if (b.users.length && !d.users.length) errors.push('shrink:users');
       if (b.projects && b.projects.length && d.projects && !d.projects.length) errors.push('shrink:projects');
-      if (b.tasks.length >= 50 && d.tasks.length < b.tasks.length * 0.2) errors.push('shrink:tasks ' + b.tasks.length + '→' + d.tasks.length);
+      /* งานที่คนลบเอง (อยู่ในถังขยะของก้อนที่จะส่ง) หรือหายเพราะกดย้อนกลับ/ลบถาวรในเครื่องนี้ ไม่ใช่ข้อมูลหดผิดปกติ
+       * เดิมลบโปรเจกต์ที่มีงานเกือบทั้งหมดแล้วเครื่องนี้หยุดส่งและหยุดรับไปเลย กด "เก็บของฉัน" ก็ไม่ผ่าน */
+      if (b.tasks.length >= 50 && d.tasks.length < b.tasks.length * 0.2) {
+        var here = {}, binned = trashedTaskIds(d.trash);
+        d.tasks.forEach(function (t) { if (t) here[t.id] = true; });
+        var odd = b.tasks.filter(function (t) { return t && !here[t.id] && !binned[t.id] && !goneHere[t.id]; }).length;
+        if (odd > b.tasks.length * 0.8) errors.push('shrink:tasks ' + b.tasks.length + '→' + d.tasks.length);
+      }
       /* D6 — ข้อมูลตัวอย่างกำลังจะทับข้อมูลจริง: รุ่นที่ซิงก์มีคนจริง แต่ของที่จะส่งมีแต่คนตัวอย่าง */
       var real = function (u) { return u && !u.sample; };
       if (b.users.some(real) && d.users.length && !d.users.some(real)) errors.push('sample-data');
@@ -2416,7 +2955,7 @@
   var CSV_COLS = [
     'Task ID', 'Name', 'Section/Column', 'Assignee', 'Assignee Email',
     'Start Date', 'Due Date', 'Priority', 'Type', 'Completed At',
-    'Tags', 'Blocked By', 'Notes'
+    'Tags', 'Blocked By', 'Notes', 'Parent task'
   ];
 
   function projectCsv(projectId) {
@@ -2431,22 +2970,24 @@
     function cellText(t, f) { return fieldText(f, fieldValue(t.id, f.id)); }
     var lines = [CSV_COLS.concat(fields.map(function (f) { return f.name; }))
       .map(csvCell).join(',')];
-    tasksInProject(projectId).forEach(function (x) {
-      var t = x.task;
+    /* งานย่อยออกเป็นแถวของตัวเองต่อจากงานหลัก มีชื่องานหลักในคอลัมน์ Parent task (แบบไฟล์ของ Asana) — เดิมหายไปจากไฟล์ทั้งหมด */
+    var row = function (t, sec, par, g) {
       var u = user(t.assigneeId);
       var blockers = (t.dependsOn || []).map(function (d) {
         var b = task(d.id);
         return b ? b.name + ' (' + (d.type || 'FS') + ')' : '';
       }).filter(Boolean).join(' · ');
       lines.push([
-        t.id, t.name, secName[x.membership.sectionId] || '',
+        t.id, t.name, sec,
         u ? u.name : '', u ? u.email : '',
         t.startOn || '', t.dueOn || '',
         t.priority === 'none' ? '' : t.priority,
         t.type, t.completedAt || '',
-        (t.tags || []).join(' · '), blockers, plainText(t.notes)
+        (t.tags || []).join(' · '), blockers, plainText(t.notes), par
       ].concat(fields.map(function (f) { return cellText(t, f); })).map(csvCell).join(','));
-    });
+      if (g < 8) subtasks(t.id).forEach(function (s) { row(s, '', t.name, g + 1); });
+    };
+    tasksInProject(projectId).forEach(function (x) { row(x.task, secName[x.membership.sectionId] || '', '', 0); });
     /* ลงบันทึกไว้ด้วย การเอางานทั้งโปรเจกต์ออกไปเป็นไฟล์คือการนำข้อมูลออกนอกระบบ
      * ผู้ดูแลต้องตอบได้ว่าใครเอาอะไรออกไปเมื่อไร */
     audit('project.export', p.name, 'ส่งออก {n} งานเป็น CSV', { n: lines.length - 1 });
@@ -2534,9 +3075,34 @@
     }).join(',') + '}');
   }
   var UNDO_MAX = 25;
+  /* หน้าเอกสารพิมพ์แล้วบันทึกเอง ไม่มีจุดย้อนกลับ (ใช้ประวัติเวอร์ชันแทน) แต่จุดย้อนกลับเก็บข้อมูลทั้งก้อน
+   * กด Ctrl+Z ย้อนการเปลี่ยนชื่องาน ข้อความที่พิมพ์ในหน้าหลังจากนั้นจึงหายไปด้วย ของทุกคน
+   * จดลำดับการบันทึกหน้าไว้ แล้วพาหน้าที่บันทึกหลังจุดย้อนกลับข้ามไปด้วย */
+  var editSeq = 0, pageSeq = {}, noteSeq = 0;
+  /* ขั้นที่เปลี่ยนสถานะอ่านแล้วเอง — ย้อนแล้วต้องกลับเป็นยังไม่อ่าน */
+  var READ_STEPS = { 'อ่านทั้งหมด': 1, 'เก็บการแจ้งเตือนทั้งหมด': 1, 'เก็บการแจ้งเตือน': 1 };
+  function keepPagesAcross(prev, seq, label) {
+    var pn = prev && isObj(prev.personal) ? prev.personal[db.currentUserId] : null;
+    if (pn && noteSeq > (seq || 0) && pn.notepad !== personalOf().notepad) personalOf().notepad = pn.notepad;
+    var read = {};
+    if (!READ_STEPS[label]) ((prev && prev.notifications) || []).forEach(function (n) { if (n.read) read[n.id] = true; });
+    (db.notifications || []).forEach(function (n) { if (read[n.id]) n.read = true; });
+    var ids = Object.keys(pageSeq).filter(function (id) { return pageSeq[id] > (seq || 0); });
+    if (!prev || !ids.length) return;
+    function find(d, id) {
+      var hit = null;
+      [d].concat(d.projects || []).forEach(function (h) { (h.pages || []).forEach(function (x) { if (x && x.id === id) hit = x; }); });
+      return hit;
+    }
+    ids.forEach(function (id) {
+      var a = find(prev, id), b = find(db, id);
+      if (!a || !b) return;
+      ['title', 'body', 'versions', 'vAt', 'editedBy', 'editedAt', 'imgs'].forEach(function (k) { b[k] = a[k]; });
+    });
+  }
   function snapshot(label, params) {
     if (batchDepth) return;            // ชุดคำสั่งเดียวกันย้อนกลับได้ในครั้งเดียว
-    undoStack.push({ label: label, params: params || null, data: encodeDb(db) });
+    undoStack.push({ label: label, params: params || null, data: encodeDb(db), seq: ++editSeq });
     while (undoStack.length > UNDO_MAX) undoStack.shift();
     redoStack.length = 0;              // QA-A — ทำอะไรใหม่หลังย้อนกลับ = ล้างประวัติทำซ้ำ
   }
@@ -2568,12 +3134,14 @@
     var s = undoStack.pop();
     if (!s) return null;
     autoQueue.length = 0;
-    redoStack.push({ label: s.label, params: s.params, data: encodeDb(db) });   // QA-A
+    redoStack.push({ label: s.label, params: s.params, data: encodeDb(db), seq: ++editSeq });   // QA-A
     var me0 = db.currentUserId;                // D1 — ย้อนกลับไม่เปลี่ยนตัวคน
     var prev = db;
     db = decodeDb(s.data);
     if (me0) db.currentUserId = me0;
     keepAuditAcross(prev);
+    keepPagesAcross(prev, s.seq, s.label);
+    noteGone(prev);
     dropIndex();
     commit();
     lastUndo = { label: s.label, params: s.params };
@@ -2586,12 +3154,14 @@
     var s = redoStack.pop();
     if (!s) return null;
     autoQueue.length = 0;
-    undoStack.push({ label: s.label, params: s.params, data: encodeDb(db) });
+    undoStack.push({ label: s.label, params: s.params, data: encodeDb(db), seq: ++editSeq });
     var me0 = db.currentUserId;                // D1
     var prev = db;
     db = decodeDb(s.data);
     if (me0) db.currentUserId = me0;
     keepAuditAcross(prev);
+    keepPagesAcross(prev, s.seq, s.label);
+    noteGone(prev);
     dropIndex();
     commit();
     lastUndo = { label: s.label, params: s.params };
@@ -2604,6 +3174,8 @@
   function undoLabel() { return lastUndo; }
 
   function canUndo() { return undoStack.length > 0; }
+  /** หมายเลขของจุดย้อนกลับล่าสุด (0 = ไม่มี) — ข้อความแจ้งใช้รู้ว่ามีการแก้อื่นทำทีหลังแล้ว */
+  function undoMark() { return undoStack.length ? undoStack[undoStack.length - 1].seq : 0; }
 
   /* ---------- selectors ---------- */
 
@@ -2972,6 +3544,39 @@
    * @param opts     { mode, scope, workDays }
    * @returns        รายชื่อ id ของงานที่ถูกขยับตาม
    */
+  /* โหมดกินระยะห่าง: ไล่จากต้นสายไปปลายสาย งานหนึ่งดันตัวที่ตามหลังมันหลังจากทุกงานที่มันรอนิ่งแล้ว จึงผ่านงานละครั้งเดียว
+   * (งานที่รอสองสาย ได้วันตามสายที่ยาวกว่า) เส้นที่ย้อนกลับไปหางานที่ผ่านไปแล้ว = ลำดับวน ข้าม ไม่งั้นดันกันเองไม่จบ */
+  function pushChain(startId, work, writable, moved) {
+    var waits = {};
+    db.tasks.forEach(function (t) {
+      if (t.completed || t.id === startId) return;
+      var had = {};
+      (t.dependsOn || []).forEach(function (d) {
+        if (had[d.id]) return;
+        had[d.id] = true;
+        (waits[d.id] = waits[d.id] || []).push({ t: t, type: d.type || 'FS' });
+      });
+    });
+    var order = [], met = {}, path = [{ id: startId, i: 0 }];
+    met[startId] = true;
+    while (path.length) {
+      var top = path[path.length - 1], nx = (waits[top.id] || [])[top.i++];
+      if (!nx) { order.push(path.pop().id); continue; }
+      if (!met[nx.t.id]) { met[nx.t.id] = true; path.push({ id: nx.t.id, i: 0 }); }
+    }
+    var past = {};
+    order.reverse().forEach(function (id) {
+      past[id] = true;
+      var cur = (id === startId || moved[id]) && task(id);
+      if (!cur) return;
+      (waits[id] || []).forEach(function (w) {
+        if (past[w.t.id] || !writable(w.t)) return;
+        var by = requiredShift(cur, w.t, w.type);
+        if (by > 0 && slide(w.t, by, work)) moved[w.t.id] = true;
+      });
+    });
+  }
+
   function autoSchedule(startId, delta, opts) {
     opts = opts || {};
     var mode = opts.mode || 'consume';
@@ -2985,11 +3590,12 @@
     var writable = function (t) { return free || can('write', t.id); };
 
     var moved = {}, guard = 0;
-    var queue = [startId];
+    var queue = mode === 'consume' ? [] : [startId];
     var seen = {};
     seen[startId] = true;
+    if (mode === 'consume') pushChain(startId, work, writable, moved);
 
-    while (queue.length && guard++ < 3000) {
+    while (queue.length && guard++ < 20000) {
       var id = queue.shift();
       var cur = task(id);
       if (!cur) continue;
@@ -3001,18 +3607,14 @@
         var dep = (t.dependsOn || []).filter(function (d) { return d.id === id; })[0];
         if (!dep) return;
         /* โหมดรักษาระยะห่างขยับด้วยระยะคงที่ ถ้างานหนึ่งรอสองงานที่อยู่ในสายเดียวกัน
-         * แล้วขยับซ้ำ มันจะเลื่อนไปไกลเป็นสองเท่า จึงต้องขยับได้ครั้งเดียวต่อรอบ
-         * ส่วนโหมดกินระยะห่างคำนวณใหม่ทุกครั้งอยู่แล้ว ขยับซ้ำก็ได้ผลลัพธ์เดิม */
-        if (mode === 'maintain' && moved[t.id]) return;
-        var by = mode === 'maintain' ? delta : requiredShift(cur, t, dep.type || 'FS');
-        if (mode === 'consume' && by <= 0) return;
-        if (!by) return;
-        if (slide(t, by, work)) { moved[t.id] = true; }
+         * แล้วขยับซ้ำ มันจะเลื่อนไปไกลเป็นสองเท่า จึงต้องขยับได้ครั้งเดียวต่อรอบ */
+        if (moved[t.id] || !delta) return;
+        if (slide(t, delta, work)) moved[t.id] = true;
         if (!seen[t.id]) { seen[t.id] = true; queue.push(t.id); }
       });
 
       /* งานที่ id นี้รออยู่ = อยู่ข้างหลัง ขยับเฉพาะโหมดรักษาระยะห่างแบบทั้งสองทาง */
-      if (mode === 'maintain' && scope === 'all') {
+      if (scope === 'all') {
         (cur.dependsOn || []).forEach(function (d) {
           var b = task(d.id);
           if (!b || b.completed || b.id === startId || moved[b.id] || !writable(b)) return;
@@ -3471,7 +4073,7 @@
   function mtGroups(userId, view) {
     var who = userId || db.currentUserId;
     var st = personalOf(who);
-    var v = view || st.mt.view;
+    var v = view || (who === db.currentUserId ? mtView() : st.mt.view);
     var all = mtTasks(who).filter(function (t) { return mtFilter(t, v); });
     function sorted(list) {
       if (!v.sort || v.sort === 'manual') return list;
@@ -3533,9 +4135,23 @@
   }
 
   /** ตัวกรอง เรียง จัดกลุ่ม มุมมอง — บันทึกเองต่อคน ไม่ต้องกดบันทึก */
+  /* ตัวกรองชั่วคราวจากชิปหน้าแรก ("งานเสร็จสัปดาห์นี้" ฯลฯ) อยู่ในหน่วยความจำ ใช้จนกว่าจะออกจากงานของฉัน
+   * เดิมชิปเขียนทับตัวกรองที่บันทึกไว้ กดครั้งเดียวแล้วงานที่ค้างหายจากหน้างานของฉันไปตลอด */
+  var mtPeekV = null;
+  function mtPeek(patch) { mtPeekV = patch || null; }
+  function mtView() {
+    var v = personalOf().mt.view;
+    if (!mtPeekV) return v;
+    var out = {};
+    [v, mtPeekV].forEach(function (o) { Object.keys(o).forEach(function (k) { out[k] = o[k]; }); });
+    return out;
+  }
   function mtSetView(patch) {
     var v = personalOf().mt.view;
-    Object.keys(patch || {}).forEach(function (k) { v[k] = patch[k]; });
+    Object.keys(patch || {}).forEach(function (k) {
+      v[k] = patch[k];
+      if (mtPeekV) delete mtPeekV[k];             // ที่ผู้ใช้เลือกเองชนะตัวกรองชั่วคราว
+    });
     commit();
     return v;
   }
@@ -3753,6 +4369,7 @@
     var v = String(text || '').slice(0, NOTEPAD_MAX);
     if (p.notepad === v) return false;
     p.notepad = v;
+    noteSeq = ++editSeq;
     commit();
     return true;
   }
@@ -3790,7 +4407,7 @@
     var week = 0, prev = 0, month = 0;
     db.tasks.forEach(function (t) {
       if (t.assigneeId !== who || !t.completed || !t.completedAt || !canSeeTask(t.id)) return;
-      var d = String(t.completedAt).slice(0, 10);
+      var d = dayOf(t.completedAt);
       per[d] = (per[d] || 0) + 1;
       var ago = daysBetween(d, td);
       if (ago >= 0 && ago < 7) week++;
@@ -4459,9 +5076,9 @@
     var st = index().storyByTask[taskId] || [];
     var best = '';
     st.forEach(function (s) { if ((s.createdAt || '') > best) best = s.createdAt; });
-    if (best) return best.slice(0, 10);
+    if (best) return dayOf(best);
     var t = task(taskId);
-    return t && t.createdAt ? String(t.createdAt).slice(0, 10) : null;
+    return t && t.createdAt ? dayOf(t.createdAt) : null;
   }
 
   /** ค่าดิบของงานในฟิลด์หนึ่ง ใช้ทั้งกรอง เรียง จัดกลุ่ม และสรุปท้ายคอลัมน์ */
@@ -4476,8 +5093,8 @@
       case 'tags':        return t.tags || [];
       case 'due':         return t.dueOn || null;
       case 'start':       return t.startOn || null;
-      case 'created':     return t.createdAt ? String(t.createdAt).slice(0, 10) : null;
-      case 'completedOn': return t.completedAt ? String(t.completedAt).slice(0, 10) : null;
+      case 'created':     return t.createdAt ? dayOf(t.createdAt) : null;
+      case 'completedOn': return t.completedAt ? dayOf(t.completedAt) : null;
       case 'modified':    return lastModified(t.id);
       case 'completed':   return !!t.completed;
       case 'blocked':     return !t.completed && isBlocked(t.id);
@@ -4737,7 +5354,7 @@
         });
       });
       push({ key: '', label: f ? 'ไม่ระบุ' : 'ยังไม่มอบหมาย', set: { by: by, key: '' },
-        items: items.filter(function (x) { return !val(x); }) });
+        items: items.filter(function (x) { return !val(x) || !user(val(x)); }) });      // คนที่ถูกลบไปแล้วก็นับเป็นไม่ระบุ งานไม่หายจากหน้า
     } else if (f && (f.type === 'select' || f.type === 'multi')) {
       (f.options || []).forEach(function (o) {
         push({
@@ -4747,6 +5364,19 @@
             return f.type === 'multi' ? [].concat(v || []).indexOf(o.name) >= 0 : v === o.name;
           })
         });
+      });
+      /* ค่าที่ไม่อยู่ในตัวเลือกแล้ว (ตัวเลือกถูกลบ) งานยังเก็บค่าเดิมไว้ — โชว์เป็นกลุ่มของตัวเอง เดิมงานหายจากหน้าทั้งที่ยังอยู่ */
+      var optNames = (f.options || []).map(function (o) { return o.name; }), lost = [];
+      items.forEach(function (x) {
+        var vs = [].concat(fieldValue(x.task.id, f.id) || []);
+        if (vs.some(function (v) { return optNames.indexOf(v) >= 0; })) return;
+        vs.forEach(function (v) { if (typeof v === 'string' && v && lost.indexOf(v) < 0) lost.push(v); });
+      });
+      lost.sort().forEach(function (v) {
+        push({ key: v, label: v, note: 'ตัวเลือกที่ลบแล้ว', set: null, items: items.filter(function (x) {
+          return [].concat(fieldValue(x.task.id, f.id) || []).filter(function (z) { return lost.indexOf(z) >= 0; })[0] === v &&
+            ![].concat(fieldValue(x.task.id, f.id) || []).some(function (z) { return optNames.indexOf(z) >= 0; });
+        }) });
       });
       push({ key: '', label: 'ไม่มีค่า', set: f.type === 'select' ? { by: group, key: '' } : null,
         items: items.filter(function (x) {
@@ -4947,11 +5577,9 @@
       var m = db.memberships.filter(function (x) { return x.taskId === taskId && x.projectId === projectId; })[0];
       if (!m || !section(projectId, key)) return;
       var list = tasksInSection(projectId, key).filter(function (x) { return x.task.id !== taskId; });
-      var pos = list.length ? list[list.length - 1].membership.position + 1 : 1, at = -1;
+      var at = -1;
       if (beforeId) list.forEach(function (x, i) { if (x.task.id === beforeId) at = i; });
-      if (at === 0) pos = list[0].membership.position / 2;
-      else if (at > 0) pos = (list[at - 1].membership.position + list[at].membership.position) / 2;
-      setSectionRaw(m, key, pos);
+      setSectionRaw(m, key, slotPos(list, at));
       return;
     }
     if (by === 'assignee') {
@@ -5480,6 +6108,18 @@
     return list[list.length - 1].membership.position + 1;
   }
 
+  /** ตำแหน่งสำหรับแทรกก่อนตัวที่ at ของคอลัมน์ (at เกินหรือติดลบ = ต่อท้าย) เรียกหลัง snapshot
+   *  ตัวข้างเคียงเลขเท่ากัน (ข้อมูลเก่าจากการลบเซกชัน สองคนเพิ่มพร้อมกัน) ไม่มีที่ให้แทรก จัดเลขทั้งคอลัมน์ใหม่ก่อน */
+  function slotPos(list, at) {
+    var P = function (i) { return list[i].membership.position; };
+    if (!list.length) return 1;
+    if (!(at >= 0 && at < list.length)) return P(list.length - 1) + 1;
+    var v = at ? (P(at - 1) + P(at)) / 2 : P(0) > 0 ? P(0) / 2 : P(0) - 1;
+    if (v < P(at) && (!at || v > P(at - 1))) return v;
+    list.forEach(function (x, i) { x.membership.position = i + 1; });
+    return at + 0.5;
+  }
+
   /** สร้างงานหนึ่งชิ้นโดยไม่ snapshot และไม่ commit — ให้ผู้เรียกครอบเป็นก้อนเดียว */
   function createTaskRaw(attrs, projectId, sectionId) {
     attrs = applyDefaultType(attrs || {}, projectId);
@@ -5537,12 +6177,14 @@
       if (due) return;
       var x = rest.match(re);
       if (!x) return;
+      if (/(ทุก|\bevery)\s*$/i.test(rest.slice(0, x.index))) return;      // "ทุกวันจันทร์" "ทุกวันนี้" ไม่ใช่กำหนดส่งครั้งเดียว — คงข้อความไว้ทั้งก้อน
       var v = fn(x);
       if (v) { due = v; rest = rest.replace(x[0], ' '); }
     }
     take(/มะรืน(?:นี้)?/, function () { return addDays(t0, 2); });
     take(/พรุ่งนี้|\btomorrow\b/i, function () { return addDays(t0, 1); });
     take(/วันนี้|\btoday\b/i, function () { return t0; });
+    take(/วันอาทิตย์หน้า/, function () { return dowDate(0, true); });      // ก่อน "อาทิตย์หน้า" (= สัปดาห์หน้า) ไม่งั้นเหลือ "วัน" ค้างในชื่อ
     take(/สัปดาห์หน้า|อาทิตย์หน้า|\bnext week\b/i, function () { return addDays(t0, 7); });
     /* วันในสัปดาห์: "วันศุกร์" / "ศุกร์นี้" / "ศุกร์หน้า" (ไม่มี "วัน" ต้องมี นี้/หน้า กำกับ ไม่งั้น "พระจันทร์" ฯลฯ โดนตัด)
      * "หน้า" = สัปดาห์ถัดไป นอกนั้นคือวันนั้นที่จะถึงก่อน (ชื่อวันตรงกับวันนี้ = สัปดาห์หน้า วันนี้ใช้คำว่า "วันนี้") */
@@ -5576,6 +6218,7 @@
       d = +d; mo = +mo;
       if (d < 1 || d > 31 || mo < 1 || mo > 12) return null;
       var given = yr ? +yr : 0;
+      if (given && given < 100) given += 2500;                // 70 = พ.ศ. 2570
       if (given > 2400) given -= 543;                         // B3 — ปี พ.ศ.
       var y = given || new Date(t0 + 'T00:00:00').getFullYear();
       var c = new Date(y, mo - 1, d);
@@ -5584,13 +6227,15 @@
       return c.getMonth() === mo - 1 ? iso(c) : null;
     }
     /* B3 — ปีที่พิมพ์ตามหลังเดือน (3 มีนาคม 2571 หรือ 2028) ถูกอ่านด้วย และไม่เหลือค้างในชื่องาน */
-    take(new RegExp('([0-9]{1,2}) *(' + monAlt + ')(?: *([0-9]{4})(?![0-9]))?'), function (x) {
+    /* ปีสองหลัก (5 ม.ค. 70) รับเฉพาะปี พ.ศ. ใกล้ ๆ ปีนี้ และต้องอยู่ท้ายบรรทัด — "5 ม.ค. 70 ชิ้น" เป็นจำนวนของ */
+    var be = (+t0.slice(0, 4) + 543) % 100, yy2 = [-1, 0, 1, 2, 3, 4, 5].map(function (n) { return ('0' + ((be + n + 100) % 100)).slice(-2); }).join('|');
+    take(new RegExp('([0-9]{1,2}) *(' + monAlt + ')(?: *([0-9]{4})(?![0-9])| *(' + yy2 + ')(?=\\s*$))?'), function (x) {
       var mi = QA_MON_FULL.indexOf(x[2]); if (mi < 0) mi = QA_MON_SHORT.indexOf(x[2]);
-      return mkDate(x[1], mi + 1, x[3]);
+      return mkDate(x[1], mi + 1, x[3] || x[4]);
     });
     /* B3 — ตัวเลข d/m ที่ตามหลังคำอย่าง "เวอร์ชัน" "ข้อ" "หน้า" "ครั้งที่" เป็นเลขลำดับ/เศษส่วน ไม่ใช่วันที่ */
     var NOT_DATE_BEFORE = /(เวอร์ชั่?น|ver\.?|v|ข้อ(ที่)?|หน้า(ที่)?|ครั้งที่|ชุดที่|ฉบับ(ที่)?|ห้อง|ชั้น|เลขที่|ซอย|หมู่(ที่)?|ตอนที่|บทที่|no\.?)\s*$/i;
-    take(/\s(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d\/])/, function (x) {
+    take(new RegExp('\\s(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|' + yy2 + '))?(?![\\d/])'), function (x) {
       if (NOT_DATE_BEFORE.test(rest.slice(0, x.index))) return null;
       return mkDate(x[1], x[2], x[3]);
     });
@@ -5703,7 +6348,9 @@
    * @param shift  เลื่อนวันทั้งชุดกี่วัน ใช้กับงานทำซ้ำ
    * @returns งานใหม่ (push แล้ว แต่ยังไม่ commit)
    */
-  function copyTaskTree(src, o, parentId, shift) {
+  function copyTaskTree(src, o, parentId, shift, made) {
+    var top = !made;
+    made = made || {};                 // รหัสเดิม → สำเนา ทั้งต้นไม้
     var mv = function (d) { return d && shift ? addDays(d, shift) : d; };
     var c = blankTask({
       name: src.name, type: src.type, priority: src.priority,
@@ -5743,7 +6390,14 @@
         db.fieldValues.push({ taskId: c.id, fieldId: v.fieldId, value: clone(v.value) });
       });
     }
-    kids.forEach(function (k) { copyTaskTree(k, o, c.id, shift); });
+    made[src.id] = c;
+    kids.forEach(function (k) { copyTaskTree(k, o, c.id, shift, made); });
+    /* งานที่รอกันเองในชุดเดียวกัน (งานย่อย ข รองานย่อย ก) สำเนารอสำเนา ไม่ใช่รองานเดิม */
+    if (top) {
+      Object.keys(made).forEach(function (k) {
+        made[k].dependsOn.forEach(function (d) { if (made[d.id]) d.id = made[d.id].id; });
+      });
+    }
     return c;
   }
 
@@ -5772,6 +6426,7 @@
     var o = dupOpts({ attachments: false, deps: false });
     var copy = copyTaskTree(t, o, t.parentId, shift);
     if (!t.dueOn && !t.startOn) copy.dueOn = next;
+    copy.once = 'rec:' + t.id;               // สองคนติ๊กเสร็จพร้อมกันได้รอบถัดไปคนละงาน — การรวมเหลืออันเดียว (dropTwins)
     copy.recur = clone(t.recur);
     /* B2 — จำวันตั้งต้นของเดือนไว้กับรอบใหม่ (31 ม.ค. → รอบ 28 ก.พ. ยังจำ 31 ไว้ รอบถัดไปจึงกลับเป็น 31 มี.ค.) */
     if (copy.recur && (copy.recur.freq === 'monthly' || copy.recur.freq === 'yearly')) copy.recur.anchorDay = recurAnchor(t.recur, base);
@@ -5814,6 +6469,7 @@
     (index().memByTask[rootOf(t).id] || []).forEach(function (m) {
       var p = project(m.projectId);
       ((p && p.requiredFields) || []).forEach(function (fid) {
+        if (!(p.fields || []).some(function (f) { return f.id === fid; })) return;     // เอาฟิลด์ออกจากโปรเจกต์แล้ว ไม่มีช่องให้กรอก
         var def = fieldDef(fid), fv = db.fieldValues.filter(function (v) { return v.taskId === taskId && v.fieldId === fid; })[0];
         var empty = !fv || fv.value === null || fv.value === '' || (fv.value && fv.value.length === 0 && typeof fv.value !== 'number');
         if (def && empty && out.indexOf(def.name) < 0) out.push(def.name);
@@ -5871,6 +6527,11 @@
         }
       }
       if (!Object.keys(patch).length) return t;      // ไม่เหลืออะไรให้แก้ ไม่ต้องมีจุดย้อนกลับเปล่า ๆ
+    }
+    /* วันเริ่มต้องไม่เลยกำหนดส่ง — ตั้งกำหนดส่งหลายงานพร้อมกัน อัตโนมัติ และการลากวาง แก้ทีละฝั่งได้ ฝั่งที่ไม่ได้แก้เลื่อนตาม */
+    if ('dueOn' in patch || 'startOn' in patch) {
+      var ns = 'startOn' in patch ? patch.startOn : t.startOn, nd = 'dueOn' in patch ? patch.dueOn : t.dueOn;
+      if (ns && nd && ns > nd) { if ('dueOn' in patch) patch.startOn = nd; else patch.dueOn = ns; }
     }
     /* ป้ายจุดย้อนกลับบอกว่าแก้อะไรของงานไหน — ข้อความหลังกดย้อนกลับเดิมขึ้นแค่ "ย้อนกลับแล้ว: แก้ไขงาน"
      * ไม่รู้ว่าอะไรถูกคืนค่า (เลือกจากช่องที่แก้ ช่องที่คนสังเกตก่อน) */
@@ -6167,12 +6828,20 @@
   function pasteTasks(b) {
     var have = {};
     db.tasks.forEach(function (t) { have[t.id] = true; });
-    var back = {};
+    var back = {}, placed = {}, haveS = {}, haveV = {};
+    db.memberships.forEach(function (m) { placed[m.taskId] = true; });
     b.tasks.forEach(function (t) {
-      if (have[t.id]) return;
+      if (have[t.id]) {
+        /* งานยังอยู่แต่ไม่เหลือโปรเจกต์ (ลบชนกับการแก้ของอีกคนก่อนที่การรวมจะตามเก็บให้) — คืนส่วนที่หายไป ไม่แตะตัวงาน */
+        var cur = task(t.id);
+        if (cur && !cur.parentId && !placed[t.id] && b.memberships.some(function (m) { return m.taskId === t.id; })) back[t.id] = true;
+        return;
+      }
       db.tasks.push(t);
       back[t.id] = true;
     });
+    db.stories.forEach(function (s) { haveS[s.id] = true; });
+    db.fieldValues.forEach(function (v) { haveV[v.taskId + '|' + v.fieldId] = true; });
     b.tasks.forEach(function (t) {
       // งานแม่ถูกลบไปแล้วถาวร — งานย่อยที่กู้คืนกลายเป็นงานหลัก
       if (back[t.id] && t.parentId && !back[t.parentId] && !have[t.parentId]) t.parentId = null;
@@ -6184,13 +6853,15 @@
       if (!p.sections.some(function (s) { return s.id === m.sectionId; })) m.sectionId = p.sections[0].id;
       db.memberships.push(m);
     });
-    b.stories.forEach(function (s) { if (back[s.taskId]) db.stories.push(s); });
-    b.fieldValues.forEach(function (v) { if (back[v.taskId]) db.fieldValues.push(v); });
-    b.deps.forEach(function (x) {
-      var t = db.tasks.filter(function (y) { return y.id === x.taskId; })[0];
-      if (t && !t.dependsOn.some(function (d) { return d.id === x.dep.id; })) t.dependsOn.push(x.dep);
-    });
+    var any = Object.keys(back).length > 0;        // กู้งานย่อยแล้วความเห็นของงานหลักที่ยังอยู่ไม่หายไปกับห่อ
+    b.stories.forEach(function (s) { if ((back[s.taskId] || any && have[s.taskId]) && !haveS[s.id]) db.stories.push(s); });
+    b.fieldValues.forEach(function (v) { if (back[v.taskId] && !haveV[v.taskId + '|' + v.fieldId]) db.fieldValues.push(v); });
     dropIndex();
+    b.deps.forEach(function (x) {
+      var t = task(x.taskId);
+      /* ระหว่างที่งานอยู่ในถังขยะ มีคนผูกลำดับกลับทางไว้แล้ว ใส่เส้นเดิมคืนจะวน — ยึดเส้นที่ผูกทีหลัง */
+      if (t && !t.dependsOn.some(function (d) { return d.id === x.dep.id; }) && !dependsOnDeep(x.dep.id, t.id)) t.dependsOn.push(x.dep);
+    });
     relinkRefs(b.links);            // D13
     /* ตรวจรอบ 2 D14 — ของที่กู้กลับมาอาจชี้ไปหาสิ่งที่ไม่มีแล้ว (คนถูกลบ งานที่ต้องรอถูกลบถาวร)
      * และงานที่โปรเจกต์ถูกลบถาวรจะไม่อยู่ที่ไหนเลย — ไม่มีใครหาเจอ ให้ไปลง "งานของฉัน" ของคนที่กู้ */
@@ -6364,6 +7035,7 @@
     if (!it) return false;
     if (!isAdmin() && it.deletedBy !== db.currentUserId) return false;
     snapshot('ลบถาวร');
+    Object.keys(trashedTaskIds([it])).forEach(function (k) { goneHere[k] = true; });
     db.trash = db.trash.filter(function (x) { return x.id !== id; });
     if (it.kind === 'project') audit('project.purge', it.name, 'ลบออกจากถังขยะถาวร');
     commit();
@@ -6631,18 +7303,9 @@
     var list = tasksInSection(projectId, toSectionId)
       .filter(function (x) { return x.task.id !== taskId; });
 
-    var newPos;
-    if (!beforeTaskId) {
-      newPos = list.length ? list[list.length - 1].membership.position + 1 : 1;
-    } else {
-      var idx = -1;
-      list.forEach(function (x, i) { if (x.task.id === beforeTaskId) idx = i; });
-      if (idx < 0) newPos = list.length ? list[list.length - 1].membership.position + 1 : 1;
-      else if (idx === 0) newPos = list[0].membership.position / 2;
-      else newPos = (list[idx - 1].membership.position + list[idx].membership.position) / 2;
-    }
-
-    setSectionRaw(m, toSectionId, newPos);
+    var idx = -1;
+    if (beforeTaskId) list.forEach(function (x, i) { if (x.task.id === beforeTaskId) idx = i; });
+    setSectionRaw(m, toSectionId, slotPos(list, idx));
     commit();
   }
 
@@ -6671,9 +7334,10 @@
       return m.taskId === taskId && m.projectId === projectId;
     })[0];
     if (exists) return exists;
-    /* Sprint 1B — เอางานเข้าโปรเจกต์ = สร้างงานในโปรเจกต์ปลายทาง และต้องเห็นงานนั้นอยู่แล้ว
+    /* Sprint 1B — เอางานเข้าโปรเจกต์ = สร้างงานในโปรเจกต์ปลายทาง และต้องแก้งานนั้นได้อยู่แล้ว
+     * (เดิมแค่เห็นก็พอ ผู้ชมของโปรเจกต์ปิดจึงเอางานไปใส่โปรเจกต์ที่ทุกคนเห็นได้)
      * ยกเว้นตอนระบบอัตโนมัติทำ (กฎที่คนแก้โปรเจกต์ตั้งไว้ ไม่ใช่การกดของคนที่บังเอิญปลุกกฎ) */
-    if (!autoCtx && (!canCreateTask(projectId) || !canSeeTask(taskId))) return denied('create');
+    if (!autoCtx && (!canCreateTask(projectId) || !can('write', taskId))) return denied('create');
     snapshot('เพิ่มเข้าโปรเจกต์');
     var p = project(projectId);
     var sid = sectionId || (p.sections[0] && p.sections[0].id);
@@ -7211,11 +7875,11 @@
     var me = user(db.currentUserId), cutoff = addDays(today(), -7), sent = {};
     portfolioProjects(pfId).forEach(function (p) {
       if (!p || !p.owner || p.owner === db.currentUserId) return;
-      var lg = p.statusLog || [], last = lg[lg.length - 1], at = last && String(last.at || last.createdAt || '').slice(0, 10);
+      var lg = p.statusLog || [], last = lg[lg.length - 1], at = last && dayOf(last.at || last.createdAt);
       if (p.status && at && at >= cutoff) return;
       var n = pushNotif({ userId: p.owner, actorId: db.currentUserId, actorName: me ? me.name : null, projectId: p.id,
-        route: { type: 'project', id: p.id, view: 'overview' }, kind: 'status',
-        key: '{who} ขอรายงานสถานะโปรเจกต์ {p}', params: { who: me ? me.name : '', p: p.name }, dedupe: 'stq:' + p.id + ':' + today() });
+        route: 'p-overview', kind: 'status',        // หน้ากล่องแจ้งเตือนใส่ชื่อคนส่งให้เอง และรู้จักปลายทางเป็นข้อความเท่านั้น
+        key: 'ขอรายงานสถานะโปรเจกต์ {p}', params: { p: p.name }, dedupe: 'stq:' + p.id + ':' + today() });
       if (n) sent[p.owner] = 1;
     });
     var k = Object.keys(sent).length;
@@ -7225,8 +7889,9 @@
 
   function updatePortfolio(id, patch) {
     var f = portfolio(id);
-    if (!f) return null;
+    if (!f || !gate(can('structure'), 'structure')) return null;      // ล้างสถานะ = สิทธิ์เดียวกับตั้งสถานะ
     if (Object.keys(patch).some(function (k) { return k !== 'status'; }) && !pfCan()) return null;
+    snapshot('แก้พอร์ตโฟลิโอ');
     Object.keys(patch).forEach(function (k) { f[k] = patch[k]; });
     commit();
     return f;
@@ -7418,6 +8083,7 @@
       /* M2 รอบสอง — ชื่อ สี ไอคอน คำอธิบาย วัน มุมมองเริ่มต้น การเลื่อนวันตาม วันทำงาน = แก้โครงสร้างโปรเจกต์
        * (เจ้าของ/ผู้ดูแลโปรเจกต์/ผู้ดูแลระบบ เหมือนหน้าต่างตั้งค่าโปรเจกต์) สมาชิก "แก้ไขได้" ล้างสถานะได้อย่างเดียว */
       if (Object.keys(plain).some(function (k) { return k !== 'status'; }) && !canStructureProject(id)) { denied('structure'); return null; }
+      snapshot('แก้โปรเจกต์');
       Object.keys(plain).forEach(function (k) { p[k] = plain[k]; });
       commit();
     }
@@ -7496,7 +8162,8 @@
 
   function archiveProject(id, archived) {
     var p = project(id);
-    if (!p || !canStructureProject(id)) return;
+    if (!p || !canStructureProject(id) || !!p.archived === !!archived) return;
+    snapshot(archived ? 'เก็บโปรเจกต์เข้าคลัง' : 'เอากลับจากคลัง');
     p.archived = !!archived;
     commit();
   }
@@ -7533,7 +8200,7 @@
   function duplicateProject(id, opts) {
     if (!opts || typeof opts !== 'object') opts = { tasks: !!opts };
     var src = project(id);
-    if (!src) return null;
+    if (!src || !projectAccess(id)) return null;
     if (!canCreateProject()) { denied('create-project'); return null; }     // adm-share E
     snapshot('คัดลอกโปรเจกต์');
     var p = clone(src);
@@ -7580,6 +8247,8 @@
     p.colWidths = remapJson(src.colWidths || {}, idMap);
     p.remindKey = null;
     p.remindTask = null;
+    /* ฟิลด์ที่ต้องกรอกก่อนทำเสร็จ ชี้ไปฟิลด์ของสำเนา — เดิมชี้ฟิลด์ของต้นฉบับ งานในสำเนาจึงติ๊กเสร็จไม่ได้ทั้งที่กรอกครบ */
+    p.requiredFields = (src.requiredFields || []).map(function (f) { return fieldMap[f]; }).filter(Boolean);
 
     /* เลื่อนวัน: วันแรกสุดของโปรเจกต์เดิม (วันเริ่มโปรเจกต์ หรือวันแรกของงานทุกชิ้น) → วันเริ่มใหม่ */
     var srcTop = opts.tasks ? tasksInProject(id) : [];
@@ -7597,6 +8266,12 @@
     db.projects.push(p);
     dropIndex();
     audit("project.duplicate", p.name, "คัดลอกจากโปรเจกต์เดิม");
+    /* รายชื่อสมาชิกไม่ไปกับสำเนา — โปรเจกต์ปิดที่คนคัดลอกไม่ใช่เจ้าของ เดิมกดคัดลอกแล้วเปิดสำเนาของตัวเองไม่ได้ */
+    var mine = user(db.currentUserId);
+    if (mine && !projectAccess(p.id)) {
+      setMemberRaw(p.id, mine.id, 'admin');
+      audit('project.member', p.name, mine.name + ' → ' + (mine.role === 'guest' ? 'edit' : 'admin'), null, 'pm:' + p.id + '|' + mine.id);
+    }
 
     var taskMap = {}, pairs = [];
     var copyTask = function (t, parentNew, g) {
@@ -7714,11 +8389,11 @@
     if (p.sections.length <= 1) return false;
     snapshot('ลบเซกชัน');
     var fallback = p.sections.filter(function (s) { return s.id !== sectionId; })[0];
-    db.memberships.forEach(function (m) {
-      if (m.projectId === projectId && m.sectionId === sectionId) {
-        m.sectionId = fallback.id;
-      }
-    });
+    /* ต่อท้ายเซกชันที่รับไป เรียงตามเดิม — เดิมพกเลขตำแหน่งเดิมไป เลขชนกันแล้วลากการ์ดไม่อยู่ */
+    var end = nextPosition(projectId, fallback.id);
+    db.memberships.filter(function (m) { return m.projectId === projectId && m.sectionId === sectionId; })
+      .sort(function (a, b) { return a.position - b.position; })
+      .forEach(function (m, i) { m.sectionId = fallback.id; m.position = end + i; });
     p.sections = p.sections.filter(function (s) { return s.id !== sectionId; });
     /* D13 — อัตโนมัติที่ใช้เซกชันนี้ (ทริกเกอร์ “ย้ายเข้า/ออก” หรือการกระทำ “ย้ายไปเซกชัน”) ปิดทันทีพร้อมบอกเหตุ
      * เดิมปล่อยให้ error ซ้ำ 5 ครั้งจนถูกปิดเองโดยเจ้าของไม่รู้สาเหตุ */
@@ -7741,6 +8416,7 @@
     p.sections.forEach(function (s, idx) { if (s.id === sectionId) i = idx; });
     var j = i + delta;
     if (i < 0 || j < 0 || j >= p.sections.length) return;
+    snapshot('ย้ายลำดับเซกชัน');
     var tmp = p.sections[i];
     p.sections[i] = p.sections[j];
     p.sections[j] = tmp;
@@ -7881,11 +8557,8 @@
     var list = tasksInSection(projectId, secId);
     var i = -1;
     list.forEach(function (x, k) { if (x.task.id === refId) i = k; });
-    var pos;
-    if (i < 0) pos = list.length ? list[list.length - 1].membership.position + 1 : 1;
-    else if (above) pos = i === 0 ? list[0].membership.position - 1 : (list[i - 1].membership.position + list[i].membership.position) / 2;
-    else pos = i === list.length - 1 ? list[i].membership.position + 1 : (list[i].membership.position + list[i + 1].membership.position) / 2;
     snapshot('สร้างงาน');
+    var pos = slotPos(list, i < 0 ? -1 : above ? i : i + 1);
     var t = createTaskRaw(attrs, projectId, secId);
     var nm = db.memberships.filter(function (x) { return x.taskId === t.id && x.projectId === projectId; })[0];
     if (nm) nm.position = pos;
@@ -10104,23 +10777,85 @@
 
   /** วันที่จากไฟล์ — 2026-11-25, 2026/11/25, 25/11/2026 หรือ 25/11/2569 (พ.ศ.) */
   function csvDate(v) {
-    var s = String(v || '').trim();
+    var s = String(v || '').replace(/[๐-๙]/g, function (c) { return c.charCodeAt(0) - 0x0E50; })
+      .replace(/^วันที่\s*/, '').replace(/[\sT,]+\d{1,2}[:.]\d{2}(?::\d{2})?\s*(?:น\.?|am|pm)?$/i, '').trim();      // "5/1/2570 14:30" ใช้แค่วันที่
     /* ตรวจเทคนิค B4 — คืนเฉพาะวันที่มีอยู่จริง (31/02 = ไม่มีวัน ไม่ใช่ 3 มี.ค.)
      * แบบ วัน/เดือน/ปี เป็นค่าเริ่มต้น ถ้าตัวที่สองเกิน 12 แปลว่าไฟล์เป็นแบบอเมริกา (เดือน/วัน/ปี) เช่นไฟล์ Asana ภาษาอังกฤษ */
     function mk(y, mo, d) {
       y = +y; mo = +mo; d = +d;
+      if (y < 100) {                       // ปีสองหลัก (27 หรือ 70) — ค.ศ. หรือ พ.ศ. อันที่ใกล้ปีนี้กว่า ห่างเกิน 10 ปีถือว่าอ่านไม่ออก
+        var cy = new Date().getFullYear(), ad = 2000 + y, be = 1957 + y;
+        y = Math.abs(ad - cy) <= Math.abs(be - cy) ? ad : be;
+        if (Math.abs(y - cy) > 10) return null;
+      }
       if (y > 2400) y -= 543;
       var dt = new Date(y, mo - 1, d);
       return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d ? iso(dt) : null;
     }
+    if (/^\d{4}-\d\d-\d\dT.*Z$/.test(String(v || '').trim())) return dayOf(String(v).trim());      // เวลาเต็มจากไฟล์ที่ Orbit ส่งออกเอง
     var m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
     if (m) return mk(m[1], m[2], m[3]);
-    m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+    m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/);
     if (m) {
       if (+m[2] > 12 && +m[1] <= 12) return mk(m[3], m[1], m[2]);     // 11/25/2026
       return mk(m[3], m[2], m[1]);                                     // 25/11/2026 หรือ 25/11/2569
     }
+    /* ชื่อเดือน: 6 ม.ค. 2570 · 6 มกราคม พ.ศ. 2570 · 6-Jan-27 (Excel อังกฤษ) · January 6, 2027 — ไม่มีปี = ไม่เดา */
+    m = s.match(/^(\d{1,2})[\s\-/.]*([ก-๙][ก-๙.]*|[a-z]+)[\s\-/.,]*(?:พ\.?ศ\.?\s*)?(\d{4}|\d{2})$/i);
+    if (m && csvMonth(m[2])) return mk(m[3], csvMonth(m[2]), m[1]);
+    m = s.match(/^([a-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})$/i);
+    if (m && csvMonth(m[1])) return mk(m[3], csvMonth(m[1]), m[2]);
     return null;
+  }
+  var EN_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  /** เลขเดือน 1–12 จากชื่อเต็มหรือย่อ ไทย/อังกฤษ (จุดมีหรือไม่มีก็ได้) ไม่ใช่ชื่อเดือน = 0 */
+  function csvMonth(w) {
+    var k = String(w).toLowerCase().replace(/\./g, ''), i = QA_MON_FULL.indexOf(k);
+    if (i < 0) i = QA_MON_SHORT.map(function (x) { return x.replace(/\./g, ''); }).indexOf(k);
+    if (i < 0 && /^[a-z]{3,}$/.test(k)) i = EN_MONTHS.map(function (x) { return x.indexOf(k) === 0; }).indexOf(true);
+    return i + 1;
+  }
+  /** ความสำคัญ/ชนิดงานจากไฟล์ — รับทั้งรหัส (high) และคำที่แอปแสดง (สูง) ว่าง = '' อ่านไม่ออก = null */
+  var CSV_PRIO = { 'ด่วน': 'urgent', 'ด่วนที่สุด': 'urgent', 'ปานกลาง': 'medium', normal: 'medium', 'ปกติ': 'medium', '-': 'none', 'ไม่มี': 'none' };
+  function csvPick(list, v, more) {
+    var k = String(v || '').trim().toLowerCase();
+    if (!k) return '';
+    var hit = list.filter(function (x) { return x.id === k || x.label === k; })[0];
+    return hit ? hit.id : (more && Object.prototype.hasOwnProperty.call(more, k) ? more[k] : null);
+  }
+
+  /** อ่านตัวเลขจากช่องในไฟล์ — คืน null เมื่อไม่แน่ใจว่าเป็นเลขอะไร (ผู้เรียกเก็บข้อความเดิมไว้ให้คนดู)
+   *  เดิมลบทุกตัวที่ไม่ใช่ตัวเลขทิ้ง (500) จึงกลายเป็น 500, 1e3 เป็น 13, "5 m2" เป็น 52, "1.234,50" เป็น 1.2345 */
+  function csvNumber(raw) {
+    var s = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim(), neg = false;
+    var m = s.match(/^\((.*)\)$/);                                   // (500) = ติดลบแบบบัญชี
+    if (m) { neg = true; s = m[1].trim(); }
+    m = s.match(/^([^\d]*?)(\d{1,3}(?: \d{3})+(?!\d)(?:[.,]\d+)?|\d[\d.,]*|\.\d+)(.*)$/);
+    if (!m) return null;
+    var pre = m[1].trim(), num = m[2].replace(/ /g, '').replace(/[.,]+$/, ''), rest = m[3];
+    var sign = (pre.match(/[-−]/g) || []).length;
+    if (sign > 1 || (sign && neg)) return null;
+    if (sign) { neg = true; pre = pre.replace(/[-−]/, '').trim(); }
+    /* ตัวอักษรติดกับเลข (Q3, v2) ไม่ใช่จำนวน ยกเว้นหน่วยเงิน */
+    if (/[A-Za-zก-ฺเ-๙]$/.test(m[1]) && !/^(thb|usd|eur|gbp|jpy|cny|rmb|sgd|บาท)$/i.test(pre)) return null;
+    var ex = rest.match(/^e([+-]?\d{1,2})(?![\w.])/i);
+    if (ex) rest = rest.slice(ex[0].length);
+    if (/(^|[\s\-−–—~\/:x×*])\d/i.test(rest)) return null;            // 10-20, 3 x 4, 12/5, 10:30
+    var c = num.lastIndexOf(','), d = num.lastIndexOf('.');
+    if (c >= 0 && d >= 0) {
+      var dec = c > d ? ',' : '.', th = c > d ? '.' : ',';             // ตัวท้ายสุดคือจุดทศนิยม
+      if (num.split(dec).length > 2) return null;
+      num = num.split(th).join('').replace(dec, '.');
+    } else if (c >= 0) {
+      if (/^\d+,\d{1,2}$/.test(num)) num = num.replace(',', '.');      // 12,5 แบบยุโรป
+      else if (/^\d{1,3}(,\d{2,3})*,\d{3}$/.test(num)) num = num.replace(/,/g, '');
+      else return null;
+    } else if (num.split('.').length > 2) {
+      if (!/^\d{1,3}(\.\d{3})+$/.test(num)) return null;
+      num = num.replace(/\./g, '');
+    }
+    var n = Number(num + (ex ? 'e' + ex[1] : ''));
+    return isFinite(n) ? (neg ? -n : n) : null;
   }
 
   function csvList(v) {
@@ -10147,7 +10882,7 @@
     var col = {};
     map.forEach(function (tgt, k) { if (tgt && tgt !== 'ignore' && !(tgt in col)) col[tgt] = k; });
     if (!('name' in col)) throw new Error('ต้องเลือกคอลัมน์ที่เป็นชื่องาน');
-    var res = { tasks: 0, sections: 0, fields: 0, subtasks: 0, deps: 0 };
+    var res = { tasks: 0, sections: 0, fields: 0, subtasks: 0, deps: 0, kept: 0 };
 
     batch('นำเข้างานจาก CSV', null, function () {
       var byName = {}, byMail = {};
@@ -10189,7 +10924,7 @@
         }
       });
 
-      var made = [];
+      var made = [], posAt = {};        // ถามตำแหน่งท้ายคอลัมน์ครั้งเดียวต่อเซกชัน — เดิมถามทุกแถว ไฟล์ 4,000 แถวใช้เวลาเกือบนาที
       for (var r = 1; r < rows.length; r++) {
         var row = rows[r];
         var name = cell(row, col.name);
@@ -10206,39 +10941,61 @@
           }
           secId = secByName[key];
         }
-        var prio = cell(row, col.priority).toLowerCase();
-        if (['urgent', 'high', 'medium', 'low'].indexOf(prio) < 0) prio = 'none';
-        var type = cell(row, col.type).toLowerCase();
-        if (['task', 'milestone', 'approval'].indexOf(type) < 0) type = 'task';
+        /* ค่าที่อ่านไม่ออกหรือไม่ตรงกับอะไรในแอป เก็บข้อความเดิมไว้ในรายละเอียดของงาน (เหมือนฟิลด์ตัวเลข/วันที่) — เดิมทิ้งเงียบ ๆ */
+        var lost = [];
+        var keep = function (tgt) { lost.push(String(head[col[tgt]] || '').trim() + ': ' + cell(row, col[tgt]).slice(0, 200)); };
+        var dateOf = function (tgt) {
+          var raw = cell(row, col[tgt]), d = csvDate(raw);
+          if (raw && !d) keep(tgt);
+          return d;
+        };
+        var prio = csvPick(PRIORITIES, cell(row, col.priority), CSV_PRIO);
+        if (prio === null) keep('priority');
+        prio = prio || 'none';
+        var type = csvPick(TASK_TYPES, cell(row, col.type));
+        if (type === null) keep('type');
+        type = type || 'task';
         var assignee = who(cell(row, col.assigneeEmail)) || who(cell(row, col.assignee));
         var noteTxt = cell(row, col.notes);
         if (opts && opts.asana && !assignee) {            // Asana — คนที่ไม่ตรงกับสมาชิกองค์กร เก็บชื่อไว้ในรายละเอียด
           var orig = cell(row, col.assignee) || cell(row, col.assigneeEmail);
           if (orig) noteTxt = (noteTxt ? noteTxt + '\n\n' : '') + 'ผู้รับผิดชอบเดิมใน Asana: ' + orig;
+        } else if (!assignee) {
+          if (cell(row, col.assignee)) keep('assignee');
+          else if (cell(row, col.assigneeEmail)) keep('assigneeEmail');
         }
-        var fol = csvList(cell(row, col.collaborators)).map(who).filter(Boolean);
-        var doneAt = csvDate(cell(row, col.completed));
+        var folIn = csvList(cell(row, col.collaborators)), fol = folIn.map(who).filter(Boolean);
+        if (fol.length < folIn.length) keep('collaborators');
+        var doneAt = dateOf('completed'), startAt = dateOf('start'), dueAt = dateOf('due');
+        if (startAt && dueAt && startAt > dueAt) { keep('start'); startAt = dueAt; }      // เริ่มหลังกำหนดส่ง — กฎเดียวกับสร้างงานในแอป
+        if (lost.length) {
+          noteTxt = (noteTxt ? noteTxt + '\n\n' : '') + lost.join('\n');
+          res.kept += lost.length;
+        }
         var t = blankTask({
           name: name.slice(0, 500), notes: noteTxt,
           assigneeId: assignee,
-          startOn: csvDate(cell(row, col.start)), dueOn: csvDate(cell(row, col.due)),
+          startOn: startAt, dueOn: dueAt,
           priority: prio, type: type,
           tags: csvList(cell(row, col.tags)),
           createdBy: db.currentUserId
         });
         fol.forEach(function (u) { if (t.followers.indexOf(u) < 0) t.followers.push(u); });
         if (doneAt) { t.completed = true; t.completedAt = doneAt; }
+        posAt[secId] = secId in posAt ? posAt[secId] + 1 : nextPosition(projectId, secId);
         db.tasks.push(t);
-        db.memberships.push({ id: uid('m'), taskId: t.id, projectId: projectId, sectionId: secId,
-          position: nextPosition(projectId, secId) });
+        db.memberships.push({ id: uid('m'), taskId: t.id, projectId: projectId, sectionId: secId, position: posAt[secId] });
         fieldCols.forEach(function (fc) {
           var raw = cell(row, fc.k);
           if (!raw) return;
           var f = fc.f, val = null;
-          if (f.type === 'number') {
-            var n = parseFloat(raw.replace(/[^\d.\-]/g, ''));
-            val = isNaN(n) ? null : n;
-          } else if (f.type === 'date') val = csvDate(raw);
+          if (f.type === 'number' || f.type === 'date') {
+            val = f.type === 'number' ? csvNumber(raw) : csvDate(raw);
+            if (val === null) {                   // อ่านไม่ออก — เก็บข้อความเดิมไว้ในรายละเอียด ไม่เดาแล้วใส่เลขผิด
+              t.notes = (t.notes ? t.notes + '\n\n' : '') + f.name + ': ' + raw.slice(0, 200);
+              res.kept++;
+            }
+          }
           else if (f.type === 'person') val = who(raw);
           else if (f.type === 'select' || f.type === 'multi') {
             var picks = f.type === 'multi' ? csvList(raw) : [raw];
@@ -10280,6 +11037,24 @@
         }
         return nameMap[k4] || null;
       }
+      /* รายชื่องานในช่องเดียว — ชื่องานมีเครื่องหมายจุลภาคได้ ("ถ่ายรูป, ตัดต่อ") จับชื่อที่ยาวที่สุดที่มีอยู่จริงก่อน
+       * แล้วค่อยตัดที่จุลภาค  "(SS)" ท้ายชื่อ = ชนิดความสัมพันธ์จากไฟล์ที่ส่งออกจากแอปนี้ */
+      var seps = 0;            // ชื่องานที่มีจุลภาคมากที่สุดมีกี่ตัว — ต่อชื่อยาวกว่านั้นไม่มีทางเจอ
+      Object.keys(nameMap).concat(Object.keys(madeBy)).forEach(function (k) { seps = Math.max(seps, (k.match(/[,;]/g) || []).length); });
+      function linkList(v) {
+        var out = [];
+        String(v || '').split(/\s*·\s*/).forEach(function (part) {
+          var bits = part.split(/([,;])/);           // [ชื่อ, ตัวคั่น, ชื่อ, …]
+          for (var i = 0; i < bits.length; i += 2) {
+            for (var j = Math.min(bits.length - 1, i + 2 * seps); j >= i; j -= 2) {
+              var s = bits.slice(i, j + 1).join('').trim(), ty = s.match(/\s*\((FS|SS|FF|SF)\)$/);
+              var b = s && (byTaskName(s) || (ty && byTaskName(s.slice(0, -ty[0].length))));
+              if (b) { out.push({ t: b, type: ty ? ty[1] : 'FS' }); i = j; break; }
+            }
+          }
+        });
+        return out;
+      }
       made.forEach(function (x) {
         curIx = x.ix;
         var par = byTaskName(cell(x.row, col.parent));
@@ -10288,19 +11063,19 @@
           db.memberships = db.memberships.filter(function (m) { return m.taskId !== x.t.id; });
           res.subtasks++;
         }
-        csvList(cell(x.row, col.blockedBy)).forEach(function (n) {
-          var b = byTaskName(n);
-          if (b && b.id !== x.t.id && !x.t.dependsOn.some(function (d) { return d.id === b.id; }) &&
+        linkList(cell(x.row, col.blockedBy)).forEach(function (n) {
+          var b = n.t;
+          if (b.id !== x.t.id && !x.t.dependsOn.some(function (d) { return d.id === b.id; }) &&
               !dependsOnDeep(b.id, x.t.id)) {
-            x.t.dependsOn.push({ id: b.id, type: 'FS' });
+            x.t.dependsOn.push({ id: b.id, type: n.type });
             res.deps++;
           }
         });
-        csvList(cell(x.row, col.dependents)).forEach(function (n) {
-          var d = byTaskName(n);
-          if (d && d.id !== x.t.id && !d.dependsOn.some(function (y) { return y.id === x.t.id; }) &&
+        linkList(cell(x.row, col.dependents)).forEach(function (n) {
+          var d = n.t;
+          if (d.id !== x.t.id && !d.dependsOn.some(function (y) { return y.id === x.t.id; }) &&
               !dependsOnDeep(x.t.id, d.id)) {
-            d.dependsOn.push({ id: x.t.id, type: 'FS' });
+            d.dependsOn.push({ id: x.t.id, type: n.type });
             res.deps++;
           }
         });
@@ -10593,7 +11368,9 @@
   function bulkAddToProject(ids, projectId, sectionId) {
     var list = rootsOnly(ids);
     if (!project(projectId) || !list.length) return 0;
-    if (!canCreateTask(projectId)) { denied('create'); return 0; }   // Sprint 1B — บอกครั้งเดียว ไม่ใช่ทีละงาน
+    var may = canCreateTask(projectId) ? list.filter(function (id) { return can('write', id); }) : [];
+    if (!may.length) { denied('create'); return 0; }   // Sprint 1B — บอกครั้งเดียว ไม่ใช่ทีละงาน
+    list = may;                                         // งานที่ดูได้อย่างเดียวไม่เข้า และไม่ถูกนับ
     return batch('เพิ่ม {n} งานเข้าโปรเจกต์', { n: list.length }, function () {
       list.forEach(function (id) { addTaskToProject(id, projectId, sectionId); });
       return list.length;
@@ -10882,7 +11659,7 @@
         case 'triggerer': return nm(ctx.ev && ctx.ev.by);
         case 'due':       return (t && t.dueOn) || '';
         case 'start':     return (t && t.startOn) || '';
-        case 'created':   return t && t.createdAt ? String(t.createdAt).slice(0, 10) : '';
+        case 'created':   return t && t.createdAt ? dayOf(t.createdAt) : '';
         case 'project':   return p ? p.name : '';
         case 'section': {
           var s = p && ctx.m ? section(p.id, ctx.m.sectionId) : null;
@@ -10911,7 +11688,7 @@
   function autoDate(spec, ctx) {
     var t = ctx.t, from = spec.from || 'trigger', base = null;
     if (from === 'trigger') base = today();
-    else if (from === 'created') base = t && t.createdAt ? String(t.createdAt).slice(0, 10) : null;
+    else if (from === 'created') base = t && t.createdAt ? dayOf(t.createdAt) : null;
     else if (from === 'due') base = t && t.dueOn;
     else if (from === 'start') base = t && t.startOn;
     else if (from.indexOf('field:') === 0 && t) {
@@ -11096,6 +11873,12 @@
         c = createTaskRaw(attrs, null, null);
       }
       if (attrs.assigneeId && c.followers.indexOf(attrs.assigneeId) < 0) c.followers.push(attrs.assigneeId);
+      /* กฎตามเวลารันในเครื่องของทุกคนที่เปิดแอปอยู่ — ก่อนซิงก์ถึงกันอาจสร้างคนละงาน (dropTwins ตัดให้เหลืออันเดียวตอนรวม) */
+      if (ctx.ev && /^(scheduled|approaching|overdue)$/.test(ctx.ev.type)) {
+        var ok0 = 'auto:' + ctx.a.id + ':' + (t ? t.id : '') + ':' + today() + ':' + name, okN = ok0;
+        for (var oi = 2; db.tasks.some(function (y) { return y.once === okN; }); oi++) okN = ok0 + '#' + oi;
+        c.once = okN;
+      }
       if (hidden) throw autoErr('สร้างงานแล้วแต่ไม่ได้มอบให้ {who}: ไม่ได้เป็นสมาชิกของ “{p}”',
         { who: hidden.users[0].name, p: hidden.projects[0] ? hidden.projects[0].name : '' });
     } },
@@ -11421,7 +12204,7 @@
 
   /** คีย์ของรอบตามกำหนดเวลาที่ถึงแล้ว (null = ยังไม่ถึง) — วันที่พลาดไปเพราะไม่มีใครเปิดแอปจะรันตามหลังในรอบเดียวกัน */
   function schedKey(a, td) {
-    var tr = a.trigger, created = a.at ? String(a.at).slice(0, 10) : '0000-00-00', fire, period;
+    var tr = a.trigger, created = a.at ? dayOf(a.at) : '0000-00-00', fire, period;
     if (tr.freq === 'weekly') {
       var dow = new Date(td + 'T00:00:00').getDay(), mi = (dow + 6) % 7;
       var want = ((parseInt(tr.day, 10) || 0) + 6) % 7;
@@ -11484,11 +12267,11 @@
     var mine = db.personal && db.personal[db.currentUserId];
     ((mine && mine.auto) || []).forEach(function (a) {
       if (!a.on || !a.trigger) return;
-      var ty = a.trigger.type, created = a.at ? String(a.at).slice(0, 10) : '';
+      var ty = a.trigger.type, created = a.at ? dayOf(a.at) : '';
       mtTasks().forEach(function (t) {
         var key;
         if (ty === 'completed') {
-          if (!t.completed || !t.completedAt || String(t.completedAt).slice(0, 10) < created) return;
+          if (!t.completed || !t.completedAt || dayOf(t.completedAt) < created) return;
           key = 'mtc:' + a.id + ':' + t.id;
         } else if (ty === 'approaching' || ty === 'overdue') {
           if (t.completed || !t.dueOn || !timeHit(a.trigger, t, now, td)) return;
@@ -12783,6 +13566,7 @@
       });
       anchor = anchor || today();
       data.anchor = anchor;
+      data.wd = !!skipWE;            // ระยะห่างที่เก็บนับแบบไหน — ตัวเลือก "ข้ามเสาร์-อาทิตย์" ตอนใช้เปลี่ยนได้
       var kOf = {};
       all.forEach(function (t, i) { kOf[t.id] = 'k' + i; });
       var fids = {};
@@ -12834,7 +13618,10 @@
     if ('name' in patch) x.name = String(patch.name || '').trim().slice(0, 120) || x.name;
     if ('desc' in patch) x.desc = String(patch.desc || '').slice(0, 1000);
     if ('org' in patch) x.org = !!patch.org;
-    if ('skipWeekends' in patch) x.skipWeekends = !!patch.skipWeekends;
+    if ('skipWeekends' in patch) {
+      if (x.data && x.data.anchor && !('wd' in x.data)) x.data.wd = !!x.skipWeekends;    // เทมเพลตเก่า: จำวิธีนับเดิมไว้ก่อนเปลี่ยน
+      x.skipWeekends = !!patch.skipWeekends;
+    }
     commit();
     return true;
   }
@@ -12879,10 +13666,17 @@
     var skip = 'skipWeekends' in o ? !!o.skipWeekends : !!tpl.skipWeekends;
     var roles = o.roles || {};
     var who = function (k) { var u = user(roles[k]); return u && u.active !== false ? u.id : null; };
+    /* ระยะห่างในเทมเพลตนับแบบที่เลือกตอนบันทึก (d.wd) — เลือกอีกแบบตอนใช้ต้องแปลงก่อน
+     * เดิมเอา "20 วันทำงาน" มานับเป็น 20 วันปฏิทิน (หรือกลับกัน) วันจึงเพี้ยนไปเป็นสัปดาห์ */
+    var anchor = isDay(d.anchor) ? d.anchor : null, wd = 'wd' in d ? !!d.wd : !!tpl.skipWeekends;
     var day = function (n) {
       if (n === null || n === undefined) return null;
-      return skip ? shiftDate(start, n, 'workdays', 'mon-fri') : addDays(start, n);
+      if (!anchor || skip === wd) return skip ? shiftDate(start, n, 'workdays', 'mon-fri') : addDays(start, n);
+      if (skip) return nextWorkday(addDays(start, n), 'mon-fri');
+      return addDays(start, daysBetween(anchor, shiftDate(anchor, n, 'workdays', 'mon-fri')));
     };
+    /* ฟิลด์วันที่เก็บเป็นวันจริงของโปรเจกต์ต้นแบบ — เลื่อนตามวันเริ่มเหมือนกำหนดส่ง */
+    var fday = function (v) { return anchor && isDay(v) ? day(wd ? workdaysBetween(anchor, v) : daysBetween(anchor, v)) : v; };
     var out = null;
     batch('สร้างโปรเจกต์จากเทมเพลต “{t}”', { t: tpl.name }, function () {
       var secs = (d.sections && d.sections.length ? d.sections : [{ id: '_s', name: 'ค้างอยู่' }]);
@@ -12958,8 +13752,9 @@
         }
         Object.keys(x.fields || {}).forEach(function (fid) {
           var nf = idMap[fid];
-          if (!nf || !p.fields.some(function (f) { return f.id === nf && f.type !== 'id'; })) return;
-          db.fieldValues.push({ taskId: t.id, fieldId: nf, value: clone(x.fields[fid]) });
+          var nfd = nf && p.fields.filter(function (f) { return f.id === nf && f.type !== 'id'; })[0];
+          if (!nfd) return;
+          db.fieldValues.push({ taskId: t.id, fieldId: nf, value: nfd.type === 'date' ? fday(x.fields[fid]) : clone(x.fields[fid]) });
         });
         log(t.id, 'สร้างจากเทมเพลต “{t}”', { t: tpl.name });
         pending.push([t, x.deps || []]);
@@ -13182,7 +13977,7 @@
     var td = today(), since = addDays(td, -(days || 7));
     var items = tasksInProject(pid).map(function (x) { return x.task; });
     var brief = function (t) { return { id: t.id, name: t.name, d: t.dueOn || null, a: t.assigneeId || null }; };
-    var done = function (t) { return t.completed && t.completedAt && String(t.completedAt).slice(0, 10) >= since; };
+    var done = function (t) { return t.completed && t.completedAt && dayOf(t.completedAt) >= since; };
     return (keys || []).filter(function (k) { return STATUS_HL.some(function (x) { return x.k === k; }); }).map(function (k) {
       if (k === 'milestones') {
         var ms = items.filter(function (t) { return t.type === 'milestone' && done(t); });
@@ -13304,10 +14099,11 @@
       list.forEach(function (p) {
         p.remindKey = td;
         var last = (p.statusLog || [])[(p.statusLog || []).length - 1];
-        if (last && String(last.at).slice(0, 10) >= mon) return;
+        if (last && dayOf(last.at) >= mon) return;
         var t = blankTask({ name: L('อัปเดตสถานะโปรเจกต์ {p}', { p: p.name }),
           notes: L('ถึงเวลารายงานสถานะประจำสัปดาห์ของ') + ' @[' + refLabel(p.name) + '](' + p.id + ')',
           assigneeId: p.owner, dueOn: td, createdBy: p.owner, followers: [p.owner] });
+        t.once = 'status:' + p.id + ':' + td;
         db.tasks.push(t);
         log(t.id, 'สร้างงานเตือนรายงานสถานะประจำสัปดาห์', null, [p.owner]);
         notifyOnly(t.id, [p.owner], 'มอบหมายงาน “{t}” ให้คุณ', 'assigned', { t: t.name });
@@ -13521,18 +14317,20 @@
   }
 
   /* ---------- บรีฟโปรเจกต์ ---------- */
-  function setBrief(pid, md) {
+  /** was = บรีฟตอนเริ่มพิมพ์ — มีคนแก้ระหว่างนั้น เก็บของเขาไว้ */
+  function setBrief(pid, md, was) {
     var p = project(pid);
     if (!p || !canEditOverview(pid)) return false;
     md = String(md || '').slice(0, 60000);
     if (md === p.brief) return false;
     var before = p.brief;
     snapshot('แก้บรีฟโปรเจกต์');
+    if (was != null && before !== was && (before || '').trim() && md.indexOf(before.trim()) < 0) keepBrief(db, p, p.briefBy, before);
     p.brief = md;
     p.briefBy = db.currentUserId;
     p.briefAt = new Date().toISOString();
-    var was = parseMentions(before);
-    var now = parseMentions(md).filter(function (u) { return was.indexOf(u) < 0; });
+    var had = parseMentions(before);
+    var now = parseMentions(md).filter(function (u) { return had.indexOf(u) < 0; });
     if (now.length) notifyOnly(null, now, 'พูดถึงคุณในบรีฟของ {p}', 'mention', { p: p.name }, false,
       { projectId: pid, route: 'p-overview' });
     commit();
@@ -13784,9 +14582,9 @@
     return parseInt(p[2], 10) + ' ' + mon;
   }
   function dateOfTask(t, which) {
-    if (which === 'created') return t.createdAt ? String(t.createdAt).slice(0, 10) : null;
+    if (which === 'created') return t.createdAt ? dayOf(t.createdAt) : null;
     if (which === 'due') return t.dueOn || null;
-    return t.completedAt ? String(t.completedAt).slice(0, 10) : null;
+    return t.completedAt ? dayOf(t.completedAt) : null;
   }
 
   /** งานของโปรเจกต์ที่ผ่านตัวกรองของวิดเจ็ต [{ task, membership }] */
@@ -14109,8 +14907,11 @@
     var l = pageLoc(id);
     if (!l) return false;
     if (l.project) return !!projectAccess(l.project.id);
-    return !l.page.private || l.page.owner === db.currentUserId;
+    return orgPageSeen(l.page);
   }
+  /* หน้าเดี่ยวที่แชร์ทั้งองค์กร: บุคคลภายนอกไม่ใช่คนในองค์กร เห็นเฉพาะหน้าที่ตัวเองสร้าง (docs/ASANA-PARITY.md — เห็นเฉพาะที่ถูกเชิญ)
+   * เดิมอ่าน แก้ และลบหน้านโยบายขององค์กรได้ ทั้งที่ไม่ได้อยู่โปรเจกต์ไหนเลย */
+  function orgPageSeen(x) { return x.owner === db.currentUserId || (!x.private && role() !== 'guest'); }
   function canEditPage(id) {
     var l = pageLoc(id);
     if (!l || !canSeePage(id) || !isActive()) return false;
@@ -14126,7 +14927,7 @@
   function projectPages(pid) { var p = project(pid); return ((p && p.pages) || []).slice(); }
   /** หน้าเดี่ยวที่คนนี้เห็น (ไม่รวมสมุดโน้ต) */
   function myPages() {
-    return (db.pages || []).filter(function (x) { return !x.notepad && (!x.private || x.owner === db.currentUserId); });
+    return (db.pages || []).filter(function (x) { return !x.notepad && orgPageSeen(x); });
   }
   /* Sprint 3 — หน้าของโปรเจกต์ที่คนนี้เห็นทั้งหมด (ไว้แสดงในรายการหน้ารวม พร้อมป้ายโปรเจกต์) */
   function visibleProjectPages() {
@@ -14203,6 +15004,7 @@
     var now2 = parseMentions(body).filter(function (u) { return was.indexOf(u) < 0; });
     x.title = title; x.body = body;
     x.editedBy = db.currentUserId; x.editedAt = new Date(now).toISOString();
+    pageSeq[id] = ++editSeq;
     if (now2.length && !x.private) notifyOnly(null, now2, 'พูดถึงคุณในหน้า “{t}”', 'mention', { t: title || L('ไม่มีชื่อ') }, false,
       { projectId: l.project ? l.project.id : null, route: 'page:' + id });
     commit();
@@ -14645,8 +15447,8 @@
     switch (id) {
       case 'due': return t.dueOn || null;
       case 'start': return t.startOn || null;
-      case 'created': return t.createdAt ? String(t.createdAt).slice(0, 10) : null;
-      case 'completed': return t.completedAt ? String(t.completedAt).slice(0, 10) : null;
+      case 'created': return t.createdAt ? dayOf(t.createdAt) : null;
+      case 'completed': return t.completedAt ? dayOf(t.completedAt) : null;
       case 'estimate': var tr = timeRollup(t); return tr.hasEst ? Math.round(tr.est / 6) / 10 : null;
       case 'actual': return Math.round(timeRollup(t).act / 6) / 10;
     }
@@ -16030,7 +16832,7 @@
       if (g.closed) return;
       if (stampHist(g)) changed = true;
       if (g.owner !== me0 || !g.remind) return;
-      var last = g.updates.length ? String(g.updates[g.updates.length - 1].at).slice(0, 10) : String(g.at || '').slice(0, 10);
+      var last = g.updates.length ? dayOf(g.updates[g.updates.length - 1].at) : dayOf(g.at);
       if (last && last > addDays(td, -7)) return;
       var key = 'goal:' + g.id + ':' + wk;
       if (have[key]) return;
@@ -16078,11 +16880,11 @@
     logSyncProblem: logSyncProblem, syncLog: syncLog,
     wipeLocal: wipeLocal,
     onChange: onChange, commit: commit,
-    snapshot: snapshot, undo: undo, canUndo: canUndo, redo: redo, canRedo: canRedo, undoLabel: undoLabel,
+    snapshot: snapshot, undo: undo, canUndo: canUndo, undoMark: undoMark, parseNumber: csvNumber, redo: redo, canRedo: canRedo, undoLabel: undoLabel,
     saveError: saveError_,
     flushPersist: flushPersist,
 
-    uid: uid, today: today, addDays: addDays, addMonths: addMonths,
+    uid: uid, today: today, dayOf: dayOf, addDays: addDays, addMonths: addMonths,
     iso: iso, clone: clone, daysBetween: daysBetween,
 
     user: user, me: me, project: project, task: task, section: section,
@@ -16103,7 +16905,7 @@
     setBaseline: setBaseline, clearBaseline: clearBaseline,
     sortItems: sortItems, projectStats: projectStats,
 
-    quickAdd: quickAdd, searchDocs: searchDocs, createTask: createTask, createTasks: createTasks, updateTask: updateTask, deleteTask: deleteTask,
+    quickAdd: quickAdd, searchDocs: searchDocs, createTask: createTask, createTasks: createTasks, updateTask: updateTask, saveNotes: saveNotes, deleteTask: deleteTask,
     deleteTasks: deleteTasks, duplicateTask: duplicateTask, moveTask: moveTask, reorderSubtask: reorderSubtask,
     DUP_KEYS: DUP_KEYS, assignCopies: assignCopies, mergeDuplicate: mergeDuplicate,
     createFollowUp: createFollowUp, setParent: setParent, promoteSubtask: promoteSubtask,
@@ -16139,7 +16941,7 @@
     rootOf: rootOf, isPrivate: isPrivate,
     MT_RECENT: MT_RECENT, MT_GROUPS: MT_GROUPS, MT_SORTS: MT_SORTS, NOTEPAD_MAX: NOTEPAD_MAX,
     personalOf: personalOf, mtTasks: mtTasks, mtGroups: mtGroups, mtSectionOf: mtSectionOf,
-    mtIsNew: mtIsNew, mtMarkSeen: mtMarkSeen, mtSetView: mtSetView, mtSection: mtSection,
+    mtIsNew: mtIsNew, mtMarkSeen: mtMarkSeen, mtSetView: mtSetView, mtView: mtView, mtPeek: mtPeek, mtSection: mtSection,
     mtAddSection: mtAddSection, mtRenameSection: mtRenameSection,
     mtMoveSection: mtMoveSection, mtDeleteSection: mtDeleteSection,
     mtMove: mtMove, mtCreateTasks: mtCreateTasks,
@@ -16584,8 +17386,8 @@
   }
   /** วันทำงานในช่วงของงาน (ไม่มีวันทำงานเลย = ใช้ทุกวันในช่วง) */
   function taskDays(t) {
-    var s = t.startOn || t.dueOn, e = t.dueOn || t.startOn;
-    if (!s) return [];
+    var s = isDay(t.startOn) ? t.startOn : t.dueOn, e = isDay(t.dueOn) ? t.dueOn : t.startOn;
+    if (!isDay(s) || !isDay(e)) return [];         // วันที่เสีย (ไฟล์แก้มือ/นำเข้า) — addDays คืนค่าเดิมวนไม่จบ หน้าค้างทั้งแท็บ
     if (s > e) { var x = s; s = e; e = x; }
     if (daysBetween(s, e) > 400) s = addDays(e, -400);
     var mode = taskWorkMode(t), days = [], all = [];
@@ -17366,7 +18168,7 @@
       var st = projectStats(p.id);
       var s = p.status ? p.status.state : null;
       var at = statusAt(p);
-      var age = at ? daysBetween(String(at).slice(0, 10), td) : null;
+      var age = at ? daysBetween(dayOf(at), td) : null;
       var row = { p: p, state: s, overdue: st.overdue, percent: st.percent, total: st.total, at: at, age: age };
       if (s === 'off_track' || s === 'at_risk') risk.push(row);
       /* "เงียบ" = ไม่ได้รายงานเกิน 7 วัน (หรือไม่เคย) แต่มีงานเลยกำหนด — โปรเจกต์ที่ปิดไปแล้วไม่นับ */
@@ -17432,7 +18234,7 @@
       if (!seeCache[s.taskId]) continue;
       var t = task(s.taskId);
       if (decisions && !isDecisionStory(s, t)) continue;
-      var key = (s.actorId || '') + '|' + s.taskId + '|' + String(s.createdAt).slice(0, 10);
+      var key = (s.actorId || '') + '|' + s.taskId + '|' + dayOf(s.createdAt);
       var g = groups[key];
       if (!g) {
         g = groups[key] = { kind: 'task', at: String(s.createdAt), actorId: s.actorId, taskId: s.taskId,
@@ -18855,7 +19657,7 @@
     var cutoff = addDays(today(), -7), by = {}, out = [];
     portfolioProjects(pfId).forEach(function (p) {
       if (!p || !p.owner || p.owner === db.currentUserId || !user(p.owner)) return;
-      var lg = p.statusLog || [], last = lg[lg.length - 1], at = last && String(last.at || last.createdAt || '').slice(0, 10);
+      var lg = p.statusLog || [], last = lg[lg.length - 1], at = last && dayOf(last.at || last.createdAt);
       if (p.status && at && at >= cutoff) return;
       if (!by[p.owner]) { by[p.owner] = { owner: user(p.owner), projects: [] }; out.push(by[p.owner]); }
       by[p.owner].projects.push(p);

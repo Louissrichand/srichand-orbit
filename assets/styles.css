@@ -3516,7 +3516,7 @@ button.prof-away:hover { color: var(--accent); }
 .tr-new { cursor: default; }
 .tr-new .td-name { grid-column: 1 / -1; }
 .tr-new-input { flex: 1; max-width: 520px; }
-.sec-body.drag-over { box-shadow: inset 0 0 0 2px var(--accent); border-radius: 6px; }
+.sec-body.drag-over, .tbl-sec.drag-over, .mt-sec.drag-over { box-shadow: inset 0 0 0 2px var(--accent); border-radius: 6px; }
 .col-pop { min-width: 220px; max-height: 60vh; overflow-y: auto; }
 
 /* บอร์ด: ขนาดการ์ด รูปปก สีคอลัมน์ ยุบคอลัมน์ แถว (swimlane) */
@@ -6099,7 +6099,14 @@ button.hstat { font: inherit; }
 /* UX#13 — ข้อจำกัดของอัตโนมัติพับไว้ */
 .au-limits { margin-top: 12px; font-size: 12.5px; color: var(--fg-soft); }
 .au-limits summary { cursor: pointer; }
-@media (max-width: 700px) { .tb-customize span { display: none; } }
+@media (max-width: 1024px) { .tb-customize span { display: none; } }
+/* มือถือมีปุ่ม + ที่แถบล่าง (ใส่โปรเจกต์ที่เปิดอยู่ให้) — ปุ่มบนหัวเบียดจนทับป้ายสถานะ กดสถานะแล้วไปโดนปุ่มอื่น */
+@media (max-width: 700px) { .tb-row > .btn[data-act="quick-add"], .tb-row > .nm4c { display: none; } }      /* วันประชุมครั้งถัดไปอยู่ในเมนู ⋯ ด้วย */
+/* ที่ไม่พอจริง ๆ (โปรเจกต์ปิด + เก็บเข้าคลัง): ป้ายท้ายแถวถูกตัด ไม่ล้นไปทับปุ่มข้าง ๆ และชื่อไม่หายหมด */
+@media (max-width: 1024px) {
+  .tb-row > div > .tb-title { min-width: 0; overflow-x: clip; }
+  .tb-row > div > .tb-title > .nm { min-width: 48px; }
+}
 /* UX#11 — แถบข้ายแถวเดียว 240px (รางไอคอนโผล่เฉพาะตอนยุบ/เปิดแผงงานบนจอแคบ) */
 .sidebar:has(.sb-single) { width: var(--sidebar-w); flex-basis: var(--sidebar-w); }
 .sidebar:has(.sb-single) .sb-rail { display: none; }
@@ -6872,7 +6879,7 @@ body.dw-resizing, body.dw-resizing * { cursor: col-resize !important; user-selec
 .dw-req-msg { flex-basis: 100%; font-size: 12px; color: var(--danger); padding: 0 0 4px 2px; }
 
 /* ข้อ 11 — หัวโปรเจกต์: ช่องค้นหาทั้งองค์กรหุบเป็นแว่นขยาย คลิกหรือกด / แล้วกางออก · เมนู ⋯ มีเมนูย่อย */
-@media (min-width: 861px) {
+@media (min-width: 861px), (min-width: 701px) and (min-height: 501px) {
   .search.search-compact { width: 34px; height: 32px; padding: 0; justify-content: center; flex: none; cursor: pointer; }
   .search.search-compact:not(:focus-within) input { position: absolute; inset: 0; opacity: 0; cursor: pointer; padding: 0; }
   .search.search-compact:not(:focus-within) .search-adv { display: none; }
@@ -7008,7 +7015,8 @@ ul.audit li > div { min-width: 0; overflow-wrap: anywhere; }
 
 /* WCAG 2.5.8 — ปุ่มไอคอน/ปุ่มข้อความเล็ก (× ปิดแท็บ, ลูกศรพับ, + ในแถบข้าง, ปุ่มในแผงงาน, อีโมจิ, เรียง, ลิงก์ข้อความในภาพรวม/Gantt …)
  * ขยายพื้นที่กดเป็นอย่างน้อย 24×24 px ด้วย ::after ที่มองไม่เห็น — ขนาดที่ตาเห็นและเลย์เอาต์ไม่เปลี่ยน · จอสัมผัส 44 px */
-:is(.at-x, .sb-sec-tog, .sb-label button, .sb-labelbtn, .search-adv, .tb-tab-caret, .sec-caret, .sub-caret, .dw-caret, .dw-psec,
+/* :where = น้ำหนักศูนย์ ปุ่มที่กำหนดตำแหน่งเองอยู่แล้ว (× ล้างวันที่ ในช่องวันที่ · ล้างช่องค้นหาคน) ไม่ถูกดึงกลับลงมาต่อท้ายช่อง */
+:where(.at-x, .sb-sec-tog, .sb-label button, .sb-labelbtn, .search-adv, .tb-tab-caret, .sec-caret, .sub-caret, .dw-caret, .dw-psec,
   .sub-open, .sub-date, .rx-add, .rx-chip, .dw-actsort, .as-link, .cf-x, .dp-x, .th-menu, .tb-star, .asg-x, .asg-clear, .addcol,
   .dw-acttab, .x[data-act], .cmt-more, .nm-btn, .card-edit, .card-av, [data-act="ms-show"], .ms-nm, .calx-dbtn,
   .asg-cell, .chip.tag[data-act], .btn-sm[data-act="move-section"]) { position: relative; }

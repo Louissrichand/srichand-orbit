@@ -79,9 +79,10 @@
   function fmtDate(isoStr) {
     if (!isoStr) return '';
     /* Sprint 1C — ได้เวลาเต็ม (2026-11-27T03:10:00Z) มาก็ใช้แค่ส่วนวันที่ ไม่งั้นเทียบ "วันนี้" ไม่ติด */
-    if (/^\d{4}-\d\d-\d\dT/.test(String(isoStr))) isoStr = String(isoStr).slice(0, 10);
+    if (/^\d{4}-\d\d-\d\dT/.test(String(isoStr))) isoStr = S.dayOf(isoStr);
     var p = String(isoStr).split('-');
-    if (p.length !== 3) return String(isoStr);
+    /* ไฟล์กลางแก้มือได้ ค่าที่ไม่ใช่วันที่จึงอาจเป็นข้อความอะไรก็ได้ และผลของฟังก์ชันนี้ถูกต่อเข้า HTML ตรง ๆ */
+    if (!/^\d{4}-\d\d?-\d\d?$/.test(String(isoStr))) return esc(String(isoStr));
     var t = S.today();
     if (isoStr === t) return L('วันนี้');
     if (isoStr === S.addDays(t, 1)) return L('พรุ่งนี้');
@@ -153,6 +154,7 @@
     var named = null;
     return (n.actorName ? n.actorName + ' ' : '') + parts.map(function (p) {
       var t = p.params && p.params.t;
+      if (p.key === '{who} ขอรายงานสถานะโปรเจกต์ {p}') p = { key: 'ขอรายงานสถานะโปรเจกต์ {p}', params: p.params };      // รายการที่ส่งก่อน ธ.ค. 2026 มีชื่อซ้อนอยู่ในข้อความ
       if (named && t === named && NOTIF_SHORT[p.key]) p = { key: NOTIF_SHORT[p.key], params: null, x: p.x };
       else if (t && !named) named = t;
       return notifPartText(p);
@@ -693,8 +695,8 @@
         (dndOn ? I('moon', 15) : I('more')) + '</button>';
     } else if (route.type === 'portfolio') {
       h += followBtn('portfolio', route.id);          // Sprint 2B
-      if (S.pfCan()) h += '<button class="btn btn-primary" data-act="pf-add" data-pf="' + esc(route.id) + '">' +
-           L('+ เพิ่มเข้าพอร์ต') + '</button>';
+      if (S.pfCan()) h += '<button class="btn btn-primary" data-act="pf-add" data-pf="' + esc(route.id) + '" aria-label="' +
+           esc(L('+ เพิ่มเข้าพอร์ต')) + '">+<span class="m2a-hide">' + esc(L('+ เพิ่มเข้าพอร์ต').replace(/^\+/, '')) + '</span></button>';
       h += '<button class="btn btn-ghost" data-act="pf-menu" data-id="' + esc(route.id) +
            '" title="' + L('เมนูพอร์ตโฟลิโอ') + '">' + I('more') + '</button>';
     } else if (route.type === 'team') {
@@ -1263,7 +1265,7 @@
       var mm = +g.month.slice(5, 7) - 1, yy = +g.month.slice(0, 4);
       return MONF()[mm] + ' ' + YR(yy);
     }
-    return L(g.label);
+    return L(g.label) + (g.note ? ' (' + L(g.note) + ')' : '');
   }
 
   /** หัวกลุ่มแบบมีสี/รูปคน ใช้ทั้งรายการและบอร์ด */
@@ -1508,7 +1510,7 @@
       h += '<span class="sec-acts">';
       if (g.isSection && canAddT && !collapsed) {
         h += '<button class="btn btn-sm btn-ghost sec-plus" data-act="inline-add-top" data-section="' + esc(g.key) + '" title="' +
-          L('เพิ่มงานบนสุดของเซกชัน') + '" aria-label="' + L('เพิ่มงานใน {s}', { s: groupLabel(g) }) + '">' + I('plus', 14) + '</button>';
+          L('เพิ่มงานบนสุดของเซกชัน') + '" aria-label="' + esc(L('เพิ่มงานใน {s}', { s: groupLabel(g) })) + '">' + I('plus', 14) + '</button>';
       }
       h += '<button class="btn btn-sm btn-ghost" data-act="sec-menu" data-key="' + esc(g.key || '_') + '"' +
         (g.isSection ? ' data-section="' + esc(g.key) + '"' : '') + ' title="' + L('ตัวเลือกเพิ่มเติม') + '">' +
@@ -1597,7 +1599,7 @@
       '<span class="n">' + g.items.length.toLocaleString('en-US') + '</span>' + bolt + '<span class="acts">';
     if (g.isSection && canAdd) {
       h += '<button class="btn btn-sm btn-ghost" data-act="inline-add-top" data-section="' + esc(g.key) + '" title="' +
-        L('เพิ่มงานบนสุดของคอลัมน์') + '" aria-label="' + L('เพิ่มงานใน {s}', { s: groupLabel(g) }) + '">' + I('plus', 14) + '</button>';
+        L('เพิ่มงานบนสุดของคอลัมน์') + '" aria-label="' + esc(L('เพิ่มงานใน {s}', { s: groupLabel(g) })) + '">' + I('plus', 14) + '</button>';
     }
     h += '<button class="btn btn-sm btn-ghost" data-act="sec-menu" data-key="' + esc(g.key || '_') + '"' +
       (g.isSection ? ' data-section="' + esc(g.key) + '"' : '') + ' data-board="1" title="' +
@@ -3793,7 +3795,7 @@
   function myTasksView(sel, ui) {
     ui = ui || {};
     sel = sel || {};
-    var v = S.personalOf().mt.view;
+    var v = S.mtView();
     var h = mtToolbar(v);
     if (v.mode === 'calendar') return h + mtCalendar(v, ui);
     if (v.mode === 'notes') {             // 3c — สมุดโน้ตเป็นหน้าเอกสารส่วนตัว
@@ -3837,7 +3839,7 @@
     h += '<div class="list-wrap mt-list">';
     groups.forEach(function (g, i) {
       var coll = !!(ui.collapsed && ui.collapsed[g.key]);
-      h += '<div class="sec mt-sec' + (coll ? ' collapsed' : '') + '">';
+      h += '<div class="sec mt-sec' + (coll ? ' collapsed' : '') + '"' + (g.isSection ? ' data-section="' + esc(g.key) + '"' : '') + '>';
       h += '<div class="sec-head"><button class="sec-tog" data-act="mt-collapse" data-section="' + esc(g.key) +
         '" title="' + (coll ? L('กาง') : L('ยุบ')) + '">' + I(coll ? 'chevronRight' : 'chevronDown', 14) + '</button>' +
         '<h3' + (g.key === 'overdue' ? ' class="overdue"' : '') + '>' +
@@ -4456,7 +4458,7 @@
       (grp ? ' data-group="' + esc(grp.map(function (x) { return x.id; }).join(',')) + '"' : '') +
       (sid ? ' data-story="' + esc(sid) + '"' : '') +
       (np ? ' data-project="' + esc(np.id) + '"' : '') +
-      (n.route ? ' data-route="' + esc(n.route) + '"' : '') + '>';
+      (n.route ? ' data-route="' + esc(typeof n.route === 'string' ? n.route : 'p-overview') + '"' : '') + '>';
     h += unread ? '<span class="unread-dot"></span>' : '<span class="nrow-dot"></span>';
     if (!dense) h += '<span class="nrow-av">' + (actor ? avatar(actor, 'sm')
       : '<span class="nrow-sys">' + I(n.kind === 'due' || n.kind === 'overdue' ? 'calendar' : 'bell', 13) + '</span>') + '</span>';
@@ -5015,7 +5017,7 @@
     if (t.completed && t.completedBy) {
       var cbU = S.user(t.completedBy);
       if (cbU) h += '<div class="dw-doneby">' + I('check', 13) + '<span>' + esc(L('ทำเสร็จโดย {who}', { who: cbU.name })) +
-        (t.completedAt ? ' · ' + esc(fmtDate(String(t.completedAt).slice(0, 10))) : '') + '</span></div>';
+        (t.completedAt ? ' · ' + esc(fmtDate(t.completedAt)) : '') + '</span></div>';
     }
     /* Sprint 1B — บอกตั้งแต่เปิดงานว่าแก้ไม่ได้ ไม่ต้องลองแก้ก่อนแล้วค่อยรู้ */
     if (!S.can('write', t.id)) {
@@ -5308,10 +5310,7 @@
         s += '</select>';
       } else if (f.type === 'number') {
         /* ช่องกรอกเป็นตัวเลขล้วน รูปแบบที่ตั้งไว้ (฿ % หน่วย) โชว์ไว้ข้าง ๆ */
-        var dec = f.format && f.format.decimals != null ? f.format.decimals : null;
-        s += '<div class="fld-inline"><input class="inp" type="number" step="' +
-          (dec == null ? 'any' : (dec ? (1 / Math.pow(10, dec)).toFixed(dec) : '1')) +
-          '" placeholder="–" data-act="edit-field" data-field="' + esc(f.id) + '" value="' + esc(v == null ? '' : v) +
+        s += '<div class="fld-inline"><input class="inp" type="text" inputmode="decimal" data-num="1" placeholder="–" data-act="edit-field" data-field="' + esc(f.id) + '" value="' + esc(v == null ? '' : v) +
           '" style="flex:1">' + (v !== null && v !== undefined && v !== '' && f.format
             ? '<span class="num-fmt">' + esc(S.formatNumber(f, v)) + '</span>' : '') + '</div>';
       } else {
@@ -6331,7 +6330,7 @@
     S.ROLES.forEach(function (r) { h += '<th scope="col">' + esc(L(r.label)) + '</th>'; });
     h += '</tr></thead><tbody>';
     rows.forEach(function (r) {
-      h += '<tr><th scope="row">' + esc(L(r[0])) + '</th>' + r[1].map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
+      h += '<tr><th scope="row">' + esc(L(r[0], { _ctx: 'role' })) + '</th>' + r[1].map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
     });
     h += '</tbody></table></div>';
     /* ตรวจความปลอดภัย — เดิมเขียนเหมือนเป็นการกันจริง ทั้งที่ซ่อนแค่บนจอ (ไฟล์กลางไฟล์เดียวมีทุกโปรเจกต์) */
@@ -6610,7 +6609,7 @@
       h += '<div class="audit-filter">';
       h += '<button class="chip' + (!f.group ? ' on' : '') + '" data-act="audit-group" data-g="">' + L('ทั้งหมด') + '</button>';
       groups.forEach(function (g) {
-        h += '<button class="chip' + (f.group === g ? ' on' : '') + '" data-act="audit-group" data-g="' + esc(g) + '">' + L(auditGroupLabel(g)) + '</button>';
+        h += '<button class="chip' + (f.group === g ? ' on' : '') + '" data-act="audit-group" data-g="' + esc(g) + '">' + esc(L(auditGroupLabel(g))) + '</button>';
       });
       h += '<input class="audit-q" id="auditQ" data-act="audit-q" type="search" placeholder="' +
         L('ค้นหาในบันทึก…') + '" aria-label="' + L('ค้นหาในบันทึก…') + '" value="' + esc(f.q || '') + '">';
