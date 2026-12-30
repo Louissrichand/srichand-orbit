@@ -2119,7 +2119,8 @@
         d[c].forEach(function (r) { have[entKey(r)] = true; });
         (side.doc[c] || []).forEach(function (r) {
           var k = r && r.taskId === id ? entKey(r) : null;
-          if (k == null || have[k] || side.cut[c + '/' + k] !== at) return;
+          /* ป้ายลบของแถวอาจใหม่กว่าของงาน: ความเห็นที่มาถึงหลังงานถูกลบ ถูกย้ายลงห่อถังขยะทีหลัง (ข้อ 3) */
+          if (k == null || have[k] || !(side.cut[c + '/' + k] >= at)) return;
           if (c === 'memberships' && !P[r.projectId]) return;
           d[c].push(clone(r));
           delete d.deletedIds[c + '/' + k];
@@ -2127,7 +2128,7 @@
       });
       (side.doc.tasks || []).forEach(function (s) {
         if (!s || s.parentId !== id || (T[s.id] && !side.cut['tasks/' + s.id])) return;
-        if (!T[s.id]) { if (side.cut['tasks/' + s.id] !== at) return; addTask(s); }
+        if (!T[s.id]) { if (!(side.cut['tasks/' + s.id] >= at)) return; addTask(s); }
         revive(side, s.id, at);
       });
     }
@@ -2152,10 +2153,28 @@
       d.trash = trash = trash.filter(function (x) {
         var b = x && x.kind === 'task' ? x.data : null;
         if (!b || !(b.tasks || []).some(function (t) { return revived[t.id]; })) return true;
-        if (!(b.tasks || []).every(function (t) { return T[t.id]; })) return true;
-        /* ของที่คนลบมีแต่อีกฝั่งยังไม่เห็น (ความเห็นที่เพิ่งเขียนก่อนลบ) และลำดับก่อนหลังที่ถูกถอด */
-        var haveS = idx(d.stories);
-        (b.stories || []).forEach(function (s) { if (!haveS[s.id] && !tombs(mine)['stories/' + s.id] !== !tombs(theirs)['stories/' + s.id]) d.stories.push(clone(s)); });
+        /* ของที่คนลบมีแต่คนแก้ยังไม่เห็น (งานย่อยและความเห็นที่เพิ่งเพิ่มก่อนลบ) และลำดับก่อนหลังที่ถูกถอด
+         * ป้ายลบอยู่ฝั่งเดียว = หายไปเพราะการลบครั้งนี้ · ลบไว้ทั้งสองฝั่ง = ตั้งใจลบ ไม่เอากลับ */
+        var oneSide = function (k) { return !tombs(mine)[k] !== !tombs(theirs)[k]; };
+        for (var more = true; more;) {
+          more = false;
+          b.tasks.forEach(function (t) {
+            if (T[t.id] || !revived[t.parentId] || !oneSide('tasks/' + t.id)) return;
+            addTask(t);
+            revived[t.id] = more = true;
+          });
+        }
+        ROWS.forEach(function (c) {
+          var have = {};
+          (d[c] = d[c] || []).forEach(function (r) { have[entKey(r)] = true; });
+          (b[c] || []).forEach(function (r) {
+            var k = r && revived[r.taskId] ? entKey(r) : null;
+            if (k == null || have[k] || !oneSide(c + '/' + k) || (c === 'memberships' && !P[r.projectId])) return;
+            d[c].push(clone(r));
+            delete d.deletedIds[c + '/' + k];
+          });
+        });
+        if (!b.tasks.every(function (t) { return T[t.id]; })) return true;
         (b.deps || []).forEach(function (r) {
           var w = T[r.taskId];
           if (w && r.dep && T[r.dep.id] && !(w.dependsOn || []).some(function (y) { return y.id === r.dep.id; })) (w.dependsOn = w.dependsOn || []).push(clone(r.dep));
@@ -6769,7 +6788,8 @@
       if (!p.sections.some(function (s) { return s.id === m.sectionId; })) m.sectionId = p.sections[0].id;
       db.memberships.push(m);
     });
-    b.stories.forEach(function (s) { if (back[s.taskId] && !haveS[s.id]) db.stories.push(s); });
+    var any = Object.keys(back).length > 0;        // กู้งานย่อยแล้วความเห็นของงานหลักที่ยังอยู่ไม่หายไปกับห่อ
+    b.stories.forEach(function (s) { if ((back[s.taskId] || any && have[s.taskId]) && !haveS[s.id]) db.stories.push(s); });
     b.fieldValues.forEach(function (v) { if (back[v.taskId] && !haveV[v.taskId + '|' + v.fieldId]) db.fieldValues.push(v); });
     dropIndex();
     b.deps.forEach(function (x) {
