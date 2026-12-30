@@ -7770,8 +7770,8 @@
       var lg = p.statusLog || [], last = lg[lg.length - 1], at = last && String(last.at || last.createdAt || '').slice(0, 10);
       if (p.status && at && at >= cutoff) return;
       var n = pushNotif({ userId: p.owner, actorId: db.currentUserId, actorName: me ? me.name : null, projectId: p.id,
-        route: { type: 'project', id: p.id, view: 'overview' }, kind: 'status',
-        key: '{who} ขอรายงานสถานะโปรเจกต์ {p}', params: { who: me ? me.name : '', p: p.name }, dedupe: 'stq:' + p.id + ':' + today() });
+        route: 'p-overview', kind: 'status',        // หน้ากล่องแจ้งเตือนใส่ชื่อคนส่งให้เอง และรู้จักปลายทางเป็นข้อความเท่านั้น
+        key: 'ขอรายงานสถานะโปรเจกต์ {p}', params: { p: p.name }, dedupe: 'stq:' + p.id + ':' + today() });
       if (n) sent[p.owner] = 1;
     });
     var k = Object.keys(sent).length;

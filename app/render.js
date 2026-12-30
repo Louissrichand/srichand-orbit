@@ -154,6 +154,7 @@
     var named = null;
     return (n.actorName ? n.actorName + ' ' : '') + parts.map(function (p) {
       var t = p.params && p.params.t;
+      if (p.key === '{who} ขอรายงานสถานะโปรเจกต์ {p}') p = { key: 'ขอรายงานสถานะโปรเจกต์ {p}', params: p.params };      // รายการที่ส่งก่อน ธ.ค. 2026 มีชื่อซ้อนอยู่ในข้อความ
       if (named && t === named && NOTIF_SHORT[p.key]) p = { key: NOTIF_SHORT[p.key], params: null, x: p.x };
       else if (t && !named) named = t;
       return notifPartText(p);
@@ -4457,7 +4458,7 @@
       (grp ? ' data-group="' + esc(grp.map(function (x) { return x.id; }).join(',')) + '"' : '') +
       (sid ? ' data-story="' + esc(sid) + '"' : '') +
       (np ? ' data-project="' + esc(np.id) + '"' : '') +
-      (n.route ? ' data-route="' + esc(n.route) + '"' : '') + '>';
+      (n.route ? ' data-route="' + esc(typeof n.route === 'string' ? n.route : 'p-overview') + '"' : '') + '>';
     h += unread ? '<span class="unread-dot"></span>' : '<span class="nrow-dot"></span>';
     if (!dense) h += '<span class="nrow-av">' + (actor ? avatar(actor, 'sm')
       : '<span class="nrow-sys">' + I(n.kind === 'due' || n.kind === 'overdue' ? 'calendar' : 'bell', 13) + '</span>') + '</span>';
