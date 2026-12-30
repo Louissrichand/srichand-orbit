@@ -321,6 +321,59 @@ test('CSV: ส่งออกมีงานย่อย และลำดั�
   eq([k2.name, S.subtasks(k2.id)[0].name], ['งานย่อย', 'งานย่อยชั้นสอง']);
 });
 
+test('จัดกลุ่มตามฟิลด์: งานที่ค่าถูกลบออกจากตัวเลือก หรือคนที่ถูกลบ ยังอยู่บนหน้า', function () {
+  var f = S.addField('p_launch', { name: 'ช่องทาง', type: 'select', options: [{ name: 'ก', color: '#4573d2' }, { name: 'ข', color: '#4573d2' }] }).id;
+  var m = S.addField('p_launch', { name: 'หลายค่า', type: 'multi', options: [{ name: 'x', color: '#4573d2' }, { name: 'y', color: '#4573d2' }] }).id;
+  var ids = S.tasksInProject('p_launch').map(function (x) { return x.task.id; });
+  S.setFieldValue(ids[0], f, 'ก'); S.setFieldValue(ids[1], f, 'ข');
+  S.setFieldValue(ids[0], m, ['x', 'y']); S.setFieldValue(ids[1], m, ['y']);
+  S.updateFieldDef(f, { options: [{ name: 'ก', color: '#4573d2' }] });
+  S.updateFieldDef(m, { options: [{ name: 'x', color: '#4573d2' }] });
+  var items = S.tasksInProject('p_launch');
+  [f, m].forEach(function (id) {
+    var seen = {};
+    S.groupItems('p_launch', items, 'field:' + id).forEach(function (g) { g.items.forEach(function (x) { seen[x.task.id] = (seen[x.task.id] || 0) + 1; }); });
+    eq(ids.filter(function (t) { return !seen[t]; }), [], 'ไม่มีงานหาย');
+  });
+  eq(S.groupItems('p_launch', items, 'field:' + f).map(function (g) { return g.label; }).slice(0, 2), ['ก', 'ข']);
+  S.task(ids[2]).assigneeId = 'u_gone';
+  ok(S.groupItems('p_launch', items, 'assignee').some(function (g) { return g.items.some(function (x) { return x.task.id === ids[2]; }); }));
+});
+
+test('พิมพ์เร็ว: วันอาทิตย์หน้า ปีสองหลัก และ "ทุกวัน…" ไม่ทิ้งเศษคำไว้ในชื่องาน', function () {
+  var q = function (s) { return S.quickAdd(s, 'p_launch'); }, dow = function (d) { return new Date(d + 'T00:00:00').getDay(); };
+  var sun = q('ส่งงาน วันอาทิตย์หน้า');
+  eq([sun.name, dow(sun.dueOn)], ['ส่งงาน', 0]);
+  ok(sun.dueOn >= q('ส่งงาน วันจันทร์หน้า').dueOn, 'อาทิตย์ท้ายสัปดาห์เดียวกับจันทร์หน้า');
+  eq(q('ส่งงาน อาทิตย์หน้า'), { name: 'ส่งงาน', dueOn: S.addDays(S.today(), 7) });
+  eq(q('ประชุมทีม ทุกวันจันทร์'), { name: 'ประชุมทีม ทุกวันจันทร์' });
+  eq(q('ทุกวันนี้ทำอะไรอยู่'), { name: 'ทุกวันนี้ทำอะไรอยู่' });
+  var y = new Date().getFullYear() + 1, yy = String(y + 543).slice(-2);
+  eq(q('ส่งแบบ 5 ม.ค. ' + yy), { name: 'ส่งแบบ', dueOn: y + '-01-05' });
+  eq(q('ส่งแบบ 5/1/' + yy), { name: 'ส่งแบบ', dueOn: y + '-01-05' });
+  eq(q('สั่งของ 5 ม.ค. ' + yy + ' ชิ้น').name, 'สั่งของ ' + yy + ' ชิ้น');
+});
+
+test('คัดลอกงาน: งานย่อยที่รองานย่อยอีกชิ้น สำเนารอสำเนาด้วยกัน งานนอกชุดยังชี้งานเดิม', function () {
+  var s = sec0('p_launch'), out = S.createTask({ name: 'นอกชุด' }, 'p_launch', s).id, a = S.createTask({ name: 'แม่' }, 'p_launch', s).id;
+  var k1 = S.createTask({ name: 'ก', parentId: a }).id, k2 = S.createTask({ name: 'ข', parentId: a }).id;
+  S.addDependency(k2, k1);
+  S.addDependency(k2, out);
+  var c = S.duplicateTask(a, {}), ks = S.subtasks(c.id), by = function (n) { return ks.filter(function (t) { return t.name === n; })[0]; };
+  eq(by('ข').dependsOn.map(function (d) { return d.id; }), [by('ก').id, out]);
+  eq(S.task(k2).dependsOn.map(function (d) { return d.id; }), [k1, out], 'ต้นฉบับไม่เปลี่ยน');
+});
+
+test('ย้อนกลับ: สมุดโน้ตที่พิมพ์ทีหลังไม่หาย และรู้ว่าจุดย้อนกลับเปลี่ยนไปแล้ว', function () {
+  var id = S.createTask({ name: 'งาน' }, 'p_launch', sec0('p_launch')).id, m0 = S.undoMark();
+  S.setNotepad('จดไว้');
+  eq(S.undoMark(), m0, 'จดโน้ตไม่ใช่จุดย้อนกลับ');
+  S.undo();
+  eq([S.task(id), S.personalOf().notepad], [null, 'จดไว้']);
+  S.updateTask(S.tasksInProject('p_launch')[0].task.id, { name: 'ชื่อใหม่' });
+  ok(S.undoMark() !== m0);
+});
+
 test('โหลดข้อมูล: รายการที่ผิดชนิดหรือวันที่ไม่มีจริงรายการเดียว ไม่ทำให้เปิดแอปไม่ได้ทั้งทีม', function () {
   var good = S.snapshotJSON();
   [function (d) { d.tasks[0].followers = 5; }, function (d) { d.tasks[0].dependsOn = 'x'; }, function (d) { d.projects[0].fields = [null, 3]; },
