@@ -6101,7 +6101,12 @@ button.hstat { font: inherit; }
 .au-limits summary { cursor: pointer; }
 @media (max-width: 1024px) { .tb-customize span { display: none; } }
 /* มือถือมีปุ่ม + ที่แถบล่าง (ใส่โปรเจกต์ที่เปิดอยู่ให้) — ปุ่มบนหัวเบียดจนทับป้ายสถานะ กดสถานะแล้วไปโดนปุ่มอื่น */
-@media (max-width: 700px) { .tb-row > .btn[data-act="quick-add"] { display: none; } }
+@media (max-width: 700px) { .tb-row > .btn[data-act="quick-add"], .tb-row > .nm4c { display: none; } }      /* วันประชุมครั้งถัดไปอยู่ในเมนู ⋯ ด้วย */
+/* ที่ไม่พอจริง ๆ (โปรเจกต์ปิด + เก็บเข้าคลัง): ป้ายท้ายแถวถูกตัด ไม่ล้นไปทับปุ่มข้าง ๆ และชื่อไม่หายหมด */
+@media (max-width: 1024px) {
+  .tb-row > div > .tb-title { min-width: 0; overflow-x: clip; }
+  .tb-row > div > .tb-title > .nm { min-width: 48px; }
+}
 /* UX#11 — แถบข้ายแถวเดียว 240px (รางไอคอนโผล่เฉพาะตอนยุบ/เปิดแผงงานบนจอแคบ) */
 .sidebar:has(.sb-single) { width: var(--sidebar-w); flex-basis: var(--sidebar-w); }
 .sidebar:has(.sb-single) .sb-rail { display: none; }

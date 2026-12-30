@@ -245,14 +245,19 @@ test.describe('ไล่บั๊กละเอียด', () => {
 
   test('หัวหน้าจอ: มือถือกดป้ายสถานะแล้วได้เมนูสถานะ ปุ่มไม่ทับกัน · แท็บเล็ตเห็นชื่อโปรเจกต์ครบ', async ({ page }) => {
     const pf = await page.evaluate(() => { const f = window.Store.createPortfolio({ name: 'พอร์ตทดสอบชื่อยาวหน่อย' }); return f.id; });
-    for (const width of [360, 375, 412]) {
+    /* กรณีของเยอะที่สุด: โปรเจกต์ปิด มีวันประชุมครั้งถัดไป และเก็บเข้าคลังแล้ว */
+    await page.evaluate(() => { const S = window.Store, p = S.project('p_ops'); p.privacy = 'private'; p.nextMeeting = S.addDays(S.today(), 3); p.archived = true; });
+    for (const width of [360, 375, 412, 701]) {
       await page.setViewportSize({ width, height: 812 });
-      for (const hash of ['#/project/p_launch/overview', '#/project/p_launch/list', '#/portfolio/' + pf]) {
+      /* ย่อจอแล้วแถบข้างเลื่อนออกราว 0.1 วินาที ระหว่างนั้นบังหัวหน้าจอ */
+      await page.evaluate(() => Promise.allSettled(document.getElementById('sidebar').getAnimations().map((a) => a.finished)));
+      for (const hash of ['#/project/p_launch/overview', '#/project/p_launch/list', '#/project/p_ops/overview', '#/portfolio/' + pf]) {
         await page.evaluate((h) => { window.location.hash = h; }, hash);
         await expect(page.locator('#topbar .status-pill')).toBeVisible();
         const over = await page.evaluate(() => {
           const r = [...document.querySelectorAll('#topbar .tb-row button, #topbar .tb-row .search')].map((x) => [x, x.getBoundingClientRect()]).filter((x) => x[1].width && x[0].offsetParent);
-          const bad = [];
+          const bad = [], pill = document.querySelector('#topbar .status-pill'), b = pill.getBoundingClientRect();
+          if (!pill.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2))) bad.push(['กดป้ายสถานะไม่โดน']);
           r.forEach((a, i) => r.slice(i + 1).forEach((b) => { if (!a[0].contains(b[0]) && a[1].left < b[1].right - 1 && b[1].left < a[1].right - 1) bad.push([a[0].dataset.act || a[0].className, b[0].dataset.act || b[0].className]); }));
           return bad.concat(r.filter((x) => x[1].right > window.innerWidth).map((x) => ['ล้นจอ', x[0].dataset.act]));
         });
