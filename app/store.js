@@ -1876,8 +1876,281 @@
     var out = r.doc;
     out.version = Math.max(local.version || 0, remote.version || 0);
     delete out.currentUserId;              // D1 — ตัวตนเป็นของเครื่อง replaceDb ใส่คืนเอง
+    if (base) keepLostText(out, base, local, remote);
+    rescueTasks(out, base, local, remote);
     lastMergeInfo.repaired = repairRefs(out);
     return out;
+  }
+
+  /* ---------- ข้อความที่สองคนเขียนพร้อมกัน ----------
+   * ช่องเดียวกันแก้สองฝั่ง การรวมเลือกฝั่งที่แก้ทีหลัง ชื่อหรือวันที่แก้ใหม่ได้ แต่ข้อความยาว (หน้าเอกสาร รายละเอียดงาน)
+   * ที่พิมพ์มาครึ่งชั่วโมงหายไปโดยไม่มีใครรู้ — เก็บฝั่งที่ไม่ได้ใช้ไว้เสมอ แล้วแจ้งคนเขียน
+   *   หน้าเอกสาร     เป็นเวอร์ชันหนึ่งในประวัติ (กู้คืนได้จากปุ่มเวอร์ชัน)
+   *   รายละเอียดงาน  เป็นบันทึกในความเคลื่อนไหวของงาน (คัดลอกกลับได้) */
+  function keepLostText(d, base, mine, theirs) {
+    function byId(list) { var o = {}; (Array.isArray(list) ? list : []).forEach(function (x) { if (x && x.id) o[x.id] = x; }); return o; }
+    function lost(b, m, t, k) {          // ข้อความฝั่งที่ไม่ได้ใช้ (null = ไม่มีอะไรหาย)
+      var bv = (b && b[k]) || '', mv = m[k] || '', tv = t[k] || '';
+      if (mv === tv || bv === mv || bv === tv) return null;
+      return { mine: mv, theirs: tv };
+    }
+    function tell(uid0, taskId, projectId, route, key, title) {
+      if (!uid0 || !Array.isArray(d.notifications) || !byId(d.users)[uid0]) return;
+      d.notifications.push({
+        id: uid('n'), userId: uid0, taskId: taskId || null, projectId: projectId || null, route: route || null,
+        text: fill(key, { t: title }), kind: 'mention', key: key, params: { t: title },
+        actorName: null, actorId: null, bookmarked: false,
+        createdAt: new Date().toISOString(), read: false, archived: false, snoozeUntil: null
+      });
+    }
+    var B = byId(base.tasks), M = byId(mine.tasks), T = byId(theirs.tasks);
+    d.tasks.forEach(function (t) {
+      if (!M[t.id] || !T[t.id]) return;
+      var x = lost(B[t.id], M[t.id], T[t.id], 'notes');
+      if (!x) return;
+      var side = t.notes === x.mine ? theirs : mine, txt = t.notes === x.mine ? x.theirs : x.mine;
+      if (!txt.trim() || (t.notes || '').indexOf(txt.trim()) >= 0) return;
+      var by = side === mine ? (mine.currentUserId || db && db.currentUserId || null) : null;
+      if (!by) (side.stories || []).forEach(function (s) {      // คนเขียนฝั่งนั้น = คนที่แก้รายละเอียดล่าสุดในรุ่นนั้น
+        if (s && s.taskId === t.id && s.type === 'log' && s.text === 'แก้ไขรายละเอียด') by = s.actorId;
+      });
+      d.stories.push({ id: uid('st'), taskId: t.id, actorId: by, type: 'log',
+        text: 'แก้รายละเอียดพร้อมกับคนอื่น ข้อความชุดนี้ไม่ได้ถูกใช้ เก็บไว้ให้คัดลอก:\n{v}', params: { v: txt },
+        createdAt: new Date().toISOString() });
+      tell(by, t.id, null, null, 'มีคนแก้รายละเอียดของ “{t}” พร้อมกับคุณ ข้อความของคุณเก็บไว้ในความเคลื่อนไหวของงาน', t.name || '');
+    });
+    function pages(list, bl, ml, tl, pid) {
+      var b = byId(bl), m = byId(ml), t = byId(tl);
+      (Array.isArray(list) ? list : []).forEach(function (pg) {
+        if (!pg || !m[pg.id] || !t[pg.id]) return;
+        var x = lost(b[pg.id], m[pg.id], t[pg.id], 'body');
+        if (!x) return;
+        var o = pg.body === x.mine ? t[pg.id] : m[pg.id];
+        if (!(o.body || '').trim() || (pg.body || '').indexOf(o.body.trim()) >= 0) return;
+        pg.versions = (Array.isArray(pg.versions) ? pg.versions : []).concat([
+          { at: o.editedAt || o.at || new Date().toISOString(), by: o.editedBy || o.by || null, title: o.title || '', body: o.body }
+        ]).slice(-PAGE_VERSIONS);
+        tell(o.editedBy || o.by, null, pid, 'page:' + pg.id,
+          'มีคนแก้หน้า “{t}” พร้อมกับคุณ ข้อความของคุณเก็บไว้ในประวัติเวอร์ชัน', pg.title || L('ไม่มีชื่อ'));
+      });
+    }
+    pages(d.pages, base.pages, mine.pages, theirs.pages, null);
+    var bp = byId(base.projects), mp = byId(mine.projects), tp = byId(theirs.projects);
+    d.projects.forEach(function (p) {
+      if (mp[p.id] && tp[p.id]) pages(p.pages, (bp[p.id] || {}).pages, mp[p.id].pages, tp[p.id].pages, p.id);
+    });
+  }
+
+  /* ---------- งานที่การลบกับการแก้ชนกัน ----------
+   * การรวมตัดสินทีละรายการ งานหนึ่งงานจึงอาจรอด (มีคนแก้หลังถูกลบ) โดยที่โปรเจกต์ ความเห็น ค่าฟิลด์ และงานแม่
+   * ของมันหายไปกับการลบ เหลืองานที่ไม่อยู่ที่ไหนเลย ไม่มีใครหาเจอ และถังขยะก็ไม่ยอมกู้เพราะ "งานยังอยู่"
+   * หลังรวมจึงตัดสินเป็นก้อน:
+   *   ลบงาน แต่อีกฝั่งแก้งานนั้น/เพิ่มงานย่อยใต้มัน  → กลับมาทั้งก้อน (งานย่อย โปรเจกต์ ความเห็น ค่าฟิลด์ ลำดับก่อนหลัง)
+   *   ลบโปรเจกต์ แต่อีกฝั่งเพิ่ม/แก้งานในนั้น          → เคารพการลบ งานรุ่นล่าสุดไปอยู่ในถังขยะกับโปรเจกต์ กู้คืนแล้วกลับมาครบ
+   *   ต่างคนต่างเอาออกจนไม่เหลือโปรเจกต์             → ยกเลิกการเอาออกครั้งหลังสุด */
+  function rescueTasks(d, base, mine, theirs) {
+    if (!d || !Array.isArray(d.tasks) || !Array.isArray(d.projects) || !Array.isArray(d.memberships)) return;
+    var ROWS = ['memberships', 'stories', 'fieldValues'];
+    function idx(list) { var o = {}; (Array.isArray(list) ? list : []).forEach(function (x) { if (x && x.id) o[x.id] = x; }); return o; }
+    function tombs(x) { return plainObj(x.deletedIds) ? x.deletedIds : {}; }
+    if (!plainObj(d.deletedIds)) d.deletedIds = {};
+    var sides = [{ doc: mine, T: idx(mine.tasks), cut: tombs(theirs), own: tombs(mine) },
+      { doc: theirs, T: idx(theirs.tasks), cut: tombs(mine), own: tombs(theirs) }];
+    var P = idx(d.projects), T = idx(d.tasks), BT = idx(base && base.tasks);
+    var trash = Array.isArray(d.trash) ? d.trash : (d.trash = []);
+    function bundleOf(x) { return !x || !x.data ? null : x.kind === 'project' ? x.data.bundle : x.kind === 'task' ? x.data : null; }
+    function trashOf(taskId) {           // ห่อถังขยะที่มีงานนี้ (ใหม่สุด)
+      var hit = null;
+      trash.forEach(function (x) {
+        var b = bundleOf(x);
+        if (b && (b.tasks || []).some(function (t) { return t.id === taskId; }) && (!hit || x.deletedAt > hit.deletedAt)) hit = x;
+      });
+      return hit;
+    }
+    function upsert(list, row) {
+      var k = entKey(row);
+      for (var i = 0; i < list.length; i++) if (entKey(list[i]) === k) { list[i] = row; return; }
+      list.push(row);
+    }
+    cutParentCycles(d.tasks);
+
+    /* 1) งานที่รอดจากการลบ และงานแม่ที่หายไปของงานที่ยังอยู่ — เอากลับมาทั้งก้อนที่ถูกลบพร้อมกัน (ป้ายลบเวลาเดียวกัน) */
+    var revived = {};
+    function addTask(t) { t = clone(t); d.tasks.push(t); T[t.id] = t; delete d.deletedIds['tasks/' + t.id]; return t; }
+    function revive(side, id, at) {
+      if (revived[id]) return;
+      revived[id] = true;
+      ROWS.forEach(function (c) {
+        if (!Array.isArray(d[c])) d[c] = [];
+        var have = {};
+        d[c].forEach(function (r) { have[entKey(r)] = true; });
+        (side.doc[c] || []).forEach(function (r) {
+          var k = r && r.taskId === id ? entKey(r) : null;
+          if (k == null || have[k] || side.cut[c + '/' + k] !== at) return;
+          if (c === 'memberships' && !P[r.projectId]) return;
+          d[c].push(clone(r));
+          delete d.deletedIds[c + '/' + k];
+        });
+      });
+      (side.doc.tasks || []).forEach(function (s) {
+        if (!s || s.parentId !== id || (T[s.id] && !side.cut['tasks/' + s.id])) return;
+        if (!T[s.id]) { if (side.cut['tasks/' + s.id] !== at) return; addTask(s); }
+        revive(side, s.id, at);
+      });
+    }
+    var roots = [];
+    d.tasks.slice().forEach(function (t) {
+      sides.forEach(function (side) {
+        var at = side.cut['tasks/' + t.id];
+        if (at && side.T[t.id] && !idxHas(side === sides[0] ? sides[1] : sides[0], t.id)) { revive(side, t.id, at); roots.push(t.id); }
+      });
+      for (var g = 0; t.parentId && !T[t.parentId] && g < 30; g++) {
+        var pid = t.parentId, from = sides.filter(function (s) { return s.T[pid]; })[0];
+        if (!from) break;
+        var up = addTask(from.T[pid]);
+        revive(from, pid, from.cut['tasks/' + pid]);
+        roots.push(pid);
+        t = up;
+      }
+    });
+    function idxHas(side, id) { return !!side.T[id]; }
+    if (roots.length) {
+      var told = {};
+      d.trash = trash = trash.filter(function (x) {
+        var b = x && x.kind === 'task' ? x.data : null;
+        if (!b || !(b.tasks || []).some(function (t) { return revived[t.id]; })) return true;
+        if (!(b.tasks || []).every(function (t) { return T[t.id]; })) return true;
+        /* ของที่คนลบมีแต่อีกฝั่งยังไม่เห็น (ความเห็นที่เพิ่งเขียนก่อนลบ) และลำดับก่อนหลังที่ถูกถอด */
+        var haveS = idx(d.stories);
+        (b.stories || []).forEach(function (s) { if (!haveS[s.id] && !tombs(mine)['stories/' + s.id] !== !tombs(theirs)['stories/' + s.id]) d.stories.push(clone(s)); });
+        (b.deps || []).forEach(function (r) {
+          var w = T[r.taskId];
+          if (w && r.dep && T[r.dep.id] && !(w.dependsOn || []).some(function (y) { return y.id === r.dep.id; })) (w.dependsOn = w.dependsOn || []).push(clone(r.dep));
+        });
+        var top = b.tasks.filter(function (t) { return !t.parentId || !b.tasks.some(function (y) { return y.id === t.parentId; }); })[0] || b.tasks[0];
+        if (top && !told[top.id]) {
+          told[top.id] = true;
+          d.stories.push({ id: uid('st'), taskId: top.id, actorId: x.deletedBy || null, type: 'log',
+            text: 'ลบงานนี้ แต่งานกลับมาเพราะมีคนแก้ต่อหลังจากนั้น', params: null, createdAt: new Date().toISOString() });
+        }
+        d.deletedIds['trash/' + x.id] = Date.now();
+        return false;
+      });
+    }
+
+    /* 2) งานหลักที่ไม่เหลือโปรเจกต์ ทั้งที่ก่อนรวมมี */
+    var home = {};
+    d.memberships.forEach(function (m) { if (m && P[m.projectId]) home[m.taskId] = true; });
+    d.tasks.slice().forEach(function (t) {
+      if (t.parentId || home[t.id] || !T[t.id]) return;
+      var had = [];
+      sides.forEach(function (side) {
+        (side.doc.memberships || []).forEach(function (m) {
+          if (m && m.taskId === t.id) had.push({ m: m, at: side.cut['memberships/' + entKey(m)] || 0 });
+        });
+      });
+      if (!had.length) return;                       // งานส่วนตัว ไม่เคยอยู่โปรเจกต์ไหน
+      had.sort(function (a, b) { return b.at - a.at || (entKey(a.m) < entKey(b.m) ? -1 : 1); });
+      var live = had.filter(function (x) { return P[x.m.projectId]; })[0];
+      if (live) {
+        /* ฝั่งที่ยังเห็นงานนี้เป็นงานหลักไม่มีโปรเจกต์และมีคนรับผิดชอบ = ตั้งใจให้เป็นงานส่วนตัว ไม่ยุ่ง */
+        var priv = sides.some(function (side) {
+          var s = side.T[t.id];
+          return s && !s.parentId && s.assigneeId && !(side.doc.memberships || []).some(function (m) { return m && m.taskId === t.id; });
+        });
+        if (priv) return;
+        d.memberships.push(clone(live.m));
+        delete d.deletedIds['memberships/' + entKey(live.m)];
+        home[t.id] = true;
+        return;
+      }
+      var into = null, pm = null;
+      had.forEach(function (x) {
+        trash.forEach(function (z) {
+          if (z && z.kind === 'project' && z.data && z.data.project && z.data.project.id === x.m.projectId && (!into || z.deletedAt > into.deletedAt)) { into = z; pm = x.m; }
+        });
+      });
+      if (into) { moveToTrash(t.id, into, pm); return; }
+      if (!t.assigneeId) {                           // โปรเจกต์ถูกลบถาวรแล้ว — อย่างน้อยอยู่ใน "งานของฉัน" ของคนสร้าง
+        var u = (d.users || []).filter(function (x) { return x.id === t.createdBy && x.active !== false; })[0] ||
+          (d.users || []).filter(function (x) { return x.role === 'admin' && x.active !== false; })[0];
+        if (u) { t.assigneeId = u.id; t.assignedAt = new Date().toISOString(); t.assignedBy = null; }
+      }
+    });
+    function moveToTrash(rootId, item, pm) {
+      var b = item.data.bundle = item.data.bundle || {}, set = {}, grew = true;
+      ['tasks', 'memberships', 'stories', 'fieldValues', 'deps'].forEach(function (k) { if (!Array.isArray(b[k])) b[k] = []; });
+      set[rootId] = true;
+      while (grew) {
+        grew = false;
+        d.tasks.forEach(function (t) { if (t.parentId && set[t.parentId] && !set[t.id]) { set[t.id] = grew = true; } });
+      }
+      var now = Date.now();
+      d.tasks = d.tasks.filter(function (t) {
+        if (!set[t.id]) return true;
+        upsert(b.tasks, t);
+        delete T[t.id];
+        d.deletedIds['tasks/' + t.id] = Math.max(now, (t._m || 0) + 1);
+        return false;
+      });
+      if (!b.memberships.some(function (m) { return m.taskId === rootId; })) b.memberships.push(clone(pm));
+      ROWS.forEach(function (c) {
+        d[c] = (d[c] || []).filter(function (r) {
+          if (!r || !set[r.taskId]) return true;
+          if (c !== 'memberships') upsert(b[c], r);
+          d.deletedIds[c + '/' + entKey(r)] = Math.max(now, (r._m || 0) + 1);
+          return false;
+        });
+      });
+      d.tasks.forEach(function (t) {
+        t.dependsOn = (t.dependsOn || []).filter(function (x) {
+          if (!x || !set[x.id]) return true;
+          b.deps.push({ taskId: t.id, dep: clone(x) });
+          return false;
+        });
+      });
+      item.deletedAt = new Date().toISOString();     // มีของใหม่เข้ามา นับ 30 วันใหม่
+    }
+
+    /* 3) งานที่ถูกลบจริง: สิ่งที่อีกฝั่งเพิ่ม/แก้ไว้ (ความเห็น ค่าฟิลด์ รายละเอียด) ตามไปอยู่ในห่อถังขยะ กู้คืนแล้วไม่หาย */
+    ['stories', 'fieldValues'].forEach(function (c) {
+      d[c] = (d[c] || []).filter(function (r) {
+        if (!r || !r.taskId || T[r.taskId]) return true;
+        var b = bundleOf(trashOf(r.taskId));
+        if (!b) return true;
+        upsert(b[c] = b[c] || [], r);
+        d.deletedIds[c + '/' + entKey(r)] = Math.max(Date.now(), (r._m || 0) + 1);
+        return false;
+      });
+    });
+    sides.forEach(function (side) {
+      Object.keys(side.T).forEach(function (id) {
+        var s = side.T[id], b0 = BT[id];
+        if (T[id] || !b0 || !side.cut['tasks/' + id] || deq(b0, s)) return;
+        var b = bundleOf(trashOf(id)), w = b && b.tasks.filter(function (t) { return t.id === id; })[0];
+        if (w) Object.keys(s).forEach(function (k) { if (!deq(s[k], b0[k]) && deq(w[k], b0[k])) w[k] = clone(s[k]); });
+      });
+    });
+  }
+
+  /** งานแม่วนกัน: เดินขึ้นจากแต่ละงาน เจองานเดิมซ้ำ = วง ตัดที่งานรหัสน้อยสุดในวง คืนจำนวนที่ตัด */
+  function cutParentCycles(tasks) {
+    var byId = {}, n = 0;
+    tasks.forEach(function (t) { byId[t.id] = t; });
+    Object.keys(byId).sort().forEach(function (id) {
+      var path = [], onPath = {}, cur = byId[id];
+      while (cur && cur.parentId) {
+        if (onPath[cur.id]) break;
+        onPath[cur.id] = true;
+        path.push(cur.id);
+        cur = byId[cur.parentId];
+      }
+      if (!cur || !cur.parentId || !onPath[cur.id]) return;
+      var ring = path.slice(path.indexOf(cur.id)).sort();
+      byId[ring[0]].parentId = null;
+      n++;
+    });
+    return n;
   }
   /** ผ่านตัวเติมค่าเริ่มต้นชุดเดียวกับตอนโหลด เพื่อให้สามรุ่นมีรูปเดียวกันก่อนเทียบ */
   function normalizeDoc(obj) { return migrate(stripLocal(clone(obj))); }
@@ -1971,21 +2244,9 @@
     if (fixed) hit('orphan', fixed);
     var byId = {};
     d.tasks.forEach(function (t) { byId[t.id] = t; });
-    /* งานแม่วนกัน: เดินขึ้นจากแต่ละงาน เจองานเดิมซ้ำ = วง ตัดที่งานรหัสน้อยสุดในวง */
     var ids = Object.keys(byId).sort();
-    ids.forEach(function (id) {
-      var path = [], onPath = {}, cur = byId[id];
-      while (cur && cur.parentId) {
-        if (onPath[cur.id]) break;
-        onPath[cur.id] = true;
-        path.push(cur.id);
-        cur = byId[cur.parentId];
-      }
-      if (!cur || !cur.parentId || !onPath[cur.id]) return;
-      var ring = path.slice(path.indexOf(cur.id)).sort();
-      byId[ring[0]].parentId = null;
-      hit('cycle:parent');
-    });
+    var rings = cutParentCycles(d.tasks);
+    if (rings) hit('cycle:parent', rings);
     /* ลำดับก่อนหลัง: ตัดรอตัวเอง รองานที่ไม่มี รอซ้ำ แล้วตัดเส้นที่ปิดวง (DFS เรียงตามรหัส ผลแน่นอน) */
     d.tasks.forEach(function (t) {
       if (!Array.isArray(t.dependsOn) || !t.dependsOn.length) return;
@@ -6208,12 +6469,20 @@
   function pasteTasks(b) {
     var have = {};
     db.tasks.forEach(function (t) { have[t.id] = true; });
-    var back = {};
+    var back = {}, placed = {}, haveS = {}, haveV = {};
+    db.memberships.forEach(function (m) { placed[m.taskId] = true; });
     b.tasks.forEach(function (t) {
-      if (have[t.id]) return;
+      if (have[t.id]) {
+        /* งานยังอยู่แต่ไม่เหลือโปรเจกต์ (ลบชนกับการแก้ของอีกคนก่อนที่การรวมจะตามเก็บให้) — คืนส่วนที่หายไป ไม่แตะตัวงาน */
+        var cur = task(t.id);
+        if (cur && !cur.parentId && !placed[t.id] && b.memberships.some(function (m) { return m.taskId === t.id; })) back[t.id] = true;
+        return;
+      }
       db.tasks.push(t);
       back[t.id] = true;
     });
+    db.stories.forEach(function (s) { haveS[s.id] = true; });
+    db.fieldValues.forEach(function (v) { haveV[v.taskId + '|' + v.fieldId] = true; });
     b.tasks.forEach(function (t) {
       // งานแม่ถูกลบไปแล้วถาวร — งานย่อยที่กู้คืนกลายเป็นงานหลัก
       if (back[t.id] && t.parentId && !back[t.parentId] && !have[t.parentId]) t.parentId = null;
@@ -6225,8 +6494,8 @@
       if (!p.sections.some(function (s) { return s.id === m.sectionId; })) m.sectionId = p.sections[0].id;
       db.memberships.push(m);
     });
-    b.stories.forEach(function (s) { if (back[s.taskId]) db.stories.push(s); });
-    b.fieldValues.forEach(function (v) { if (back[v.taskId]) db.fieldValues.push(v); });
+    b.stories.forEach(function (s) { if (back[s.taskId] && !haveS[s.id]) db.stories.push(s); });
+    b.fieldValues.forEach(function (v) { if (back[v.taskId] && !haveV[v.taskId + '|' + v.fieldId]) db.fieldValues.push(v); });
     b.deps.forEach(function (x) {
       var t = db.tasks.filter(function (y) { return y.id === x.taskId; })[0];
       if (t && !t.dependsOn.some(function (d) { return d.id === x.dep.id; })) t.dependsOn.push(x.dep);
