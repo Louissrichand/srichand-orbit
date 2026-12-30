@@ -10866,12 +10866,14 @@
       }
       /* รายชื่องานในช่องเดียว — ชื่องานมีเครื่องหมายจุลภาคได้ ("ถ่ายรูป, ตัดต่อ") จับชื่อที่ยาวที่สุดที่มีอยู่จริงก่อน
        * แล้วค่อยตัดที่จุลภาค  "(SS)" ท้ายชื่อ = ชนิดความสัมพันธ์จากไฟล์ที่ส่งออกจากแอปนี้ */
+      var seps = 0;            // ชื่องานที่มีจุลภาคมากที่สุดมีกี่ตัว — ต่อชื่อยาวกว่านั้นไม่มีทางเจอ
+      Object.keys(nameMap).concat(Object.keys(madeBy)).forEach(function (k) { seps = Math.max(seps, (k.match(/[,;]/g) || []).length); });
       function linkList(v) {
         var out = [];
         String(v || '').split(/\s*·\s*/).forEach(function (part) {
           var bits = part.split(/([,;])/);           // [ชื่อ, ตัวคั่น, ชื่อ, …]
           for (var i = 0; i < bits.length; i += 2) {
-            for (var j = bits.length - 1; j >= i; j -= 2) {
+            for (var j = Math.min(bits.length - 1, i + 2 * seps); j >= i; j -= 2) {
               var s = bits.slice(i, j + 1).join('').trim(), ty = s.match(/\s*\((FS|SS|FF|SF)\)$/);
               var b = s && (byTaskName(s) || (ty && byTaskName(s.slice(0, -ty[0].length))));
               if (b) { out.push({ t: b, type: ty ? ty[1] : 'FS' }); i = j; break; }
