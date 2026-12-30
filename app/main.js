@@ -8245,8 +8245,9 @@
     } else if (k === 'i') {
       /* เก็บแล้วเลื่อนไปรายการถัดไปเอง ไล่เก็บได้รวดเดียว */
       state.inbox.cur = ids[i + 1] || ids[i - 1] || null;
-      if (n.archived) S.unarchiveNotification(nid); else S.archiveNotification(nid);
-      toast(n.archived ? L('ย้ายกลับไปกิจกรรมแล้ว') : L('เก็บแล้ว'));
+      var wasArc = !!n.archived;            // จำก่อนแก้ — ค่าในรายการเปลี่ยนทันทีที่สั่ง
+      if (wasArc) S.unarchiveNotification(nid); else S.archiveNotification(nid);
+      toast(wasArc ? L('ย้ายกลับไปกิจกรรมแล้ว') : L('เก็บแล้ว'));
     } else if (k === 'u') {
       S.setNotifRead(nid, !n.read);
     } else if (k === 'enter') {
