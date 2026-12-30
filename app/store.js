@@ -3980,7 +3980,7 @@
   function mtGroups(userId, view) {
     var who = userId || db.currentUserId;
     var st = personalOf(who);
-    var v = view || st.mt.view;
+    var v = view || (who === db.currentUserId ? mtView() : st.mt.view);
     var all = mtTasks(who).filter(function (t) { return mtFilter(t, v); });
     function sorted(list) {
       if (!v.sort || v.sort === 'manual') return list;
@@ -4042,9 +4042,23 @@
   }
 
   /** ตัวกรอง เรียง จัดกลุ่ม มุมมอง — บันทึกเองต่อคน ไม่ต้องกดบันทึก */
+  /* ตัวกรองชั่วคราวจากชิปหน้าแรก ("งานเสร็จสัปดาห์นี้" ฯลฯ) อยู่ในหน่วยความจำ ใช้จนกว่าจะออกจากงานของฉัน
+   * เดิมชิปเขียนทับตัวกรองที่บันทึกไว้ กดครั้งเดียวแล้วงานที่ค้างหายจากหน้างานของฉันไปตลอด */
+  var mtPeekV = null;
+  function mtPeek(patch) { mtPeekV = patch || null; }
+  function mtView() {
+    var v = personalOf().mt.view;
+    if (!mtPeekV) return v;
+    var out = {};
+    [v, mtPeekV].forEach(function (o) { Object.keys(o).forEach(function (k) { out[k] = o[k]; }); });
+    return out;
+  }
   function mtSetView(patch) {
     var v = personalOf().mt.view;
-    Object.keys(patch || {}).forEach(function (k) { v[k] = patch[k]; });
+    Object.keys(patch || {}).forEach(function (k) {
+      v[k] = patch[k];
+      if (mtPeekV) delete mtPeekV[k];             // ที่ผู้ใช้เลือกเองชนะตัวกรองชั่วคราว
+    });
     commit();
     return v;
   }
@@ -16784,7 +16798,7 @@
     rootOf: rootOf, isPrivate: isPrivate,
     MT_RECENT: MT_RECENT, MT_GROUPS: MT_GROUPS, MT_SORTS: MT_SORTS, NOTEPAD_MAX: NOTEPAD_MAX,
     personalOf: personalOf, mtTasks: mtTasks, mtGroups: mtGroups, mtSectionOf: mtSectionOf,
-    mtIsNew: mtIsNew, mtMarkSeen: mtMarkSeen, mtSetView: mtSetView, mtSection: mtSection,
+    mtIsNew: mtIsNew, mtMarkSeen: mtMarkSeen, mtSetView: mtSetView, mtView: mtView, mtPeek: mtPeek, mtSection: mtSection,
     mtAddSection: mtAddSection, mtRenameSection: mtRenameSection,
     mtMoveSection: mtMoveSection, mtDeleteSection: mtDeleteSection,
     mtMove: mtMove, mtCreateTasks: mtCreateTasks,

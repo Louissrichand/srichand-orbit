@@ -3795,7 +3795,7 @@
   function myTasksView(sel, ui) {
     ui = ui || {};
     sel = sel || {};
-    var v = S.personalOf().mt.view;
+    var v = S.mtView();
     var h = mtToolbar(v);
     if (v.mode === 'calendar') return h + mtCalendar(v, ui);
     if (v.mode === 'notes') {             // 3c — สมุดโน้ตเป็นหน้าเอกสารส่วนตัว

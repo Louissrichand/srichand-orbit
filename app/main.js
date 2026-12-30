@@ -1556,6 +1556,7 @@
       state.openTaskId = null;
       clearSel();
     }
+    if (state.route.type !== 'mytasks') S.mtPeek(null);          // ออกจากงานของฉัน = เลิกตัวกรองชั่วคราวจากชิปหน้าแรก
     applyLang();
     /* WCAG 2.4.3 — ปุ่มที่โฟกัสอยู่ถูกวาดใหม่ (กดแท็บ ติ๊กงาน สลับมุมมอง …) = โฟกัสกลับไปที่ตัวเทียบเท่าในหน้าใหม่ ไม่หลุดไป body */
     var rfa = document.activeElement;
@@ -4941,7 +4942,7 @@
 
   /** แผงตัวกรอง / เรียง / จัดกลุ่มของงานของฉัน */
   function mtPop(kind) {
-    var v = S.personalOf().mt.view;
+    var v = S.mtView();
     var h = '';
     function opt(k, val, label, extra) {
       var on = String(v[k]) === String(val);
@@ -12263,7 +12264,7 @@
         if (rt === 'profile') { goProfile(id); break; }
         /* UX#16 — ชิปบนหน้าแรกพาไปงานของฉันที่กรองไว้แล้ว (เสร็จสัปดาห์นี้ / เลยกำหนด / ภายใน 7 วัน) */
         var mtf = el.dataset.mtf;
-        if (rt === 'mytasks' && mtf) S.mtSetView(mtf === 'done' ? { show: 'done', due: 'any' } : { show: 'open', due: mtf });
+        S.mtPeek(rt === 'mytasks' && mtf ? { show: mtf === 'done' ? 'done' : 'open', due: mtf === 'done' ? 'any' : mtf, project: '', appr: '' } : null);
         state.route = { type: rt };
         clearSel();
         renderAll();
@@ -14720,7 +14721,7 @@
       }
       case 'mt-set': {
         var mk = el.dataset.k, mval = el.dataset.v;
-        var mv0 = S.personalOf().mt.view;
+        var mv0 = S.mtView();
         var mpatch = {};
         mpatch[mk] = mval;
         if (mk === 'sort') mpatch.dir = (mval === mv0.sort && mval !== 'manual' && mv0.dir === 'asc') ? 'desc' : 'asc';
