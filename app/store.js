@@ -7120,9 +7120,10 @@
       return m.taskId === taskId && m.projectId === projectId;
     })[0];
     if (exists) return exists;
-    /* Sprint 1B — เอางานเข้าโปรเจกต์ = สร้างงานในโปรเจกต์ปลายทาง และต้องเห็นงานนั้นอยู่แล้ว
+    /* Sprint 1B — เอางานเข้าโปรเจกต์ = สร้างงานในโปรเจกต์ปลายทาง และต้องแก้งานนั้นได้อยู่แล้ว
+     * (เดิมแค่เห็นก็พอ ผู้ชมของโปรเจกต์ปิดจึงเอางานไปใส่โปรเจกต์ที่ทุกคนเห็นได้)
      * ยกเว้นตอนระบบอัตโนมัติทำ (กฎที่คนแก้โปรเจกต์ตั้งไว้ ไม่ใช่การกดของคนที่บังเอิญปลุกกฎ) */
-    if (!autoCtx && (!canCreateTask(projectId) || !canSeeTask(taskId))) return denied('create');
+    if (!autoCtx && (!canCreateTask(projectId) || !can('write', taskId))) return denied('create');
     snapshot('เพิ่มเข้าโปรเจกต์');
     var p = project(projectId);
     var sid = sectionId || (p.sections[0] && p.sections[0].id);
@@ -7674,7 +7675,7 @@
 
   function updatePortfolio(id, patch) {
     var f = portfolio(id);
-    if (!f) return null;
+    if (!f || !gate(can('structure'), 'structure')) return null;      // ล้างสถานะ = สิทธิ์เดียวกับตั้งสถานะ
     if (Object.keys(patch).some(function (k) { return k !== 'status'; }) && !pfCan()) return null;
     snapshot('แก้พอร์ตโฟลิโอ');
     Object.keys(patch).forEach(function (k) { f[k] = patch[k]; });

@@ -22,6 +22,13 @@ function twoPeople(before, editA, editB) {
   return d;
 }
 function sec0(pid) { return S.project(pid).sections[0].id; }
+/** ให้ "ฉัน" เป็นสมาชิกธรรมดา โดยมีอีกคนเป็นผู้ดูแล (ไม่มีผู้ดูแลเหลือเลย แอปตั้งกลับให้เองตอนโหลด) */
+function demote(otherId, role) {
+  S.db.users.filter(function (u) { return u.id === otherId; })[0].role = 'admin';
+  asRole(role || 'member');
+  S.replaceDb(JSON.parse(S.snapshotJSON()));
+  eq(S.role(), role || 'member');
+}
 function homes(id) { return S.db.memberships.filter(function (m) { return m.taskId === id; }).length; }
 
 test('รวมข้อมูล: คนหนึ่งลบงาน อีกคนแก้งานเดียวกันต่อ — งานกลับมาครบทั้งโปรเจกต์ ความเห็น และค่าฟิลด์', function () {
@@ -155,6 +162,25 @@ test('สิทธิ์: บุคคลภายนอกไม่เห็น
   eq(S.canSeePage(pg.id), true);
 });
 
+test('สิทธิ์: ผู้ชมโปรเจกต์ปิดเอางานไปใส่โปรเจกต์ที่เปิดไม่ได้ และผู้ชมล้างสถานะพอร์ตโฟลิโอไม่ได้', function () {
+  var me = S.db.currentUserId, other = S.db.users.filter(function (u) { return u.id !== me; })[0].id;
+  var id = S.createTask({ name: 'งานลับ' }, 'p_launch', sec0('p_launch')).id;
+  var t = S.task(id);
+  t.createdBy = other; t.assigneeId = other; t.followers = [other];
+  S.project('p_launch').visibility = 'private';
+  S.project('p_launch').owner = other;
+  S.db.projectMembers = [{ projectId: 'p_launch', userId: other, access: 'admin' }, { projectId: 'p_launch', userId: me, access: 'view' }];
+  demote(other);
+  ok(S.canSeeTask(id), 'ผู้ชมเห็นงาน');
+  S.addTaskToProject(id, 'p_ops');
+  eq(homes(id), 1);
+  var pf = S.portfolios()[0];
+  pf.status = { state: 'on', text: '', by: other, at: '2026-12-01' };
+  asRole('viewer');
+  S.updatePortfolio(pf.id, { status: null });
+  ok(S.portfolio(pf.id).status, 'สถานะยังอยู่');
+});
+
 test('ส่งขึ้น: ลบโปรเจกต์ที่มีงานเกือบทั้งหมดส่งได้ แต่ข้อมูลที่หดไปเฉย ๆ ยังถูกกัน', function () {
   var p = S.createProject({ name: 'ใหญ่' }), s = S.project(p.id).sections[0].id;
   for (var i = 0; i < 400; i++) S.createTask({ name: 'ง' + i }, p.id, s);
@@ -218,8 +244,7 @@ test('คัดลอกโปรเจกต์: ฟิลด์ที่ต้
   S.project('p_ops').owner = other.id;
   S.project('p_ops').visibility = 'private';
   S.db.projectMembers = [{ projectId: 'p_ops', userId: me, access: 'admin' }, { projectId: 'p_ops', userId: other.id, access: 'admin' }];
-  asRole('member');
-  S.replaceDb(JSON.parse(S.snapshotJSON()));
+  demote(other.id);
   var c = S.duplicateProject('p_ops', { tasks: false });
   eq(S.projectAccess(c.id), 'admin');
 });
