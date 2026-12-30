@@ -4619,7 +4619,8 @@
 
   /** คนที่ควรได้ยินเรื่องนี้ของโปรเจกต์ — ต้องเห็นโปรเจกต์ได้และเปิดหัวข้อนี้ไว้ */
   function projectWatchers(projectId, key) {
-    return orgPeople().filter(function (u) {
+    /* คนทำเป็นบุคคลภายนอก: orgPeople เหลือเฉพาะคนที่เขามองเห็น คนในองค์กรที่ขอแจ้งเตือนไว้จึงไม่เคยได้รับ */
+    return activePeople().filter(function (u) {
       return u.id !== db.currentUserId &&
         !!projectAccess(projectId, u.id) && projNotifyOf(projectId, u.id)[key];
     }).map(function (u) { return u.id; });
@@ -9816,10 +9817,13 @@
     if (TEST_MAIL_RE.test(em)) return false;
     return u.authBy === 'microsoft' || !!u.lastSeenAt || !!em;
   }
+  /** ทุกคนที่ใช้งานอยู่ ไม่กรองตามคนดู — ใช้หาผู้รับแจ้งเตือน ห้ามใช้แสดงบนจอ (ใช้ orgPeople) */
+  function activePeople() {
+    return db.users.filter(isTeamMode() ? isRealMember : function (u) { return u.active !== false && !u.disabled; });
+  }
   /** รายชื่อที่ใช้ในตัวเลือกคนทุกจุด (ผู้รับผิดชอบ ผู้อนุมัติ ผู้ติดตาม @ ฯลฯ) */
   function orgPeople() {
-    var list = isTeamMode() ? db.users.filter(isRealMember)
-      : db.users.filter(function (u) { return u.active !== false && !u.disabled; });
+    var list = activePeople();
     /* QA สิทธิ์ — บุคคลภายนอกเห็นสมุดรายชื่อทั้งองค์กรพร้อมอีเมล (หน้าต่างผู้ร่วมงาน ผู้รับผิดชอบ @ชื่อ)
      * ตอนนี้เห็นเฉพาะคนที่อยู่โปรเจกต์/ทีมเดียวกัน (ซ่อนบนจอเท่านั้น ข้อมูลยังอยู่ในไฟล์กลาง ดู SETUP-M365.md) */
     if (role() === 'guest') {

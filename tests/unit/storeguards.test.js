@@ -225,3 +225,12 @@ test('สิทธิ์: "คนที่ทำงานด้วย" ของ
   S.reindex();
   eq(ids(), ['u_me', 'u_tor'], 'คนในองค์กรเห็นครบ');
 });
+
+test('แจ้งเตือน: บุคคลภายนอกเพิ่มงาน คนในองค์กรที่ขอแจ้งเตือนงานใหม่ไว้ยังได้รับ', function () {
+  sgGuestInOps();
+  S.user('u_me').prefs = { projNotify: { p_ops: { newTasks: true } } };
+  S.db.notifications = [];
+  var t = S.createTask({ name: 'งานจากคนนอก' }, 'p_ops', S.project('p_ops').sections[0].id);
+  ok(t, 'บุคคลภายนอกระดับแก้ไขเพิ่มงานได้');
+  eq(S.db.notifications.filter(function (n) { return n.taskId === t.id && n.kind === 'newtask'; }).map(function (n) { return n.userId; }), ['u_me']);
+});
