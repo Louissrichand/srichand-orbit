@@ -2190,32 +2190,40 @@
       }
     });
     function idxHas(side, id) { return !!side.T[id]; }
+    /** เอาของในห่อถังขยะที่ยังไม่มีในข้อมูล กลับมาหางานที่ยังอยู่ (inn) — mem = รวมการอยู่ในโปรเจกต์ของงานนั้น
+     *  ป้ายลบอยู่ฝั่งเดียว = หายไปเพราะห่อนี้ · ลบไว้ทั้งสองฝั่ง = ตั้งใจลบ ไม่เอากลับ */
+    function unwrap(x, inn, mem) {
+      var b = bundleOf(x), fresh = {};
+      if (!b) return;
+      function cuts(k) { return (tombs(mine)[k] ? 1 : 0) + (tombs(theirs)[k] ? 1 : 0); }
+      function home0(t) { return x.kind === 'project' && (b.memberships || []).some(function (m) { return m && m.taskId === t.id && P[m.projectId]; }); }
+      for (var more = true; more;) {
+        more = false;
+        (b.tasks || []).forEach(function (t) {
+          if (!t || T[t.id] || cuts('tasks/' + t.id) !== 1 || !(t.parentId ? inn[t.parentId] || fresh[t.parentId] : home0(t))) return;
+          addTask(t);
+          fresh[t.id] = revived[t.id] = more = true;
+        });
+      }
+      ROWS.forEach(function (c) {
+        var have = {};
+        (d[c] = d[c] || []).forEach(function (r) { have[entKey(r)] = true; });
+        (b[c] || []).forEach(function (r) {
+          if (!r || !(fresh[r.taskId] || inn[r.taskId])) return;
+          var k = entKey(r), n = cuts(c + '/' + k);
+          if (have[k] || n === 2 || (!n && !fresh[r.taskId])) return;
+          if (c === 'memberships' && (!P[r.projectId] || !(mem || fresh[r.taskId]))) return;
+          d[c].push(clone(r));
+          delete d.deletedIds[c + '/' + k];
+        });
+      });
+    }
     if (roots.length) {
       var told = {};
       d.trash = trash = trash.filter(function (x) {
         var b = x && x.kind === 'task' ? x.data : null;
         if (!b || !(b.tasks || []).some(function (t) { return revived[t.id]; })) return true;
-        /* ของที่คนลบมีแต่คนแก้ยังไม่เห็น (งานย่อยและความเห็นที่เพิ่งเพิ่มก่อนลบ) และลำดับก่อนหลังที่ถูกถอด
-         * ป้ายลบอยู่ฝั่งเดียว = หายไปเพราะการลบครั้งนี้ · ลบไว้ทั้งสองฝั่ง = ตั้งใจลบ ไม่เอากลับ */
-        var oneSide = function (k) { return !tombs(mine)[k] !== !tombs(theirs)[k]; };
-        for (var more = true; more;) {
-          more = false;
-          b.tasks.forEach(function (t) {
-            if (T[t.id] || !revived[t.parentId] || !oneSide('tasks/' + t.id)) return;
-            addTask(t);
-            revived[t.id] = more = true;
-          });
-        }
-        ROWS.forEach(function (c) {
-          var have = {};
-          (d[c] = d[c] || []).forEach(function (r) { have[entKey(r)] = true; });
-          (b[c] || []).forEach(function (r) {
-            var k = r && revived[r.taskId] ? entKey(r) : null;
-            if (k == null || have[k] || !oneSide(c + '/' + k) || (c === 'memberships' && !P[r.projectId])) return;
-            d[c].push(clone(r));
-            delete d.deletedIds[c + '/' + k];
-          });
-        });
+        unwrap(x, revived, true);                    // ของที่คนลบมีแต่คนแก้ยังไม่เห็น (งานย่อยและความเห็นที่เพิ่งเพิ่มก่อนลบ)
         if (!b.tasks.every(function (t) { return T[t.id]; })) return true;
         (b.deps || []).forEach(function (r) {
           var w = T[r.taskId];
@@ -2231,6 +2239,19 @@
         return false;
       });
     }
+
+    /* มีคนกู้คืนจากถังขยะไปแล้ว ระหว่างที่ความเห็นหรืองานที่อีกคนเพิ่งเพิ่มถูกเก็บลงห่อเดียวกัน (ข้อ 2-3) — ของนั้นตามออกมาด้วย */
+    d.trash = trash = trash.filter(function (x) {
+      var b = x && x.kind === 'task' ? x.data : null;
+      if (!b || !(b.tasks || []).length || !b.tasks.every(function (t) { return T[t.id]; })) return true;
+      unwrap(x, T, false);
+      d.deletedIds['trash/' + x.id] = Date.now();
+      return false;
+    });
+    var inBin = idx(trash);
+    [mine, theirs].forEach(function (s) {
+      (Array.isArray(s.trash) ? s.trash : []).forEach(function (x) { if (x && !inBin[x.id]) unwrap(x, T, false); });
+    });
 
     /* 2) งานหลักที่ไม่เหลือโปรเจกต์ ทั้งที่ก่อนรวมมี */
     var home = {};
