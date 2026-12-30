@@ -1877,9 +1877,81 @@
     out.version = Math.max(local.version || 0, remote.version || 0);
     delete out.currentUserId;              // D1 — ตัวตนเป็นของเครื่อง replaceDb ใส่คืนเอง
     if (base) keepLostText(out, base, local, remote);
+    dropTwins(out, remote);
+    fixTwinCodes(out, remote);
     rescueTasks(out, base, local, remote);
     lastMergeInfo.repaired = repairRefs(out);
     return out;
+  }
+
+  /* ---------- ของที่สองเครื่องสร้างซ้ำกันในรอบซิงก์เดียว ----------
+   * task.once (ไม่บังคับ) = กุญแจของงานที่ระบบสร้างให้ (รอบถัดไปของงานทำซ้ำ กฎตามเวลา งานเตือนรายงานสถานะ)
+   * สองเครื่องสร้างด้วยกุญแจเดียวกัน = งานเดียวกัน เก็บอันที่อยู่ในไฟล์กลางแล้ว
+   * อันที่มีคนแก้ต่อหรือแสดงความเห็นไว้แล้วไม่ตัด (ซ้ำดีกว่างานหาย) */
+  function dropTwins(d, theirs) {
+    var by = {}, pub = {};
+    (theirs.tasks || []).forEach(function (t) { if (t) pub[t.id] = true; });
+    d.tasks.forEach(function (t) { if (t.once) (by[t.once] = by[t.once] || []).push(t); });
+    var gone = {}, swap = {};
+    var sig = function (t, g) {
+      return JSON.stringify([['name', 'notes', 'assigneeId', 'startOn', 'dueOn', 'priority', 'completed', 'tags', 'attachments'].map(function (f) { return t[f] || null; }),
+        (d.fieldValues || []).filter(function (v) { return v && v.taskId === t.id && !ids[v.fieldId]; })
+          .map(function (v) { return v.fieldId + '=' + JSON.stringify(v.value); }).sort(),
+        g > 8 ? [] : d.tasks.filter(function (x) { return x.parentId === t.id; }).map(function (x) { return sig(x, g + 1); }).sort()]);
+    };
+    var ids = {};                     // รหัสงานต่างกันได้ (ออกเลขคนละเครื่อง)
+    d.projects.forEach(function (p) { (p.fields || []).forEach(function (f) { if (f && f.type === 'id') ids[f.id] = true; }); });
+    Object.keys(by).forEach(function (k) {
+      if (by[k].length < 2) return;
+      var list = by[k].slice().sort(function (a, b) { return (pub[b.id] ? 1 : 0) - (pub[a.id] ? 1 : 0) || (a.id < b.id ? -1 : 1); });
+      var keep = list[0];
+      list.slice(1).forEach(function (t) {
+        if (pub[t.id] || sig(t, 0) !== sig(keep, 0) || (d.stories || []).some(function (s) { return s && s.taskId === t.id && s.type === 'comment'; })) return;
+        gone[t.id] = true;
+        swap[t.id] = keep.id;
+      });
+    });
+    if (!Object.keys(gone).length) return;
+    for (var grew = true; grew;) {
+      grew = false;
+      d.tasks.forEach(function (t) { if (t.parentId && gone[t.parentId] && !gone[t.id]) gone[t.id] = grew = true; });
+    }
+    if (!plainObj(d.deletedIds)) d.deletedIds = {};
+    var now = Date.now();
+    ['memberships', 'stories', 'fieldValues', 'notifications'].forEach(function (c) {
+      d[c] = (d[c] || []).filter(function (r) {
+        if (!r || !gone[r.taskId]) return true;
+        d.deletedIds[c + '/' + entKey(r)] = now;
+        return false;
+      });
+    });
+    d.tasks = d.tasks.filter(function (t) { if (gone[t.id]) { d.deletedIds['tasks/' + t.id] = now; return false; } return true; });
+    d.projects.forEach(function (p) { if (swap[p.remindTask]) p.remindTask = swap[p.remindTask]; });
+  }
+
+  /** รหัสงาน (REQ-11) ออกเลขในเครื่องที่สร้างงาน สองคนสร้างพร้อมกันได้เลขเดียวกัน — งานที่ยังไม่อยู่ในไฟล์กลางได้เลขใหม่ */
+  function fixTwinCodes(d, theirs) {
+    var pub = {};
+    (theirs.fieldValues || []).forEach(function (v) { if (v) pub[v.taskId + '|' + v.fieldId] = true; });
+    d.projects.forEach(function (p) {
+      (p.fields || []).forEach(function (f) {
+        if (!f || f.type !== 'id') return;
+        var rows = (d.fieldValues || []).filter(function (v) { return v && v.fieldId === f.id && typeof v.value === 'number'; });
+        var top = rows.reduce(function (m, v) { return Math.max(m, v.value); }, 0), used = {};
+        f.next = Math.max(f.next || 1, top + 1);
+        rows.forEach(function (v) { if (pub[v.taskId + '|' + v.fieldId]) used[v.value] = true; });
+        rows.forEach(function (v) {
+          if (pub[v.taskId + '|' + v.fieldId]) return;
+          if (used[v.value]) {
+            v.value = f.next++;
+            (d.stories = d.stories || []).push({ id: uid('st'), taskId: v.taskId, actorId: null, type: 'log',
+              text: 'เปลี่ยนรหัสงานเป็น {v} เพราะมีคนสร้างงานพร้อมกันแล้วได้เลขเดียวกัน', params: { v: (f.prefix || 'ID') + '-' + v.value },
+              createdAt: new Date().toISOString() });
+          }
+          used[v.value] = true;
+        });
+      });
+    });
   }
 
   /* ---------- ข้อความที่สองคนเขียนพร้อมกัน ----------
@@ -6120,6 +6192,7 @@
     var o = dupOpts({ attachments: false, deps: false });
     var copy = copyTaskTree(t, o, t.parentId, shift);
     if (!t.dueOn && !t.startOn) copy.dueOn = next;
+    copy.once = 'rec:' + t.id;               // สองคนติ๊กเสร็จพร้อมกันได้รอบถัดไปคนละงาน — การรวมเหลืออันเดียว (dropTwins)
     copy.recur = clone(t.recur);
     /* B2 — จำวันตั้งต้นของเดือนไว้กับรอบใหม่ (31 ม.ค. → รอบ 28 ก.พ. ยังจำ 31 ไว้ รอบถัดไปจึงกลับเป็น 31 มี.ค.) */
     if (copy.recur && (copy.recur.freq === 'monthly' || copy.recur.freq === 'yearly')) copy.recur.anchorDay = recurAnchor(t.recur, base);
@@ -11457,6 +11530,12 @@
         c = createTaskRaw(attrs, null, null);
       }
       if (attrs.assigneeId && c.followers.indexOf(attrs.assigneeId) < 0) c.followers.push(attrs.assigneeId);
+      /* กฎตามเวลารันในเครื่องของทุกคนที่เปิดแอปอยู่ — ก่อนซิงก์ถึงกันอาจสร้างคนละงาน (dropTwins ตัดให้เหลืออันเดียวตอนรวม) */
+      if (ctx.ev && /^(scheduled|approaching|overdue)$/.test(ctx.ev.type)) {
+        var ok0 = 'auto:' + ctx.a.id + ':' + (t ? t.id : '') + ':' + today() + ':' + name, okN = ok0;
+        for (var oi = 2; db.tasks.some(function (y) { return y.once === okN; }); oi++) okN = ok0 + '#' + oi;
+        c.once = okN;
+      }
       if (hidden) throw autoErr('สร้างงานแล้วแต่ไม่ได้มอบให้ {who}: ไม่ได้เป็นสมาชิกของ “{p}”',
         { who: hidden.users[0].name, p: hidden.projects[0] ? hidden.projects[0].name : '' });
     } },
@@ -13669,6 +13748,7 @@
         var t = blankTask({ name: L('อัปเดตสถานะโปรเจกต์ {p}', { p: p.name }),
           notes: L('ถึงเวลารายงานสถานะประจำสัปดาห์ของ') + ' @[' + refLabel(p.name) + '](' + p.id + ')',
           assigneeId: p.owner, dueOn: td, createdBy: p.owner, followers: [p.owner] });
+        t.once = 'status:' + p.id + ':' + td;
         db.tasks.push(t);
         log(t.id, 'สร้างงานเตือนรายงานสถานะประจำสัปดาห์', null, [p.owner]);
         notifyOnly(t.id, [p.owner], 'มอบหมายงาน “{t}” ให้คุณ', 'assigned', { t: t.name });
