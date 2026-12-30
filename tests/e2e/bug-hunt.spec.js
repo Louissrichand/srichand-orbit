@@ -115,6 +115,124 @@ test.describe('ไล่บั๊กละเอียด', () => {
     expect(await page.evaluate((x) => (window.Store.task(x) || {}).notes, id)).toBe('พิมพ์ค้างไว้');
   });
 
+  /* ข้อมูลของเพื่อนเข้ามาทั้งก้อน เหมือนตอนซิงก์ */
+  const arrive = (page, fn, arg) => page.evaluate(([f, a]) => {
+    const d = JSON.parse(window.Store.snapshotJSON());
+    new Function('d', 'a', 'return (' + f + ')(d, a)')(d, a);
+    window.Store.replaceDb(d);
+  }, [String(fn), arg]);
+
+  test('รายละเอียดงาน: เพื่อนแก้ระหว่างที่เคอร์เซอร์อยู่ในช่อง — ไม่ได้พิมพ์ไม่ทับ พิมพ์แล้วข้อความเพื่อนยังอยู่', async ({ page }) => {
+    const id = await task1(page, 'งานที่สองคนเขียน');
+    const notes = () => page.evaluate((x) => window.Store.task(x).notes || '', id);
+    const ed = page.locator('#drawer .rte[data-save="notes"]');
+    await row(page, id).locator('.nm-btn').click();
+    await ed.click();
+    await arrive(page, (d, a) => { d.tasks.find((t) => t.id === a).notes = 'ข้อความเพื่อน'; }, id);
+    await expect(ed).toHaveText('ข้อความเพื่อน');
+    await page.locator('#drawer .d-title, #drawer [data-act="toggle"]').first().focus();
+    expect(await notes()).toBe('ข้อความเพื่อน');
+
+    await ed.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(' ต่อของเรา');
+    await arrive(page, (d, a) => { d.tasks.find((t) => t.id === a).notes = 'เพื่อนแก้อีกรอบ'; }, id);
+    await expect(ed).toHaveText('ข้อความเพื่อน ต่อของเรา');
+    await page.keyboard.type(' จบ');
+    await page.locator('#topbar').click({ position: { x: 5, y: 5 } });
+    await expect.poll(notes).toBe('ข้อความเพื่อน ต่อของเรา จบ');
+    expect(await page.evaluate((x) => window.Store.db.stories.filter((s) => s.taskId === x && s.params && s.params.v === 'เพื่อนแก้อีกรอบ').length, id)).toBe(1);
+  });
+
+  test('หน้าเอกสารและบรีฟ: เพื่อนแก้ระหว่างที่เคอร์เซอร์อยู่ในช่อง — ไม่ได้พิมพ์ไม่ทับ พิมพ์แล้วข้อความเพื่อนยังอยู่', async ({ page }) => {
+    const off = () => page.locator('#topbar').click({ position: { x: 5, y: 5 } });
+    const pg = await page.evaluate(() => window.Store.createPage(null, { title: 'หน้าร่วม', body: 'เริ่ม' }).id);
+    await page.evaluate((x) => { window.location.hash = '#/pages/' + x; }, pg);
+    const body = () => page.evaluate((x) => window.Store.pageLoc(x).page.body, pg);
+    const ed = page.locator('#view .rte[data-save="page"]');
+    await ed.click();
+    await arrive(page, (d, a) => { d.pages.find((x) => x.id === a).body = 'เพื่อนหนึ่ง'; }, pg);
+    await expect(ed).toHaveText('เพื่อนหนึ่ง');
+    await off();
+    expect(await body()).toBe('เพื่อนหนึ่ง');
+    await ed.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(' เรา');
+    await arrive(page, (d, a) => { const x = d.pages.find((y) => y.id === a); x.body = 'เพื่อนสอง'; x.editedBy = 'u_nan'; }, pg);
+    await page.keyboard.type(' ต่อ');
+    await off();
+    await expect.poll(body).toBe('เพื่อนหนึ่ง เรา ต่อ');
+    expect(await page.evaluate((x) => window.Store.pageLoc(x).page.versions.some((v) => v.body === 'เพื่อนสอง'), pg)).toBe(true);
+
+    await page.evaluate(() => { window.Store.setBrief('p_launch', 'บรีฟ'); window.location.hash = '#/project/p_launch/overview'; });
+    const brief = () => page.evaluate(() => window.Store.project('p_launch').brief);
+    const be = page.locator('#view .rte[data-save="brief"]');
+    await page.locator('#view [data-act="brief-edit"]').click();
+    await be.click();
+    await arrive(page, (d) => { d.projects.find((p) => p.id === 'p_launch').brief = 'บรีฟเพื่อน'; });
+    await expect(be).toHaveText('บรีฟเพื่อน');
+    await off();
+    expect(await brief()).toBe('บรีฟเพื่อน');
+    await be.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(' เรา');
+    await arrive(page, (d) => { const p = d.projects.find((x) => x.id === 'p_launch'); p.brief = 'บรีฟเพื่อนสอง'; p.briefBy = 'u_nan'; });
+    await off();
+    await expect.poll(brief).toBe('บรีฟเพื่อน เรา');
+    await expect(page.locator('#toast')).toContainText('ข้อความของเขาเก็บไว้');
+    expect(await page.evaluate(() => window.Store.db.pages.filter((x) => x.private && x.owner === 'u_nan' && x.body === 'บรีฟเพื่อนสอง').length)).toBe(1);
+  });
+
+  test('แจ้งเตือนบรีฟที่ไม่ได้ใช้ กดแล้วเปิดหน้าส่วนตัวที่เก็บข้อความ', async ({ page }) => {
+    await page.evaluate(() => {
+      const S = window.Store;
+      S.setBrief('p_launch', 'บรีฟของฉันก่อนหน้า');
+      S.setBrief('p_launch', 'บรีฟใหม่', '');
+      window.location.hash = '#/inbox';
+    });
+    await page.locator('#view .nrow').filter({ hasText: 'มีคนแก้บรีฟของ' }).click();
+    await expect(page.locator('#view .rte[data-save="page"]')).toHaveText('บรีฟของฉันก่อนหน้า');
+
+    /* หน้าของโปรเจกต์ที่ไม่ได้เปิดแท็บ "หน้า" ก็ต้องไปถึง */
+    await page.evaluate(() => {
+      const S = window.Store, x = S.createPage('p_launch', { title: 'สรุปประชุม', body: 'เนื้อหา' });
+      S.db.notifications.push({ id: 'n_pg', userId: S.me().id, actorId: 'u_nan', actorName: 'สมชาย', projectId: 'p_launch', kind: 'mention', read: false, createdAt: new Date().toISOString(),
+        route: 'page:' + x.id, key: 'พูดถึงคุณในหน้า “{t}”', params: { t: 'สรุปประชุม' } });
+      window.location.hash = '#/inbox';
+    });
+    await page.locator('#view .nrow').filter({ hasText: 'สรุปประชุม' }).click();
+    await expect(page.locator('#view .rte[data-save="page"]')).toHaveText('เนื้อหา');
+  });
+
+  test('รายการ: ข้อมูลของเพื่อนเข้ามาระหว่างลากงาน — ปล่อยแล้วหน้าจอยังวาดต่อ', async ({ page }) => {
+    const ids = await page.$$eval('#view .tr[data-id]', (x) => x.slice(0, 3).map((e) => e.dataset.id));
+    const a = await row(page, ids[0]).boundingBox(), c = await row(page, ids[2]).boundingBox();
+    await page.mouse.move(a.x + 200, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(a.x + 210, a.y + a.height / 2 + 12, { steps: 3 });
+    await page.mouse.move(c.x + 210, c.y + c.height - 3, { steps: 3 });
+    await expect(page.locator('#view .dragging')).toHaveCount(1);
+    await arrive(page, (d, x) => { d.tasks.find((t) => t.id === x).name = 'เพื่อนเปลี่ยนชื่อ'; }, ids[1]);
+    await expect(page.locator('#view .dragging')).toHaveCount(1);
+    await page.mouse.move(700, 20, { steps: 2 });
+    await page.mouse.up();
+    await expect(row(page, ids[1])).toContainText('เพื่อนเปลี่ยนชื่อ');
+    await page.evaluate((x) => window.Store.updateTask(x, { name: 'แก้หลังลาก' }), ids[1]);
+    await expect(row(page, ids[1])).toContainText('แก้หลังลาก');
+  });
+
+  test('โปรไฟล์: ผู้ดูแลเปลี่ยนแผนกระหว่างที่หน้าต่างตั้งค่าเปิดอยู่ — บันทึกช่องอื่นไม่ทับแผนก', async ({ page }) => {
+    const act = (a, tab) => page.evaluate(([x, t]) => { const b = document.createElement('button'); b.dataset.act = x; if (t) b.dataset.tab = t; document.body.appendChild(b); b.click(); b.remove(); }, [a, tab]);
+    await act('open-settings', 'profile');
+    await page.locator('#modal [data-act="open-settings"][data-tab="general"]').click();
+    await page.locator('#modal [data-act="go-trash"]').click();
+    await arrive(page, (d) => { d.users.find((u) => u.id === window.Store.db.currentUserId).dept = 'แผนกที่ผู้ดูแลตั้ง'; });
+    await act('open-settings', 'profile');
+    await page.locator('#prAbout').fill('แนะนำตัว');
+    await page.locator('#modal [data-act="save-profile"]').click();
+    await expect.poll(() => page.evaluate(() => [window.Store.me().dept, window.Store.me().about].join('|'))).toBe('แผนกที่ผู้ดูแลตั้ง|แนะนำตัว');
+  });
+
   test('ช่องวันที่และตัวเลขในตาราง: พิมพ์วันแล้วบันทึกครั้งเดียว · ตัวเลขที่อ่านไม่ออกคงค่าเดิม', async ({ page }) => {
     const id = await task1(page, 'งานฟิลด์');
     const fid = await page.evaluate(() => window.Store.addField('p_launch', { name: 'วันถ่ายทำ', type: 'date' }).id);
