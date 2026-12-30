@@ -9440,6 +9440,7 @@
     dpFocusInput();
   }
 
+  var dpPainting = false;
   function dpRender(place) {
     if (!dp) return;
     var cfg = dp.cfg, v = cfg.read(), s = v.start || '', e = v.due || '', range = !!cfg.range;
@@ -9491,7 +9492,8 @@
         if (!fsel && fae.hasAttribute(k)) fsel = '[' + k + '="' + fae.getAttribute(k) + '"]';
       });
     }
-    dp.pop.innerHTML = h;
+    dpPainting = true;
+    try { dp.pop.innerHTML = h; } finally { dpPainting = false; }
     dpPaint();
     if (place) keepInView(dp.pop, dp.anchor.getBoundingClientRect());
     if (hadFocus && !dp.pop.contains(document.activeElement)) {
@@ -9621,7 +9623,8 @@
   }
   function dpChange(ev) {
     var el = ev.target;
-    if (!dp || !el.dataset || !el.dataset.dpi) return;
+    /* วาดใหม่ถอดช่องที่พิมพ์อยู่ เบราว์เซอร์ยิง change ซ้ำ — เดิมบันทึกสองครั้ง (ย้อนกลับต้องกดสองที) แล้วพังกลางการวาด */
+    if (!dp || dpPainting || !el.dataset || !el.dataset.dpi) return;
     var k = el.dataset.dpi;
     var cur = dp.cfg.read()[k] || '';
     if (el.value.trim() === dpShow(cur)) return;                 // ไม่ได้แก้ข้อความ (แค่ออกจากช่อง) — ไม่ต้องทำอะไร
