@@ -15438,10 +15438,10 @@
         if (S.deleteStatusTemplate(id)) refresh3b(statusBuilderHtml(), true);
         break;
       case 'toggle-archive': {
-        var ap = S.project(id);
-        S.archiveProject(id, !ap.archived);
+        var apWas = !!S.project(id).archived;
+        S.archiveProject(id, !apWas);
         closeModal();
-        toast(ap.archived ? L('เอากลับจากคลังแล้ว') : L('เก็บเข้าคลังแล้ว'));
+        toast(apWas ? L('เอากลับจากคลังแล้ว') : L('เก็บเข้าคลังแล้ว'));
         break;
       }
       case 'dup-project': {
