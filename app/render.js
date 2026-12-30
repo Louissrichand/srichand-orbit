@@ -6330,7 +6330,7 @@
     S.ROLES.forEach(function (r) { h += '<th scope="col">' + esc(L(r.label)) + '</th>'; });
     h += '</tr></thead><tbody>';
     rows.forEach(function (r) {
-      h += '<tr><th scope="row">' + esc(L(r[0])) + '</th>' + r[1].map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
+      h += '<tr><th scope="row">' + esc(L(r[0], { _ctx: 'role' })) + '</th>' + r[1].map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
     });
     h += '</tbody></table></div>';
     /* ตรวจความปลอดภัย — เดิมเขียนเหมือนเป็นการกันจริง ทั้งที่ซ่อนแค่บนจอ (ไฟล์กลางไฟล์เดียวมีทุกโปรเจกต์) */

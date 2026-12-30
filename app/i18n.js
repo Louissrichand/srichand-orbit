@@ -9,6 +9,22 @@
   'use strict';
 
   var EN = {
+    // ไล่บั๊กรอบละเอียด (ธ.ค. 2026) — ป้ายย้อนกลับที่ยังไม่มีคำแปล ร่างที่ยังไม่บันทึก และนำเข้า CSV
+    'ติดแท็กงานที่ยกมา': 'tag carried-over tasks', 'ตั้งหัวหน้าหลายคน': 'set manager for several people', 'เปลี่ยนบทบาทหลายคน': 'change role for several people',
+    'กู้คืนจากสำรองอัตโนมัติ': 'restore from automatic backup', 'ตั้งวันหยุด': 'set holidays', 'ตั้งฟิลด์ที่ต้องกรอกก่อนทำเสร็จ': 'set fields required to complete',
+    'จัดลำดับงานย่อย': 'reorder subtasks', 'ย้ายลำดับเซกชัน': 'reorder sections', 'ย้ายลำดับฟิลด์': 'reorder fields',
+    'ตั้งภาษาเริ่มต้น': 'set default language', 'ตั้งความเป็นส่วนตัวเริ่มต้น': 'set default privacy', 'ตั้งเตือนงานไม่มีความเคลื่อนไหว': 'set idle task reminder',
+    'แก้ชื่อที่แสดง': 'change display name', 'ตั้งวันประชุมครั้งถัดไป': 'set next meeting date', 'เลื่อนงานเลยกำหนดไปรอบถัดไป': 'move overdue tasks to the next round',
+    'บันทึกกฎเป็นกฎของทีม': 'save rule as team rule', 'ลบกฎของทีม': 'delete team rule', 'ย้ายหน้าเข้าโปรเจกต์': 'move page into project',
+    'ทำหน้าเป็นส่วนตัว': 'make page private', 'แชร์หน้าให้ทั้งองค์กร': 'share page with the organization', 'ปิดความเห็นในหน้า': 'resolve page comment',
+    'เปิดความเห็นในหน้าอีกครั้ง': 'reopen page comment', 'เลื่อนวันโปรเจกต์จากไทม์ไลน์พอร์ตโฟลิโอ': 'move project dates on the portfolio timeline',
+    'แก้หลายรายการในพอร์ตโฟลิโอ': 'edit several portfolio items', 'ตั้งเทมเพลตของพอร์ตโฟลิโอ': 'set portfolio templates', 'ตั้งความสำคัญโปรเจกต์': 'set project priority',
+    'อนุมัติไทม์ชีต': 'approve timesheet', 'ตีกลับไทม์ชีต': 'send timesheet back', 'อนุญาตแท็บลิงก์เว็บอื่น': 'allow tabs for other websites',
+    'ปิดแท็บลิงก์เว็บอื่น': 'block tabs for other websites', 'เอาหน้าออกจากแท็บ': 'remove page from tabs', 'ทำสำเนาแท็บ': 'duplicate tab', 'ย้ายแท็บ': 'move tab',
+    'แสดงความเห็น::role': 'Comment', 'คลิก': 'Click', 'ขอรายงานสถานะโปรเจกต์ {p}': 'asked for a status update on {p}',
+    'ยังไม่ได้บันทึกการตั้งค่า': 'Settings not saved', 'สิ่งที่พิมพ์ไว้จะหายไปถ้าปิดตอนนี้': 'What you typed will be lost if you close now.',
+    'ยังไม่ได้ส่งรายงานสถานะ': 'Status update not posted', 'กลับไปเขียนต่อ': 'Keep writing', 'ทิ้งรายงาน': 'Discard update',
+    'มี {n} ช่องที่ใช้ค่าในไฟล์ไม่ได้ เก็บค่าเดิมไว้ในรายละเอียดของงาน': '{n} [n|value|values] could not be used, kept in the task details',
     // การเข้าถึง (WCAG 2.2 AA) — ชื่อสำหรับโปรแกรมอ่านหน้าจอ
     'หน้าต่าง': 'Dialog', 'ความเห็นและความเคลื่อนไหว': 'Comments and activity',
     'ว่าง — เพิ่มวันที่': 'empty — add a date', 'ว่าง — เพิ่มค่า': 'empty — add a value',
