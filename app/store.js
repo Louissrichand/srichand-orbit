@@ -3039,6 +3039,8 @@
   function undoLabel() { return lastUndo; }
 
   function canUndo() { return undoStack.length > 0; }
+  /** หมายเลขของจุดย้อนกลับล่าสุด (0 = ไม่มี) — ข้อความแจ้งใช้รู้ว่ามีการแก้อื่นทำทีหลังแล้ว */
+  function undoMark() { return undoStack.length ? undoStack[undoStack.length - 1].seq : 0; }
 
   /* ---------- selectors ---------- */
 
@@ -16632,7 +16634,7 @@
     logSyncProblem: logSyncProblem, syncLog: syncLog,
     wipeLocal: wipeLocal,
     onChange: onChange, commit: commit,
-    snapshot: snapshot, undo: undo, canUndo: canUndo, redo: redo, canRedo: canRedo, undoLabel: undoLabel,
+    snapshot: snapshot, undo: undo, canUndo: canUndo, undoMark: undoMark, parseNumber: csvNumber, redo: redo, canRedo: canRedo, undoLabel: undoLabel,
     saveError: saveError_,
     flushPersist: flushPersist,
 

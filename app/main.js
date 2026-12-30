@@ -188,6 +188,15 @@
   /* ข้อความแจ้งเป็น live region (index.html: role=status) — ข้อความผิดพลาด/ไม่มีสิทธิ์ สลับเป็น role=alert ให้อ่านทันที
    * kind: 'err' บังคับเป็นข้อผิดพลาด · ไม่ส่ง = เดาจากถ้อยคำ */
   var TOAST_ERR = /ไม่สำเร็จ|ไม่มีสิทธิ์|ทำไม่ได้|ทำสิ่งนี้ไม่ได้|ผิดพลาด|ล้มเหลว|failed|couldn.t|can.t|cannot|error|permission/i;
+  /* จุดย้อนกลับที่ปุ่มในข้อความแจ้งชี้ (null = ไม่มีปุ่มย้อนกลับ) — แก้อย่างอื่นต่อแล้วปุ่มนั้นหายไป
+   * เดิมปุ่มข้าง "ย้ายไปถังขยะแล้ว" ย้อนสิ่งที่ทำทีหลังแทน งานที่ลบยังไม่กลับมา */
+  var toastUndo = null;
+  function toastStale() {
+    if (toastUndo === null || S.undoMark() === toastUndo) return;
+    toastUndo = null;
+    Array.prototype.forEach.call($toast.querySelectorAll('[data-act="undo"], .toast-kbd'), function (x) { x.remove(); });
+    $toast.classList.remove('has-act');
+  }
   function toast(msg, actionLabel, actionAttr, kind) {
     var err = kind === 'err' || (kind !== 'ok' && TOAST_ERR.test(String(msg || '')));
     $toast.setAttribute('role', err ? 'alert' : 'status');
@@ -196,6 +205,7 @@
     $toast.innerHTML = '<span class="toast-msg">' + R.esc(msg) + '</span>' +
       (actionLabel ? ' <button data-act="' + actionAttr + '">' + R.esc(actionLabel) + '</button>' + kbd : '');
     $toast.classList.toggle('has-act', !!actionLabel);
+    toastUndo = actionAttr === 'undo' ? S.undoMark() : null;
     /* แถบแก้หลายงานอยู่ตำแหน่งเดียวกับกล่องแจ้งเตือน (ล่างกลางจอ) — ข้อความ "ทำไม่ได้เพราะ…" ทับปุ่มในแถบ
      * มีแถบอยู่ = ยกกล่องแจ้งเตือนขึ้นไปเหนือแถบ (styles.css .toast.above-bulk) */
     var bb = document.querySelector('.bulkbar');
@@ -2264,7 +2274,7 @@
   }
 
   /* หน้าต่างลำดับก่อนหลังที่เปิดอยู่ตามข้อมูลด้วย (ย้อนกลับจากข้อความแจ้ง ซิงก์ เปลี่ยนชนิดการรอ) */
-  S.onChange(function () { renderAll(); noticeNewInbox(); refreshDepModal(); });
+  S.onChange(function () { toastStale(); renderAll(); noticeNewInbox(); refreshDepModal(); });
 
   /* ข้อผิดพลาดที่ไม่มีใครดัก: แจ้งแบบไม่บล็อก (errlog.js จำกัดนาทีละครั้ง) */
   global.OrbitGuard.notify = function (msg) { toast(msg); };
