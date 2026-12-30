@@ -2000,8 +2000,21 @@
       if (mv === tv || bv === mv || bv === tv) return null;
       return { mine: mv, theirs: tv };
     }
+    /* พิมพ์พร้อมกันต่อเนื่อง ซิงก์ทุกไม่กี่วินาที = ชนทุกรอบ — ข้อความรุ่นถัดไปของคนเดิมทับรุ่นก่อนที่แทบเหมือนกัน ไม่กองเป็นสิบ */
+    var HOUR = 60 * 60 * 1000;
+    function newer(a, b, at) {
+      if (!(Date.now() - Date.parse(at) < HOUR)) return false;
+      var n = Math.min(a.length, b.length), p = 0, s = 0;
+      while (p < n && a[p] === b[p]) p++;
+      while (s < n - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+      return p + s >= a.length * 0.9;
+    }
     function tell(uid0, taskId, projectId, route, key, title) {
       if (!uid0 || !Array.isArray(d.notifications) || !byId(d.users)[uid0]) return;
+      var same = d.notifications.filter(function (n) {
+        return n && n.userId === uid0 && n.key === key && (n.taskId || null) === (taskId || null) && (n.route || null) === (route || null) && !n.read && !n.archived;
+      })[0];
+      if (same) return;                        // ยังไม่ได้อ่านอันก่อน
       d.notifications.push({
         id: uid('n'), userId: uid0, taskId: taskId || null, projectId: projectId || null, route: route || null,
         text: fill(key, { t: title }), kind: 'mention', key: key, params: { t: title },
@@ -2020,9 +2033,12 @@
       if (!by) (side.stories || []).forEach(function (s) {      // คนเขียนฝั่งนั้น = คนที่แก้รายละเอียดล่าสุดในรุ่นนั้น
         if (s && s.taskId === t.id && s.type === 'log' && s.text === 'แก้ไขรายละเอียด') by = s.actorId;
       });
-      d.stories.push({ id: uid('st'), taskId: t.id, actorId: by, type: 'log',
-        text: 'แก้รายละเอียดพร้อมกับคนอื่น ข้อความชุดนี้ไม่ได้ถูกใช้ เก็บไว้ให้คัดลอก:\n{v}', params: { v: txt },
-        createdAt: new Date().toISOString() });
+      var KEPT = 'แก้รายละเอียดพร้อมกับคนอื่น ข้อความชุดนี้ไม่ได้ถูกใช้ เก็บไว้ให้คัดลอก:\n{v}';
+      var prev = d.stories.filter(function (s) {
+        return s && s.taskId === t.id && s.text === KEPT && s.actorId === by && s.params && newer(String(s.params.v || ''), txt, s.createdAt);
+      })[0];
+      if (prev) prev.params = { v: txt };
+      else d.stories.push({ id: uid('st'), taskId: t.id, actorId: by, type: 'log', text: KEPT, params: { v: txt }, createdAt: new Date().toISOString() });
       tell(by, t.id, null, null, 'มีคนแก้รายละเอียดของ “{t}” พร้อมกับคุณ ข้อความของคุณเก็บไว้ในความเคลื่อนไหวของงาน', t.name || '');
     });
     function pages(list, bl, ml, tl, pid) {
@@ -2033,9 +2049,11 @@
         if (!x) return;
         var o = pg.body === x.mine ? t[pg.id] : m[pg.id];
         if (!(o.body || '').trim() || (pg.body || '').indexOf(o.body.trim()) >= 0) return;
-        pg.versions = (Array.isArray(pg.versions) ? pg.versions : []).concat([
-          { at: o.editedAt || o.at || new Date().toISOString(), by: o.editedBy || o.by || null, title: o.title || '', body: o.body }
-        ]).slice(-PAGE_VERSIONS);
+        var who = o.editedBy || o.by || null, at = o.editedAt || o.at || new Date().toISOString();
+        if ((pg.versions || []).some && pg.versions.some(function (v) { return v && v.body === o.body && v.by === who; })) return;      // อยู่ในประวัติแล้ว
+        pg.versions = (Array.isArray(pg.versions) ? pg.versions : []).filter(function (v) {      // clash = เก็บจากการชน (ไม่บังคับ) ไม่ใช่เวอร์ชันที่คนบันทึก
+          return !(v && v.clash && v.by === who && newer(String(v.body || ''), o.body, v.at));
+        }).concat([{ at: at, by: who, title: o.title || '', body: o.body, clash: true }]).slice(-PAGE_VERSIONS);
         tell(o.editedBy || o.by, null, pid, 'page:' + pg.id,
           'มีคนแก้หน้า “{t}” พร้อมกับคุณ ข้อความของคุณเก็บไว้ในประวัติเวอร์ชัน', pg.title || L('ไม่มีชื่อ'));
       });
