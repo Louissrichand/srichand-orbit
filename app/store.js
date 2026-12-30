@@ -3335,10 +3335,11 @@
     var seen = {};
     seen[startId] = true;
 
-    while (queue.length && guard++ < 3000) {
+    while (queue.length && guard++ < 20000) {
       var id = queue.shift();
       var cur = task(id);
       if (!cur) continue;
+      if (mode === 'consume') seen[id] = false;      // ขยับซ้ำได้ — งานที่รอสองสาย สายยาวมาถึงทีหลังต้องดันตัวที่ตามหลังมันอีกรอบ
 
       /* eslint-disable no-loop-func */
       /* งานที่รอ id นี้อยู่ = อยู่ข้างหน้า */
@@ -3353,8 +3354,9 @@
         var by = mode === 'maintain' ? delta : requiredShift(cur, t, dep.type || 'FS');
         if (mode === 'consume' && by <= 0) return;
         if (!by) return;
-        if (slide(t, by, work)) { moved[t.id] = true; }
-        if (!seen[t.id]) { seen[t.id] = true; queue.push(t.id); }
+        var did = slide(t, by, work);
+        if (did) moved[t.id] = true;
+        if (!seen[t.id] && (did || mode !== 'consume')) { seen[t.id] = true; queue.push(t.id); }
       });
 
       /* งานที่ id นี้รออยู่ = อยู่ข้างหลัง ขยับเฉพาะโหมดรักษาระยะห่างแบบทั้งสองทาง */
