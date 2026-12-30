@@ -14419,8 +14419,11 @@
     var l = pageLoc(id);
     if (!l) return false;
     if (l.project) return !!projectAccess(l.project.id);
-    return !l.page.private || l.page.owner === db.currentUserId;
+    return orgPageSeen(l.page);
   }
+  /* หน้าเดี่ยวที่แชร์ทั้งองค์กร: บุคคลภายนอกไม่ใช่คนในองค์กร เห็นเฉพาะหน้าที่ตัวเองสร้าง (docs/ASANA-PARITY.md — เห็นเฉพาะที่ถูกเชิญ)
+   * เดิมอ่าน แก้ และลบหน้านโยบายขององค์กรได้ ทั้งที่ไม่ได้อยู่โปรเจกต์ไหนเลย */
+  function orgPageSeen(x) { return x.owner === db.currentUserId || (!x.private && role() !== 'guest'); }
   function canEditPage(id) {
     var l = pageLoc(id);
     if (!l || !canSeePage(id) || !isActive()) return false;
@@ -14436,7 +14439,7 @@
   function projectPages(pid) { var p = project(pid); return ((p && p.pages) || []).slice(); }
   /** หน้าเดี่ยวที่คนนี้เห็น (ไม่รวมสมุดโน้ต) */
   function myPages() {
-    return (db.pages || []).filter(function (x) { return !x.notepad && (!x.private || x.owner === db.currentUserId); });
+    return (db.pages || []).filter(function (x) { return !x.notepad && orgPageSeen(x); });
   }
   /* Sprint 3 — หน้าของโปรเจกต์ที่คนนี้เห็นทั้งหมด (ไว้แสดงในรายการหน้ารวม พร้อมป้ายโปรเจกต์) */
   function visibleProjectPages() {
