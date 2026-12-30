@@ -5857,6 +5857,14 @@
   }
 
   /** เมนูเลือกแท็ก — ของเดิมที่มีอยู่แล้วขึ้นก่อน สร้างใหม่ได้ถ้าพิมพ์คำที่ยังไม่มี */
+  /** เปิดตัวเลือกแท็กที่ปุ่มเมนู ⋯ ของแผงงาน (เมนู "แท็ก…" และ Tab+T) */
+  function openTagPop(id) {
+    var at = (state.openTaskId === id && $drawer && $drawer.querySelector('[data-act="task-menu"]')) ||
+      document.querySelector('[data-act="task-menu"]') || document.body;
+    openPop(at, tagMenu(id, ''));
+    var q = document.getElementById('tagQ');
+    if (q) q.focus();
+  }
   function tagMenu(taskId, q) {
     var t = S.task(taskId);
     if (!t) return '';
@@ -13444,11 +13452,7 @@
       case 'task-tags': {
         /* แท็กย้ายออกจากแผงงานมาอยู่ในเมนู ⋯ — ปิดเมนูแล้วเปิดตัวเลือกแท็กเดิมที่ปุ่มเมนูของแผง */
         closeModal();
-        var tgAnchor = (state.openTaskId === id && $drawer && $drawer.querySelector('[data-act="task-menu"]')) ||
-          document.querySelector('[data-act="task-menu"]') || document.body;
-        openPop(tgAnchor, tagMenu(id, ''));
-        var tqj = document.getElementById('tagQ');
-        if (tqj) tqj.focus();
+        openTagPop(id);
         break;
       }
       case 'followup': openModal(followUpModal(id)); break;
@@ -18077,10 +18081,9 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
         }, { ok: L('ลบ') });
       } else if (k === 'd' && !e.shiftKey) {
         withDrawer(function () {
-          var dd = $drawer.querySelector('[data-act="edit-due"]');
-          if (!dd) return;
-          dd.focus();
-          try { if (dd.showPicker) dd.showPicker(); } catch (er) { /* บางเบราว์เซอร์ไม่ให้เปิดเอง */ }
+          var dd = $drawer.querySelector('.dw-datebtn[data-act="dp-open"]');
+          if (dd) dd.click();
+          else denyToast();
         });
       } else if (k === 'a' && !e.shiftKey) {
         withDrawer(function (id) {
@@ -18090,9 +18093,8 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
         });
       } else if (k === 't') {
         withDrawer(function (id) {
-          if (!S.can('comment', id)) { denyToast(); return; }
-          var at = $drawer.querySelector('[data-act="add-tag"]');
-          if (at) at.click();
+          if (!S.can('write', id)) { denyToast(); return; }
+          openTagPop(id);
         });
       } else if (k === 'p' && ft) {
         if (!S.can('write', ft)) { denyToast(); return; }
