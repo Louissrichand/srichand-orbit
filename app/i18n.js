@@ -1993,6 +1993,7 @@
     'งานที่รองานนี้ (กำลังบล็อก)': 'Dependents (blocking)', 'เป็นงานย่อยของ': 'Parent task', 'ทำเสร็จเมื่อ': 'Completed at',
     'เซกชันใหม่ {n}': '{n} new [n|section|sections]', 'ฟิลด์ใหม่ {n}': '{n} new [n|field|fields]',
     'อ่านเป็นตัวเลขหรือวันที่ไม่ได้ {n} ช่อง เก็บไว้ในรายละเอียดของงาน': '{n} [n|value|values] could not be read as a number or date, kept in the task description',
+    'ตัวเลือกที่ลบแล้ว': 'deleted option',
     'อ่าน “{v}” เป็นตัวเลขไม่ได้ จึงใช้ค่าเดิม': 'Could not read “{v}” as a number, so the old value was kept',
     'แก้โปรเจกต์': 'edit project', 'แก้พอร์ตโฟลิโอ': 'edit portfolio',
     'แก้รายละเอียดพร้อมกับคนอื่น ข้อความชุดนี้ไม่ได้ถูกใช้ เก็บไว้ให้คัดลอก:\n{v}': 'edited the description at the same time as someone else. This version was not used, kept here to copy:\n{v}',

@@ -5175,7 +5175,7 @@
         });
       });
       push({ key: '', label: f ? 'ไม่ระบุ' : 'ยังไม่มอบหมาย', set: { by: by, key: '' },
-        items: items.filter(function (x) { return !val(x); }) });
+        items: items.filter(function (x) { return !val(x) || !user(val(x)); }) });      // คนที่ถูกลบไปแล้วก็นับเป็นไม่ระบุ งานไม่หายจากหน้า
     } else if (f && (f.type === 'select' || f.type === 'multi')) {
       (f.options || []).forEach(function (o) {
         push({
@@ -5185,6 +5185,19 @@
             return f.type === 'multi' ? [].concat(v || []).indexOf(o.name) >= 0 : v === o.name;
           })
         });
+      });
+      /* ค่าที่ไม่อยู่ในตัวเลือกแล้ว (ตัวเลือกถูกลบ) งานยังเก็บค่าเดิมไว้ — โชว์เป็นกลุ่มของตัวเอง เดิมงานหายจากหน้าทั้งที่ยังอยู่ */
+      var optNames = (f.options || []).map(function (o) { return o.name; }), lost = [];
+      items.forEach(function (x) {
+        var vs = [].concat(fieldValue(x.task.id, f.id) || []);
+        if (vs.some(function (v) { return optNames.indexOf(v) >= 0; })) return;
+        vs.forEach(function (v) { if (typeof v === 'string' && v && lost.indexOf(v) < 0) lost.push(v); });
+      });
+      lost.sort().forEach(function (v) {
+        push({ key: v, label: v, note: 'ตัวเลือกที่ลบแล้ว', set: null, items: items.filter(function (x) {
+          return [].concat(fieldValue(x.task.id, f.id) || []).filter(function (z) { return lost.indexOf(z) >= 0; })[0] === v &&
+            ![].concat(fieldValue(x.task.id, f.id) || []).some(function (z) { return optNames.indexOf(z) >= 0; });
+        }) });
       });
       push({ key: '', label: 'ไม่มีค่า', set: f.type === 'select' ? { by: group, key: '' } : null,
         items: items.filter(function (x) {

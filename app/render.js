@@ -1264,7 +1264,7 @@
       var mm = +g.month.slice(5, 7) - 1, yy = +g.month.slice(0, 4);
       return MONF()[mm] + ' ' + YR(yy);
     }
-    return L(g.label);
+    return L(g.label) + (g.note ? ' (' + L(g.note) + ')' : '');
   }
 
   /** หัวกลุ่มแบบมีสี/รูปคน ใช้ทั้งรายการและบอร์ด */
