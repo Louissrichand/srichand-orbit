@@ -13223,6 +13223,7 @@
       });
       anchor = anchor || today();
       data.anchor = anchor;
+      data.wd = !!skipWE;            // ระยะห่างที่เก็บนับแบบไหน — ตัวเลือก "ข้ามเสาร์-อาทิตย์" ตอนใช้เปลี่ยนได้
       var kOf = {};
       all.forEach(function (t, i) { kOf[t.id] = 'k' + i; });
       var fids = {};
@@ -13274,7 +13275,10 @@
     if ('name' in patch) x.name = String(patch.name || '').trim().slice(0, 120) || x.name;
     if ('desc' in patch) x.desc = String(patch.desc || '').slice(0, 1000);
     if ('org' in patch) x.org = !!patch.org;
-    if ('skipWeekends' in patch) x.skipWeekends = !!patch.skipWeekends;
+    if ('skipWeekends' in patch) {
+      if (x.data && x.data.anchor && !('wd' in x.data)) x.data.wd = !!x.skipWeekends;    // เทมเพลตเก่า: จำวิธีนับเดิมไว้ก่อนเปลี่ยน
+      x.skipWeekends = !!patch.skipWeekends;
+    }
     commit();
     return true;
   }
@@ -13319,10 +13323,17 @@
     var skip = 'skipWeekends' in o ? !!o.skipWeekends : !!tpl.skipWeekends;
     var roles = o.roles || {};
     var who = function (k) { var u = user(roles[k]); return u && u.active !== false ? u.id : null; };
+    /* ระยะห่างในเทมเพลตนับแบบที่เลือกตอนบันทึก (d.wd) — เลือกอีกแบบตอนใช้ต้องแปลงก่อน
+     * เดิมเอา "20 วันทำงาน" มานับเป็น 20 วันปฏิทิน (หรือกลับกัน) วันจึงเพี้ยนไปเป็นสัปดาห์ */
+    var anchor = isDay(d.anchor) ? d.anchor : null, wd = 'wd' in d ? !!d.wd : !!tpl.skipWeekends;
     var day = function (n) {
       if (n === null || n === undefined) return null;
-      return skip ? shiftDate(start, n, 'workdays', 'mon-fri') : addDays(start, n);
+      if (!anchor || skip === wd) return skip ? shiftDate(start, n, 'workdays', 'mon-fri') : addDays(start, n);
+      if (skip) return nextWorkday(addDays(start, n), 'mon-fri');
+      return addDays(start, daysBetween(anchor, shiftDate(anchor, n, 'workdays', 'mon-fri')));
     };
+    /* ฟิลด์วันที่เก็บเป็นวันจริงของโปรเจกต์ต้นแบบ — เลื่อนตามวันเริ่มเหมือนกำหนดส่ง */
+    var fday = function (v) { return anchor && isDay(v) ? day(wd ? workdaysBetween(anchor, v) : daysBetween(anchor, v)) : v; };
     var out = null;
     batch('สร้างโปรเจกต์จากเทมเพลต “{t}”', { t: tpl.name }, function () {
       var secs = (d.sections && d.sections.length ? d.sections : [{ id: '_s', name: 'ค้างอยู่' }]);
@@ -13398,8 +13409,9 @@
         }
         Object.keys(x.fields || {}).forEach(function (fid) {
           var nf = idMap[fid];
-          if (!nf || !p.fields.some(function (f) { return f.id === nf && f.type !== 'id'; })) return;
-          db.fieldValues.push({ taskId: t.id, fieldId: nf, value: clone(x.fields[fid]) });
+          var nfd = nf && p.fields.filter(function (f) { return f.id === nf && f.type !== 'id'; })[0];
+          if (!nfd) return;
+          db.fieldValues.push({ taskId: t.id, fieldId: nf, value: nfd.type === 'date' ? fday(x.fields[fid]) : clone(x.fields[fid]) });
         });
         log(t.id, 'สร้างจากเทมเพลต “{t}”', { t: tpl.name });
         pending.push([t, x.deps || []]);
