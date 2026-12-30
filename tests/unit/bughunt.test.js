@@ -1,0 +1,310 @@
+/* รอบไล่หาบั๊กละเอียด (ธ.ค. 2026) — ข้อมูลหายตอนรวม สิทธิ์ ย้อนกลับ วันที่ และไฟล์ CSV
+ * ทุกเทสต์ตกกับโค้ดก่อนแก้ ยกเว้น "รอบถัดไปที่คนแก้ต่อแล้วไม่ถูกตัดทิ้ง" ซึ่งกันไม่ให้การแก้ใหม่ตัดเกิน */
+
+/** สองคนแก้จากข้อมูลชุดเดียวกันโดยยังไม่เห็นของกัน: A ส่งขึ้นก่อน B รวมแล้วรับผลมาใช้ (ประทับเวลาด้วยทางเดียวกับโหมดทีม) */
+function twoPeople(before, editA, editB) {
+  if (before) before();
+  var base = S.snapshotJSON();
+  function run(edit) {
+    S.setRemoteSave(null);
+    S.replaceDb(JSON.parse(base));
+    S.setRemoteSave(function () {});
+    edit();
+    var out = JSON.parse(S.snapshotJSON());
+    S.setRemoteSave(null);
+    var t0 = Date.now();
+    while (Date.now() === t0) { /* ให้เวลาของคนถัดไปมากกว่าเสมอ */ }
+    return out;
+  }
+  var a = run(editA), b = run(editB);
+  var d = S.mergeDocs(JSON.parse(base), b, a);
+  S.replaceDb(d);
+  return d;
+}
+function sec0(pid) { return S.project(pid).sections[0].id; }
+function homes(id) { return S.db.memberships.filter(function (m) { return m.taskId === id; }).length; }
+
+test('รวมข้อมูล: คนหนึ่งลบงาน อีกคนแก้งานเดียวกันต่อ — งานกลับมาครบทั้งโปรเจกต์ ความเห็น และค่าฟิลด์', function () {
+  var id;
+  twoPeople(function () {
+    id = S.tasksInProject('p_launch')[2].task.id;
+    S.addComment(id, 'ความเห็นสำคัญ');
+    S.setFieldValue(id, 'f_budget', 5000);
+  }, function () { S.deleteTask(id); }, function () { S.updateTask(id, { notes: 'แก้ต่อ' }); });
+  ok(S.task(id), 'งานยังอยู่');
+  eq(S.task(id).notes, 'แก้ต่อ');
+  eq(homes(id), 1, 'อยู่ในโปรเจกต์เดิม');
+  eq(S.fieldValue(id, 'f_budget'), 5000);
+  ok(S.db.stories.some(function (s) { return s.taskId === id && s.type === 'comment' && s.text === 'ความเห็นสำคัญ'; }), 'ความเห็นอยู่ครบ');
+});
+
+test('รวมข้อมูล: คนหนึ่งลบงานหลัก อีกคนเพิ่มงานย่อยในนั้น — งานหลักกลับมา งานย่อยไม่ลอยหาย', function () {
+  var id, sub;
+  twoPeople(function () { id = S.tasksInProject('p_launch')[2].task.id; },
+    function () { S.deleteTask(id); },
+    function () { sub = S.createTask({ name: 'งานย่อยใหม่', parentId: id }).id; });
+  ok(S.task(id) && S.task(sub), 'ทั้งสองงานอยู่');
+  eq(S.task(sub).parentId, id);
+  eq(homes(id), 1);
+});
+
+test('รวมข้อมูล: คนหนึ่งลบโปรเจกต์ อีกคนเพิ่มและแก้งานในนั้น — งานไปอยู่ในถังขยะพร้อมโปรเจกต์ กู้แล้วได้ครบ', function () {
+  var old, neu, n0;
+  twoPeople(function () { old = S.tasksInProject('p_ops')[0].task.id; n0 = S.tasksInProject('p_ops').length; },
+    function () { S.deleteProject('p_ops'); },
+    function () { neu = S.createTask({ name: 'งานใหม่' }, 'p_ops', sec0('p_ops')).id; S.updateTask(old, { notes: 'แก้แล้ว' }); });
+  ok(!S.project('p_ops') && !S.task(neu), 'โปรเจกต์ที่ลบยังลบอยู่ ไม่มีงานลอย');
+  var it = S.db.trash.filter(function (x) { return x.kind === 'project'; })[0];
+  ok(S.restoreTrash(it.id).ok);
+  eq(S.tasksInProject('p_ops').length, n0 + 1);
+  ok(S.task(neu), 'งานใหม่กลับมา');
+  eq(S.task(old).notes, 'แก้แล้ว');
+});
+
+test('รวมข้อมูล: งานอยู่สองโปรเจกต์ แต่ละคนเอาออกคนละโปรเจกต์ — ยังอยู่อย่างน้อยหนึ่งโปรเจกต์', function () {
+  var id;
+  twoPeople(function () { id = S.createTask({ name: 'สองบ้าน' }, 'p_launch', sec0('p_launch')).id; S.addTaskToProject(id, 'p_ops'); },
+    function () { S.removeTaskFromProject(id, 'p_ops'); },
+    function () { S.removeTaskFromProject(id, 'p_launch'); });
+  eq(homes(id), 1);
+});
+
+test('รวมข้อมูล: สองคนเขียนหน้าเดียวกันและรายละเอียดงานเดียวกันพร้อมกัน — ข้อความที่แพ้ยังหาอ่านได้', function () {
+  var pg, id;
+  twoPeople(function () { pg = S.createPage('p_launch', { title: 'บันทึก', body: 'วาระ' }).id; id = S.tasksInProject('p_launch')[2].task.id; },
+    function () { S.savePage(pg, { body: 'วาระ\nของ A' }); S.updateTask(id, { notes: 'โน้ตของ A' }); },
+    function () { S.savePage(pg, { body: 'วาระ\nของ B' }); S.updateTask(id, { notes: 'โน้ตของ B' }); });
+  var x = S.pageLoc(pg).page;
+  eq(x.body, 'วาระ\nของ B');
+  ok(x.versions.some(function (v) { return v.body === 'วาระ\nของ A'; }), 'ข้อความของ A อยู่ในประวัติเวอร์ชัน');
+  eq(S.task(id).notes, 'โน้ตของ B');
+  ok(S.db.stories.some(function (s) { return s.taskId === id && JSON.stringify(s).indexOf('โน้ตของ A') >= 0; }), 'โน้ตของ A อยู่ในความเคลื่อนไหว');
+});
+
+test('รวมข้อมูล: สองคนติ๊กงานทำซ้ำเสร็จพร้อมกัน — รอบถัดไปมีงานเดียว', function () {
+  var id;
+  twoPeople(function () { id = S.createTask({ name: 'รายสัปดาห์', dueOn: '2027-01-04', recur: { freq: 'weekly', interval: 1 } }, 'p_ops', sec0('p_ops')).id; },
+    function () { S.updateTask(id, { completed: true }); },
+    function () { S.updateTask(id, { completed: true }); });
+  eq(S.db.tasks.filter(function (t) { return t.name === 'รายสัปดาห์' && !t.completed; }).length, 1);
+});
+
+test('รวมข้อมูล: รอบถัดไปที่คนแก้ต่อแล้วไม่ถูกตัดทิ้ง (งานซ้ำดีกว่างานหาย)', function () {
+  var id;
+  twoPeople(function () { id = S.createTask({ name: 'รายสัปดาห์', dueOn: '2027-01-04', recur: { freq: 'weekly', interval: 1 } }, 'p_ops', sec0('p_ops')).id; },
+    function () { S.updateTask(id, { completed: true }); },
+    function () {
+      S.updateTask(id, { completed: true });
+      var n = S.db.tasks.filter(function (t) { return t.name === 'รายสัปดาห์' && !t.completed; })[0];
+      S.createTask({ name: 'งานย่อยที่เพิ่มเอง', parentId: n.id });
+    });
+  ok(S.db.tasks.some(function (t) { return t.name === 'งานย่อยที่เพิ่มเอง'; }));
+});
+
+test('รวมข้อมูล: สองคนสร้างงานพร้อมกันในโปรเจกต์ที่มีรหัสงาน — รหัสไม่ซ้ำ', function () {
+  var f;
+  twoPeople(function () { S.addField('p_ops', { name: 'รหัส', type: 'id', prefix: 'REQ' }); f = S.project('p_ops').fields.filter(function (x) { return x.type === 'id'; })[0].id; },
+    function () { S.createTask({ name: 'ของ A' }, 'p_ops', sec0('p_ops')); },
+    function () { S.createTask({ name: 'ของ B' }, 'p_ops', sec0('p_ops')); });
+  var v = S.db.fieldValues.filter(function (x) { return x.fieldId === f; }).map(function (x) { return x.value; }), seen = {};
+  v.forEach(function (n) { ok(!seen[n], 'รหัส ' + n + ' ซ้ำ'); seen[n] = true; });
+});
+
+test('รวมข้อมูล: คนหนึ่งเลื่อนกำหนดส่ง อีกคนเลื่อนวันเริ่ม — วันเริ่มไม่เลยกำหนดส่ง', function () {
+  var id;
+  twoPeople(function () { id = S.createTask({ name: 'ช่วง', startOn: '2027-01-05', dueOn: '2027-01-20' }, 'p_ops', sec0('p_ops')).id; },
+    function () { S.updateTask(id, { dueOn: '2027-01-08' }); },
+    function () { S.updateTask(id, { startOn: '2027-01-15' }); });
+  eq([S.task(id).startOn, S.task(id).dueOn], ['2027-01-08', '2027-01-08']);
+});
+
+test('ตั้งกำหนดส่งหลายงานพร้อมกันเป็นวันก่อนวันเริ่ม — วันเริ่มเลื่อนตาม', function () {
+  var id = S.createTask({ name: 'ช่วง', startOn: '2027-01-10', dueOn: '2027-01-20' }, 'p_ops', sec0('p_ops')).id;
+  S.bulkUpdate([id], { dueOn: '2027-01-05' });
+  eq([S.task(id).startOn, S.task(id).dueOn], ['2027-01-05', '2027-01-05']);
+  S.updateTask(id, { startOn: '2027-01-09' });
+  eq([S.task(id).startOn, S.task(id).dueOn], ['2027-01-09', '2027-01-09']);
+});
+
+test('ย้อนกลับ: ย้อนชื่องานไม่ลบข้อความในหน้า ชื่อโปรเจกต์ และการเก็บเข้าคลังที่ทำทีหลัง', function () {
+  var pg = S.createPage('p_launch', { title: 'บันทึก', body: 'วาระ' }).id, id = S.tasksInProject('p_launch')[2].task.id;
+  var was = S.task(id).name;
+  S.updateTask(id, { name: 'ชื่อผิด' });
+  S.savePage(pg, { body: 'วาระ\nมติประชุม' });
+  S.undo();
+  eq(S.task(id).name, was);
+  eq(S.pageLoc(pg).page.body, 'วาระ\nมติประชุม');
+  S.updateTask(id, { name: 'ชื่อผิด' });
+  S.updateProject('p_launch', { name: 'ชื่อโปรเจกต์ใหม่' });
+  S.archiveProject('p_launch', true);
+  S.undo();
+  eq([S.project('p_launch').archived, S.project('p_launch').name], [false, 'ชื่อโปรเจกต์ใหม่'], 'ย้อนทีละขั้น');
+  S.undo();
+  ok(S.project('p_launch').name !== 'ชื่อโปรเจกต์ใหม่');
+  eq(S.task(id).name, 'ชื่อผิด');
+});
+
+test('สิทธิ์: บุคคลภายนอกไม่เห็น ไม่แก้ และไม่ลบหน้าขององค์กร เห็นเฉพาะหน้าที่ตัวเองสร้าง', function () {
+  var pg = S.createPage(null, { title: 'นโยบาย', body: 'ภายใน' });
+  var me = S.db.currentUserId, other = S.db.users.filter(function (u) { return u.id !== me; })[0].id;
+  S.pageLoc(pg.id).page.owner = other;
+  ok(S.canSeePage(pg.id) && S.myPages().length > 0, 'คนในองค์กรเห็น');
+  asRole('guest');
+  eq([S.canSeePage(pg.id), S.canEditPage(pg.id), S.myPages().length], [false, false, 0]);
+  S.pageLoc(pg.id).page.owner = me;
+  eq(S.canSeePage(pg.id), true);
+});
+
+test('ส่งขึ้น: ลบโปรเจกต์ที่มีงานเกือบทั้งหมดส่งได้ แต่ข้อมูลที่หดไปเฉย ๆ ยังถูกกัน', function () {
+  var p = S.createProject({ name: 'ใหญ่' }), s = S.project(p.id).sections[0].id;
+  for (var i = 0; i < 400; i++) S.createTask({ name: 'ง' + i }, p.id, s);
+  var base = S.snapshotJSON();
+  var cut = JSON.parse(base);
+  cut.tasks = cut.tasks.slice(0, 5);
+  var shrink = function (r) { return (r.errors || r || []).some(function (x) { return /^shrink:tasks/.test(x); }); };
+  ok(shrink(S.validateUpload(JSON.stringify(cut), base)), 'หายเฉย ๆ = กัน');
+  S.deleteProject(p.id);
+  ok(!shrink(S.validateUpload(S.snapshotJSON(), base)), 'คนลบเอง = ส่งได้');
+});
+
+test('แกนต์: งานที่รอสองสาย สายสั้นมาถึงก่อน — ทุกงานที่ตามหลังไม่ทับกัน', function () {
+  var s = sec0('p_ops'), T = {};
+  var mk = function (k, a, b, deps) {
+    T[k] = S.createTask({ name: k, startOn: '2027-01-' + a, dueOn: '2027-01-' + b }, 'p_ops', s).id;
+    deps.forEach(function (d) { S.addDependency(T[k], T[d]); });
+  };
+  mk('A', '01', '02', []); mk('B', '03', '03', ['A']); mk('X', '03', '04', ['A']); mk('Y', '05', '06', ['X']);
+  mk('D', '07', '08', ['B', 'Y']); mk('E', '09', '10', ['D']);
+  S.updateTask(T.A, { dueOn: '2027-01-06' });
+  S.autoSchedule(T.A, 4, { mode: 'consume' });
+  Object.keys(T).forEach(function (k) {
+    S.task(T[k]).dependsOn.forEach(function (d) { ok(S.task(T[k]).startOn > S.task(d.id).dueOn, k + ' เริ่ม ' + S.task(T[k]).startOn + ' ทับงานก่อนหน้า'); });
+  });
+});
+
+test('เทมเพลตโปรเจกต์: ฟิลด์วันที่เลื่อนตามวันเริ่ม และเปลี่ยนตัวเลือกข้ามเสาร์-อาทิตย์แล้ววันไม่เพี้ยน', function () {
+  var p = S.createProject({ name: 'ต้นแบบ' }), s = S.project(p.id).sections[0].id;
+  S.addField(p.id, { name: 'วันถ่ายทำ', type: 'date' });
+  var f = S.project(p.id).fields[0].id;
+  var a = S.createTask({ name: 'เริ่ม', startOn: '2027-03-01', dueOn: '2027-03-05' }, p.id, s);
+  S.createTask({ name: 'จบ', startOn: '2027-03-29', dueOn: '2027-03-31' }, p.id, s);
+  S.setFieldValue(a.id, f, '2027-03-03');
+  var use = function (id, start, skip) {
+    var q = S.useProjectTemplate(id, { name: 'x', start: start, skipWeekends: skip }), l = S.tasksInProject(q.id);
+    return [S.fieldValue(l[0].task.id, S.project(q.id).fields[0].id), l[1].task.dueOn];
+  };
+  var cal = S.saveProjectTemplate(p.id, { name: 'T', withTasks: true }).id;
+  var wd = S.saveProjectTemplate(p.id, { name: 'T2', withTasks: true, skipWeekends: true }).id;
+  eq(use(cal, '2027-06-01', false), ['2027-06-03', '2027-07-01']);
+  eq(use(cal, '2027-03-01', true), ['2027-03-03', '2027-03-31']);
+  eq(use(wd, '2027-03-01', false), ['2027-03-03', '2027-03-31']);
+  eq(use(wd, '2027-03-01', true), ['2027-03-03', '2027-03-31']);
+  delete S.projectTemplate(wd).data.wd;                          // เทมเพลตที่บันทึกไว้ก่อนแก้
+  S.updateProjectTemplate(wd, { skipWeekends: false });
+  eq(use(wd, '2027-03-01', false), ['2027-03-03', '2027-03-31']);
+});
+
+test('คัดลอกโปรเจกต์: ฟิลด์ที่ต้องกรอกชี้ฟิลด์ของสำเนา และคนคัดลอกเปิดสำเนาของโปรเจกต์ปิดได้', function () {
+  S.setRequiredFields('p_launch', ['f_budget']);
+  var d = S.duplicateProject('p_launch', { tasks: true });
+  var b = d.fields.filter(function (f) { return f.name === S.fieldDef('f_budget').name; })[0].id;
+  eq(d.requiredFields, [b]);
+  var t = S.tasksInProject(d.id).filter(function (x) { return !x.task.completed && x.task.type === 'task'; })[0].task;
+  S.setFieldValue(t.id, b, 999);
+  S.updateTask(t.id, { completed: true });
+  eq(S.task(t.id).completed, true);
+
+  var me = S.db.currentUserId, other = S.db.users.filter(function (u) { return u.id !== me; })[0];
+  S.project('p_ops').owner = other.id;
+  S.project('p_ops').visibility = 'private';
+  S.db.projectMembers = [{ projectId: 'p_ops', userId: me, access: 'admin' }, { projectId: 'p_ops', userId: other.id, access: 'admin' }];
+  asRole('member');
+  S.replaceDb(JSON.parse(S.snapshotJSON()));
+  var c = S.duplicateProject('p_ops', { tasks: false });
+  eq(S.projectAccess(c.id), 'admin');
+});
+
+test('ฟิลด์ที่ต้องกรอกถูกเอาออกจากโปรเจกต์แล้ว ไม่กันการติ๊กเสร็จ', function () {
+  var f = S.createLibField({ name: 'Actual Finish', type: 'text' });
+  S.addLibFieldToProject('p_launch', f.id);
+  S.addLibFieldToProject('p_ops', f.id);
+  S.setRequiredFields('p_launch', [f.id]);
+  var t = S.tasksInProject('p_launch').filter(function (x) { return !x.task.completed && x.task.type === 'task'; })[0].task;
+  S.updateTask(t.id, { completed: true });
+  eq(S.task(t.id).completed, false, 'ยังมีฟิลด์อยู่ = ต้องกรอก');
+  S.deleteField('p_launch', f.id);
+  S.updateTask(t.id, { completed: true });
+  eq(S.task(t.id).completed, true);
+});
+
+test('ลบเซกชันแล้วลากการ์ด: อยู่ตรงที่วาง แม้เลขตำแหน่งในข้อมูลเก่าจะซ้ำกัน', function () {
+  var p = S.createProject({ name: 'ลำดับ', sections: ['A', 'B'] }), a = S.project(p.id).sections[0].id, b = S.project(p.id).sections[1].id;
+  ['a1', 'a2', 'a3'].forEach(function (n) { S.createTask({ name: n }, p.id, a); });
+  ['b1', 'b2', 'b3'].forEach(function (n) { S.createTask({ name: n }, p.id, b); });
+  S.deleteSection(p.id, b);
+  var names = function () { return S.tasksInSection(p.id, a).map(function (x) { return x.task.name; }).join(' '); };
+  var id = function (n) { return S.tasksInSection(p.id, a).filter(function (x) { return x.task.name === n; })[0].task.id; };
+  eq(names(), 'a1 a2 a3 b1 b2 b3');
+  S.db.memberships.forEach(function (m) { if (m.projectId === p.id) m.position = 1; });
+  S.replaceDb(JSON.parse(S.snapshotJSON()));
+  var l = names().split(' ');
+  S.moveTask(id(l[5]), p.id, a, id(l[1]));
+  eq(names(), [l[0], l[5], l[1], l[2], l[3], l[4]].join(' '));
+});
+
+test('CSV: ตัวเลขอ่านตามที่เขียน อ่านไม่แน่ใจเก็บข้อความเดิมไว้ในรายละเอียด', function () {
+  var p = S.createProject({ name: 'เลข' });
+  S.addField(p.id, { name: 'ราคา', type: 'number' });
+  var f = S.project(p.id).fields[0].id;
+  var want = { '(500)': -500, '-5': -5, '1e3': 1000, '5 m2': 5, '"1.234,50"': 1234.5, '"1,234.50"': 1234.5, '"1,234,567"': 1234567, '"12,5"': 12.5,
+    '฿1000': 1000, 'THB 20': 20, '50%': 50, '1 234': 1234, '.5': 0.5, '1.234.567': 1234567, '10-20': null, '3 x 4': null, 'Q3': null, '12.05.2027': null };
+  var k = Object.keys(want);
+  var r = S.importTasksCsv(p.id, 'Name,ราคา\n' + k.map(function (x, i) { return 'ง' + i + ',' + x; }).join('\n'));
+  var rows = S.tasksInProject(p.id);
+  k.forEach(function (x, i) {
+    var v = S.fieldValue(rows[i].task.id, f);
+    eq(v === undefined ? null : v, want[x], x);
+    if (want[x] === null) eq(rows[i].task.notes, 'ราคา: ' + x);
+  });
+  eq(r.kept, 4);
+});
+
+test('CSV: ตัวเลขทุกรูปแบบที่แอปแสดง ส่งออกแล้วนำเข้ากลับได้ค่าเดิม', function () {
+  ['number', 'currency', 'percent', 'unit'].forEach(function (style) {
+    var p = S.createProject({ name: 'รูปแบบ' });
+    S.addField(p.id, { name: 'ค่า', type: 'number', format: { kind: style, decimals: 2, currency: 'THB', unit: 'm2' } });
+    var f = S.project(p.id).fields[0].id, s = S.project(p.id).sections[0].id;
+    [1234.5, -1234.5, 0.25, 1000000].forEach(function (v) { S.setFieldValue(S.createTask({ name: 'v' + v }, p.id, s).id, f, v); });
+    var q = S.createProject({ name: 'กลับ' });
+    S.addField(q.id, { name: 'ค่า', type: 'number' });
+    S.importTasksCsv(q.id, S.projectCsv(p.id));
+    eq(S.tasksInProject(q.id).map(function (x) { return S.fieldValue(x.task.id, S.project(q.id).fields[0].id); }), [1234.5, -1234.5, 0.25, 1000000], style);
+  });
+});
+
+test('CSV: ส่งออกมีงานย่อย และลำดับก่อนหลังของงานที่ชื่อมีจุลภาคนำเข้ากลับได้', function () {
+  var p = S.createProject({ name: 'ส่งออก' }), s = S.project(p.id).sections[0].id;
+  var t = S.createTask({ name: 'งานหลัก' }, p.id, s), k = S.createTask({ name: 'งานย่อย', parentId: t.id });
+  S.createTask({ name: 'งานย่อยชั้นสอง', parentId: k.id });
+  var x = S.createTask({ name: 'ถ่ายรูป, ตัดต่อ' }, p.id, s), y = S.createTask({ name: 'ลงโพสต์' }, p.id, s);
+  S.addDependency(y.id, x.id);
+  S.addDependency(y.id, t.id);
+  var q = S.createProject({ name: 'กลับ' }), r = S.importTasksCsv(q.id, S.projectCsv(p.id));
+  eq([r.tasks, r.subtasks, r.deps], [5, 2, 2]);
+  eq(S.tasksInProject(q.id).map(function (z) { return z.task.name; }), ['งานหลัก', 'ถ่ายรูป, ตัดต่อ', 'ลงโพสต์']);
+  var k2 = S.subtasks(S.tasksInProject(q.id)[0].task.id)[0];
+  eq([k2.name, S.subtasks(k2.id)[0].name], ['งานย่อย', 'งานย่อยชั้นสอง']);
+});
+
+test('โหลดข้อมูล: รายการที่ผิดชนิดหรือวันที่ไม่มีจริงรายการเดียว ไม่ทำให้เปิดแอปไม่ได้ทั้งทีม', function () {
+  var good = S.snapshotJSON();
+  [function (d) { d.tasks[0].followers = 5; }, function (d) { d.tasks[0].dependsOn = 'x'; }, function (d) { d.projects[0].fields = [null, 3]; },
+   function (d) { d.projects[0].automations = { a: 1 }; }, function (d) { d.tasks.push(null); }, function (d) { d.memberships = 'x'; },
+   function (d) { d.tasks[0].startOn = '2027-99-99'; d.tasks[0].dueOn = 'x'; }].forEach(function (hurt, i) {
+    var d = JSON.parse(good);
+    hurt(d);
+    S.replaceDb(d);
+    ok(S.db.tasks.length > 0 && S.project('p_launch'), 'กรณี ' + i);
+    eq(S.taskDays({ startOn: '2027-99-99', dueOn: 'x' }), [], 'กรณี ' + i);
+  });
+});
