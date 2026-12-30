@@ -196,4 +196,98 @@ test.describe('ไล่บั๊กละเอียด', () => {
       await expect(page.locator('#view button[aria-label="เพิ่มงานใน ' + nasty.replace(/"/g, '\\"') + '"]').first()).toBeAttached();
     }
   });
+
+  test('หน้าต่างที่พิมพ์ค้าง: รายงานสถานะและโปรไฟล์ไม่หายตอนกด Esc คลิกนอกหน้าต่าง หรือสลับแท็บ', async ({ page }) => {
+    const modal = page.locator('#modal');
+    await page.locator('#topbar [data-act="status-menu"]').click();
+    await page.locator('.pop [data-act="update-status"]').click();
+    await modal.locator('textarea').first().fill('ใบเสนอราคามาแล้ว');
+    await page.keyboard.press('Escape');
+    await modal.getByRole('button', { name: 'กลับไปเขียนต่อ' }).click();
+    await expect(modal.locator('textarea').first()).toHaveValue('ใบเสนอราคามาแล้ว');
+    await page.mouse.click(5, 450);
+    await expect(modal).toContainText('ยังไม่ได้ส่งรายงานสถานะ');
+    await page.keyboard.press('Escape');                                        // ยกเลิกคำถาม = กลับไปเขียนต่อ ไม่ใช่ทิ้ง
+    await expect(modal.locator('textarea').first()).toHaveValue('ใบเสนอราคามาแล้ว');
+    await page.keyboard.press('Escape');
+    await modal.getByRole('button', { name: 'ทิ้งรายงาน' }).click();
+    await expect(page.locator('#modalBackdrop.open')).toHaveCount(0);
+
+    const openProfile = () => page.evaluate(() => {
+      const b = document.createElement('button'); b.dataset.act = 'open-settings'; b.dataset.tab = 'profile'; document.body.appendChild(b); b.click(); b.remove();
+    });
+    await openProfile();
+    await modal.locator('#prAbout').fill('ติดต่อทาง Teams');
+    await modal.locator('[data-tab="display"]').click();
+    await modal.locator('[data-tab="profile"]').click();
+    await expect(modal.locator('#prAbout')).toHaveValue('ติดต่อทาง Teams');
+    await page.keyboard.press('Escape');
+    await modal.getByRole('button', { name: 'บันทึก', exact: true }).click();
+    expect(await page.evaluate(() => window.Store.me().about)).toBe('ติดต่อทาง Teams');
+    await openProfile();
+    await page.keyboard.press('Escape');                                        // ไม่ได้แก้อะไร = ปิดเลย ไม่ถาม
+    await expect(page.locator('#modalBackdrop.open')).toHaveCount(0);
+  });
+
+  test('หน้าแรก: ชิป "งานเสร็จสัปดาห์นี้" กรองงานของฉันครั้งนั้นครั้งเดียว กลับมาใหม่เห็นงานที่ค้างเหมือนเดิม', async ({ page }) => {
+    const saved = () => page.evaluate(() => window.Store.personalOf().mt.view.show);
+    await page.evaluate(() => { window.location.hash = '#/home'; });
+    await page.locator('#view [data-mtf="done"]').click();
+    await expect(page).toHaveURL(/mytasks/);
+    expect(await saved()).toBe('open');                                         // ที่ตั้งไว้ไม่ถูกเขียนทับ
+    expect(await page.evaluate(() => window.Store.mtView().show)).toBe('done');
+    await page.locator('#sidebar [data-act="go"][data-route="home"]:visible').first().click();
+    await expect(page).toHaveURL(/home/);
+    await page.locator('#sidebar [data-act="go"][data-route="mytasks"]:visible').first().click();
+    await expect(page).toHaveURL(/mytasks/);
+    expect(await page.evaluate(() => window.Store.mtView().show)).toBe('open');
+  });
+
+  test('หัวหน้าจอ: มือถือกดป้ายสถานะแล้วได้เมนูสถานะ ปุ่มไม่ทับกัน · แท็บเล็ตเห็นชื่อโปรเจกต์ครบ', async ({ page }) => {
+    const pf = await page.evaluate(() => { const f = window.Store.createPortfolio({ name: 'พอร์ตทดสอบชื่อยาวหน่อย' }); return f.id; });
+    for (const width of [360, 375, 412]) {
+      await page.setViewportSize({ width, height: 812 });
+      for (const hash of ['#/project/p_launch/overview', '#/project/p_launch/list', '#/portfolio/' + pf]) {
+        await page.evaluate((h) => { window.location.hash = h; }, hash);
+        await expect(page.locator('#topbar .status-pill')).toBeVisible();
+        const over = await page.evaluate(() => {
+          const r = [...document.querySelectorAll('#topbar .tb-row button, #topbar .tb-row .search')].map((x) => [x, x.getBoundingClientRect()]).filter((x) => x[1].width && x[0].offsetParent);
+          const bad = [];
+          r.forEach((a, i) => r.slice(i + 1).forEach((b) => { if (!a[0].contains(b[0]) && a[1].left < b[1].right - 1 && b[1].left < a[1].right - 1) bad.push([a[0].dataset.act || a[0].className, b[0].dataset.act || b[0].className]); }));
+          return bad.concat(r.filter((x) => x[1].right > window.innerWidth).map((x) => ['ล้นจอ', x[0].dataset.act]));
+        });
+        expect(over, width + ' ' + hash).toEqual([]);
+      }
+    }
+    await page.evaluate(() => { window.location.hash = '#/project/p_launch/overview'; });
+    await page.locator('#topbar [data-act="status-menu"]').click();
+    await expect(page.locator('.pop [data-act="update-status"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 820, height: 1000 });
+    const nm = page.locator('#topbar .tb-title .nm');
+    expect(await nm.evaluate((x) => x.scrollWidth - x.clientWidth)).toBeLessThanOrEqual(1);
+  });
+
+  test('กล่องแจ้งเตือน: กด I เก็บ/ย้ายกลับแล้วข้อความตรงกับที่ทำ · คำขอรายงานสถานะพาไปแท็บภาพรวม', async ({ page }) => {
+    await page.evaluate(() => {
+      const me = window.Store.me().id;
+      window.Store.db.notifications.push({ id: 'n_old', userId: me, actorId: 'u_som', actorName: 'สมชาย', projectId: 'p_launch', kind: 'status', read: false, createdAt: new Date().toISOString(),
+        route: { type: 'project', id: 'p_launch', view: 'overview' }, key: '{who} ขอรายงานสถานะโปรเจกต์ {p}', params: { who: 'สมชาย', p: 'เปิดตัว' } });
+      window.location.hash = '#/inbox';
+    });
+    const row = page.locator('#view .nrow').filter({ hasText: 'ขอรายงานสถานะโปรเจกต์' });
+    await expect(row).toHaveCount(1);
+    expect((await row.innerText()).split('สมชาย').length - 1).toBe(1);           // ชื่อคนส่งครั้งเดียว (รายการที่ส่งก่อนแก้ก็ด้วย)
+    await page.evaluate(() => { window.Orbit.state.inbox.cur = 'n_old'; });
+    await page.keyboard.press('i');
+    await expect(page.locator('#toast')).toContainText('เก็บแล้ว');
+    expect(await page.evaluate(() => !!window.Store.notification('n_old').archived)).toBe(true);
+    await page.locator('.inbox-tabs [data-tab="archive"]').first().click();
+    await page.evaluate(() => { window.Orbit.state.inbox.cur = 'n_old'; });
+    await page.keyboard.press('i');
+    await expect(page.locator('#toast')).toContainText('ย้ายกลับไปกิจกรรมแล้ว');
+    await page.locator('.inbox-tabs [data-tab="activity"]').first().click();
+    await row.click();
+    await expect(page).toHaveURL(/p_launch\/overview/);
+  });
 });

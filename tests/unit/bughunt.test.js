@@ -450,3 +450,69 @@ test('โหลดข้อมูล: รายการที่ผิดชน
     eq(S.taskDays({ startOn: '2027-99-99', dueOn: 'x' }), [], 'กรณี ' + i);
   });
 });
+
+test('CSV: คำไทยของความสำคัญ/ชนิดงาน วันที่แบบเขียนชื่อเดือนหรือปีสองหลัก อ่านได้ ค่าที่ใช้ไม่ได้เก็บไว้ในรายละเอียด', function () {
+  var cy = new Date().getFullYear() + 1, be = cy + 543, y2 = function (y) { return String(y).slice(-2); };
+  var rows = [['ก', '6 ม.ค. ' + be, '13 มกราคม พ.ศ. ' + be, 'ด่วน', 'หมุดหมาย', '', ''], ['ข', '07/01/' + y2(cy), '14/1/' + y2(be), 'ปานกลาง', '', '', ''],
+    ['ค', '6-Jan-' + y2(cy), 'January 9, ' + cy, 'สูง', '', '', ''], ['ง', '5/1/' + be + ' 14:30', '๖ ม.ค. ' + be, 'high', 'milestone', '', ''],
+    ['จ', cy + '-01-20', cy + '-01-10', 'ต่ำ', '', 'ไม่มีคนนี้', 'โน้ตเดิม'], ['ฉ', '31/02/' + cy, 'กลางเดือนหน้า', 'สำคัญสุด ๆ', '', '', '']];
+  var csv = [['ชื่องาน', 'เริ่ม', 'ส่ง', 'สำคัญ', 'ชนิด', 'ใคร', 'โน้ต']].concat(rows).map(function (r) { return r.map(function (c) { return '"' + c + '"'; }).join(','); }).join('\n');
+  var res = S.importTasksCsvMapped('p_launch', csv, ['name', 'start', 'due', 'priority', 'type', 'assignee', 'notes']);
+  var d = function (n) { return cy + '-01-' + n; };
+  eq(res.ids.map(function (id) { var t = S.task(id); return [t.name, t.startOn, t.dueOn, t.priority, t.type, t.notes]; }), [
+    ['ก', d('06'), d('13'), 'urgent', 'milestone', ''], ['ข', d('07'), d('14'), 'medium', 'task', ''], ['ค', d('06'), d('09'), 'high', 'task', ''],
+    ['ง', d('05'), d('06'), 'high', 'milestone', ''],
+    ['จ', d('10'), d('10'), 'low', 'task', 'โน้ตเดิม\n\nใคร: ไม่มีคนนี้\nเริ่ม: ' + d('20')],
+    ['ฉ', null, null, 'none', 'task', 'สำคัญ: สำคัญสุด ๆ\nเริ่ม: 31/02/' + cy + '\nส่ง: กลางเดือนหน้า']]);
+  eq(res.kept, 5);
+});
+
+test('พอร์ตโฟลิโอ: ขอรายงานสถานะ — แจ้งเตือนพาไปแท็บภาพรวม และไม่มีชื่อคนส่งซ้ำในข้อความ', function () {
+  var pf = S.createPortfolio({ name: 'พอร์ต' }), p = S.project('p_launch');
+  S.addToPortfolio(pf.id, 'p_launch');
+  p.owner = 'u_som'; p.status = null; p.statusLog = [];
+  eq(S.pfRequestStatus(pf.id), 1);
+  var n = S.db.notifications.filter(function (x) { return x.kind === 'status' && x.userId === 'u_som'; }).pop();
+  eq([n.route, n.projectId, n.key, n.params], ['p-overview', 'p_launch', 'ขอรายงานสถานะโปรเจกต์ {p}', { p: p.name }]);
+});
+
+test('งานของฉัน: ตัวกรองจากชิปหน้าแรกใช้ชั่วคราว ไม่ทับที่บันทึกไว้ ที่เลือกเองต่อจากนั้นยังจำ', function () {
+  S.mtPeek(null);
+  S.mtSetView({ show: 'open', due: 'any', project: 'p_ops', appr: '' });
+  S.mtPeek({ show: 'done', due: 'any', project: '', appr: '' });
+  eq([S.mtView().show, S.mtView().project], ['done', '']);
+  eq(S.mtGroups().every(function (g) { return g.items.every(function (t) { return t.completed; }); }), true);
+  eq([S.personalOf().mt.view.show, S.personalOf().mt.view.project], ['open', 'p_ops'], 'ที่บันทึกไว้ไม่เปลี่ยน');
+  S.mtSetView({ due: 'week' });
+  eq([S.mtView().show, S.mtView().due], ['done', 'week']);
+  S.mtPeek(null);
+  eq([S.mtView().show, S.mtView().due, S.mtView().project], ['open', 'week', 'p_ops']);
+});
+
+test('วันที่: งานที่ทำก่อน 7 โมงเช้าเวลาไทยเป็นของวันนั้น ไม่ใช่เมื่อวาน', function () {
+  var env = typeof process !== 'undefined' && process.env, old = env && env.TZ;
+  if (env) env.TZ = 'Asia/Bangkok';                    // เครื่อง CI ใช้เวลา UTC ซึ่งไม่เจอบั๊กนี้
+  try {
+    var at = new Date(2027, 0, 5, 0, 30).toISOString(), t = S.tasksInProject('p_launch')[0].task;
+    t.createdAt = t.completedAt = at;
+    eq([S.dayOf(at), S.dayOf('2027-01-05'), S.dayOf(null), S.dayOf('ไม่ใช่เวลาเลยสักนิด').length], ['2027-01-05', '2027-01-05', '', 10]);
+    eq([S.taskValue(t, 'created'), S.taskValue(t, 'completedOn')], ['2027-01-05', '2027-01-05']);
+  } finally { if (env) { if (old == null) delete env.TZ; else env.TZ = old; } }
+});
+
+if (typeof require === 'function' && typeof __dirname !== 'undefined') {
+  test('ภาษาอังกฤษ: ป้าย "ย้อนกลับแล้ว: …" ทุกอันมีคำแปล', function () {
+    var fs = require('fs'), dir = require('path').resolve(__dirname, '../../app'), miss = [];
+    I18N.setLang('en');
+    try {
+      fs.readdirSync(dir).filter(function (f) { return /\.js$/.test(f) && f !== 'i18n.js'; }).forEach(function (f) {
+        var src = fs.readFileSync(dir + '/' + f, 'utf8'), re = /\b(?:snapshot|batch|quietBatch)\(\s*([^;{]*?)(?:,|\))/g, m;
+        while ((m = re.exec(src))) (m[1].match(/'(?:[^'\\]|\\.)*[ก-๙](?:[^'\\]|\\.)*'/g) || []).forEach(function (q) {
+          var s = q.slice(1, -1);
+          if (I18N.t(s) === s) miss.push(f + ': ' + s);
+        });
+      });
+    } finally { I18N.setLang('th'); }
+    eq(miss, []);
+  });
+}
