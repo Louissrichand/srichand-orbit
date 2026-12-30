@@ -6171,7 +6171,9 @@
    * @param shift  เลื่อนวันทั้งชุดกี่วัน ใช้กับงานทำซ้ำ
    * @returns งานใหม่ (push แล้ว แต่ยังไม่ commit)
    */
-  function copyTaskTree(src, o, parentId, shift) {
+  function copyTaskTree(src, o, parentId, shift, made) {
+    var top = !made;
+    made = made || {};                 // รหัสเดิม → สำเนา ทั้งต้นไม้
     var mv = function (d) { return d && shift ? addDays(d, shift) : d; };
     var c = blankTask({
       name: src.name, type: src.type, priority: src.priority,
@@ -6211,7 +6213,14 @@
         db.fieldValues.push({ taskId: c.id, fieldId: v.fieldId, value: clone(v.value) });
       });
     }
-    kids.forEach(function (k) { copyTaskTree(k, o, c.id, shift); });
+    made[src.id] = c;
+    kids.forEach(function (k) { copyTaskTree(k, o, c.id, shift, made); });
+    /* งานที่รอกันเองในชุดเดียวกัน (งานย่อย ข รองานย่อย ก) สำเนารอสำเนา ไม่ใช่รองานเดิม */
+    if (top) {
+      Object.keys(made).forEach(function (k) {
+        made[k].dependsOn.forEach(function (d) { if (made[d.id]) d.id = made[d.id].id; });
+      });
+    }
     return c;
   }
 
