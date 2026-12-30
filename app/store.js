@@ -2362,6 +2362,21 @@
     return out;
   }
 
+  var goneHere = {};       // งานที่หายไปเพราะคนใช้เครื่องนี้กดย้อนกลับ/ทำซ้ำ หรือลบถาวร (ไม่มีในถังขยะให้เทียบ)
+  function noteGone(prev) {
+    var here = {};
+    db.tasks.forEach(function (t) { here[t.id] = true; });
+    (prev.tasks || []).forEach(function (t) { if (!here[t.id]) goneHere[t.id] = true; });
+  }
+  function trashedTaskIds(list) {
+    var o = {};
+    (Array.isArray(list) ? list : []).forEach(function (x) {
+      var b = x && x.data && (x.kind === 'project' ? x.data.bundle : x.kind === 'task' ? x.data : null);
+      ((b && b.tasks) || []).forEach(function (t) { if (t) o[t.id] = true; });
+    });
+    return o;
+  }
+
   /**
    * ตรวจเอกสารที่จะส่งขึ้น เทียบกับรุ่นที่ซิงก์ล่าสุด (baseJson ไม่มีก็ได้)
    * คืน { ok, errors: [ข้อความสั้น], issues: [ปัญหาที่เพิ่งเกิดใหม่] }
@@ -2379,7 +2394,14 @@
     if (b && Array.isArray(b.users) && Array.isArray(d.users) && Array.isArray(b.tasks) && Array.isArray(d.tasks)) {
       if (b.users.length && !d.users.length) errors.push('shrink:users');
       if (b.projects && b.projects.length && d.projects && !d.projects.length) errors.push('shrink:projects');
-      if (b.tasks.length >= 50 && d.tasks.length < b.tasks.length * 0.2) errors.push('shrink:tasks ' + b.tasks.length + '→' + d.tasks.length);
+      /* งานที่คนลบเอง (อยู่ในถังขยะของก้อนที่จะส่ง) หรือหายเพราะกดย้อนกลับ/ลบถาวรในเครื่องนี้ ไม่ใช่ข้อมูลหดผิดปกติ
+       * เดิมลบโปรเจกต์ที่มีงานเกือบทั้งหมดแล้วเครื่องนี้หยุดส่งและหยุดรับไปเลย กด "เก็บของฉัน" ก็ไม่ผ่าน */
+      if (b.tasks.length >= 50 && d.tasks.length < b.tasks.length * 0.2) {
+        var here = {}, binned = trashedTaskIds(d.trash);
+        d.tasks.forEach(function (t) { if (t) here[t.id] = true; });
+        var odd = b.tasks.filter(function (t) { return t && !here[t.id] && !binned[t.id] && !goneHere[t.id]; }).length;
+        if (odd > b.tasks.length * 0.8) errors.push('shrink:tasks ' + b.tasks.length + '→' + d.tasks.length);
+      }
       /* D6 — ข้อมูลตัวอย่างกำลังจะทับข้อมูลจริง: รุ่นที่ซิงก์มีคนจริง แต่ของที่จะส่งมีแต่คนตัวอย่าง */
       var real = function (u) { return u && !u.sample; };
       if (b.users.some(real) && d.users.length && !d.users.some(real)) errors.push('sample-data');
@@ -6674,6 +6696,7 @@
     if (!it) return false;
     if (!isAdmin() && it.deletedBy !== db.currentUserId) return false;
     snapshot('ลบถาวร');
+    Object.keys(trashedTaskIds([it])).forEach(function (k) { goneHere[k] = true; });
     db.trash = db.trash.filter(function (x) { return x.id !== id; });
     if (it.kind === 'project') audit('project.purge', it.name, 'ลบออกจากถังขยะถาวร');
     commit();
