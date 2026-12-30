@@ -45,6 +45,15 @@
 
   function today() { return iso(new Date()); }
 
+  /** วันที่ตามเวลาเครื่องของเวลาที่เก็บเป็น UTC (2026-12-30T23:30:00Z ในไทยคือ 31 ธ.ค.)
+   *  เดิมตัดเอาตัวอักษรหน้า T ตรง ๆ งานที่ทำก่อน 7 โมงเช้าจึงขึ้นเป็นของเมื่อวาน */
+  function dayOf(ts) {
+    var s = String(ts == null ? '' : ts);
+    if (s.length <= 10) return s;
+    var d = new Date(s);
+    return isNaN(d.getTime()) ? s.slice(0, 10) : iso(d);
+  }
+
   function addDays(isoStr, n) {
     var d = new Date(isoStr + 'T00:00:00');
     d.setDate(d.getDate() + n);
@@ -4314,7 +4323,7 @@
     var week = 0, prev = 0, month = 0;
     db.tasks.forEach(function (t) {
       if (t.assigneeId !== who || !t.completed || !t.completedAt || !canSeeTask(t.id)) return;
-      var d = String(t.completedAt).slice(0, 10);
+      var d = dayOf(t.completedAt);
       per[d] = (per[d] || 0) + 1;
       var ago = daysBetween(d, td);
       if (ago >= 0 && ago < 7) week++;
@@ -4983,9 +4992,9 @@
     var st = index().storyByTask[taskId] || [];
     var best = '';
     st.forEach(function (s) { if ((s.createdAt || '') > best) best = s.createdAt; });
-    if (best) return best.slice(0, 10);
+    if (best) return dayOf(best);
     var t = task(taskId);
-    return t && t.createdAt ? String(t.createdAt).slice(0, 10) : null;
+    return t && t.createdAt ? dayOf(t.createdAt) : null;
   }
 
   /** ค่าดิบของงานในฟิลด์หนึ่ง ใช้ทั้งกรอง เรียง จัดกลุ่ม และสรุปท้ายคอลัมน์ */
@@ -5000,8 +5009,8 @@
       case 'tags':        return t.tags || [];
       case 'due':         return t.dueOn || null;
       case 'start':       return t.startOn || null;
-      case 'created':     return t.createdAt ? String(t.createdAt).slice(0, 10) : null;
-      case 'completedOn': return t.completedAt ? String(t.completedAt).slice(0, 10) : null;
+      case 'created':     return t.createdAt ? dayOf(t.createdAt) : null;
+      case 'completedOn': return t.completedAt ? dayOf(t.completedAt) : null;
       case 'modified':    return lastModified(t.id);
       case 'completed':   return !!t.completed;
       case 'blocked':     return !t.completed && isBlocked(t.id);
@@ -7781,7 +7790,7 @@
     var me = user(db.currentUserId), cutoff = addDays(today(), -7), sent = {};
     portfolioProjects(pfId).forEach(function (p) {
       if (!p || !p.owner || p.owner === db.currentUserId) return;
-      var lg = p.statusLog || [], last = lg[lg.length - 1], at = last && String(last.at || last.createdAt || '').slice(0, 10);
+      var lg = p.statusLog || [], last = lg[lg.length - 1], at = last && dayOf(last.at || last.createdAt);
       if (p.status && at && at >= cutoff) return;
       var n = pushNotif({ userId: p.owner, actorId: db.currentUserId, actorName: me ? me.name : null, projectId: p.id,
         route: 'p-overview', kind: 'status',        // หน้ากล่องแจ้งเตือนใส่ชื่อคนส่งให้เอง และรู้จักปลายทางเป็นข้อความเท่านั้น
@@ -11565,7 +11574,7 @@
         case 'triggerer': return nm(ctx.ev && ctx.ev.by);
         case 'due':       return (t && t.dueOn) || '';
         case 'start':     return (t && t.startOn) || '';
-        case 'created':   return t && t.createdAt ? String(t.createdAt).slice(0, 10) : '';
+        case 'created':   return t && t.createdAt ? dayOf(t.createdAt) : '';
         case 'project':   return p ? p.name : '';
         case 'section': {
           var s = p && ctx.m ? section(p.id, ctx.m.sectionId) : null;
@@ -11594,7 +11603,7 @@
   function autoDate(spec, ctx) {
     var t = ctx.t, from = spec.from || 'trigger', base = null;
     if (from === 'trigger') base = today();
-    else if (from === 'created') base = t && t.createdAt ? String(t.createdAt).slice(0, 10) : null;
+    else if (from === 'created') base = t && t.createdAt ? dayOf(t.createdAt) : null;
     else if (from === 'due') base = t && t.dueOn;
     else if (from === 'start') base = t && t.startOn;
     else if (from.indexOf('field:') === 0 && t) {
@@ -12110,7 +12119,7 @@
 
   /** คีย์ของรอบตามกำหนดเวลาที่ถึงแล้ว (null = ยังไม่ถึง) — วันที่พลาดไปเพราะไม่มีใครเปิดแอปจะรันตามหลังในรอบเดียวกัน */
   function schedKey(a, td) {
-    var tr = a.trigger, created = a.at ? String(a.at).slice(0, 10) : '0000-00-00', fire, period;
+    var tr = a.trigger, created = a.at ? dayOf(a.at) : '0000-00-00', fire, period;
     if (tr.freq === 'weekly') {
       var dow = new Date(td + 'T00:00:00').getDay(), mi = (dow + 6) % 7;
       var want = ((parseInt(tr.day, 10) || 0) + 6) % 7;
@@ -12173,11 +12182,11 @@
     var mine = db.personal && db.personal[db.currentUserId];
     ((mine && mine.auto) || []).forEach(function (a) {
       if (!a.on || !a.trigger) return;
-      var ty = a.trigger.type, created = a.at ? String(a.at).slice(0, 10) : '';
+      var ty = a.trigger.type, created = a.at ? dayOf(a.at) : '';
       mtTasks().forEach(function (t) {
         var key;
         if (ty === 'completed') {
-          if (!t.completed || !t.completedAt || String(t.completedAt).slice(0, 10) < created) return;
+          if (!t.completed || !t.completedAt || dayOf(t.completedAt) < created) return;
           key = 'mtc:' + a.id + ':' + t.id;
         } else if (ty === 'approaching' || ty === 'overdue') {
           if (t.completed || !t.dueOn || !timeHit(a.trigger, t, now, td)) return;
@@ -13883,7 +13892,7 @@
     var td = today(), since = addDays(td, -(days || 7));
     var items = tasksInProject(pid).map(function (x) { return x.task; });
     var brief = function (t) { return { id: t.id, name: t.name, d: t.dueOn || null, a: t.assigneeId || null }; };
-    var done = function (t) { return t.completed && t.completedAt && String(t.completedAt).slice(0, 10) >= since; };
+    var done = function (t) { return t.completed && t.completedAt && dayOf(t.completedAt) >= since; };
     return (keys || []).filter(function (k) { return STATUS_HL.some(function (x) { return x.k === k; }); }).map(function (k) {
       if (k === 'milestones') {
         var ms = items.filter(function (t) { return t.type === 'milestone' && done(t); });
@@ -14005,7 +14014,7 @@
       list.forEach(function (p) {
         p.remindKey = td;
         var last = (p.statusLog || [])[(p.statusLog || []).length - 1];
-        if (last && String(last.at).slice(0, 10) >= mon) return;
+        if (last && dayOf(last.at) >= mon) return;
         var t = blankTask({ name: L('อัปเดตสถานะโปรเจกต์ {p}', { p: p.name }),
           notes: L('ถึงเวลารายงานสถานะประจำสัปดาห์ของ') + ' @[' + refLabel(p.name) + '](' + p.id + ')',
           assigneeId: p.owner, dueOn: td, createdBy: p.owner, followers: [p.owner] });
@@ -14486,9 +14495,9 @@
     return parseInt(p[2], 10) + ' ' + mon;
   }
   function dateOfTask(t, which) {
-    if (which === 'created') return t.createdAt ? String(t.createdAt).slice(0, 10) : null;
+    if (which === 'created') return t.createdAt ? dayOf(t.createdAt) : null;
     if (which === 'due') return t.dueOn || null;
-    return t.completedAt ? String(t.completedAt).slice(0, 10) : null;
+    return t.completedAt ? dayOf(t.completedAt) : null;
   }
 
   /** งานของโปรเจกต์ที่ผ่านตัวกรองของวิดเจ็ต [{ task, membership }] */
@@ -15351,8 +15360,8 @@
     switch (id) {
       case 'due': return t.dueOn || null;
       case 'start': return t.startOn || null;
-      case 'created': return t.createdAt ? String(t.createdAt).slice(0, 10) : null;
-      case 'completed': return t.completedAt ? String(t.completedAt).slice(0, 10) : null;
+      case 'created': return t.createdAt ? dayOf(t.createdAt) : null;
+      case 'completed': return t.completedAt ? dayOf(t.completedAt) : null;
       case 'estimate': var tr = timeRollup(t); return tr.hasEst ? Math.round(tr.est / 6) / 10 : null;
       case 'actual': return Math.round(timeRollup(t).act / 6) / 10;
     }
@@ -16736,7 +16745,7 @@
       if (g.closed) return;
       if (stampHist(g)) changed = true;
       if (g.owner !== me0 || !g.remind) return;
-      var last = g.updates.length ? String(g.updates[g.updates.length - 1].at).slice(0, 10) : String(g.at || '').slice(0, 10);
+      var last = g.updates.length ? dayOf(g.updates[g.updates.length - 1].at) : dayOf(g.at);
       if (last && last > addDays(td, -7)) return;
       var key = 'goal:' + g.id + ':' + wk;
       if (have[key]) return;
@@ -16788,7 +16797,7 @@
     saveError: saveError_,
     flushPersist: flushPersist,
 
-    uid: uid, today: today, addDays: addDays, addMonths: addMonths,
+    uid: uid, today: today, dayOf: dayOf, addDays: addDays, addMonths: addMonths,
     iso: iso, clone: clone, daysBetween: daysBetween,
 
     user: user, me: me, project: project, task: task, section: section,
@@ -18072,7 +18081,7 @@
       var st = projectStats(p.id);
       var s = p.status ? p.status.state : null;
       var at = statusAt(p);
-      var age = at ? daysBetween(String(at).slice(0, 10), td) : null;
+      var age = at ? daysBetween(dayOf(at), td) : null;
       var row = { p: p, state: s, overdue: st.overdue, percent: st.percent, total: st.total, at: at, age: age };
       if (s === 'off_track' || s === 'at_risk') risk.push(row);
       /* "เงียบ" = ไม่ได้รายงานเกิน 7 วัน (หรือไม่เคย) แต่มีงานเลยกำหนด — โปรเจกต์ที่ปิดไปแล้วไม่นับ */
@@ -18138,7 +18147,7 @@
       if (!seeCache[s.taskId]) continue;
       var t = task(s.taskId);
       if (decisions && !isDecisionStory(s, t)) continue;
-      var key = (s.actorId || '') + '|' + s.taskId + '|' + String(s.createdAt).slice(0, 10);
+      var key = (s.actorId || '') + '|' + s.taskId + '|' + dayOf(s.createdAt);
       var g = groups[key];
       if (!g) {
         g = groups[key] = { kind: 'task', at: String(s.createdAt), actorId: s.actorId, taskId: s.taskId,
@@ -19561,7 +19570,7 @@
     var cutoff = addDays(today(), -7), by = {}, out = [];
     portfolioProjects(pfId).forEach(function (p) {
       if (!p || !p.owner || p.owner === db.currentUserId || !user(p.owner)) return;
-      var lg = p.statusLog || [], last = lg[lg.length - 1], at = last && String(last.at || last.createdAt || '').slice(0, 10);
+      var lg = p.statusLog || [], last = lg[lg.length - 1], at = last && dayOf(last.at || last.createdAt);
       if (p.status && at && at >= cutoff) return;
       if (!by[p.owner]) { by[p.owner] = { owner: user(p.owner), projects: [] }; out.push(by[p.owner]); }
       by[p.owner].projects.push(p);

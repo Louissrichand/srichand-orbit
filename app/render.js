@@ -79,7 +79,7 @@
   function fmtDate(isoStr) {
     if (!isoStr) return '';
     /* Sprint 1C — ได้เวลาเต็ม (2026-11-27T03:10:00Z) มาก็ใช้แค่ส่วนวันที่ ไม่งั้นเทียบ "วันนี้" ไม่ติด */
-    if (/^\d{4}-\d\d-\d\dT/.test(String(isoStr))) isoStr = String(isoStr).slice(0, 10);
+    if (/^\d{4}-\d\d-\d\dT/.test(String(isoStr))) isoStr = S.dayOf(isoStr);
     var p = String(isoStr).split('-');
     /* ไฟล์กลางแก้มือได้ ค่าที่ไม่ใช่วันที่จึงอาจเป็นข้อความอะไรก็ได้ และผลของฟังก์ชันนี้ถูกต่อเข้า HTML ตรง ๆ */
     if (!/^\d{4}-\d\d?-\d\d?$/.test(String(isoStr))) return esc(String(isoStr));
@@ -5017,7 +5017,7 @@
     if (t.completed && t.completedBy) {
       var cbU = S.user(t.completedBy);
       if (cbU) h += '<div class="dw-doneby">' + I('check', 13) + '<span>' + esc(L('ทำเสร็จโดย {who}', { who: cbU.name })) +
-        (t.completedAt ? ' · ' + esc(fmtDate(String(t.completedAt).slice(0, 10))) : '') + '</span></div>';
+        (t.completedAt ? ' · ' + esc(fmtDate(t.completedAt)) : '') + '</span></div>';
     }
     /* Sprint 1B — บอกตั้งแต่เปิดงานว่าแก้ไม่ได้ ไม่ต้องลองแก้ก่อนแล้วค่อยรู้ */
     if (!S.can('write', t.id)) {
