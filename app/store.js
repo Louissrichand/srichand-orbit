@@ -6000,12 +6000,14 @@
       if (due) return;
       var x = rest.match(re);
       if (!x) return;
+      if (/(ทุก|\bevery)\s*$/i.test(rest.slice(0, x.index))) return;      // "ทุกวันจันทร์" "ทุกวันนี้" ไม่ใช่กำหนดส่งครั้งเดียว — คงข้อความไว้ทั้งก้อน
       var v = fn(x);
       if (v) { due = v; rest = rest.replace(x[0], ' '); }
     }
     take(/มะรืน(?:นี้)?/, function () { return addDays(t0, 2); });
     take(/พรุ่งนี้|\btomorrow\b/i, function () { return addDays(t0, 1); });
     take(/วันนี้|\btoday\b/i, function () { return t0; });
+    take(/วันอาทิตย์หน้า/, function () { return dowDate(0, true); });      // ก่อน "อาทิตย์หน้า" (= สัปดาห์หน้า) ไม่งั้นเหลือ "วัน" ค้างในชื่อ
     take(/สัปดาห์หน้า|อาทิตย์หน้า|\bnext week\b/i, function () { return addDays(t0, 7); });
     /* วันในสัปดาห์: "วันศุกร์" / "ศุกร์นี้" / "ศุกร์หน้า" (ไม่มี "วัน" ต้องมี นี้/หน้า กำกับ ไม่งั้น "พระจันทร์" ฯลฯ โดนตัด)
      * "หน้า" = สัปดาห์ถัดไป นอกนั้นคือวันนั้นที่จะถึงก่อน (ชื่อวันตรงกับวันนี้ = สัปดาห์หน้า วันนี้ใช้คำว่า "วันนี้") */
@@ -6039,6 +6041,7 @@
       d = +d; mo = +mo;
       if (d < 1 || d > 31 || mo < 1 || mo > 12) return null;
       var given = yr ? +yr : 0;
+      if (given && given < 100) given += 2500;                // 70 = พ.ศ. 2570
       if (given > 2400) given -= 543;                         // B3 — ปี พ.ศ.
       var y = given || new Date(t0 + 'T00:00:00').getFullYear();
       var c = new Date(y, mo - 1, d);
@@ -6047,13 +6050,15 @@
       return c.getMonth() === mo - 1 ? iso(c) : null;
     }
     /* B3 — ปีที่พิมพ์ตามหลังเดือน (3 มีนาคม 2571 หรือ 2028) ถูกอ่านด้วย และไม่เหลือค้างในชื่องาน */
-    take(new RegExp('([0-9]{1,2}) *(' + monAlt + ')(?: *([0-9]{4})(?![0-9]))?'), function (x) {
+    /* ปีสองหลัก (5 ม.ค. 70) รับเฉพาะปี พ.ศ. ใกล้ ๆ ปีนี้ และต้องอยู่ท้ายบรรทัด — "5 ม.ค. 70 ชิ้น" เป็นจำนวนของ */
+    var be = (+t0.slice(0, 4) + 543) % 100, yy2 = [-1, 0, 1, 2, 3, 4, 5].map(function (n) { return ('0' + ((be + n + 100) % 100)).slice(-2); }).join('|');
+    take(new RegExp('([0-9]{1,2}) *(' + monAlt + ')(?: *([0-9]{4})(?![0-9])| *(' + yy2 + ')(?=\\s*$))?'), function (x) {
       var mi = QA_MON_FULL.indexOf(x[2]); if (mi < 0) mi = QA_MON_SHORT.indexOf(x[2]);
-      return mkDate(x[1], mi + 1, x[3]);
+      return mkDate(x[1], mi + 1, x[3] || x[4]);
     });
     /* B3 — ตัวเลข d/m ที่ตามหลังคำอย่าง "เวอร์ชัน" "ข้อ" "หน้า" "ครั้งที่" เป็นเลขลำดับ/เศษส่วน ไม่ใช่วันที่ */
     var NOT_DATE_BEFORE = /(เวอร์ชั่?น|ver\.?|v|ข้อ(ที่)?|หน้า(ที่)?|ครั้งที่|ชุดที่|ฉบับ(ที่)?|ห้อง|ชั้น|เลขที่|ซอย|หมู่(ที่)?|ตอนที่|บทที่|no\.?)\s*$/i;
-    take(/\s(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d\/])/, function (x) {
+    take(new RegExp('\\s(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|' + yy2 + '))?(?![\\d/])'), function (x) {
       if (NOT_DATE_BEFORE.test(rest.slice(0, x.index))) return null;
       return mkDate(x[1], x[2], x[3]);
     });

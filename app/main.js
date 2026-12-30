@@ -14798,7 +14798,7 @@
         if (cxa === 'mt' || cxa === 'all') {
           /* งานของฉันและปฏิทินรวม — งานส่วนตัวของคนสร้าง ลง "เพิ่งได้รับมอบหมาย" */
           askText(L('งานใหม่ ครบกำหนด {d}', { d: R.fmtDate(cdate) }), '', function (v) {
-            if (v) S.mtCreateTasks([v], S.MT_RECENT, { dueOn: cdate });
+            if (v) S.mtCreateTasks([v], S.MT_RECENT, quickParse(v, null, { dueOn: cdate }).attrs);
           }, { ok: L('เพิ่มงาน'), pasteCtx: { mtSection: S.MT_RECENT, extra: { dueOn: cdate } },
                note: cxa === 'all' ? L('งานที่สร้างจากปฏิทินรวมเป็นงานส่วนตัว เห็นเฉพาะคุณจนกว่าจะเพิ่มเข้าโปรเจกต์') : null });
           break;
@@ -14807,7 +14807,9 @@
           var cpid = cxa.slice(2), cp = S.project(cpid);
           if (!cp || !S.canInProject(cpid, 'edit')) { denyToast(); break; }
           askText(L('งานใหม่ ครบกำหนด {d}', { d: R.fmtDate(cdate) }), '', function (v) {
-            if (v) S.createTask({ name: v, dueOn: cdate }, cpid, cp.sections[0].id);
+            if (!v) return;
+            var cq = quickParse(v, cpid, { dueOn: cdate });
+            S.createTask(cq.attrs, cpid, cq.sectionId || cp.sections[0].id);
           }, { ok: L('เพิ่มงาน') });
         }
         break;
@@ -18140,14 +18142,14 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
         var qp2 = S.project(state.route.id);
         if (!S.canCreateTask(qp2 && qp2.id)) { denyToast(); return; }     // Sprint 1B — สิทธิ์ของโปรเจกต์ด้วย
         askText(L('ชื่องานใหม่'), '', function (v) {
-          var qt2 = v ? S.createTask({ name: v }, qp2.id, qp2.sections[0].id) : null;
+          var qt2 = v ? quickCreate(v, qp2.id, qp2.sections[0].id) : null;
           if (qt2) openTask(qt2.id);
         }, { ok: L('เพิ่มงาน'), pasteCtx: { projectId: qp2.id, sectionId: qp2.sections[0].id } });
       } else if (k === 'q' && state.route.type === 'mytasks') {
         /* Tab+Q ในงานของฉัน = งานส่วนตัวใหม่ ลง "เพิ่งได้รับมอบหมาย" */
         if (!S.can('write')) { denyToast(); return; }
         askText(L('ชื่องานใหม่'), '', function (v) {
-          var mq = v ? S.mtCreateTasks([v], S.MT_RECENT) : [];
+          var mq = v ? S.mtCreateTasks([v], S.MT_RECENT, quickParse(v, null).attrs) : [];
           if (mq[0]) openTask(mq[0].id);
         }, { ok: L('เพิ่มงาน'), pasteCtx: { mtSection: S.MT_RECENT } });
       } else if (k === 'n' && state.route.type === 'project') {
