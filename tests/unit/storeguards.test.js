@@ -184,3 +184,44 @@ test('QA สิทธิ์: บุคคลภายนอกเห็นรา
   S.reindex();
   eq(S.orgPeople().length >= 4, true, 'ผู้ดูแลระบบยังเห็นทุกคน');
 });
+
+/* u_nan = บุคคลภายนอกใน p_ops (เจ้าของ u_tor สมาชิก u_ploy) · u_me = คนในบริษัทที่ไม่ได้อยู่โปรเจกต์นี้ */
+function sgGuestInOps() {
+  fresh();
+  S.db.users.filter(function (u) { return u.id === 'u_nan'; })[0].role = 'guest';
+  S.project('p_ops').owner = 'u_tor';
+  S.db.projectMembers = [{ projectId: 'p_ops', userId: 'u_nan', access: 'edit' }, { projectId: 'p_ops', userId: 'u_ploy', access: 'edit' }];
+  S.db.tasks.forEach(function (t) { t.assigneeId = 'u_tor'; t.createdBy = 'u_tor'; t.followers = []; });
+  S.db.stories = [];
+  S.db.teams = [];
+  S.db.currentUserId = 'u_nan';
+  S.reindex();
+}
+
+test('สิทธิ์: บุคคลภายนอกเปิดโปรไฟล์ได้เฉพาะตัวเองกับคนที่อยู่ด้วยกัน', function () {
+  sgGuestInOps();
+  var see = function () { return ['u_nan', 'u_tor', 'u_ploy', 'u_me', 'u_ไม่มี'].map(function (id) { return S.canSeePerson(id); }); };
+  eq(see(), [true, true, true, false, false]);
+  S.user('u_ploy').active = false;
+  eq(S.canSeePerson('u_ploy'), true, 'คนในโปรเจกต์ที่ปิดบัญชีไปแล้วยังเปิดดูได้');
+  var T = window.OrbitTabs.model;
+  eq(T.describe('#/profile/u_tor', S).title, S.user('u_tor').name);
+  ok(T.describe('#/profile/u_me', S).title.indexOf(S.user('u_me').name) < 0, 'ชื่อแท็บไม่บอกชื่อคนที่มองไม่เห็น');
+  S.db.currentUserId = 'u_me';
+  S.reindex();
+  eq(see(), [true, true, true, true, false], 'คนในองค์กรเปิดได้ทุกคนเหมือนเดิม');
+});
+
+test('สิทธิ์: "คนที่ทำงานด้วย" ของบุคคลภายนอกมีเฉพาะคนที่อยู่ด้วยกัน', function () {
+  sgGuestInOps();
+  var t = S.tasksInProject('p_ops')[0].task;
+  t.assigneeId = 'u_nan';
+  t.followers = ['u_tor'];
+  S.db.stories.push({ id: 'st_g1', taskId: t.id, actorId: 'u_me', type: 'comment', text: 'ผ่านมาดู', createdAt: new Date().toISOString() });
+  S.reindex();
+  var ids = function () { return S.frequentCollaborators('u_nan', 8).map(function (c) { return c.user.id; }).sort(); };
+  eq(ids(), ['u_tor']);
+  S.db.currentUserId = 'u_tor';
+  S.reindex();
+  eq(ids(), ['u_me', 'u_tor'], 'คนในองค์กรเห็นครบ');
+});

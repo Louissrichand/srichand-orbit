@@ -385,7 +385,7 @@
       if (type === 'tag' && seg[1]) return { title: '#' + dec(seg[1]), icon: 'hash' };
       if (type === 'profile') {
         var u = seg[1] ? S.user(seg[1]) : (S.me && S.me());
-        return u ? { title: u.name, icon: 'users' } : gone();
+        return u && (!S.canSeePerson || S.canSeePerson(u.id)) ? { title: u.name, icon: 'users' } : gone();
       }
       if ((type === 'pages' || type === 'page') && seg[1]) {
         var loc = S.pageLoc && S.pageLoc(seg[1]);

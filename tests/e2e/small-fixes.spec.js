@@ -151,4 +151,28 @@ test.describe('บั๊กเล็ก: ปุ่มย้อนกลับ �
     await expect(page.locator('#drawer.open')).toHaveCount(0);
     expect(await names()).toEqual(base.map((x) => x === a + '|งานหนึ่ง' ? x + ' แก้แล้ว' : x === b + '|งานสอง' ? x + ' แก้แล้ว' : x));
   });
+  test('บุคคลภายนอก: ลิงก์โปรไฟล์ของคนที่ไม่ได้อยู่ด้วยกันไม่เปิด และช่องเลือกคนมีเฉพาะคนในโปรเจกต์', async ({ page }) => {
+    await page.evaluate(() => {
+      const S = window.Store, db = S.db;
+      db.users.push({ id: 'u_hid', name: 'พนักงานฝ่ายอื่น', email: 'hidden.staff@example.test', role: 'member', active: true, color: '#888888', title: 'ตำแหน่งลับ', prefs: {} });
+      db.users.find((u) => u.id === 'u_nan').role = 'guest';
+      db.projectMembers = db.projectMembers.filter((m) => m.userId !== 'u_nan').concat([{ projectId: 'p_ops', userId: 'u_nan', access: 'edit' }]);
+      db.currentUserId = 'u_nan';
+      S.reindex();
+      window.location.hash = '#/profile/u_hid';
+      window.Orbit.render();
+    });
+    await page.waitForFunction(() => window.location.hash === '#/home');
+    const html = () => page.evaluate(() => document.body.innerHTML);
+    expect(await html()).not.toMatch(/hidden\.staff|พนักงานฝ่ายอื่น|ตำแหน่งลับ/);
+
+    const owner = await page.evaluate(() => { const o = window.Store.project('p_ops').owner; window.location.hash = '#/profile/' + o; return window.Store.user(o).email; });
+    await expect(page.locator('#view .prof-meta')).toContainText(owner);      // คนในโปรเจกต์เดียวกันเปิดได้
+
+    await page.evaluate(() => { window.location.hash = '#/project/p_ops/list/' + window.Store.tasksInProject('p_ops')[0].task.id; });
+    await page.locator('#drawer [data-act="pick-assignee"]').first().click();
+    await expect(page.locator('.asg-list')).toBeVisible();
+    expect(await html()).not.toMatch(/hidden\.staff|พนักงานฝ่ายอื่น/);
+  });
+
 });

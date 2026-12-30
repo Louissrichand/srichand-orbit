@@ -9828,6 +9828,10 @@
     }
     return list;
   }
+  /** เปิดดูโปรไฟล์คนนี้ได้ไหม — บุคคลภายนอกได้เฉพาะตัวเองกับคนที่อยู่ด้วยกัน (รวมคนที่ปิดบัญชีไปแล้ว) คนอื่นได้ทุกคน */
+  function canSeePerson(userId) {
+    return !!user(userId) && (role() !== 'guest' || !!guestCircle(db.currentUserId)[userId]);
+  }
   /** คนที่บุคคลภายนอกคนนี้ "อยู่ด้วยกัน": เจ้าของ/สมาชิกในรายชื่อของโปรเจกต์ที่เขาเข้าได้ คู่กรณีของงานในโปรเจกต์นั้น
    *  (ผู้รับผิดชอบ คนสร้าง ผู้ติดตาม) และของงานที่เขาเป็นคู่กรณีเอง สมาชิกทีมที่ได้รับแชร์โปรเจกต์ และทีมที่เขาอยู่
    *  โปรเจกต์เปิดทั้งองค์กรไม่นับทุกคนในองค์กร — นับเฉพาะคนที่อยู่ในรายชื่อสมาชิกหรือทำงานในโปรเจกต์นั้นจริง */
@@ -10183,7 +10187,9 @@
       people.forEach(bump);
     });
 
+    var circle = role() === 'guest' ? guestCircle(db.currentUserId) : null;
     return Object.keys(count)
+      .filter(function (id) { return !circle || circle[id]; })
       .map(function (id) { return { user: user(id), n: count[id] }; })
       .filter(function (x) { return x.user && x.user.active !== false; })
       .sort(function (a, b) { return b.n - a.n || a.user.name.localeCompare(b.user.name); })
@@ -17012,7 +17018,7 @@
     setActive: setActive, isActive: isActive,
     audit: audit, auditLog: auditLog, auditGroups: auditGroups, auditCsv: auditCsv,
    
-    emptyOrgDb: emptyOrgDb, isTeamMode: isTeamMode, isRealMember: isRealMember, orgPeople: orgPeople,
+    emptyOrgDb: emptyOrgDb, isTeamMode: isTeamMode, isRealMember: isRealMember, orgPeople: orgPeople, canSeePerson: canSeePerson,
     sampleSummary: sampleSummary, clearSampleData: clearSampleData,
     setSetting: setSetting,
 
