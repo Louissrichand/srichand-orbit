@@ -5367,11 +5367,9 @@
       var m = db.memberships.filter(function (x) { return x.taskId === taskId && x.projectId === projectId; })[0];
       if (!m || !section(projectId, key)) return;
       var list = tasksInSection(projectId, key).filter(function (x) { return x.task.id !== taskId; });
-      var pos = list.length ? list[list.length - 1].membership.position + 1 : 1, at = -1;
+      var at = -1;
       if (beforeId) list.forEach(function (x, i) { if (x.task.id === beforeId) at = i; });
-      if (at === 0) pos = list[0].membership.position / 2;
-      else if (at > 0) pos = (list[at - 1].membership.position + list[at].membership.position) / 2;
-      setSectionRaw(m, key, pos);
+      setSectionRaw(m, key, slotPos(list, at));
       return;
     }
     if (by === 'assignee') {
@@ -5898,6 +5896,18 @@
     var list = tasksInSection(projectId, sectionId);
     if (!list.length) return 1;
     return list[list.length - 1].membership.position + 1;
+  }
+
+  /** ตำแหน่งสำหรับแทรกก่อนตัวที่ at ของคอลัมน์ (at เกินหรือติดลบ = ต่อท้าย) เรียกหลัง snapshot
+   *  ตัวข้างเคียงเลขเท่ากัน (ข้อมูลเก่าจากการลบเซกชัน สองคนเพิ่มพร้อมกัน) ไม่มีที่ให้แทรก จัดเลขทั้งคอลัมน์ใหม่ก่อน */
+  function slotPos(list, at) {
+    var P = function (i) { return list[i].membership.position; };
+    if (!list.length) return 1;
+    if (!(at >= 0 && at < list.length)) return P(list.length - 1) + 1;
+    var v = at ? (P(at - 1) + P(at)) / 2 : P(0) > 0 ? P(0) / 2 : P(0) - 1;
+    if (v < P(at) && (!at || v > P(at - 1))) return v;
+    list.forEach(function (x, i) { x.membership.position = i + 1; });
+    return at + 0.5;
   }
 
   /** สร้างงานหนึ่งชิ้นโดยไม่ snapshot และไม่ commit — ให้ผู้เรียกครอบเป็นก้อนเดียว */
@@ -7062,18 +7072,9 @@
     var list = tasksInSection(projectId, toSectionId)
       .filter(function (x) { return x.task.id !== taskId; });
 
-    var newPos;
-    if (!beforeTaskId) {
-      newPos = list.length ? list[list.length - 1].membership.position + 1 : 1;
-    } else {
-      var idx = -1;
-      list.forEach(function (x, i) { if (x.task.id === beforeTaskId) idx = i; });
-      if (idx < 0) newPos = list.length ? list[list.length - 1].membership.position + 1 : 1;
-      else if (idx === 0) newPos = list[0].membership.position / 2;
-      else newPos = (list[idx - 1].membership.position + list[idx].membership.position) / 2;
-    }
-
-    setSectionRaw(m, toSectionId, newPos);
+    var idx = -1;
+    if (beforeTaskId) list.forEach(function (x, i) { if (x.task.id === beforeTaskId) idx = i; });
+    setSectionRaw(m, toSectionId, slotPos(list, idx));
     commit();
   }
 
@@ -8156,11 +8157,11 @@
     if (p.sections.length <= 1) return false;
     snapshot('ลบเซกชัน');
     var fallback = p.sections.filter(function (s) { return s.id !== sectionId; })[0];
-    db.memberships.forEach(function (m) {
-      if (m.projectId === projectId && m.sectionId === sectionId) {
-        m.sectionId = fallback.id;
-      }
-    });
+    /* ต่อท้ายเซกชันที่รับไป เรียงตามเดิม — เดิมพกเลขตำแหน่งเดิมไป เลขชนกันแล้วลากการ์ดไม่อยู่ */
+    var end = nextPosition(projectId, fallback.id);
+    db.memberships.filter(function (m) { return m.projectId === projectId && m.sectionId === sectionId; })
+      .sort(function (a, b) { return a.position - b.position; })
+      .forEach(function (m, i) { m.sectionId = fallback.id; m.position = end + i; });
     p.sections = p.sections.filter(function (s) { return s.id !== sectionId; });
     /* D13 — อัตโนมัติที่ใช้เซกชันนี้ (ทริกเกอร์ “ย้ายเข้า/ออก” หรือการกระทำ “ย้ายไปเซกชัน”) ปิดทันทีพร้อมบอกเหตุ
      * เดิมปล่อยให้ error ซ้ำ 5 ครั้งจนถูกปิดเองโดยเจ้าของไม่รู้สาเหตุ */
@@ -8324,11 +8325,8 @@
     var list = tasksInSection(projectId, secId);
     var i = -1;
     list.forEach(function (x, k) { if (x.task.id === refId) i = k; });
-    var pos;
-    if (i < 0) pos = list.length ? list[list.length - 1].membership.position + 1 : 1;
-    else if (above) pos = i === 0 ? list[0].membership.position - 1 : (list[i - 1].membership.position + list[i].membership.position) / 2;
-    else pos = i === list.length - 1 ? list[i].membership.position + 1 : (list[i].membership.position + list[i + 1].membership.position) / 2;
     snapshot('สร้างงาน');
+    var pos = slotPos(list, i < 0 ? -1 : above ? i : i + 1);
     var t = createTaskRaw(attrs, projectId, secId);
     var nm = db.memberships.filter(function (x) { return x.taskId === t.id && x.projectId === projectId; })[0];
     if (nm) nm.position = pos;
