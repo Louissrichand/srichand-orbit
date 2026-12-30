@@ -295,7 +295,7 @@
   function syncHash() {
     if (authResponseInHash()) return;
     var want = buildHash();
-    if (global.location.hash === want) return;
+    if (global.location.hash === want) { state.seenHash = want; return; }      // กดลิงก์ที่ชี้หน้าเดิม = ไม่มี hashchange ให้รอ
     if (state.navHash && global.location.hash === state.navHash) return;      // คนเพิ่งกดย้อนกลับ/ไปข้างหน้า hashchange กำลังมา — ไม่เขียนหน้าเดิมทับ
     state.suppressHash = true;
     /* จำที่อยู่ที่แอปเขียนเอง — hashchange ของมันมาหลัง setTimeout ได้ (ลำดับระหว่างคิวไม่แน่นอนตอนเครื่องยุ่ง)
