@@ -3838,7 +3838,7 @@
     h += '<div class="list-wrap mt-list">';
     groups.forEach(function (g, i) {
       var coll = !!(ui.collapsed && ui.collapsed[g.key]);
-      h += '<div class="sec mt-sec' + (coll ? ' collapsed' : '') + '">';
+      h += '<div class="sec mt-sec' + (coll ? ' collapsed' : '') + '"' + (g.isSection ? ' data-section="' + esc(g.key) + '"' : '') + '>';
       h += '<div class="sec-head"><button class="sec-tog" data-act="mt-collapse" data-section="' + esc(g.key) +
         '" title="' + (coll ? L('กาง') : L('ยุบ')) + '">' + I(coll ? 'chevronRight' : 'chevronDown', 14) + '</button>' +
         '<h3' + (g.key === 'overdue' ? ' class="overdue"' : '') + '>' +

@@ -2274,7 +2274,9 @@
   }
 
   /* หน้าต่างลำดับก่อนหลังที่เปิดอยู่ตามข้อมูลด้วย (ย้อนกลับจากข้อความแจ้ง ซิงก์ เปลี่ยนชนิดการรอ) */
-  S.onChange(function () { toastStale(); renderAll(); noticeNewInbox(); refreshDepModal(); });
+  function onData() { toastStale(); renderAll(); noticeNewInbox(); refreshDepModal(); }
+  /* กำลังลากแถว/การ์ดอยู่ = ยังไม่วาดใหม่ (แถวที่จับอยู่ถูกถอด การลากหลุดกลางทาง) วาดทีเดียวตอนปล่อย — ดู dragend */
+  S.onChange(function () { if (drag.id) drag.late = true; else onData(); });
 
   /* ข้อผิดพลาดที่ไม่มีใครดัก: แจ้งแบบไม่บล็อก (errlog.js จำกัดนาทีละครั้ง) */
   global.OrbitGuard.notify = function (msg) { toast(msg); };
@@ -18540,6 +18542,7 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
 
   document.addEventListener('dragend', function () {
     drag.id = null;
+    if (drag.late) { drag.late = false; onData(); }
     clearDragMarks();
   });
 
@@ -18553,7 +18556,23 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
   /** พื้นที่วางของรายการ/บอร์ด — คอลัมน์ของโปรเจกต์ (data-section) หรือกลุ่มตามฟิลด์ (data-gby) */
   function dropZone(target) {
     var zone = target.closest ? target.closest('.col-body, .sec-body') : null;
+    /* รายการ: เซกชันว่าง (สูง 0) หรือยุบอยู่ไม่มีพื้นที่ให้วาง — หัวเซกชันกับแถว "+ เพิ่มงาน" รับแทน */
+    if (!zone && target.closest) {
+      var add = target.closest('.tbl-add'), mt = target.closest('.mt-sec');
+      if (add) zone = add.previousElementSibling;
+      else if (mt) zone = mt.querySelector('.sec-body') || mt;
+      else {
+        zone = target.closest('.tbl-sec');
+        var nb = zone && zone.nextElementSibling;
+        if (nb && nb.classList.contains('sec-body') && nb.querySelector('.tr[data-id]')) return nb.dataset.section || nb.dataset.gby ? nb : null;
+      }
+    }
     return zone && (zone.dataset.section || zone.dataset.gby) ? zone : null;
+  }
+  /** รายการ/บอร์ดของโปรเจกต์ที่เรียงตามคอลัมน์อยู่ — ลำดับที่ลากมองไม่เห็นบนจอ จึงไม่เปลี่ยนลำดับ */
+  function dropSorted() {
+    var r = state.route;
+    return r.type === 'project' && (viewFor(r.id).sort || 'manual') !== 'manual';
   }
 
   document.addEventListener('dragover', function (e) {
@@ -18577,11 +18596,14 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
      * ส่วนกลางแถวคือวางเป็นงานย่อยของแถวนั้น แบบเดียวกับลากไฟล์ลงโฟลเดอร์ */
     var over = e.target.closest('.card, .row, .tr');
     var moreBtn = !over && e.target.closest('.col-more');
+    var secHd = !over && !dropSorted() && e.target.closest('.tbl-sec'), first = secHd && zone !== secHd && zone.querySelector('.tr[data-id]');
+    if (first) first.classList.add('drop-before');         // วางบนหัวเซกชันที่กางอยู่ = ขึ้นบนสุดของเซกชันนั้น
     if (moreBtn) moreBtn.classList.add('drop-before');      // บอร์ดใหญ่ — วางตรงรอยต่อที่ยังไม่โหลด
     if (over && over.dataset.id !== drag.id && !over.classList.contains('sub')) {
       var r = over.getBoundingClientRect();
       var rel = (e.clientY - r.top) / r.height;
       if (over.classList.contains('tr') && rel > 0.28 && rel < 0.72) over.classList.add('drop-into');
+      else if (dropSorted()) { /* ไม่โชว์เส้นแทรก — วางแล้วเรียงตามคอลัมน์เหมือนเดิม */ }
       else if (rel < 0.5) over.classList.add('drop-before');
       else {
         var nx = over.nextElementSibling;
@@ -18637,6 +18659,16 @@ document.addEventListener('click', function (e) { global.__depClick = { x: e.cli
     if (zone.dataset.gby) sets.push({ by: zone.dataset.gby, key: zone.dataset.gkey || '' });
     else if (toSection) sets.push({ by: 'section', key: toSection });
     if (zone.dataset.lby) sets.push({ by: zone.dataset.lby, key: zone.dataset.lkey || '' });
+    if (dropSorted()) {
+      beforeId = null;
+      var stay = sets.length === 1 && sets[0].by === 'section' && ids.every(function (x) {
+        return S.tasksInSection(pid, sets[0].key).some(function (m) { return m.task.id === x; });
+      });
+      if (stay) {
+        toast(L('เลิกเรียงก่อน จึงจะเลื่อนลำดับเองได้'));
+        return;
+      }
+    }
     if (ids.length === 1 && sets.length === 1 && sets[0].by === 'section') {
       S.moveTask(movingId, pid, sets[0].key, beforeId);
       return;
