@@ -85,4 +85,15 @@ test.describe('ไล่บั๊กละเอียด', () => {
     await page.locator('.dp-pop .dp-x[data-dpx="start"]').click();
     expect(await page.evaluate((x) => { const t = window.Store.task(x); return [t.startOn || null, !!t.dueOn]; }, id)).toEqual([null, true]);
   });
+
+  test('ชื่อเซกชันที่มีเครื่องหมายคำพูดหรือแท็ก HTML แสดงเป็นข้อความ ทั้งรายการและบอร์ด', async ({ page }) => {
+    const nasty = 'ขนาด 5" "><i data-zq="1">x</i>';
+    await page.evaluate((n) => { const p = window.Store.project('p_launch'); window.Store.renameSection('p_launch', p.sections[0].id, n); }, nasty);
+    for (const view of ['list', 'board']) {
+      await page.evaluate((v) => { window.location.hash = '#/project/p_launch/' + v; }, view);
+      await expect(page.locator('#view')).toContainText(nasty);
+      await expect(page.locator('[data-zq]')).toHaveCount(0);
+      await expect(page.locator('#view button[aria-label="เพิ่มงานใน ' + nasty.replace(/"/g, '\\"') + '"]').first()).toBeAttached();
+    }
+  });
 });
