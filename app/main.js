@@ -822,7 +822,7 @@
     } else if (r.type === 'projects') {
       body = R.projectsView();
     } else if (r.type === 'profile') {
-      if (!S.user(r.id)) { state.route = { type: 'home' }; return renderAll(); }
+      if (!S.canSeePerson(r.id)) { state.route = { type: 'home' }; return renderAll(); }
       body = R.profileView(r.id);
     } else if (r.type === 'admin') {
       // ไม่ใช่ผู้ดูแลก็ไม่ต้องเห็น — เป็นเรื่องความเรียบร้อยของเมนู ไม่ใช่การกันสิทธิ์จริง
@@ -3059,7 +3059,7 @@
   /** เปิดหน้าโปรไฟล์ ไม่ส่ง id = ของตัวเอง */
   function goProfile(id) {
     var uid = id || (S.me() && S.me().id);
-    if (!S.user(uid)) return;
+    if (!S.canSeePerson(uid)) return;
     state.route = { type: 'profile', id: uid };
     clearSel();
     renderAll();

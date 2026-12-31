@@ -4619,7 +4619,8 @@
 
   /** คนที่ควรได้ยินเรื่องนี้ของโปรเจกต์ — ต้องเห็นโปรเจกต์ได้และเปิดหัวข้อนี้ไว้ */
   function projectWatchers(projectId, key) {
-    return orgPeople().filter(function (u) {
+    /* คนทำเป็นบุคคลภายนอก: orgPeople เหลือเฉพาะคนที่เขามองเห็น คนในองค์กรที่ขอแจ้งเตือนไว้จึงไม่เคยได้รับ */
+    return activePeople().filter(function (u) {
       return u.id !== db.currentUserId &&
         !!projectAccess(projectId, u.id) && projNotifyOf(projectId, u.id)[key];
     }).map(function (u) { return u.id; });
@@ -9816,10 +9817,13 @@
     if (TEST_MAIL_RE.test(em)) return false;
     return u.authBy === 'microsoft' || !!u.lastSeenAt || !!em;
   }
+  /** ทุกคนที่ใช้งานอยู่ ไม่กรองตามคนดู — ใช้หาผู้รับแจ้งเตือน ห้ามใช้แสดงบนจอ (ใช้ orgPeople) */
+  function activePeople() {
+    return db.users.filter(isTeamMode() ? isRealMember : function (u) { return u.active !== false && !u.disabled; });
+  }
   /** รายชื่อที่ใช้ในตัวเลือกคนทุกจุด (ผู้รับผิดชอบ ผู้อนุมัติ ผู้ติดตาม @ ฯลฯ) */
   function orgPeople() {
-    var list = isTeamMode() ? db.users.filter(isRealMember)
-      : db.users.filter(function (u) { return u.active !== false && !u.disabled; });
+    var list = activePeople();
     /* QA สิทธิ์ — บุคคลภายนอกเห็นสมุดรายชื่อทั้งองค์กรพร้อมอีเมล (หน้าต่างผู้ร่วมงาน ผู้รับผิดชอบ @ชื่อ)
      * ตอนนี้เห็นเฉพาะคนที่อยู่โปรเจกต์/ทีมเดียวกัน (ซ่อนบนจอเท่านั้น ข้อมูลยังอยู่ในไฟล์กลาง ดู SETUP-M365.md) */
     if (role() === 'guest') {
@@ -9827,6 +9831,10 @@
       list = list.filter(function (u) { return ok[u.id]; });
     }
     return list;
+  }
+  /** เปิดดูโปรไฟล์คนนี้ได้ไหม — บุคคลภายนอกได้เฉพาะตัวเองกับคนที่อยู่ด้วยกัน (รวมคนที่ปิดบัญชีไปแล้ว) คนอื่นได้ทุกคน */
+  function canSeePerson(userId) {
+    return !!user(userId) && (role() !== 'guest' || !!guestCircle(db.currentUserId)[userId]);
   }
   /** คนที่บุคคลภายนอกคนนี้ "อยู่ด้วยกัน": เจ้าของ/สมาชิกในรายชื่อของโปรเจกต์ที่เขาเข้าได้ คู่กรณีของงานในโปรเจกต์นั้น
    *  (ผู้รับผิดชอบ คนสร้าง ผู้ติดตาม) และของงานที่เขาเป็นคู่กรณีเอง สมาชิกทีมที่ได้รับแชร์โปรเจกต์ และทีมที่เขาอยู่
@@ -10183,7 +10191,9 @@
       people.forEach(bump);
     });
 
+    var circle = role() === 'guest' ? guestCircle(db.currentUserId) : null;
     return Object.keys(count)
+      .filter(function (id) { return !circle || circle[id]; })
       .map(function (id) { return { user: user(id), n: count[id] }; })
       .filter(function (x) { return x.user && x.user.active !== false; })
       .sort(function (a, b) { return b.n - a.n || a.user.name.localeCompare(b.user.name); })
@@ -17012,7 +17022,7 @@
     setActive: setActive, isActive: isActive,
     audit: audit, auditLog: auditLog, auditGroups: auditGroups, auditCsv: auditCsv,
    
-    emptyOrgDb: emptyOrgDb, isTeamMode: isTeamMode, isRealMember: isRealMember, orgPeople: orgPeople,
+    emptyOrgDb: emptyOrgDb, isTeamMode: isTeamMode, isRealMember: isRealMember, orgPeople: orgPeople, canSeePerson: canSeePerson,
     sampleSummary: sampleSummary, clearSampleData: clearSampleData,
     setSetting: setSetting,
 
